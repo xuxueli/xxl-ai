@@ -202,7 +202,7 @@
     "seed": {
       "dailyNews": {
         "name": "Daily briefing",
-        "prompt": "Every morning, gather today's hot topics from 2-3 authoritative tech news sites and pick 5 noteworthy items, each with a one-sentence takeaway and source link. Choose the sources yourself, preferring official blogs and mainstream tech media. Write the result to briefing/YYYY-MM-DD.md, creating the folder if missing; list unreachable sites at the end. Read and write only inside the working directory, and skip any action that needs permission approval."
+        "prompt": "Check today's trending topics, gather them from authoritative sources, deduplicate, and keep 10 hot items.\nFor each item, give me: title, summary, source platform, and original link. Use clean, consistent formatting that can be scanned at a glance. Reply directly; do not build a separate page."
       },
       "weeklyIndustry": {
         "name": "Weekly industry watch",
