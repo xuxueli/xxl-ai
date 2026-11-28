@@ -5,14 +5,14 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { useChatStore } from '@modules/chat/renderer'
-import { useSettingsStore } from '@modules/settings/renderer'
-import { useProjectStore } from '@modules/project/renderer'
+import { useSettingsStore } from '@modules/settings/settings/renderer'
+import { useProjectStore } from '@modules/settings/project/renderer'
 import { useQuickAction } from '@renderer/shell/composables/useQuickAction'
-import { t } from '@common/renderer/i18n'
-import { QUICK_ACTIONS } from '@common/renderer/config/quickActions'
-import { formatShortcut } from '@common/renderer/utils/shortcut'
-import { GlobeIcon, TerminalIcon } from '@common/renderer/components/icons'
-import type { QuickAction } from '@common/shared'
+import { t } from '@modules/common/renderer/i18n'
+import { QUICK_ACTIONS } from '@modules/common/renderer/config/quickActions'
+import { formatShortcut } from '@modules/common/renderer/utils/shortcut'
+import { GlobeIcon, TerminalIcon } from '@modules/common/renderer/components/icons'
+import type { QuickAction } from '@modules/common/shared'
 
 const visible = defineModel<boolean>('visible', { required: true })
 const emit = defineEmits<{ select: [sessionId: number] }>()

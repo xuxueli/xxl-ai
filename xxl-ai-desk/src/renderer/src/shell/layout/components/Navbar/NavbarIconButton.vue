@@ -3,7 +3,7 @@
  * 顶栏图标按钮：统一即时提示、按钮尺寸与激活态（搜索 / 会话列表 / 工具面板共用）。
  * @author xuxueli 2026-11-15
  */
-import { DeskTooltip } from '@common/renderer/components'
+import { DeskTooltip } from '@modules/common/renderer/components'
 
 defineProps<{
   /* 悬浮提示与无障碍名称 */

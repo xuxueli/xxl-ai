@@ -6,11 +6,12 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox, type DropdownInstance } from 'element-plus'
 import { useChatStore } from '@modules/chat/renderer'
-import { useProjectStore } from '@modules/project/renderer'
+import { STATUS_LABEL_KEYS } from '@modules/chat/renderer/utils/sessionLabels'
+import { useProjectStore } from '@modules/settings/project/renderer'
 import SidebarRow from '@renderer/shell/layout/components/Sidebar/SidebarRow.vue'
-import { DeskTooltip } from '@common/renderer/components'
-import { t } from '@common/renderer/i18n'
-import type { ProjectDTO } from '@modules/project/shared'
+import { DeskTooltip } from '@modules/common/renderer/components'
+import { t } from '@modules/common/renderer/i18n'
+import type { ProjectDTO } from '@modules/settings/project/shared'
 import type { SessionDTO, SessionStatus } from '@modules/chat/shared'
 
 const props = defineProps<{
@@ -28,15 +29,6 @@ const chat = useChatStore()
 const projectStore = useProjectStore()
 
 /* 会话状态点：仅展示需要用户关注的运行态 / 异常态 */
-const STATUS_LABEL_KEYS: Record<SessionStatus, string> = {
-  idle: 'chat.status.idle',
-  running: 'chat.status.running',
-  'waiting-confirm': 'chat.status.waitingConfirm',
-  completed: 'chat.status.completed',
-  failed: 'chat.status.failed',
-  aborted: 'chat.status.aborted'
-}
-
 /* 仅运行中 / 待确认 / 失败展示提示：进行中给反馈，需要用户时才常驻 */
 function statusVisible(status: SessionStatus): boolean {
   return status === 'running' || status === 'waiting-confirm' || status === 'failed'

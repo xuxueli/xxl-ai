@@ -6,13 +6,13 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChatCommandPalette, ChatSearchAction, useCommandPalette } from '@modules/chat/renderer'
-import { ToolPanelToggle } from '@modules/toolPanel/renderer'
+import { ToolPanelToggle } from '@modules/toolPanel/toolPanel/renderer'
 import ChatSidebarToggle from '@renderer/shell/layout/components/Navbar/ChatSidebarToggle.vue'
 import { useChatStore } from '@modules/chat/renderer'
-import { AgentAvatar, useAgentStore } from '@modules/agent/renderer'
-import { useSettingsStore } from '@modules/settings/renderer'
+import { AgentAvatar, useAgentStore } from '@modules/plugin/agent/renderer'
+import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { NAV_SECTIONS, sectionOfPath } from '@renderer/shell/config/nav'
-import { appOfPath } from '@modules/appCenter/shared'
+import { appOfPath } from '@modules/appCenter/appCenter/shared'
 import { t } from '@renderer/shell/i18n'
 
 const route = useRoute()

@@ -4,7 +4,7 @@
  * @author xuxueli 2026-10-25
  */
 import { computed } from 'vue'
-import { usePanelResize, type PanelSide } from '@common/renderer/composables/usePanelResize'
+import { usePanelResize, type PanelSide } from '@modules/common/renderer/composables/usePanelResize'
 
 const props = defineProps<{
   /* 面板所在侧（手柄位于其朝内一缘，与 usePanelResize 一致） */

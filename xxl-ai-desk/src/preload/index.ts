@@ -5,21 +5,21 @@
 
 import { contextBridge } from 'electron'
 import { appApi, shellApi, updateApi } from '@modules/platform/preload'
-import { appCenterApi } from '@modules/appCenter/preload'
-import { agentApi } from '@modules/agent/preload'
-import { noteApi } from '@modules/apps/note/preload'
-import { browserApi } from '@modules/browser/preload'
+import { appCenterApi } from '@modules/appCenter/appCenter/preload'
+import { agentApi } from '@modules/plugin/agent/preload'
+import { noteApi } from '@modules/appCenter/apps/note/preload'
+import { browserApi } from '@modules/toolPanel/browser/preload'
 import { chatApi, sessionApi } from '@modules/chat/preload'
-import { diagnosticsApi } from '@modules/diagnostics/preload'
-import { fileApi } from '@modules/file/preload'
-import { gitApi } from '@modules/git/preload'
-import { mcpApi } from '@modules/mcp/preload'
-import { projectApi } from '@modules/project/preload'
-import { providerApi } from '@modules/provider/preload'
-import { settingsApi } from '@modules/settings/preload'
+import { observationApi } from '@modules/toolPanel/observation/preload'
+import { fileApi } from '@modules/toolPanel/file/preload'
+import { gitApi } from '@modules/toolPanel/git/preload'
+import { mcpApi } from '@modules/plugin/mcp/preload'
+import { projectApi } from '@modules/settings/project/preload'
+import { providerApi } from '@modules/settings/provider/preload'
+import { settingsApi } from '@modules/settings/settings/preload'
 import { scheduleApi } from '@modules/schedule/preload'
-import { skillApi } from '@modules/skill/preload'
-import { terminalApi } from '@modules/terminal/preload'
+import { skillApi } from '@modules/plugin/skill/preload'
+import { terminalApi } from '@modules/toolPanel/terminal/preload'
 import type { DeskApi } from './deskApi'
 
 const api: DeskApi = {
@@ -39,7 +39,7 @@ const api: DeskApi = {
   mcp: mcpApi,
   skill: skillApi,
   schedule: scheduleApi,
-  diagnostics: diagnosticsApi,
+  observation: observationApi,
   note: noteApi,
   appCenter: appCenterApi
 }

@@ -7,9 +7,9 @@
 
 import { BrowserWindow, screen, shell } from 'electron'
 import { join } from 'path'
-import { APP_NAME } from '@common/shared/appInfo'
-import { bindBrowserShortcut, disposeBrowserActions } from '@modules/browser/main'
-import { disposeAllTerminals } from '@modules/terminal/main'
+import { APP_NAME } from '@modules/common/shared/appInfo'
+import { bindBrowserShortcut, disposeBrowserActions } from '@modules/toolPanel/browser/main'
+import { disposeAllTerminals } from '@modules/toolPanel/terminal/main'
 import { resolveDefaultAppIcon } from '@modules/platform/main'
 
 /*

@@ -1,20 +1,20 @@
 /*
  * 定时任务域 IPC 注册：任务 CRUD、立即运行、运行日志与休眠开关。
  *   - 调度重排与休眠同步在这里统一编排，服务层保持纯数据职责；
- *   - 流式事件复用对话域 CHAT_IPC.event，渲染层无需新增订阅协议。
+ *   - 流式事件由 Harness 统一下发，渲染层无需新增订阅协议。
  * @author xuxueli 2026-11-15
  */
 
-import type { IpcContext } from '@common/main/ipc'
-import { t } from '@common/main/i18n'
-import { saveSettings } from '@modules/settings/main'
+import type { IpcContext } from '@modules/common/main/ipc'
+import { t } from '@modules/common/main/i18n'
+import { saveSettings } from '@modules/settings/settings/main'
 import {
   SCHEDULE_MAX_CONCURRENCY_MAX,
   SCHEDULE_MAX_CONCURRENCY_MIN,
   SCHEDULE_WATCHDOG_MAX,
   SCHEDULE_WATCHDOG_MIN
-} from '@modules/settings/shared'
-import { CHAT_IPC, SESSION_IPC } from '@modules/chat/shared'
+} from '@modules/settings/settings/shared'
+import { SESSION_IPC } from '@modules/chat/shared'
 import { SCHEDULE_IPC } from '../shared/ipc'
 import type {
   ScheduleConfigDTO,
@@ -35,9 +35,8 @@ import { getWatchdogStatus, rescheduleTask, resyncWatchdog } from './scheduler'
 import { syncKeepAwake } from './keepAwake'
 
 export function registerScheduleIpc(ipc: IpcContext): void {
-  /* 运行器依赖：任务页刷新、会话列表刷新与流式事件转发 */
+  /* 运行器依赖：任务页刷新与会话列表刷新（流式事件由 Harness 统一下发） */
   configureScheduleRuntime({
-    emitChatEvent: (payload) => ipc.send(CHAT_IPC.event, payload),
     notifyScheduleChanged: (taskId) => ipc.send(SCHEDULE_IPC.changed, { taskId }),
     notifySessionChanged: (sessionId) => ipc.send(SESSION_IPC.changed, { sessionId })
   })

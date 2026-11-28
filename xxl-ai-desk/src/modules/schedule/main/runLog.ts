@@ -7,9 +7,9 @@
  */
 
 import { and, count, desc, eq, gte, lt, type SQL } from 'drizzle-orm'
-import { getDb } from '@common/main/db'
-import { t } from '@common/main/i18n'
-import type { PageResult } from '@common/shared/contracts/pagination'
+import { getDb } from '@modules/common/main/db'
+import { t } from '@modules/common/main/i18n'
+import type { PageResult } from '@modules/common/shared/contracts/pagination'
 import type {
   ScheduleLogClearInput,
   ScheduleLogDTO,

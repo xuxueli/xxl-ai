@@ -20,8 +20,6 @@
     "permissionTip": "仅可查看：全局可读，不可写入或执行命令；工作区内修改：全局可读，仅项目与系统临时目录可写；完全权限：全局读写，敏感操作仍会拦截",
     "humanModeOn": "人机协同",
     "humanModeOff": "无人值守",
-    "humanModeTip": "人机协同：权限审批与提问进入输入区等待确认；无人值守：权限审批自动拒绝，提问交回模型自行决策",
-    "humanModeFixedOff": "定时任务会话固定为无人值守，避免工具调用永久挂起",
     "status": {
       "idle": "待开始",
       "running": "运行中",
@@ -44,26 +42,26 @@
       "usageUnknown": "~{0}",
       "systemPrompt": "系统提示词",
       "toolDefinitions": "工具定义",
-      "messages": "会话与输出"
-    },
-    "duration": {
-      "hour": "{0}小时{1}分",
-      "minute": "{0}分{1}秒",
-      "second": "{0}秒"
+      "messages": "会话与输出",
+      "used": "已用",
+      "window": "窗口"
     },
     "sessionStats": {
       "title": "会话统计",
       "summary": "{0} 轮 {1} 步",
+      "turns": "轮次",
+      "steps": "步数",
       "modelTime": "模型用时",
       "toolTime": "工具调用用时",
       "tps": "输出速度（TPS）",
-      "tpsValue": "{0} tok/s"
+      "tpsValue": "{0} token/s"
     },
     "tokenUsage": {
       "title": "Token 用量",
-      "unit": " tok",
-      "summary": "{0} tok",
-      "summaryWithCache": "{0} tok · 缓存命中 {1}%",
+      "unit": " Token",
+      "summary": "{0} Token",
+      "summaryWithCache": "{0} Token · 缓存命中 {1}%",
+      "total": "总用量",
       "cacheHit": "缓存命中",
       "uncachedInput": "未缓存输入",
       "cacheRead": "缓存读取",

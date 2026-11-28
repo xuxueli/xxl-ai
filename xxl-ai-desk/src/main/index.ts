@@ -3,30 +3,30 @@
 import { app, BrowserWindow } from 'electron'
 import { mkdirSync } from 'fs'
 import './i18n'
-import { BROWSER_IPC } from '@modules/browser/shared'
-import { getCacheDir, getDataDir } from '@common/main/config/paths'
+import { BROWSER_IPC } from '@modules/toolPanel/browser/shared'
+import { getCacheDir, getDataDir } from '@modules/common/main/config/paths'
 import { initDatabaseFromModules } from '@main/db'
-import type { DatabaseInitResult } from '@common/main/db'
-import { setMainLanguage } from '@common/main/i18n'
-import { getBrandingAssets, getSettings } from '@modules/settings/main'
-import { purgeExpiredTraces } from '@modules/diagnostics/main'
+import type { DatabaseInitResult } from '@modules/common/main/db'
+import { setMainLanguage } from '@modules/common/main/i18n'
+import { getBrandingAssets, getSettings } from '@modules/settings/settings/main'
+import { purgeExpiredTraces } from '@modules/toolPanel/observation/main'
 import { registerIpc } from '@main/ipc'
-import { cleanupGithubArchiveTemps } from '@modules/skill/main'
-import { ensureSeedProviders } from '@modules/provider/main'
+import { cleanupGithubArchiveTemps } from '@modules/plugin/skill/main'
+import { ensureSeedProviders } from '@modules/settings/provider/main'
 import {
   applyAppIcon,
   registerLocalFileProtocol,
   showDatabaseRecoveryNotice,
   showStartupFailure
 } from '@modules/platform/main'
-import { disposeAllTerminals } from '@modules/terminal/main'
-import { disposeAllFsWatch } from '@modules/file/main'
-import { disposeAllNoteWatch } from '@modules/apps/note/main'
-import { disposeAllGitWatch } from '@modules/git/main'
-import { disposeAgentRuntime } from '@modules/chat/harness'
+import { disposeAllTerminals } from '@modules/toolPanel/terminal/main'
+import { disposeAllFsWatch } from '@modules/toolPanel/file/main'
+import { disposeAllNoteWatch } from '@modules/appCenter/apps/note/main'
+import { disposeAllGitWatch } from '@modules/toolPanel/git/main'
+import { disposeRuntime } from '@modules/harness'
 import { disposeScheduleScheduler, startScheduleScheduler } from '@modules/schedule/main'
-import { bindBrowserShortcut } from '@modules/browser/main'
-import { initLogger } from '@common/main/utils/logger'
+import { bindBrowserShortcut } from '@modules/toolPanel/browser/main'
+import { initLogger } from '@modules/common/main/utils/logger'
 import { createMainWindow } from '@main/window'
 
 /* 业务数据目录：默认系统配置目录，可由 xxl-ai-desk-config.json 切换；必须在 app ready 前设置 */
@@ -76,7 +76,7 @@ async function bootstrap(): Promise<void> {
     if (database.recovered) {
       await showDatabaseRecoveryNotice(database)
     }
-    /* 清理过期模型通讯记录（开发者模式） */
+    /* 清理过期模型通讯记录 */
     purgeExpiredTraces()
     cleanupGithubArchiveTemps()
     ensureSeedProviders()
@@ -158,7 +158,7 @@ if (!gotLock) {
     quitting = true
     /* 先停调度，避免退出过程中再触发新任务，再回收运行时与终端 */
     disposeScheduleScheduler()
-    void disposeAgentRuntime().finally(() => {
+    void disposeRuntime().finally(() => {
       disposeAllTerminals()
       disposeAllFsWatch()
       disposeAllNoteWatch()

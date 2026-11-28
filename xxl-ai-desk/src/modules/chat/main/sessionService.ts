@@ -4,15 +4,15 @@
  */
 
 import { and, asc, count, desc, eq, gt, inArray, isNull, ne } from 'drizzle-orm'
-import { getDb } from '@common/main/db'
-import { t } from '@common/main/i18n'
+import { getDb } from '@modules/common/main/db'
+import { t } from '@modules/common/main/i18n'
 import { messageTable, sessionTable } from '@modules/chat/main/schema'
-import { disposeTerminalsBySession } from '@modules/terminal/main'
-import { getProject } from '@modules/project/main'
-import { getAgentById } from '@modules/agent/main'
-import { NEW_CHAT_TITLE } from '@modules/settings/shared'
-import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@common/shared/model'
-import type { ContextBreakdown } from '@common/shared/model'
+import { disposeTerminalsBySession } from '@modules/toolPanel/terminal/main'
+import { getProject } from '@modules/settings/project/main'
+import { getAgentById } from '@modules/plugin/agent/main'
+import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
+import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@modules/common/shared/model'
+import type { ContextBreakdown } from '@modules/common/shared/model'
 import {
   DEFAULT_PERMISSION_MODE,
   DEFAULT_SESSION_HUMAN_MODE,
@@ -437,7 +437,7 @@ export function listNewProjectMessages(
   return { sessions: groups, total, lastMessageTime: cursor }
 }
 
-/* 会话消息分页（诊断视图复用） */
+/* 会话消息分页（会话观测视图复用） */
 export function listSessionMessagePage(
   sessionId: number,
   limit: number,

@@ -11,7 +11,6 @@ export default defineConfig({
       alias: {
         '@main': resolve('src/main'),
         '@preload': resolve('src/preload'),
-        '@common': resolve('src/common'),
         '@modules': resolve('src/modules')
       }
     },
@@ -20,7 +19,7 @@ export default defineConfig({
         /* 双入口：主进程 + 会话 Harness 运行时进程（utilityProcess） */
         input: {
           index: resolve('src/main/index.ts'),
-          'chat/harness/worker/worker': resolve('src/modules/chat/harness/worker/worker.ts')
+          'harness/worker/entry': resolve('src/modules/harness/worker/entry.ts')
         }
       }
     }
@@ -32,7 +31,6 @@ export default defineConfig({
     resolve: {
       alias: {
         '@renderer': resolve('src/renderer/src'),
-        '@common': resolve('src/common'),
         '@modules': resolve('src/modules'),
         /* 项目级静态资源（图标等），需与 electron-builder 打包资源保持一致 */
         '@resources': resolve('resources'),

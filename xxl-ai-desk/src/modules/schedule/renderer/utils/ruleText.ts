@@ -3,7 +3,7 @@
  * @author xuxueli 2026-11-15
  */
 
-import { t } from '@common/renderer/i18n'
+import { t } from '@modules/common/renderer/i18n'
 import {
   expandScheduleField,
   parseScheduleExpression,

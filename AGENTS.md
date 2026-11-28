@@ -20,7 +20,7 @@ XXL-AI 以 Monorepo 托管「Spring Boot 后端 + Vue3 前端 + Electron 桌面�
 | 模式 | Skill | 覆盖范围 |
 |---|---|---|
 | 前后端分离（云版） | `.agents/skills/xxl-ai/SKILL.md` | `xxl-ai-api` + `xxl-ai-ui`：环境与命令、工程结构、business/harness 边界、落位清单与骨架、菜单/枚举、数据库、前端与 i18n 落位、校验清单 |
-| 本地版（Desk） | `.agents/skills/xxl-ai-desk/SKILL.md` | `xxl-ai-desk`：三进程架构、依赖方向、契约与 IPC、落位模板、界面外壳、Agent 运行时、校验清单 |
+| 本地版（Desk） | `.agents/skills/xxl-ai-desk/SKILL.md` | `xxl-ai-desk`：三进程架构、两级模块结构、分层与依赖、契约与 IPC、落位速查、界面与尺寸、Harness 运行时、校验清单 |
 
 两者互不依赖。新增/改造功能前先加载匹配的 Skill，按其标准流程作业；两边的规则冲突时以对应 Skill 为准。
 

@@ -3,7 +3,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { createPersistedWidth } from '@renderer/shell/layout/utils/persistedWidth'
-import { LAYOUT } from '@common/renderer/config/layout'
+import { LAYOUT } from '@modules/common/renderer/config/layout'
 
 /* 会话列表折叠状态存储键 */
 const CHAT_SIDEBAR_COLLAPSED_KEY = 'desk-chat-sidebar-collapsed'

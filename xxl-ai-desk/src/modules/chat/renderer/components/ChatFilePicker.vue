@@ -7,10 +7,10 @@
  */
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { api } from '@common/renderer/api'
-import { ipcErrorMessage } from '@common/renderer/utils/ipcError'
-import { t } from '@common/renderer/i18n'
-import type { FsEntry } from '@modules/file/shared'
+import { api } from '@modules/common/renderer/api'
+import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
+import { t } from '@modules/common/renderer/i18n'
+import type { FsEntry } from '@modules/toolPanel/file/shared'
 
 const props = defineProps<{
   /* 项目主键（文件系统访问边界） */

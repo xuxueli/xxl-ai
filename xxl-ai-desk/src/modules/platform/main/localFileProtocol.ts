@@ -11,10 +11,10 @@ import { createReadStream } from 'fs'
 import { stat } from 'fs/promises'
 import { Readable } from 'stream'
 import { normalize } from 'path'
-import { isWithinRoot } from '@common/main/utils/pathGuard'
-import { listLocalFileRoots } from '@common/main/utils/localFileRoots'
+import { isWithinRoot } from '@modules/common/main/utils/pathGuard'
+import { listLocalFileRoots } from '@modules/common/main/utils/localFileRoots'
 import { pathToFileURL } from 'url'
-import { mimeOf } from '@common/shared/fileTypes'
+import { mimeOf } from '@modules/common/shared/fileTypes'
 
 /* 协议名：与渲染层拼接 URL、CSP 白名单保持一致 */
 export const LOCAL_FILE_SCHEME = 'desk-file'

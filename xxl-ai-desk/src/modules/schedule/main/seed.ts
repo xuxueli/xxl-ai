@@ -7,7 +7,7 @@
  */
 
 import type Database from 'better-sqlite3'
-import { translate } from '@common/shared/i18n'
+import { translate } from '@modules/common/shared/i18n'
 
 /* 示例播种标记：写入成功后不再重复，避免用户删除示例后被重置 */
 const SCHEDULE_SEED_KEY = 'seed.schedule'

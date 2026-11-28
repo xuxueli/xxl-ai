@@ -1,23 +1,18 @@
 /*
- * 对话域 IPC 注册：会话、对话流与人机交互。
- * @author xuxueli 2026-11-07
+ * 对话域 IPC 注册：会话数据与对话入口。
+ *   - 会话数据读写仍在 chat；
+ *   - 一轮对话的 Loop、运行时装配与交互由 Harness 负责。
+ *
+ * @author xuxueli 2026-11-29
  */
 
-import type { IpcContext } from '@common/main/ipc'
+import type { IpcContext } from '@modules/common/main/ipc'
 import { CHAT_IPC, SESSION_IPC } from '../shared/ipc'
-import { createSession, deleteMessages, deleteSession, isSessionRemoved, listMessages, listSessions, settleInterruptedSessions, updateSession } from './sessionService'
-import { resolveUnattendedInteraction } from '@modules/chat/harness'
-import { abortChat, discardSessionRuns, respondInteraction, sendChat } from './chatService'
-import { evictAgent, clearSessionPermissions, setInteractionAutoResolver, setSessionActiveResolver } from '@modules/chat/harness'
-import { clearTraces } from '@modules/diagnostics/main'
+import { createSession, deleteMessages, deleteSession, listMessages, listSessions, settleInterruptedSessions, updateSession } from './sessionService'
+import { clearTraces } from '@modules/toolPanel/observation/main'
+import { abortTurn, onSessionRuntimeDiscard, resolveInteraction, runTurn } from '@modules/harness'
 
 export function registerChatIpc(ipc: IpcContext): void {
-  /* 会话删除后，运行时迟到的流式事件 / 交互 / 浏览器 / 轨迹统一丢弃 */
-  setSessionActiveResolver((sessionId) => !isSessionRemoved(sessionId))
-  /* 定时任务会话无人值守：交互请求直接结算，避免工具调用永久挂起 */
-  setInteractionAutoResolver((sessionId, request) =>
-    resolveUnattendedInteraction(sessionId, request)
-  )
   /* 上一进程遗留的运行中 / 等待确认会话：启动时结算为失败，避免外部一直看到运行中 */
   settleInterruptedSessions()
   ipc.handle(SESSION_IPC.list, () => listSessions())
@@ -32,26 +27,19 @@ export function registerChatIpc(ipc: IpcContext): void {
     updateSession(id, { title })
   })
   ipc.handle(SESSION_IPC.remove, async (_event, id: number) => {
-    discardSessionRuns(id)
-    await abortChat(id)
-    evictAgent(id)
-    clearSessionPermissions(id)
+    await onSessionRuntimeDiscard(id)
     clearTraces(id)
     deleteSession(id)
   })
   ipc.handle(SESSION_IPC.messages, (_event, sessionId: number) => listMessages(sessionId))
   ipc.handle(SESSION_IPC.deleteMessages, async (_event, sessionId: number, ids: number[]) => {
-    discardSessionRuns(sessionId)
-    await abortChat(sessionId)
-    evictAgent(sessionId)
+    await onSessionRuntimeDiscard(sessionId)
     deleteMessages(sessionId, ids)
   })
 
-  ipc.handle(CHAT_IPC.send, (_event, input) =>
-    sendChat(input, (payload) => ipc.send(CHAT_IPC.event, payload))
-  )
-  ipc.handle(CHAT_IPC.abort, (_event, sessionId: number) => abortChat(sessionId))
+  ipc.handle(CHAT_IPC.send, (_event, input: { sessionId: number; text: string }) => runTurn(input))
+  ipc.handle(CHAT_IPC.abort, (_event, sessionId: number) => abortTurn(sessionId))
   ipc.handle(CHAT_IPC.interactionRespond, (_event, requestId: string, result) =>
-    respondInteraction(requestId, result)
+    resolveInteraction(requestId, result)
   )
 }

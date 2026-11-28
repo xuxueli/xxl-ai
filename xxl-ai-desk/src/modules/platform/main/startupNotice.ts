@@ -6,9 +6,9 @@
 
 import { dialog } from 'electron'
 import log from 'electron-log/main'
-import type { DatabaseInitResult } from '@common/main/db'
-import { getLogDir } from '@common/main/config/paths'
-import { t } from '@common/main/i18n'
+import type { DatabaseInitResult } from '@modules/common/main/db'
+import { getLogDir } from '@modules/common/main/config/paths'
+import { t } from '@modules/common/main/i18n'
 
 /* 异常对象 → 可读文本 */
 function describeError(error: unknown): string {

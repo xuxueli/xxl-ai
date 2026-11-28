@@ -7,13 +7,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { t } from '@common/renderer/i18n'
-import { useProjectStore } from '@modules/project/renderer'
-import { useAgentStore } from '@modules/agent/renderer'
-import { useProviderStore } from '@modules/provider/renderer'
-import { useSettingsStore } from '@modules/settings/renderer'
+import { t } from '@modules/common/renderer/i18n'
+import { useProjectStore } from '@modules/settings/project/renderer'
+import { useAgentStore } from '@modules/plugin/agent/renderer'
+import { useProviderStore } from '@modules/settings/provider/renderer'
+import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { useScheduleStore } from '@modules/schedule/renderer'
-import { ipcErrorMessage } from '@common/renderer/utils/ipcError'
+import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import ScheduleRuleEditor from '@modules/schedule/renderer/components/ScheduleRuleEditor.vue'
 import {
   SCHEDULE_DEFAULT_EXPRESSION,
@@ -23,15 +23,15 @@ import {
   DEFAULT_REASONING_LEVEL,
   isReasoningModel,
   type ReasoningLevel
-} from '@common/shared/model'
+} from '@modules/common/shared/model'
 import {
   DEFAULT_PERMISSION_MODE,
   type PermissionMode
-} from '@common/shared/permission'
+} from '@modules/common/shared/permission'
 import {
   permissionModeOptions,
   reasoningLevelOptions
-} from '@common/renderer/utils/sessionOptions'
+} from '@modules/common/renderer/utils/sessionOptions'
 import type {
   ScheduledTaskDTO,
   ScheduleSessionBlockPolicy,

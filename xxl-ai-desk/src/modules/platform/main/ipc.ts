@@ -5,17 +5,17 @@
 
 import { app, dialog, ipcMain, shell } from 'electron'
 import log from 'electron-log/main'
-import type { IpcContext } from '@common/main/ipc'
-import { t } from '@common/main/i18n'
+import type { IpcContext } from '@modules/common/main/ipc'
+import { t } from '@modules/common/main/i18n'
 import type { RuntimeInfo } from '../shared/contracts'
 import { APP_IPC, SHELL_IPC, UPDATE_IPC } from '../shared/ipc'
-import { getDataDir, getDbFile, getDefaultDataDir, setDataDir } from '@common/main/config/paths'
+import { getDataDir, getDbFile, getDefaultDataDir, setDataDir } from '@modules/common/main/config/paths'
 import { applyAppIconDataUrl } from './appIconService'
 import { detectExecutable } from './envService'
 import { checkForUpdate, openDownload } from './updateService'
 import { listOpenWithApps, openWith } from './openWithService'
-import { disposeAgentRuntime } from '@modules/chat/harness'
-import { disposeAllTerminals } from '@modules/terminal/main'
+import { disposeRuntime } from '@modules/harness'
+import { disposeAllTerminals } from '@modules/toolPanel/terminal/main'
 
 export function registerPlatformIpc(ipc: IpcContext): void {
   ipc.handle(
@@ -42,10 +42,10 @@ export function registerPlatformIpc(ipc: IpcContext): void {
   })
   ipc.handle(APP_IPC.relaunch, () => {
     if (!app.isPackaged) {
-      console.warn('[relaunch] 开发模式下不执行自动重启，请手动重新运行 npm run dev')
+      log.warn('[relaunch] 开发模式下不执行自动重启，请手动重新运行 npm run dev')
       return
     }
-    disposeAgentRuntime()
+    disposeRuntime()
     disposeAllTerminals()
     app.relaunch()
     app.exit(0)

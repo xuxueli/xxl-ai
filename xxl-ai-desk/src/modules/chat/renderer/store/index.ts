@@ -5,27 +5,26 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { t } from '@common/renderer/i18n'
-import { api } from '@common/renderer/api'
-import { useProjectStore } from '@modules/project/renderer'
-import { useAgentStore } from '@modules/agent/renderer'
-import { useSettingsStore } from '@modules/settings/renderer'
-import { useProviderStore } from '@modules/provider/renderer'
-import type { ContextBreakdown, ReasoningLevel } from '@common/shared/model'
-import { DRAFT_SESSION_KEY, useToolPanelStore } from '@modules/toolPanel/renderer'
+import { t } from '@modules/common/renderer/i18n'
+import { api } from '@modules/common/renderer/api'
+import { useProjectStore } from '@modules/settings/project/renderer'
+import { useAgentStore } from '@modules/plugin/agent/renderer'
+import { useSettingsStore } from '@modules/settings/settings/renderer'
+import { useProviderStore } from '@modules/settings/provider/renderer'
+import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
+import { DRAFT_SESSION_KEY, useToolPanelStore } from '@modules/toolPanel/toolPanel/renderer'
 import { clearLastSessionId, readLastSessionId, writeLastSessionId } from '@modules/chat/renderer/store/lastSession'
 import { mapStoredMessages, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
 import { createChatStream } from '@modules/chat/renderer/store/stream'
 import { computeSessionMetrics, computeTokenUsage } from '@modules/chat/renderer/utils/sessionMetrics'
-import { NEW_CHAT_TITLE } from '@modules/settings/shared'
+import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
 import {
   type ChatEvent,
   type ChatInteractionCancel,
   type ChatInteractionPrompt,
   type InteractionResult,
   type PermissionMode,
-  type SessionDTO,
-  type SessionHumanMode
+  type SessionDTO
 } from '@modules/chat/shared'
 import type { UiMessage } from '@modules/chat/renderer/types'
 
@@ -316,18 +315,6 @@ export const useChatStore = defineStore('chat', () => {
     const target = sessions.value.find((item) => item.id === updated.id)
     if (target) {
       target.permissionMode = updated.permissionMode
-    }
-  }
-
-  /* 切换人机模式：仅同步当前会话（定时任务会话由主进程固定关闭） */
-  async function updateSessionHumanMode(humanMode: SessionHumanMode): Promise<void> {
-    if (!currentId.value) {
-      return
-    }
-    const updated = await api.session.update(currentId.value, { humanMode })
-    const target = sessions.value.find((item) => item.id === updated.id)
-    if (target) {
-      target.humanMode = updated.humanMode
     }
   }
 
@@ -719,7 +706,6 @@ export const useChatStore = defineStore('chat', () => {
     selectModel,
     updateSessionReasoningLevel,
     updateSessionPermissionMode,
-    updateSessionHumanMode,
     removeMessages,
     send,
     abort,

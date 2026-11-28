@@ -1,6 +1,6 @@
 /* 渲染进程 UI 类型 */
 
-import type { UsageLike } from '@common/shared/model'
+import type { UsageLike } from '@modules/common/shared/model'
 import type { MessageStatus } from '@modules/chat/shared'
 
 /* 工具调用状态（含入参、结果与耗时，供执行过程时间线渲染） */

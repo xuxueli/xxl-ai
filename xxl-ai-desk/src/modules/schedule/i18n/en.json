@@ -196,6 +196,7 @@
       "watchdogIntervalDesc": "How often (in seconds) to check tasks: correct timers and stop runs that exceed their timeout ({0} ~ {1} seconds).",
       "watchdogLastRun": "Last check: {0}",
       "watchdogNextRun": "Next check: {0}",
+      "watchdogNeverRun": "Not run yet",
       "saved": "Dispatch settings saved"
     },
     "seed": {

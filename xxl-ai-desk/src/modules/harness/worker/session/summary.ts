@@ -1,0 +1,46 @@
+/*
+ * 会话摘要生成：调用一次无工具的模型补全，把旧摘要与增量对话压缩成定长摘要。
+ *   - 运行在运行时进程（不访问数据库），结果回传主进程落库。
+ *
+ * @author xuxueli 2026-11-29
+ */
+
+import { SESSION_SUMMARY_MAX_CHARS } from '../../shared/session'
+import { translate } from '@modules/common/shared/i18n'
+import type { SessionSummaryGenerateInput } from '../../shared/protocol'
+import { completeText, textOf } from '../model/invoke'
+
+/* 摘要章节（按当前语言生成，作为固定章节名） */
+function dimensions(language: 'zh' | 'en'): string[] {
+  return [
+    translate(language, 'agent.summaryDim.background'),
+    translate(language, 'agent.summaryDim.goal'),
+    translate(language, 'agent.summaryDim.decision'),
+    translate(language, 'agent.summaryDim.progress'),
+    translate(language, 'agent.summaryDim.todo')
+  ]
+}
+
+/* 生成摘要：低温度、固定模板，输出截断到固定上限；每次模型调用统一记录 trace */
+export async function generateSessionSummaryContent(
+  input: SessionSummaryGenerateInput
+): Promise<string> {
+  const message = await completeText({
+    provider: { ...input.provider, sessionId: input.sessionId },
+    modelId: input.modelId,
+    language: input.language,
+    systemPrompt: translate(input.language, 'agent.summaryGen.system', dimensions(input.language)),
+    userContent: translate(input.language, 'agent.summaryGen.user', [
+      input.oldSummary.trim() || translate(input.language, 'agent.summaryGen.empty'),
+      input.transcript
+    ]),
+    temperature: 0.2,
+    maxTokens: 3000,
+    timeoutMs: 120_000,
+    trace: {
+      sessionId: input.sessionId,
+      source: 'summary'
+    }
+  })
+  return textOf(message).slice(0, SESSION_SUMMARY_MAX_CHARS)
+}

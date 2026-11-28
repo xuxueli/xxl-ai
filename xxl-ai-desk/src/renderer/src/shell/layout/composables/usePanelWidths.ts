@@ -4,8 +4,8 @@
  */
 import { computed } from 'vue'
 import { useLayoutStore } from '@renderer/shell/stores/layout'
-import { useToolPanelStore } from '@modules/toolPanel/renderer'
-import { LAYOUT, sidebarWidthMax, toolPanelMinWidth, toolPanelWidthMax } from '@common/renderer/config/layout'
+import { useToolPanelStore } from '@modules/toolPanel/toolPanel/renderer'
+import { LAYOUT, sidebarWidthMax, toolPanelMinWidth, toolPanelWidthMax } from '@modules/common/renderer/config/layout'
 import { useViewportWidth } from '@renderer/shell/layout/composables/useViewportWidth'
 
 /* 按会话返回面板状态与宽度约束 */

@@ -3,7 +3,7 @@
  * @author xuxueli 2026-11-08
  */
 
-import { registerAppSettings } from '@modules/appCenter/renderer'
-import { NoteSettingsDrawer } from '@modules/apps/note/renderer'
+import { registerAppSettings } from '@modules/appCenter/appCenter/renderer'
+import { NoteSettingsDrawer } from '@modules/appCenter/apps/note/renderer'
 
 registerAppSettings('note', NoteSettingsDrawer)

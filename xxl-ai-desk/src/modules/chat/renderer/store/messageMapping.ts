@@ -5,9 +5,9 @@
  * @author xuxueli 2026-10-25
  */
 
-import { t } from '@common/renderer/i18n'
-import { contextTokensOfUsage } from '@common/shared/model'
-import type { UsageLike } from '@common/shared/model'
+import { t } from '@modules/common/renderer/i18n'
+import { contextTokensOfUsage } from '@modules/common/shared/model'
+import type { UsageLike } from '@modules/common/shared/model'
 import type { MessagePart, ToolCallState, UiMessage } from '@modules/chat/renderer/types'
 import { hasVisiblePart, isRuntimeSource } from '@modules/chat/shared'
 import type { StoredMessage } from '@modules/chat/shared'

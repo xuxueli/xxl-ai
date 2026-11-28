@@ -2,7 +2,7 @@
 
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
-import { createSessionScopedStorage } from '@common/renderer/utils/sessionScopedStorage'
+import { createSessionScopedStorage } from '@modules/common/renderer/utils/sessionScopedStorage'
 
 /* 单个会话的对话 UI 状态 */
 export interface ChatUiState {

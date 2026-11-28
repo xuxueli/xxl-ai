@@ -3,10 +3,10 @@
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
-import { useProjectStore } from '@modules/project/renderer'
-import { useAgentStore } from '@modules/agent/renderer'
+import { useProjectStore } from '@modules/settings/project/renderer'
+import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useScheduleStore } from '@modules/schedule/renderer'
-import { t } from '@common/renderer/i18n'
+import { t } from '@modules/common/renderer/i18n'
 
 const emit = defineEmits<{ create: [] }>()
 

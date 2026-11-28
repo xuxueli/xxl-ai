@@ -6,7 +6,7 @@
  */
 
 import { powerSaveBlocker } from 'electron'
-import { getSettings } from '@modules/settings/main'
+import { getSettings } from '@modules/settings/settings/main'
 
 /* 当前 blocker id；null 表示未持有 */
 let blockerId: number | null = null

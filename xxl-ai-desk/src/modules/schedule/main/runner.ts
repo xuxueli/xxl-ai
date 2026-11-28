@@ -8,11 +8,11 @@
  */
 
 import log from 'electron-log/main'
-import { t } from '@common/main/i18n'
-import { abortChat, createSession, getSession, sendChat, updateSession } from '@modules/chat/main'
-import type { ChatEventPayload } from '@modules/chat/main'
-import { isAgentRunning } from '@modules/chat/harness'
-import { getSettings } from '@modules/settings/main'
+import { t } from '@modules/common/main/i18n'
+import { createSession, getSession, updateSession } from '@modules/chat/main'
+import { abortTurn, isTurnRunning, runTurn } from '@modules/harness'
+import type { HarnessEventPayload } from '@modules/harness/shared'
+import { getSettings } from '@modules/settings/settings/main'
 import type {
   ScheduleLogStatus,
   ScheduleRunStartDTO,
@@ -34,8 +34,6 @@ import {
 
 /* 运行器依赖：由 schedule/main/ipc 注入，避免模块内直接持有 IPC 上下文 */
 export interface ScheduleRuntimeDeps {
-  /* 任务会话流式事件转发渲染层（复用 CHAT_IPC.event） */
-  emitChatEvent(payload: ChatEventPayload): void
   /* 通知定时任务页 / 运行日志页刷新 */
   notifyScheduleChanged(taskId: number): void
   /* 通知首页侧栏刷新会话列表 */
@@ -74,7 +72,7 @@ function reusableSessionOf(task: ScheduledTaskDTO): ReusableSession {
   if (!session || session.triggerType !== 'schedule' || session.scheduleTaskId !== task.id) {
     return { sessionId: 0, busy: false }
   }
-  return { sessionId: session.id, busy: isAgentRunning(session.id) }
+  return { sessionId: session.id, busy: isTurnRunning(session.id) }
 }
 
 /* 运行失败原因：优先取运行时错误，缺省用通用失败提示 */
@@ -92,12 +90,11 @@ async function executeRun(
   let failed = false
   let errorText = ''
   try {
-    await sendChat({ sessionId, text: task.prompt }, (payload) => {
+    await runTurn({ sessionId, text: task.prompt }, (payload: HarnessEventPayload) => {
       if (payload.type === 'error') {
         failed = true
         errorText = payload.message ?? ''
       }
-      deps?.emitChatEvent(payload)
     })
   } catch (error) {
     failed = true
@@ -165,8 +162,8 @@ function forceRestart(task: ScheduledTaskDTO, slotAt: string): ScheduleRunStartD
   log.warn(`[schedule] 会话阻塞策略=强制调度，终止进行中会话 task=${task.id} session=${sessionId}`)
   void (async () => {
     try {
-      if (sessionId && isAgentRunning(sessionId)) {
-        await abortChat(sessionId)
+      if (sessionId && isTurnRunning(sessionId)) {
+        await abortTurn(sessionId)
       }
       if (!isTaskRunning(task.id)) {
         runPendingForce(task.id)
@@ -303,16 +300,16 @@ export function startScheduledRun(
 export function abortTimedOutRun(taskId: number): void {
   const task = getScheduledTask(taskId)
   const sessionId = task?.lastSessionId ?? 0
-  if (sessionId && isAgentRunning(sessionId)) {
+  if (sessionId && isTurnRunning(sessionId)) {
     log.warn(`[schedule] 运行超时，终止轮次 task=${taskId} session=${sessionId}`)
-    void abortChat(sessionId)
+    void abortTurn(sessionId)
   }
 }
 
 /* 本轮底层是否仍有在跑的 Agent 轮次：巡检据此判定运行态是否悬挂 */
 export function hasActiveTurn(taskId: number): boolean {
   const sessionId = getScheduledTask(taskId)?.lastSessionId ?? 0
-  return Boolean(sessionId && isAgentRunning(sessionId))
+  return Boolean(sessionId && isTurnRunning(sessionId))
 }
 
 /*
@@ -324,8 +321,8 @@ export function forceFinishRun(taskId: number, reason: string): void {
   const logId = takeActiveRunLog(taskId)
   const sessionId = getScheduledTask(taskId)?.lastSessionId ?? 0
   /* 运行态已判定丢失：先尝试终止真实轮次，避免留下无人接管的生成 */
-  if (sessionId && isAgentRunning(sessionId)) {
-    void abortChat(sessionId)
+  if (sessionId && isTurnRunning(sessionId)) {
+    void abortTurn(sessionId)
   }
   markTaskRunning(taskId, false)
   takePendingForce(taskId)
@@ -343,8 +340,8 @@ export function forceFinishRun(taskId: number, reason: string): void {
 export async function stopScheduledRun(taskId: number): Promise<void> {
   const task = getScheduledTask(taskId)
   const sessionId = task?.lastSessionId ?? 0
-  if (sessionId && isTaskRunning(taskId) && isAgentRunning(sessionId)) {
-    await abortChat(sessionId)
+  if (sessionId && isTaskRunning(taskId) && isTurnRunning(sessionId)) {
+    await abortTurn(sessionId)
   }
   clearRunState(taskId)
 }

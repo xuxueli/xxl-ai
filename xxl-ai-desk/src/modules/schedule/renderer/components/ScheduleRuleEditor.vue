@@ -6,7 +6,7 @@
  */
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { t } from '@common/renderer/i18n'
+import { t } from '@modules/common/renderer/i18n'
 import {
   SCHEDULE_DEFAULT_RULE,
   createScheduleField,
@@ -19,7 +19,7 @@ import {
   type ScheduleFieldKey,
   type ScheduleRule
 } from '@modules/schedule/shared'
-import { formatDateTimeSeconds } from '@modules/schedule/renderer/utils/time'
+import { formatDateTimeSeconds } from '@modules/common/renderer/utils/format'
 import { describeScheduleExpression } from '@modules/schedule/renderer/utils/ruleText'
 import {
   scheduleFrequencyOf,

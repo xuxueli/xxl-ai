@@ -9,9 +9,9 @@
 import { execFile, execFileSync } from 'child_process'
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs'
 import { delimiter, dirname, isAbsolute, join } from 'path'
-import { getRuntimeDir } from '@common/main/config/paths'
-import { t } from '@common/main/i18n'
-import { getSettings } from '@modules/settings/main'
+import { getRuntimeDir } from '@modules/common/main/config/paths'
+import { t } from '@modules/common/main/i18n'
+import { getSettings } from '@modules/settings/settings/main'
 import type { RuntimeDetectResult, RuntimeExecInput } from '@modules/platform/shared'
 
 /* Electron 内置 Node shim 所在目录：机器本地运行目录，不随业务数据目录切换 */

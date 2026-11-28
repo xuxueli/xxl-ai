@@ -6,8 +6,8 @@
  */
 import { watch } from 'vue'
 import { useChatStore, useChatUiStore } from '@modules/chat/renderer'
-import { useToolPanelStore, DRAFT_SESSION_KEY } from '@modules/toolPanel/renderer'
-import { cleanupBrowserSessions } from '@modules/browser/renderer'
+import { useToolPanelStore, DRAFT_SESSION_KEY } from '@modules/toolPanel/toolPanel/renderer'
+import { cleanupBrowserSessions } from '@modules/toolPanel/browser/renderer'
 
 export function useSessionLifecycle(): { start: (validSessionIds: number[]) => void } {
   const chat = useChatStore()

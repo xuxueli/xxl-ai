@@ -2,8 +2,8 @@
 
 import { useRouter } from 'vue-router'
 import { useChatStore } from '@modules/chat/renderer'
-import { sessionKeyOf, useToolPanelStore } from '@modules/toolPanel/renderer'
-import type { QuickAction } from '@common/shared'
+import { sessionKeyOf, useToolPanelStore } from '@modules/toolPanel/toolPanel/renderer'
+import type { QuickAction } from '@modules/common/shared'
 
 export function useQuickAction(): (action: QuickAction) => void {
   const router = useRouter()

@@ -6,10 +6,10 @@
 import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { useProjectStore } from '@modules/project/renderer'
-import { AgentAvatar, useAgentStore } from '@modules/agent/renderer'
-import { ipcErrorMessage } from '@common/renderer/utils/ipcError'
-import { t } from '@common/renderer/i18n'
+import { useProjectStore } from '@modules/settings/project/renderer'
+import { AgentAvatar, useAgentStore } from '@modules/plugin/agent/renderer'
+import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
+import { t } from '@modules/common/renderer/i18n'
 
 const emit = defineEmits<{ example: [text: string] }>()
 

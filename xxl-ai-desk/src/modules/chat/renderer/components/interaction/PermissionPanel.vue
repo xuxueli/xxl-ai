@@ -6,8 +6,8 @@
  * @author xuxueli 2026-10-31
  */
 import { computed } from 'vue'
-import { DeskTooltip } from '@common/renderer/components'
-import { t } from '@common/renderer/i18n'
+import { DeskTooltip } from '@modules/common/renderer/components'
+import { t } from '@modules/common/renderer/i18n'
 import type { PermissionInteractionRequest, InteractionResult } from '@modules/chat/shared'
 
 const props = defineProps<{ request: PermissionInteractionRequest }>()

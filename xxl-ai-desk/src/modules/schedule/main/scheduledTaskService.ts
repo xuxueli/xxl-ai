@@ -6,13 +6,13 @@
  */
 
 import { eq } from 'drizzle-orm'
-import { getDb } from '@common/main/db'
-import { t } from '@common/main/i18n'
-import { getAgentById } from '@modules/agent/main'
-import { getProject } from '@modules/project/main'
-import { getSettings } from '@modules/settings/main'
-import { DEFAULT_PERMISSION_MODE, normalizePermissionMode } from '@common/shared/permission'
-import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@common/shared/model'
+import { getDb } from '@modules/common/main/db'
+import { t } from '@modules/common/main/i18n'
+import { getAgentById } from '@modules/plugin/agent/main'
+import { getProject } from '@modules/settings/project/main'
+import { getSettings } from '@modules/settings/settings/main'
+import { DEFAULT_PERMISSION_MODE, normalizePermissionMode } from '@modules/common/shared/permission'
+import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@modules/common/shared/model'
 import {
   SCHEDULE_DEFAULT_EXPRESSION,
   nextRunTimes,

@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { SECTION_ENTRY, SECTION_ICON, sectionOfPath, type SectionKey } from '@renderer/shell/config/nav'
-import { useAppCenterStore } from '@modules/appCenter/renderer'
+import { useAppCenterStore } from '@modules/appCenter/appCenter/renderer'
 import { t } from '@renderer/shell/i18n'
 
 const route = useRoute()

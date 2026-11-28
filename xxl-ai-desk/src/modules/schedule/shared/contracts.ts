@@ -3,10 +3,10 @@
  * @author xuxueli 2026-11-15
  */
 
-import type { ReasoningLevel } from '@common/shared/model'
-import type { PermissionMode } from '@common/shared/permission'
-import type { PageQuery } from '@common/shared/contracts/pagination'
-import { DEFAULT_APP_SETTINGS } from '@modules/settings/shared'
+import type { ReasoningLevel } from '@modules/common/shared/model'
+import type { PermissionMode } from '@modules/common/shared/permission'
+import type { PageQuery } from '@modules/common/shared/contracts/pagination'
+import { DEFAULT_APP_SETTINGS } from '@modules/settings/settings/shared'
 
 /* 会话设置方式：每次新建会话 / 复用上次会话 */
 export type ScheduleSessionMode = 'new' | 'reuse'

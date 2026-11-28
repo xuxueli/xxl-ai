@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ChatSidebarPanel } from '@modules/chat/renderer'
 import SidebarMenu from '@renderer/shell/layout/components/Sidebar/SidebarMenu.vue'
-import { useSettingsStore } from '@modules/settings/renderer'
+import { useSettingsStore } from '@modules/settings/settings/renderer'
 import {
   NAV_SECTIONS,
   navItemKey,

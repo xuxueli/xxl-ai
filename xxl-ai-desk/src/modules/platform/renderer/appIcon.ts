@@ -6,7 +6,7 @@
  * @author xuxueli 2026-11-15
  */
 
-import { api } from '@common/renderer/api'
+import { api } from '@modules/common/renderer/api'
 
 /* Dock 图标输出尺寸：macOS 推荐 1024，缩放到各档位时不失真 */
 const ICON_SIZE = 1024

@@ -4,10 +4,10 @@
  * @author xuxueli 2026-11-08
  */
 import { computed } from 'vue'
-import { useSettingsStore } from '@modules/settings/renderer'
-import { t } from '@common/renderer/i18n'
+import { useSettingsStore } from '@modules/settings/settings/renderer'
+import { t } from '@modules/common/renderer/i18n'
 import StatusPopover from '@modules/chat/renderer/components/StatusPopover.vue'
-import { formatLargeTokens, formatTokenCount } from '@modules/chat/renderer/utils/format'
+import { formatLargeTokens, formatTokenCount } from '@modules/common/renderer/utils/format'
 import type { TokenUsage } from '@modules/chat/renderer/utils/sessionMetrics'
 
 const props = defineProps<{

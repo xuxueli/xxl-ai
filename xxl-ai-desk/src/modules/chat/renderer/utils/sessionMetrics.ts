@@ -5,7 +5,7 @@
  * @author xuxueli 2026-11-08
  */
 
-import type { UsageLike } from '@common/shared/model'
+import type { UsageLike } from '@modules/common/shared/model'
 import type { UiMessage } from '@modules/chat/renderer/types'
 
 /* 会话统计结果 */

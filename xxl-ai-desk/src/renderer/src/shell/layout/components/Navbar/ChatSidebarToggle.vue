@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import { useLayoutStore } from '@renderer/shell/stores/layout'
-import { SidebarToggleIcon } from '@common/renderer/components/icons'
+import { SidebarToggleIcon } from '@modules/common/renderer/components/icons'
 import NavbarIconButton from '@renderer/shell/layout/components/Navbar/NavbarIconButton.vue'
 import { t } from '@renderer/shell/i18n'
 

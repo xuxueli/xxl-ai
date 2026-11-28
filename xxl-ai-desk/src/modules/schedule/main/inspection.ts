@@ -7,9 +7,9 @@
  */
 
 import log from 'electron-log/main'
-import { t } from '@common/main/i18n'
-import { SCHEDULE_WATCHDOG_MAX, SCHEDULE_WATCHDOG_MIN } from '@modules/settings/shared'
-import { getSettings } from '@modules/settings/main'
+import { t } from '@modules/common/main/i18n'
+import { SCHEDULE_WATCHDOG_MAX, SCHEDULE_WATCHDOG_MIN } from '@modules/settings/settings/shared'
+import { getSettings } from '@modules/settings/settings/main'
 import type { ScheduledTaskDTO, ScheduleWatchdogStatusDTO } from '@modules/schedule/shared'
 import { listScheduledTasks } from './scheduledTaskService'
 import { abortTimedOutRun, forceFinishRun, hasActiveTurn } from './runner'

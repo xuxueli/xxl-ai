@@ -5,19 +5,20 @@
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useScheduleStore } from '@modules/schedule/renderer'
-import { PageHeading } from '@common/renderer/components'
-import { ipcErrorMessage } from '@common/renderer/utils/ipcError'
+import { PageHeading } from '@modules/common/renderer/components'
+import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
+import { useDocumentVisible } from '@modules/common/renderer/composables/useDocumentVisible'
 import {
   SCHEDULE_MAX_CONCURRENCY_MAX,
   SCHEDULE_MAX_CONCURRENCY_MIN,
   SCHEDULE_WATCHDOG_MAX,
   SCHEDULE_WATCHDOG_MIN
-} from '@modules/settings/shared'
-import { formatDateTimeSeconds } from '@modules/schedule/renderer/utils/time'
-import { t } from '@common/renderer/i18n'
+} from '@modules/settings/settings/shared'
+import { formatDateTimeSeconds } from '@modules/common/renderer/utils/format'
+import { t } from '@modules/common/renderer/i18n'
 
 import type { ScheduleConfigDTO } from '@modules/schedule/shared'
 
@@ -25,7 +26,25 @@ const schedule = useScheduleStore()
 
 /* 巡检状态刷新间隔：仅用于展示上次 / 下次巡检时间 */
 const STATUS_REFRESH_INTERVAL = 5_000
+/* 页面不可见时暂停刷新，避免后台无意义轮询 */
+const documentVisible = useDocumentVisible()
 let statusTimer: ReturnType<typeof setInterval> | null = null
+
+function stopStatusTimer(): void {
+  if (statusTimer !== null) {
+    clearInterval(statusTimer)
+    statusTimer = null
+  }
+}
+
+function startStatusTimer(): void {
+  stopStatusTimer()
+  statusTimer = setInterval(() => {
+    if (documentVisible.value) {
+      void schedule.loadWatchdogStatus().catch(() => undefined)
+    }
+  }, STATUS_REFRESH_INTERVAL)
+}
 
 /* 保存设置：成功提示，失败回读服务端值并提示原因 */
 async function persistConfig(patch: Partial<ScheduleConfigDTO>): Promise<void> {
@@ -70,18 +89,23 @@ onMounted(() => {
   void schedule.loadConfig().catch((error) => {
     ElMessage.error(ipcErrorMessage(error))
   })
-  void schedule.loadWatchdogStatus().catch(() => undefined)
-  statusTimer = setInterval(() => {
-    void schedule.loadWatchdogStatus().catch(() => undefined)
-  }, STATUS_REFRESH_INTERVAL)
 })
 
-onBeforeUnmount(() => {
-  if (statusTimer !== null) {
-    clearInterval(statusTimer)
-    statusTimer = null
-  }
-})
+/* 页面可见时立即刷新巡检状态并开始轮询；隐藏时停止 */
+watch(
+  documentVisible,
+  (visible) => {
+    if (visible) {
+      void schedule.loadWatchdogStatus().catch(() => undefined)
+      startStatusTimer()
+    } else {
+      stopStatusTimer()
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(stopStatusTimer)
 </script>
 
 <template>
@@ -162,7 +186,7 @@ onBeforeUnmount(() => {
 
 <style scoped lang="scss">
 @use '../styles/schedulePage.scss';
-@use '@common/renderer/styles/settingsBlock.scss';
+@use '@modules/common/renderer/styles/settingsBlock.scss';
 
 .settings-inner {
   box-sizing: border-box;

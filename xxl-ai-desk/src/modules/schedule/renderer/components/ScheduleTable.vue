@@ -6,12 +6,12 @@
 import { computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useScheduleStore } from '@modules/schedule/renderer'
-import { useProjectStore } from '@modules/project/renderer'
-import { useAgentStore } from '@modules/agent/renderer'
-import { ipcErrorMessage } from '@common/renderer/utils/ipcError'
-import { formatDateTime } from '@modules/schedule/renderer/utils/time'
+import { useProjectStore } from '@modules/settings/project/renderer'
+import { useAgentStore } from '@modules/plugin/agent/renderer'
+import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
+import { formatDateTime } from '@modules/common/renderer/utils/format'
 import { describeScheduleExpression } from '@modules/schedule/renderer/utils/ruleText'
-import { t } from '@common/renderer/i18n'
+import { t } from '@modules/common/renderer/i18n'
 import type { ScheduledTaskDTO } from '@modules/schedule/shared'
 
 const emit = defineEmits<{

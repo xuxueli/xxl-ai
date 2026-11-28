@@ -9,7 +9,7 @@
 import log from 'electron-log/main'
 import { Cron } from 'croner'
 import type { CronOptions } from 'croner'
-import { t } from '@common/main/i18n'
+import { t } from '@modules/common/main/i18n'
 import { toCronerExpression } from '@modules/schedule/shared'
 import type { ScheduledTaskDTO } from '@modules/schedule/shared'
 import { listScheduledTasks } from './scheduledTaskService'

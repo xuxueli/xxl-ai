@@ -5,12 +5,10 @@
 
 export type { ChatApi, SessionApi } from './api'
 export type { ChatEvent, ChatInteractionCancel, ChatInteractionPrompt, ChoiceInteractionRequest, InteractionOption, InteractionRequest, InteractionResult, PermissionInteractionRequest } from './contracts'
-export { HISTORY_MAX_MESSAGES, contentBlocks, trimHistory } from './history'
-export type { HistoryEntry } from './history'
-export { isRuntimeSource } from './messageSource'
-export type { MessageSource } from './messageSource'
-export { hasVisiblePart, messageStatusOf, normalizeMessageStatus } from './messageStatus'
-export type { MessageStatus, MessageStatusSource } from './messageStatus'
+export { isRuntimeSource } from '@modules/harness/shared'
+export type { MessageSource } from '@modules/harness/shared'
+export { hasVisiblePart, messageStatusOf, normalizeMessageStatus } from '@modules/harness/shared'
+export type { MessageStatus, MessageStatusSource } from '@modules/harness/shared'
 export { CHAT_IPC, SESSION_IPC } from './ipc'
 export {
   DEFAULT_PERMISSION_MODE,

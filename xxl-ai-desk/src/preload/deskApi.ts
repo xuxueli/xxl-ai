@@ -4,21 +4,21 @@
  */
 
 import type { AppApi, ShellApi, UpdateApi } from '@modules/platform/shared'
-import type { AgentApi } from '@modules/agent/shared'
-import type { NoteApi } from '@modules/apps/note/shared'
-import type { AppCenterApi } from '@modules/appCenter/shared'
-import type { BrowserApi } from '@modules/browser/shared'
+import type { AgentApi } from '@modules/plugin/agent/shared'
+import type { NoteApi } from '@modules/appCenter/apps/note/shared'
+import type { AppCenterApi } from '@modules/appCenter/appCenter/shared'
+import type { BrowserApi } from '@modules/toolPanel/browser/shared'
 import type { ChatApi, SessionApi } from '@modules/chat/shared'
-import type { DiagnosticsApi } from '@modules/diagnostics/shared'
-import type { FileApi } from '@modules/file/shared'
-import type { GitApi } from '@modules/git/shared'
-import type { McpApi } from '@modules/mcp/shared'
-import type { ProjectApi } from '@modules/project/shared'
-import type { ProviderApi } from '@modules/provider/shared'
+import type { ObservationApi } from '@modules/toolPanel/observation/shared'
+import type { FileApi } from '@modules/toolPanel/file/shared'
+import type { GitApi } from '@modules/toolPanel/git/shared'
+import type { McpApi } from '@modules/plugin/mcp/shared'
+import type { ProjectApi } from '@modules/settings/project/shared'
+import type { ProviderApi } from '@modules/settings/provider/shared'
 import type { ScheduleApi } from '@modules/schedule/shared'
-import type { SettingsApi } from '@modules/settings/shared'
-import type { SkillApi } from '@modules/skill/shared'
-import type { TerminalApi } from '@modules/terminal/shared'
+import type { SettingsApi } from '@modules/settings/settings/shared'
+import type { SkillApi } from '@modules/plugin/skill/shared'
+import type { TerminalApi } from '@modules/toolPanel/terminal/shared'
 
 export interface DeskApi {
   app: AppApi
@@ -37,7 +37,7 @@ export interface DeskApi {
   mcp: McpApi
   skill: SkillApi
   schedule: ScheduleApi
-  diagnostics: DiagnosticsApi
+  observation: ObservationApi
   note: NoteApi
   appCenter: AppCenterApi
 }

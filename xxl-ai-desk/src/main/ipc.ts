@@ -6,28 +6,31 @@
  */
 
 import type { BrowserWindow } from 'electron'
-import { createIpcContext } from '@common/main/ipc'
+import { createIpcContext } from '@modules/common/main/ipc'
 import { registerPlatformIpc } from '@modules/platform/main/ipc'
-import { registerAppCenterIpc } from '@modules/appCenter/main/ipc'
-import { registerSettingsIpc } from '@modules/settings/main/ipc'
-import { registerAgentIpc } from '@modules/agent/main/ipc'
-import { registerProviderIpc } from '@modules/provider/main/ipc'
-import { registerProjectIpc } from '@modules/project/main/ipc'
+import { registerAppCenterIpc } from '@modules/appCenter/appCenter/main/ipc'
+import { registerSettingsIpc } from '@modules/settings/settings/main/ipc'
+import { registerAgentIpc } from '@modules/plugin/agent/main/ipc'
+import { registerProviderIpc } from '@modules/settings/provider/main/ipc'
+import { registerProjectIpc } from '@modules/settings/project/main/ipc'
 import { registerChatIpc } from '@modules/chat/main/ipc'
-import { registerGitIpc } from '@modules/git/main/ipc'
-import { registerTerminalIpc } from '@modules/terminal/main/ipc'
-import { registerFileIpc } from '@modules/file/main/ipc'
-import { registerNoteIpc } from '@modules/apps/note/main/ipc'
-import { registerBrowserIpc } from '@modules/browser/main/ipc'
-import { registerMcpIpc } from '@modules/mcp/main/ipc'
-import { registerSkillIpc } from '@modules/skill/main/ipc'
-import { registerDiagnosticsIpc } from '@modules/diagnostics/main/ipc'
+import { registerGitIpc } from '@modules/toolPanel/git/main/ipc'
+import { registerTerminalIpc } from '@modules/toolPanel/terminal/main/ipc'
+import { registerFileIpc } from '@modules/toolPanel/file/main/ipc'
+import { registerNoteIpc } from '@modules/appCenter/apps/note/main/ipc'
+import { registerBrowserIpc } from '@modules/toolPanel/browser/main/ipc'
+import { registerMcpIpc } from '@modules/plugin/mcp/main/ipc'
+import { registerSkillIpc } from '@modules/plugin/skill/main/ipc'
+import { registerObservationIpc } from '@modules/toolPanel/observation/main/ipc'
 import { registerScheduleIpc } from '@modules/schedule/main/ipc'
 import { countSessionsByAgents } from '@modules/chat/main'
+import { configureHarnessRuntime } from './harnessWiring'
 
 /* 注册全部 IPC 处理器 */
 export function registerIpc(getWindow: () => BrowserWindow | null): void {
   const ipc = createIpcContext(getWindow)
+  /* Harness 依赖先于业务 IPC 装配：会话入口随时可能触发一轮运行 */
+  configureHarnessRuntime(ipc, getWindow)
   registerPlatformIpc(ipc)
   registerAppCenterIpc(ipc)
   registerSettingsIpc(ipc)
@@ -43,6 +46,6 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerBrowserIpc(ipc)
   registerMcpIpc(ipc)
   registerSkillIpc(ipc)
-  registerDiagnosticsIpc(ipc)
+  registerObservationIpc(ipc)
   registerScheduleIpc(ipc)
 }

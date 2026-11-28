@@ -3,7 +3,7 @@
  * @author xuxueli 2026-11-15
  */
 
-import type { PageResult } from '@common/shared/contracts/pagination'
+import type { PageResult } from '@modules/common/shared/contracts/pagination'
 import type {
   ScheduleConfigDTO,
   ScheduleLogClearInput,

@@ -7,7 +7,7 @@
 
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
-import { api } from '@common/renderer/api'
+import { api } from '@modules/common/renderer/api'
 import { SCHEDULE_CONFIG_DEFAULT } from '@modules/schedule/shared'
 import { dayRangeBounds } from '@modules/schedule/renderer/utils/time'
 import type {
