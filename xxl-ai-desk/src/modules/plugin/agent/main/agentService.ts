@@ -20,6 +20,9 @@ import type { AgentDTO, AgentSaveInput, AgentToolSwitches } from '@modules/plugi
 
 type AgentRow = typeof agentTable.$inferSelect
 
+/* Agent 名称自然排序（数字按数值比较） */
+const NAME_COLLATOR = new Intl.Collator('zh-Hans-CN', { numeric: true, sensitivity: 'base' })
+
 /* 安全解析 id 列表：脏数据归一为空数组 */
 function parseIds(value: string): string[] {
   try {
@@ -100,15 +103,10 @@ export function toAgentDTO(row: AgentRow): AgentDTO {
   }
 }
 
-/* Agent 列表（默认 Agent 优先，其次最近更新） */
+/* Agent 列表（按名称自然排序） */
 export function listAgents(): AgentDTO[] {
   const rows = getDb().select().from(agentTable).all()
-  return rows.map(toAgentDTO).sort((a, b) => {
-    if (a.builtin !== b.builtin) {
-      return a.builtin ? -1 : 1
-    }
-    return b.updateTime.localeCompare(a.updateTime)
-  })
+  return rows.map(toAgentDTO).sort((a, b) => NAME_COLLATOR.compare(a.name, b.name))
 }
 
 /* 按主键读取 Agent */

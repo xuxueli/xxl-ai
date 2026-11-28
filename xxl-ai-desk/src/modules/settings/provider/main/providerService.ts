@@ -240,10 +240,7 @@ export function ensureSeedProviders(): void {
       baseUrl: 'https://openrouter.ai/api/v1',
       apiKey: '',
       headers: {},
-      models: seedModels([
-        { id: 'deepseek-v4.1-flash', type: 'chat' },
-        { id: 'glm-5.3', type: 'general' }
-      ]),
+      models: seedModels([{ id: 'deepseek-v4.1-flash', type: 'chat' }]),
       enabled: true,
       sort: 1
     },

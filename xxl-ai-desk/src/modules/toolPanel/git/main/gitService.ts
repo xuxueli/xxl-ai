@@ -13,7 +13,7 @@ import { join, resolve } from 'path'
 import { assertInside } from '@modules/common/main/utils/pathGuard'
 import { t } from '@modules/common/main/i18n'
 import { buildRuntimePath } from '@modules/platform/main'
-import { getProject } from '@modules/settings/project/main'
+import { getProject } from '@modules/plugin/project/main'
 import type { GitChange, GitChangeStatus, GitCommitInput, GitCommitResult, GitDiffInput, GitDiffResult, GitOperationResult, GitStatus } from '@modules/toolPanel/git/shared'
 
 const execFileAsync = promisify(execFile)

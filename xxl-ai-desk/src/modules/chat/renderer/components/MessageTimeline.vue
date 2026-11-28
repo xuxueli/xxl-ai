@@ -9,7 +9,7 @@ import ThinkingTicker from '@modules/chat/renderer/components/ThinkingTicker.vue
 import { toolArgsText, toolView } from '@modules/chat/renderer/composables/useToolView'
 import { useNow } from '@modules/chat/renderer/composables/useNow'
 import { useChatStore } from '@modules/chat/renderer'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { t } from '@modules/common/renderer/i18n'
 import { formatDuration } from '@modules/chat/renderer/utils/format'
 import type { ToolCallState, UiMessage } from '@modules/chat/renderer/types'

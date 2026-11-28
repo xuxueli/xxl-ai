@@ -3,7 +3,7 @@
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useScheduleStore } from '@modules/schedule/renderer'
 import { t } from '@modules/common/renderer/i18n'

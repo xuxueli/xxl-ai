@@ -3,7 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useChatStore } from '@modules/chat/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'

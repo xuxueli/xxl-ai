@@ -7,11 +7,11 @@ import { ref } from 'vue'
 import { ElMessage, ElMessageBox, type DropdownInstance } from 'element-plus'
 import { useChatStore } from '@modules/chat/renderer'
 import { STATUS_LABEL_KEYS } from '@modules/chat/renderer/utils/sessionLabels'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import SidebarRow from '@renderer/shell/layout/components/Sidebar/SidebarRow.vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
-import type { ProjectDTO } from '@modules/settings/project/shared'
+import type { ProjectDTO } from '@modules/plugin/project/shared'
 import type { SessionDTO, SessionStatus } from '@modules/chat/shared'
 
 const props = defineProps<{

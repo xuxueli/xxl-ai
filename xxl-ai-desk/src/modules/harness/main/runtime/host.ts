@@ -50,7 +50,7 @@ let workerReady: Promise<UtilityProcess> | null = null
 const pendingRuns = new Map<number, PendingRun>()
 
 /*
- * 运行期间到达的 evict 请求：摘要 / 长期记忆等后台任务完成时会清理会话运行时，
+ * 运行期间到达的 evict 请求：摘要 / 项目记忆等后台任务完成时会清理会话运行时，
  * 若此时正好有新一轮在等待用户审批，直接 evict 会取消交互；改为本轮结束后再清理。
  */
 const pendingEvictions = new Set<number>()

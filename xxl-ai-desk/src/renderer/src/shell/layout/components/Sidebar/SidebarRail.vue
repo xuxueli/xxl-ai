@@ -190,7 +190,7 @@ function goApp(path: string): void {
 .rail-divider {
   width: 24px;
   height: 1px;
-  background: var(--desk-border);
+  background: var(--desk-divider);
 }
 
 /* 图标按钮：44px 栏内留 4px 边距，色块饱满且不贴边 */

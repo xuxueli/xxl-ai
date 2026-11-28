@@ -3,11 +3,11 @@
 * 首页侧栏：新建对话 / 项目分组（项目下挂会话）
 * @author xuxueli 2026-10-18
 */
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useChatStore } from '@modules/chat/renderer'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import SidebarHeader from '@renderer/shell/layout/components/Sidebar/SidebarHeader.vue'
 import SidebarRow from '@renderer/shell/layout/components/Sidebar/SidebarRow.vue'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
@@ -80,6 +80,20 @@ watch(
     }
   }
 )
+
+/* 展开当前会话所属项目：选中已有会话时，其项目分组必须处于展开态 */
+function expandProjectOfCurrentSession(): void {
+  const session = chat.sessions.find((item) => item.id === chat.currentId)
+  if (session) {
+    project.setExpanded(session.projectId, true)
+  }
+}
+
+/* 进入会话模块（侧栏面板挂载）即展开当前会话项目；新建对话态无需展开 */
+onMounted(expandProjectOfCurrentSession)
+
+/* 同项目内切换会话不会改变 project.currentId，需按会话单独同步展开 */
+watch(() => chat.currentId, expandProjectOfCurrentSession)
 
 /* 新建项目：选择本地目录并自动生成项目（store 内自动选中并展开） */
 async function onCreateProject(): Promise<void> {

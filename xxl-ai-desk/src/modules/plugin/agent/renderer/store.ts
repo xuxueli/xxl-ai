@@ -1,5 +1,5 @@
 /*
- * Agent 状态：多 Agent 列表 / 当前选择 / CRUD，以及按项目维护的长期记忆。
+ * Agent 状态：多 Agent 列表 / 当前选择 / CRUD，以及按项目维护的项目记忆。
  *   - 当前选择用于新建会话的默认 Agent（类似项目选择）；
  *   - 运行配置以主进程为准，这里只保留展示态与交互态。
  * @author xuxueli 2026-10-31
@@ -12,14 +12,14 @@ import { useSettingsStore } from '@modules/settings/settings/renderer'
 import type { AgentDTO, AgentMemoryDTO, AgentSaveInput } from '@modules/plugin/agent/shared'
 
 export const useAgentStore = defineStore('agent', () => {
-  /* Agent 列表（默认 Agent 优先） */
+  /* Agent 列表（按名称自然排序） */
   const agents = ref<AgentDTO[]>([])
   /* 当前选中 Agent id（新建会话默认绑定） */
   const currentId = ref(0)
   /* Agent 列表是否已加载 */
   const loaded = ref(false)
 
-  /* 项目长期记忆列表（无记忆的项目 content 为空） */
+  /* 项目记忆列表（无记忆的项目 content 为空） */
   const memories = ref<AgentMemoryDTO[]>([])
 
   /* 当前 Agent 对象（未选中为 null） */
@@ -56,13 +56,12 @@ export const useAgentStore = defineStore('agent', () => {
     selectAgent(defaultAgent.value?.id ?? agents.value[0]?.id ?? 0)
   }
 
-  /* 保存 Agent（新建或更新）：回读列表以复用主进程排序与会话占用统计 */
+  /* 保存 Agent（新建或更新）：回读列表以复用主进程排序与会话占用统计；不改变新建会话默认 Agent */
   async function saveAgent(input: AgentSaveInput): Promise<AgentDTO> {
     /* 深拷贝为纯数据，避免 Vue 响应式代理经 IPC 结构化克隆失败 */
     const payload = JSON.parse(JSON.stringify(input)) as AgentSaveInput
     const saved = await api.agent.save(payload)
     await loadAgents()
-    selectAgent(saved.id)
     return saved
   }
 
@@ -75,7 +74,7 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
-  /* 加载全部项目长期记忆 */
+  /* 加载全部项目记忆 */
   async function loadMemories(): Promise<void> {
     memories.value = await api.agent.memoryList()
   }

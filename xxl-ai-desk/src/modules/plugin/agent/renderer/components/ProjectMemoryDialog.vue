@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * 项目记忆弹窗：查看 / 编辑单个项目的长期记忆，供系统设置「项目」页复用。
+ * 项目记忆弹窗：查看 / 编辑单个项目的项目记忆，供扩展中心「项目记忆」页复用。
  * @author xuxueli 2026-11-07
  */
 import { computed, ref, watch } from 'vue'

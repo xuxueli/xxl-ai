@@ -1,12 +1,12 @@
 /*
- * Agent 域跨进程契约：Agent 配置、预设标识与项目长期记忆（随项目行保存）。
+ * Agent 域跨进程契约：Agent 配置、预设标识与项目记忆（随项目行保存）。
  * @author xuxueli 2026-11-07
  */
 
 /* 记忆固定长度上限（字符） */
 export const AGENT_MEMORY_MAX_CHARS = 2000
 
-/* 长期记忆保鲜间隔：距上次生成超过该时长且有新消息时重新生成 */
+/* 项目记忆保鲜间隔：距上次生成超过该时长且有新消息时重新生成 */
 export const AGENT_MEMORY_REFRESH_MS = 5 * 60 * 1000
 
 /* Agent 指令长度上限（字符） */
@@ -16,16 +16,16 @@ export const AGENT_INSTRUCTION_MAX_CHARS = 2000
 export const AGENT_NAME_MAX_CHARS = 40
 export const AGENT_DESCRIPTION_MAX_CHARS = 200
 
-/* 默认 Agent 标识预设 id */
-export const DEFAULT_AGENT_AVATAR = 'assistant'
+/* 新建 Agent 默认标识预设 id（自定义） */
+export const DEFAULT_AGENT_AVATAR = 'custom'
 
-/* 新 Agent 默认内置工具开关：文件 / 终端 / 浏览器开启，通用与人机交互按需开启 */
+/* 新 Agent 默认内置工具开关：文件 / 终端 / 浏览器 / 人机交互开启，通用按需开启 */
 export const DEFAULT_AGENT_TOOLS: AgentToolSwitches = {
   fs: true,
   shell: true,
   browser: true,
   general: false,
-  interaction: false
+  interaction: true
 }
 
 /* 内置工具全未选中：新建 Agent 与切换预设时重置为该状态 */
@@ -99,7 +99,7 @@ export interface AgentSaveInput {
   tools?: Partial<AgentToolSwitches>
 }
 
-/* 项目长期记忆：随项目行保存，无记忆时 content / lastMessageTime / updateTime 为空串 */
+/* 项目记忆：随项目行保存，无记忆时 content / lastMessageTime / updateTime 为空串 */
 export interface AgentMemoryDTO {
   /* 项目主键（记忆唯一键） */
   projectId: number

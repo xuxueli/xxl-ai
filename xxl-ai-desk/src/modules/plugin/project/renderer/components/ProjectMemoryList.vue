@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /*
- * 系统设置 - 项目：项目列表维护（新增 / 重命名 / 定位 / 删除）与长期记忆开关、查看、生成时间。
+ * 项目记忆列表：按项目维护记忆开关、查看、生成时间，并保留项目新增 / 重命名 / 定位 / 删除。
  * @author xuxueli 2026-11-07
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useProjectStore } from '@modules/settings/project/renderer/store'
+import { useProjectStore } from '@modules/plugin/project/renderer/store'
 import { useChatStore } from '@modules/chat/renderer'
 import { ProjectMemoryDialog } from '@modules/plugin/agent/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
-import type { ProjectDTO } from '@modules/settings/project/shared'
+import type { ProjectDTO } from '@modules/plugin/project/shared'
 
 const project = useProjectStore()
 const chat = useChatStore()
@@ -165,7 +165,7 @@ function onAction(row: ProjectDTO, command: string): void {
     <el-table :data="filteredProjects" class="project-table" style="width: 100%" row-key="id">
       <!--
         列宽：项目名 / 目录弹性占用剩余空间，其余固定宽度。
-        记忆开关 100px、生成时间 170px、操作 180px（长期记忆按钮 + 操作下拉）。
+        记忆开关 100px、生成时间 170px、操作 180px（项目记忆按钮 + 操作下拉）。
       -->
       <el-table-column
         :label="t('project.name')"
@@ -181,7 +181,7 @@ function onAction(row: ProjectDTO, command: string): void {
         class-name="project-path-cell"
         :show-overflow-tooltip="{ popperClass: 'project-path-tooltip' }"
       />
-      <el-table-column :label="t('agent.memoryEnabled')" width="100" align="center">
+      <el-table-column :label="t('project.memoryEnabled')" width="100" align="center">
         <template #default="{ row }">
           <el-switch
             :model-value="row.memoryEnabled"
@@ -189,7 +189,7 @@ function onAction(row: ProjectDTO, command: string): void {
           />
         </template>
       </el-table-column>
-      <el-table-column :label="t('agent.memoryGenerateTime')" width="170" align="center">
+      <el-table-column :label="t('project.memoryGenerateTime')" width="170" align="center">
         <template #default="{ row }">
           {{ formatMemoryTime(row.memoryUpdateTime) }}
         </template>
@@ -197,7 +197,7 @@ function onAction(row: ProjectDTO, command: string): void {
       <el-table-column :label="t('common.actions')" width="180" align="center">
         <template #default="{ row }">
           <div class="row-actions">
-            <!-- 长期记忆为高频操作，直接外露；其余低频操作收进下拉 -->
+            <!-- 项目记忆为高频操作，直接外露；其余低频操作收进下拉 -->
             <el-button text type="primary" class="action-trigger" @click="onViewMemory(row)">
               {{ t('project.memoryAction') }}
             </el-button>
@@ -276,7 +276,7 @@ function onAction(row: ProjectDTO, command: string): void {
   font-size: var(--desk-font-sm);
 }
 
-/* 操作区：长期记忆外露按钮 + 操作下拉，单行不换行 */
+/* 操作区：项目记忆外露按钮 + 操作下拉，单行不换行 */
 .row-actions {
   display: flex;
   align-items: center;

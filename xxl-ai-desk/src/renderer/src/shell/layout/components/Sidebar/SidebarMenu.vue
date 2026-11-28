@@ -41,6 +41,6 @@ const emit = defineEmits<{ select: [item: NavItem] }>()
 .menu-divider {
   height: 1px;
   margin: 8px 10px;
-  background: var(--desk-border);
+  background: var(--desk-divider);
 }
 </style>

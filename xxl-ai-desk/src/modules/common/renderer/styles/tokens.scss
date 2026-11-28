@@ -38,6 +38,8 @@
   --desk-border: var(--theme-border);
   --desk-border-strong: color-mix(in srgb, var(--theme-border) 42%, var(--theme-text-tertiary));
   --desk-border-soft: color-mix(in srgb, var(--theme-border) 55%, transparent);
+  /* 导航分组间隔线：仅掺入少量三级文本色，保持可见但不过重 */
+  --desk-divider: color-mix(in srgb, var(--theme-border) 88%, var(--theme-text-tertiary));
   /* 输入控件 hover / focus 边框：只掺入少量品牌色，避免黑白主题下主色偏黑形成黑框 */
   --desk-input-border-hover: color-mix(in srgb, var(--theme-brand) 10%, var(--theme-border));
   --desk-input-border-focus: color-mix(in srgb, var(--theme-brand) 20%, var(--theme-border));

@@ -71,7 +71,7 @@ function resetForm(): void {
   }
 }
 
-/* 预设 Agent：按预设填充名称 / 描述 / 指令；SKILL / MCP 清空，内置工具重置为文件 / 终端 / 浏览器 */
+/* 预设 Agent：按预设填充名称 / 描述 / 指令；SKILL / MCP 清空，内置工具重置为默认组合 */
 function applyAgentPreset(preset: AgentAvatarPreset): void {
   selectedPresetId.value = preset.id
   form.value.avatar = preset.id

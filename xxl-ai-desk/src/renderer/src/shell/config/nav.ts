@@ -12,7 +12,7 @@ interface NavItemBase {
   labelKey: string
   /* 已全局注册的图标组件名 */
   icon?: string
-  /* 在该条目上方展示分隔线（用于系统设置顶部功能组与常规组之间） */
+  /* 在该条目上方展示分隔线（用于分组之间） */
   divider?: boolean
 }
 
@@ -58,7 +58,15 @@ export const NAV_SECTIONS: Record<Exclude<SectionKey, 'home'>, NavSection> = {
       { key: 'agent', labelKey: 'plugin.agent', icon: 'MagicStick', path: '/plugin/agent' },
       { key: 'mcp', labelKey: 'plugin.mcp', icon: 'Connection', path: '/plugin/mcp' },
       { key: 'skill', labelKey: 'plugin.skill', icon: 'Notebook', path: '/plugin/skill' },
-      { key: 'builtin', labelKey: 'plugin.builtin', icon: 'Operation', path: '/plugin/builtin' }
+      { key: 'builtin', labelKey: 'plugin.builtin', icon: 'Operation', path: '/plugin/builtin' },
+      /* 项目记忆：按项目维度沉淀，与能力配置分组展示 */
+      {
+        key: 'projects',
+        labelKey: 'plugin.memory',
+        icon: 'Folder',
+        path: '/plugin/projects',
+        divider: true
+      }
     ]
   },
   settings: {
@@ -67,7 +75,6 @@ export const NAV_SECTIONS: Record<Exclude<SectionKey, 'home'>, NavSection> = {
     entryPath: '/settings',
     items: [
       { key: 'providers', labelKey: 'settings.providers', icon: 'Cpu', tab: 'providers' },
-      { key: 'projects', labelKey: 'settings.projects', icon: 'Folder', tab: 'projects' },
       { key: 'runtime', labelKey: 'settings.runtimeTab', icon: 'Monitor', tab: 'runtime' },
       { key: 'general', labelKey: 'settings.general', icon: 'Setting', tab: 'general', divider: true },
       {

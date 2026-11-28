@@ -4,7 +4,7 @@
  */
 import { computed } from 'vue'
 import { useChatStore } from '@modules/chat/renderer'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { t } from '@modules/common/renderer/i18n'
 
 export function useTerminalTarget() {

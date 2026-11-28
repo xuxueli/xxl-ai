@@ -1,5 +1,5 @@
 /*
- * Agent 长期记忆存储：随项目行保存记忆，提供列表、读取与手动保存。
+ * Agent 项目记忆存储：随项目行保存记忆，提供列表、读取与手动保存。
  *   - 自动生成与触发已收拢到 Harness（memory/trigger），本文件只做数据支撑；
  *   - 存储经 project 域公共入口，worker 不访问数据库。
  *
@@ -9,9 +9,9 @@
 import { t } from '@modules/common/main/i18n'
 import { AGENT_MEMORY_MAX_CHARS } from '@modules/plugin/agent/shared'
 import type { AgentMemoryDTO, AgentMemorySaveInput } from '@modules/plugin/agent/shared'
-import { getProject, getProjectMemory, listProjectMemories, saveProjectMemory } from '@modules/settings/project/main'
+import { getProject, getProjectMemory, listProjectMemories, saveProjectMemory } from '@modules/plugin/project/main'
 
-/* 项目长期记忆列表：项目与记忆同表，一次查询后按生成时间倒序 */
+/* 项目记忆列表：项目与记忆同表，一次查询后按生成时间倒序 */
 export function listAgentMemories(): AgentMemoryDTO[] {
   return listProjectMemories().sort((a, b) => (b.updateTime || '').localeCompare(a.updateTime || ''))
 }

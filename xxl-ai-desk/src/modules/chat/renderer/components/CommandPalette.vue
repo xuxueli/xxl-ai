@@ -6,7 +6,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useChatStore } from '@modules/chat/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useQuickAction } from '@renderer/shell/composables/useQuickAction'
 import { t } from '@modules/common/renderer/i18n'
 import { QUICK_ACTIONS } from '@modules/common/renderer/config/quickActions'

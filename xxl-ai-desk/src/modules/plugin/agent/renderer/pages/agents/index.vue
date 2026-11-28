@@ -3,7 +3,7 @@
  * Agent 管理页：多 Agent 列表与新建 / 编辑 / 删除入口。
  * @author xuxueli 2026-11-07
  */
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { AgentAvatar, AgentEditDrawer, useAgentStore } from '@modules/plugin/agent/renderer'
 import { PluginCenterShell } from '@modules/plugin/plugin/renderer'
@@ -17,6 +17,19 @@ const agentStore = useAgentStore()
 /* 编辑抽屉 */
 const drawerVisible = ref(false)
 const editing = ref<AgentDTO | null>(null)
+
+/* 筛选：按名称或描述模糊匹配 */
+const keyword = ref('')
+const filteredAgents = computed(() => {
+  const query = keyword.value.trim().toLowerCase()
+  if (!query) {
+    return agentStore.agents
+  }
+  return agentStore.agents.filter(
+    (item) =>
+      item.name.toLowerCase().includes(query) || item.description.toLowerCase().includes(query)
+  )
+})
 
 /* 加载列表 */
 onMounted(() => {
@@ -68,13 +81,22 @@ function toolCount(tools: AgentDTO['tools']): number {
   <PluginCenterShell :title="t('plugin.agent')" :description="t('agent.manageTip')">
     <div class="agent-body">
       <div class="panel-toolbar">
-        <div class="toolbar-title">{{ t('agent.listTitle') }}</div>
+        <el-input
+          v-model="keyword"
+          class="panel-search"
+          clearable
+          :placeholder="t('agent.filterPlaceholder')"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
         <el-button type="primary" @click="onCreate">
           <el-icon><Plus /></el-icon>{{ t('agent.new') }}
         </el-button>
       </div>
 
-      <el-table :data="agentStore.agents" style="width: 100%" row-key="id">
+      <el-table :data="filteredAgents" style="width: 100%" row-key="id">
         <el-table-column :label="t('agent.agent')" min-width="180">
           <template #default="{ row }">
             <div class="agent-cell">
@@ -143,7 +165,10 @@ function toolCount(tools: AgentDTO['tools']): number {
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty :description="t('agent.empty')" :image-size="80" />
+          <el-empty
+            :description="keyword ? t('agent.filterEmpty') : t('agent.empty')"
+            :image-size="80"
+          />
         </template>
       </el-table>
     </div>
@@ -167,10 +192,8 @@ function toolCount(tools: AgentDTO['tools']): number {
   margin: 4px 0 14px;
 }
 
-.toolbar-title {
-  font-size: var(--desk-font-md);
-  font-weight: 600;
-  color: var(--desk-text);
+.panel-search {
+  max-width: 320px;
 }
 
 .agent-cell {

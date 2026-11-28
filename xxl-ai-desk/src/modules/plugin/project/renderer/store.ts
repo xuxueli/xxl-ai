@@ -8,7 +8,7 @@ import { computed, ref } from 'vue'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
-import type { ProjectDTO } from '@modules/settings/project/shared'
+import type { ProjectDTO } from '@modules/plugin/project/shared'
 
 export const useProjectStore = defineStore('project', () => {
   /* 项目列表（最近更新优先） */

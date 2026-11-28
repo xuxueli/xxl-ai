@@ -45,6 +45,7 @@ src/
 │   │   ├── agent/                    # Agent 配置（desk_agent）
 │   │   ├── mcp/                      # MCP 数据与客户端（desk_mcp，含 worker）
 │   │   ├── skill/                    # SKILL 安装与数据（desk_skill）
+│   │   ├── project/                  # 项目记忆（desk_project）
 │   │   └── tool/                     # 内置工具能力目录（只读白名单，仅 renderer）
 │   ├── appCenter/                    # 应用中心分组
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
@@ -58,8 +59,7 @@ src/
 │   │   └── observation/              # 会话观测（desk_llm_trace）
 │   └── settings/                     # 系统设置分组
 │       ├── settings/                 # 常规设置 / 运行时 / 个性化 / 关于（desk_setting）
-│       ├── provider/                 # 模型供应商（desk_provider）
-│       └── project/                  # 项目设置与记忆（desk_project）
+│       └── provider/                 # 模型供应商（desk_provider）
 ├── main/                             # 主进程入口壳：index / ipc / db / i18n / window
 ├── preload/                          # 预加载入口壳：index / deskApi 类型 / index.d.ts
 └── renderer/src/
@@ -78,7 +78,7 @@ src/
 
 - `common`：被 ≥2 个领域复用且无业务规则；禁止领域 DTO / service / store / 页面 / 表结构。
 - 分组主体只承载壳（页面壳、会话级 UI 状态、分组公共文案）；表、service、IPC、校验必须在子域。
-- 分组主体禁止与子模块平铺（`settings/{main,renderer,project}` 违规，应为 `settings/settings/*` + `settings/project/*`）；禁止三级嵌套与第五个分组。
+- 分组主体禁止与子模块平铺（`settings/{main,renderer,provider}` 违规，应为 `settings/settings/*` + `settings/provider/*`）；禁止三级嵌套与第五个分组。
 - 后文路径省略 `src/modules/` 前缀（如 `common/main/db` = `src/modules/common/main/db`）；`{module}` 泛指领域或分组子模块。
 - 每个模块内部按需包含切片（上文未逐层展开）：`shared`（契约）/ `main`（权威实现）/ `preload`（DeskApi 片段）/ `renderer`（页面与状态）/ `worker`（Agent 能力）/ `i18n`（词条）；实际存在性以目录为准，禁止预建空文件与空目录。
 - **`common` 收录**：跨进程契约原语（分页 / 快捷动作）、跨域纯函数与常量（appInfo / fileTypes / providerUrl / runtimeLog）、主进程基础设施（db / paths / utils / ipc）、渲染公共（api / 组件 / composables / 布局常量 / 令牌 / 公共 i18n）；禁止领域 DTO、service、store、页面、表结构、默认值 / 校验 / 状态机。
@@ -86,7 +86,7 @@ src/
 
 ### 1.2.1 单模块组成（标准业务模块）
 
-以 `settings/project` 为例；按需裁剪（无表省 `schema/ddl`，无页面省 `renderer`，无词条省 `i18n`），禁止预建空文件与空目录：
+以 `plugin/project` 为例；按需裁剪（无表省 `schema/ddl`，无页面省 `renderer`，无词条省 `i18n`），禁止预建空文件与空目录：
 
 ```
 modules/{module}/
@@ -279,7 +279,7 @@ modules/{module}/
 - 权限来源唯一：`chat/main/sessionService.ts` 只从绑定 Agent 取能力，禁止读全局工具开关或复制到会话；Agent 缺失报 `runtime.agentMissing`。
 - Agent 保存 / 记忆变更后清理绑定会话运行时，下一轮按指纹重新装配。
 - 默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
-- 项目记忆手动入口在「系统设置 → 项目」，不在 Agent 页另建。
+- 项目记忆手动入口在「扩展中心 → 项目记忆」，不在 Agent 页另建。
 - 「扩展中心 → 内置工具」是产品能力目录，不是注册表镜像：只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 页重复的能力；排除 MCP 工具、`read_skill` 等插件内部工具与单一业务辅助工具；分类按白名单维护。
 
 ### 3.6 扩展落位

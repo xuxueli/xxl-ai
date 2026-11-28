@@ -9,7 +9,7 @@ import { resolve } from 'path'
 import { shell } from 'electron'
 import { assertInside } from '@modules/common/main/utils/pathGuard'
 import { t } from '@modules/common/main/i18n'
-import { getProject } from '@modules/settings/project/main'
+import { getProject } from '@modules/plugin/project/main'
 import type { FileContent, FsEntry } from '@modules/toolPanel/file/shared'
 
 /* 文本预览体积上限（超过 10MB 仅截断展示，编辑器自动进入只读） */

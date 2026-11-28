@@ -8,12 +8,12 @@ import { eq } from 'drizzle-orm'
 import { getDb } from '@modules/common/main/db'
 import { getProjectsDir } from '@modules/common/main/config/paths'
 import { t } from '@modules/common/main/i18n'
-import { projectTable } from '@modules/settings/project/main/schema'
-import type { ProjectCreateInput, ProjectDTO } from '@modules/settings/project/shared'
+import { projectTable } from '@modules/plugin/project/main/schema'
+import type { ProjectCreateInput, ProjectDTO } from '@modules/plugin/project/shared'
 
 type ProjectRow = typeof projectTable.$inferSelect
 
-/* 项目长期记忆快照（随项目行保存，未生成时为空） */
+/* 项目记忆快照（随项目行保存，未生成时为空） */
 export interface ProjectMemoryState {
   /* 记忆正文 */
   content: string
@@ -23,7 +23,7 @@ export interface ProjectMemoryState {
   updateTime: string
 }
 
-/* 项目长期记忆列表项：项目标识 + 记忆快照 */
+/* 项目记忆列表项：项目标识 + 记忆快照 */
 export interface ProjectMemoryEntry extends ProjectMemoryState {
   /* 项目主键 */
   projectId: number
@@ -71,7 +71,7 @@ export function getProject(id: number): ProjectDTO | null {
   return row ? toDTO(row) : null
 }
 
-/* 读取项目长期记忆（未生成返回空字段） */
+/* 读取项目记忆（未生成返回空字段） */
 export function getProjectMemory(projectId: number): ProjectMemoryState {
   if (!projectId) {
     return { content: '', lastMessageTime: '', updateTime: '' }
@@ -84,7 +84,7 @@ export function getProjectMemory(projectId: number): ProjectMemoryState {
   }
 }
 
-/* 项目长期记忆列表：一次查询返回全部项目与记忆（含未生成的项目） */
+/* 项目记忆列表：一次查询返回全部项目与记忆（含未生成的项目） */
 export function listProjectMemories(): ProjectMemoryEntry[] {
   return getDb()
     .select()
@@ -99,7 +99,7 @@ export function listProjectMemories(): ProjectMemoryEntry[] {
     }))
 }
 
-/* 保存项目长期记忆：内容与游标由调用方决定，生成时间取当前时刻 */
+/* 保存项目记忆：内容与游标由调用方决定，生成时间取当前时刻 */
 export function saveProjectMemory(
   projectId: number,
   content: string,
@@ -166,7 +166,7 @@ export function renameProject(id: number, name: string): ProjectDTO {
   return toDTO(record)
 }
 
-/* 删除项目：长期记忆随项目行一并删除；会话 / 消息 / 终端由项目 IPC 编排各域 service 清理 */
+/* 删除项目：项目记忆随项目行一并删除；会话 / 消息 / 终端由项目 IPC 编排各域 service 清理 */
 export function deleteProject(id: number): void {
   if (!id) {
     return

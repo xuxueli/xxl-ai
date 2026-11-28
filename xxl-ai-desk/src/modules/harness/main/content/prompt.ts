@@ -19,7 +19,7 @@ export interface SystemPromptSources {
   language: AppLanguage
   /* Agent 系统指令 */
   agentInstruction: string
-  /* 项目长期记忆（未开启或为空时传空串） */
+  /* 项目记忆（未开启或为空时传空串） */
   memory: string
   /* 会话压缩摘要（无摘要时传空串） */
   summary: string
@@ -35,7 +35,7 @@ export interface SystemPromptSources {
 
 /* 工具调用约束：与数据源无关，始终下发 */
 const TOOL_USAGE_SECTION =
-  '\n\n## 工具使用约束\n只能调用本轮实际提供的工具。历史消息中出现但当前未提供的工具不可再调用；不要以文本、XML 或 DSML 标签形式伪造工具调用。没有可用工具时，直接说明限制并给出替代方案。'
+  '\n\n## 工具使用约束\n只能调用本轮实际提供的工具；历史消息中出现过、但本轮未提供的工具不可调用。不要用文本、XML、DSML 等标签伪造工具调用。没有可用工具时，直接说明限制并给出替代方案。'
 
 /* 人机交互说明：工具关闭时不下发，避免模型调用不存在的工具 */
 const INTERACTION_SECTION =

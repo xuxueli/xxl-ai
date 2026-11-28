@@ -17,7 +17,7 @@ import {
   formatTokenCount
 } from '@modules/common/renderer/utils/format'
 import { useProviderStore } from '@modules/settings/provider/renderer'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { resolveSessionHumanMode, type SessionTriggerType } from '@modules/chat/shared'

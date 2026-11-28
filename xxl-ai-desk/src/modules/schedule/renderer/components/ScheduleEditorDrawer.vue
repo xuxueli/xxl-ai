@@ -8,7 +8,7 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
-import { useProjectStore } from '@modules/settings/project/renderer'
+import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useProviderStore } from '@modules/settings/provider/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'

@@ -4,7 +4,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>com.xuxueli</groupId>
 	<artifactId>xxl-ai</artifactId>
-	<version>1.7.1-SNAPSHOT</version>
+	<version>1.8.0</version>
 	<packaging>pom</packaging>
 
 	<name>${project.artifactId}</name>
@@ -32,22 +32,22 @@
 		<!-- base -->
 		<slf4j-api.version>2.0.20</slf4j-api.version>
 		<!-- spring -->
-		<spring-boot.version>4.1.2</spring-boot.version>
+		<spring-boot.version>4.2.0</spring-boot.version>
 		<!-- mybatis & db -->
 		<mybatis-spring-boot-starter.version>4.1.0</mybatis-spring-boot-starter.version>
 		<mysql-connector-j.version>26.10.0</mysql-connector-j.version>
 		<!-- poi (excel, xxl-tool ExcelTool 运行时依赖) -->
 		<poi.version>6.0.0</poi.version>
 		<!-- xxl-sso -->
-		<xxl-sso.version>2.4.1</xxl-sso.version>
+		<xxl-sso.version>2.5.0</xxl-sso.version>
 		<!-- ip2region -->
-		<ip2region.version>3.3.7</ip2region.version>
+		<ip2region.version>3.3.8</ip2region.version>
 		<!-- spring-ai -->
-		<spring-ai.version>2.0.2</spring-ai.version>
+		<spring-ai.version>2.1.0</spring-ai.version>
 		<!-- milvus -->
-		<milvus.version>3.0.12</milvus.version>
+		<milvus.version>3.0.13</milvus.version>
 		<!-- mcp sdk -->
-		<mcp-sdk.version>2.1.0</mcp-sdk.version>
+		<mcp-sdk.version>2.2.0</mcp-sdk.version>
 
 	</properties>
 
@@ -122,7 +122,7 @@
 			<dependency>
 				<groupId>org.springaicommunity</groupId>
 				<artifactId>spring-ai-agent-utils</artifactId>
-				<version>0.13.0</version>
+				<version>0.14.0</version>
 			</dependency>
 			<!-- spring-ai：MCP Server（注解式 @McpTool，Streamable HTTP，供 xxl-ai-sample 使用） -->
 			<dependency>
