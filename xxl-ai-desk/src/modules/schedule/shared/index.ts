@@ -7,6 +7,7 @@ export type { ScheduleApi } from './api'
 export { SCHEDULE_CONFIG_DEFAULT } from './contracts'
 export type {
   ScheduleConfigDTO,
+  ScheduleExpiredPolicy,
   ScheduleLogClearInput,
   ScheduleLogDTO,
   ScheduleLogQuery,

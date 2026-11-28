@@ -39,6 +39,7 @@ import {
 import {
   createTraceHooks,
   createTraceTarget,
+  handleTraceFailure,
   handleTraceMessageEnd,
   handleTraceToolEnd,
   handleTraceToolStart
@@ -239,6 +240,8 @@ export async function runPrompt(
       const promptText = first ? text : tr('runtime.continuePrompt')
       const beforeCount = (agent.state.messages as RuntimeMessage[]).length
       first = false
+      /* 本次尝试开始时间：请求未发出即失败时用于计算耗时 */
+      const attemptStartedAt = Date.now()
       try {
         await agent.prompt(promptText)
       } catch (error) {
@@ -260,6 +263,15 @@ export async function runPrompt(
         sink({ type: 'notice', message: tr('runtime.abortNote') })
         sink({ type: 'done' })
         return takeNew()
+      }
+
+      /* 请求未发出即异常（如缺 API Key / 模型不存在）：补记录，避免模型通讯缺失 */
+      if (thrown) {
+        handleTraceFailure(
+          traceTarget,
+          (thrown as Error)?.message || String(thrown),
+          attemptStartedAt
+        )
       }
 
       const last = lastAssistant(agent)

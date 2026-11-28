@@ -21,6 +21,7 @@ import {
 } from '@modules/schedule/shared'
 import type {
   ScheduleConfigDTO,
+  ScheduleExpiredPolicy,
   ScheduleRunStatus,
   ScheduleSessionBlockPolicy,
   ScheduleSessionMode,
@@ -41,6 +42,11 @@ function normalizeSessionMode(value: unknown): ScheduleSessionMode {
 /* 会话阻塞策略归一：非法值回退「本次调度忽略」 */
 function normalizeSessionBlockPolicy(value: unknown): ScheduleSessionBlockPolicy {
   return value === 'force' ? 'force' : 'skip'
+}
+
+/* 调度过期策略归一：非法值回退「忽略」 */
+function normalizeExpiredPolicy(value: unknown): ScheduleExpiredPolicy {
+  return value === 'runOnce' ? 'runOnce' : 'ignore'
 }
 
 /* 任务超时归一：0 表示不限时，其余取整到 >=1 分钟 */
@@ -69,10 +75,10 @@ function findRow(id: number): ScheduledTaskRow | undefined {
 
 /* 项目 / Agent 失效提示：列表与运行前共用同一判断，避免两处口径不一致 */
 function invalidReasonOf(row: ScheduledTaskRow): string {
-  if (!row.projectId || !getProject(row.projectId)) {
+  if (!row.handleProjectId || !getProject(row.handleProjectId)) {
     return t('runtime.error.scheduleProjectMissing')
   }
-  if (!row.agentId || !getAgentById(row.agentId)) {
+  if (!row.handleAgentId || !getAgentById(row.handleAgentId)) {
     return t('runtime.error.scheduleAgentMissing')
   }
   return ''
@@ -80,34 +86,35 @@ function invalidReasonOf(row: ScheduledTaskRow): string {
 
 /* 行记录 → DTO（运行时派生字段在这里统一回填） */
 function toDTO(row: ScheduledTaskRow): ScheduledTaskDTO {
-  const enabled = row.enabled === 1
+  const triggerEnabled = row.triggerEnabled === 1
   /* 读取边界归一：存量脏数据回退默认规则，避免 UI 解析失败 */
-  const scheduleExpression =
-    normalizeScheduleExpression(row.scheduleExpression) || SCHEDULE_DEFAULT_EXPRESSION
+  const triggerExpression =
+    normalizeScheduleExpression(row.triggerExpression) || SCHEDULE_DEFAULT_EXPRESSION
   return {
     id: row.id,
     name: row.name,
-    prompt: row.prompt,
-    projectId: row.projectId,
-    agentId: row.agentId,
-    providerId: row.providerId,
-    modelId: row.modelId,
-    reasoningLevel: normalizeReasoningLevel(row.reasoningLevel),
-    permissionMode: normalizePermissionMode(row.permissionMode),
-    scheduleExpression,
-    sessionMode: normalizeSessionMode(row.sessionMode),
-    sessionBlockPolicy: normalizeSessionBlockPolicy(row.sessionBlockPolicy),
-    timeoutMinutes: normalizeTimeoutMinutes(row.timeoutMinutes),
-    enabled,
-    lastRunAt: row.lastRunAt,
-    lastRunStatus: normalizeRunStatus(row.lastRunStatus),
-    lastError: row.lastError,
-    lastSessionId: row.lastSessionId,
+    handlePrompt: row.handlePrompt,
+    handleProjectId: row.handleProjectId,
+    handleAgentId: row.handleAgentId,
+    handleProviderId: row.handleProviderId,
+    handleModelId: row.handleModelId,
+    handleReasoningLevel: normalizeReasoningLevel(row.handleReasoningLevel),
+    handlePermissionMode: normalizePermissionMode(row.handlePermissionMode),
+    triggerExpression,
+    handleSessionMode: normalizeSessionMode(row.handleSessionMode),
+    handleSessionBlockPolicy: normalizeSessionBlockPolicy(row.handleSessionBlockPolicy),
+    triggerExpiredPolicy: normalizeExpiredPolicy(row.triggerExpiredPolicy),
+    handleTimeoutMinutes: normalizeTimeoutMinutes(row.handleTimeoutMinutes),
+    triggerEnabled,
+    triggerLastAt: row.triggerLastAt,
+    handleLastStatus: normalizeRunStatus(row.handleLastStatus),
+    handleLastError: row.handleLastError,
+    handleLastSessionId: row.handleLastSessionId,
     addTime: row.addTime,
     updateTime: row.updateTime,
-    nextRunAt: enabled ? nextRunAtOf(scheduleExpression) : null,
-    running: isTaskRunning(row.id),
-    invalidReason: invalidReasonOf(row)
+    triggerNextAt: triggerEnabled ? nextRunAtOf(triggerExpression) : null,
+    handleRunning: isTaskRunning(row.id),
+    handleInvalidReason: invalidReasonOf(row)
   }
 }
 
@@ -141,12 +148,12 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
     throw new Error(t(`runtime.error.${fieldError}`))
   }
   const name = input.name.trim()
-  const prompt = input.prompt.trim()
-  const scheduleExpression = normalizeScheduleExpression(input.scheduleExpression)
-  if (!input.projectId || !getProject(input.projectId)) {
+  const handlePrompt = input.handlePrompt.trim()
+  const triggerExpression = normalizeScheduleExpression(input.triggerExpression)
+  if (!input.handleProjectId || !getProject(input.handleProjectId)) {
     throw new Error(t('runtime.error.scheduleProjectMissing'))
   }
-  if (!input.agentId || !getAgentById(input.agentId)) {
+  if (!input.handleAgentId || !getAgentById(input.handleAgentId)) {
     throw new Error(t('runtime.error.scheduleAgentMissing'))
   }
 
@@ -156,28 +163,40 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
   if (input.id && !existing) {
     throw new Error(t('runtime.error.scheduleTaskMissing'))
   }
-  const sessionMode = normalizeSessionMode(input.sessionMode)
+  const handleSessionMode = normalizeSessionMode(input.handleSessionMode)
+  /* 规则或启停变化后旧的触发水位失效，重置后由下次装载重新建立，避免误判错过 */
+  const slotReset =
+    !existing ||
+    existing.triggerExpression !== triggerExpression ||
+    (existing.triggerEnabled === 1) !== (input.triggerEnabled ?? true)
 
   const record = {
     name,
-    prompt,
-    projectId: input.projectId,
-    agentId: input.agentId,
-    providerId: input.providerId ?? 0,
-    modelId: input.modelId ?? '',
-    reasoningLevel: normalizeReasoningLevel(input.reasoningLevel ?? DEFAULT_REASONING_LEVEL),
-    permissionMode: normalizePermissionMode(input.permissionMode ?? DEFAULT_PERMISSION_MODE),
-    scheduleExpression,
-    sessionMode,
+    handlePrompt,
+    handleProjectId: input.handleProjectId,
+    handleAgentId: input.handleAgentId,
+    handleProviderId: input.handleProviderId ?? 0,
+    handleModelId: input.handleModelId ?? '',
+    handleReasoningLevel: normalizeReasoningLevel(
+      input.handleReasoningLevel ?? DEFAULT_REASONING_LEVEL
+    ),
+    handlePermissionMode: normalizePermissionMode(
+      input.handlePermissionMode ?? DEFAULT_PERMISSION_MODE
+    ),
+    triggerExpression,
+    handleSessionMode,
     /* 阻塞策略只对「复用上次会话」生效：新建模式统一存默认值，避免切换后残留旧策略 */
-    sessionBlockPolicy:
-      sessionMode === 'new' ? 'skip' : normalizeSessionBlockPolicy(input.sessionBlockPolicy),
-    timeoutMinutes: normalizeTimeoutMinutes(input.timeoutMinutes),
-    enabled: (input.enabled ?? true) ? 1 : 0,
-    lastRunAt: existing?.lastRunAt ?? '',
-    lastRunStatus: existing?.lastRunStatus ?? '',
-    lastError: existing?.lastError ?? '',
-    lastSessionId: existing?.lastSessionId ?? 0,
+    handleSessionBlockPolicy:
+      handleSessionMode === 'new'
+        ? 'skip'
+        : normalizeSessionBlockPolicy(input.handleSessionBlockPolicy),
+    triggerExpiredPolicy: normalizeExpiredPolicy(input.triggerExpiredPolicy),
+    handleTimeoutMinutes: normalizeTimeoutMinutes(input.handleTimeoutMinutes),
+    triggerEnabled: (input.triggerEnabled ?? true) ? 1 : 0,
+    triggerLastAt: slotReset ? '' : (existing?.triggerLastAt ?? ''),
+    handleLastStatus: existing?.handleLastStatus ?? '',
+    handleLastError: existing?.handleLastError ?? '',
+    handleLastSessionId: existing?.handleLastSessionId ?? 0,
     addTime: existing?.addTime ?? now,
     updateTime: now
   }
@@ -187,14 +206,14 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
    */
   if (
     existing &&
-    (existing.projectId !== record.projectId ||
-      existing.agentId !== record.agentId ||
-      existing.providerId !== record.providerId ||
-      existing.modelId !== record.modelId ||
-      existing.reasoningLevel !== record.reasoningLevel ||
-      existing.permissionMode !== record.permissionMode)
+    (existing.handleProjectId !== record.handleProjectId ||
+      existing.handleAgentId !== record.handleAgentId ||
+      existing.handleProviderId !== record.handleProviderId ||
+      existing.handleModelId !== record.handleModelId ||
+      existing.handleReasoningLevel !== record.handleReasoningLevel ||
+      existing.handlePermissionMode !== record.handlePermissionMode)
   ) {
-    record.lastSessionId = 0
+    record.handleLastSessionId = 0
   }
 
   if (existing) {
@@ -221,7 +240,7 @@ export function setScheduledTaskEnabled(id: number, enabled: boolean): void {
     throw new Error(t('runtime.error.scheduleTaskMissing'))
   }
   db.update(scheduledTaskTable)
-    .set({ enabled: enabled ? 1 : 0, updateTime: new Date().toISOString() })
+    .set({ triggerEnabled: enabled ? 1 : 0, updateTime: new Date().toISOString() })
     .where(eq(scheduledTaskTable.id, id))
     .run()
 }
@@ -235,14 +254,14 @@ export function deleteScheduledTask(id: number): void {
   clearRunLogs({ taskId: id })
 }
 
-/* 写入最近一次运行结果 */
+/* 写入最近一次触发结果与触发水位 */
 export function markScheduledRun(
   id: number,
   patch: {
-    lastRunAt?: string
-    lastRunStatus?: ScheduleRunStatus
-    lastError?: string
-    lastSessionId?: number
+    triggerLastAt?: string
+    handleLastStatus?: ScheduleRunStatus
+    handleLastError?: string
+    handleLastSessionId?: number
   }
 ): void {
   const existing = findRow(id)
@@ -251,10 +270,10 @@ export function markScheduledRun(
   }
   getDb().update(scheduledTaskTable)
     .set({
-      lastRunAt: patch.lastRunAt ?? existing.lastRunAt,
-      lastRunStatus: patch.lastRunStatus ?? existing.lastRunStatus,
-      lastError: patch.lastError ?? existing.lastError,
-      lastSessionId: patch.lastSessionId ?? existing.lastSessionId
+      triggerLastAt: patch.triggerLastAt ?? existing.triggerLastAt,
+      handleLastStatus: patch.handleLastStatus ?? existing.handleLastStatus,
+      handleLastError: patch.handleLastError ?? existing.handleLastError,
+      handleLastSessionId: patch.handleLastSessionId ?? existing.handleLastSessionId
     })
     .where(eq(scheduledTaskTable.id, id))
     .run()

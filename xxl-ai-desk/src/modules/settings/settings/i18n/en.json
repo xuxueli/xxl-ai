@@ -70,7 +70,7 @@
     "models": "Models",
     "modelsPlaceholder": "One model ID per line, e.g. deepseek-chat",
     "modelPlaceholder": "Select or type a model ID",
-    "contextWindowPlaceholder": "Context window (tokens)",
+    "contextWindowPlaceholder": "Context window",
     "contextWindowHint": "Context window defaults to {0} tokens and can be edited per model",
     "modelTypeGeneral": "General",
     "modelTypeChat": "Chat",

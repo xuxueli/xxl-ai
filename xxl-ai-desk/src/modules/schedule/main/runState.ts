@@ -6,12 +6,18 @@
  * @author xuxueli 2026-11-15
  */
 
+import type { ScheduleLogTrigger } from '@modules/schedule/shared'
+
 /* 运行中任务：taskId → 本轮开始时刻 */
 const runningSince = new Map<number, number>()
 /* 运行中的日志主键：taskId → 日志记录 ID（超时兜底结算用） */
 const activeLogs = new Map<number, number>()
-/* 待强制调度：taskId → 计划触发时刻（空串表示立即运行） */
-const pendingForce = new Map<number, string>()
+/* 待强制调度：taskId → 计划触发时刻与触发方式（空串计划时刻表示立即运行） */
+interface PendingForce {
+  slotAt: string
+  source: ScheduleLogTrigger
+}
+const pendingForce = new Map<number, PendingForce>()
 
 /* 标记任务开始 / 结束运行 */
 export function markTaskRunning(taskId: number, running: boolean): void {
@@ -49,19 +55,19 @@ export function takeActiveRunLog(taskId: number): number {
   return logId
 }
 
-/* 登记强制调度请求：本轮收尾后按该计划时刻重新触发 */
-export function setPendingForce(taskId: number, slotAt: string): void {
-  pendingForce.set(taskId, slotAt)
+/* 登记强制调度请求：本轮收尾后按该计划时刻与触发方式重新触发 */
+export function setPendingForce(taskId: number, slotAt: string, source: ScheduleLogTrigger): void {
+  pendingForce.set(taskId, { slotAt, source })
 }
 
-/* 取走强制调度请求：存在即清除并返回计划时刻，否则返回 null */
-export function takePendingForce(taskId: number): string | null {
-  const slotAt = pendingForce.get(taskId)
-  if (slotAt === undefined) {
+/* 取走强制调度请求：存在即清除并返回，否则返回 null */
+export function takePendingForce(taskId: number): PendingForce | null {
+  const pending = pendingForce.get(taskId)
+  if (pending === undefined) {
     return null
   }
   pendingForce.delete(taskId)
-  return slotAt
+  return pending
 }
 
 /* 清理任务的全部进程内状态（删除任务时调用） */

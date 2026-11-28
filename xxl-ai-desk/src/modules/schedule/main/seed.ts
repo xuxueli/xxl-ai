@@ -14,8 +14,8 @@ const SCHEDULE_SEED_KEY = 'seed.schedule'
 
 /* 示例任务：名称与指令取自本域词条，规则与会话方式固定 */
 const SEED_TASKS = [
-  { key: 'dailyNews', expression: '0 0 8 * * * *', sessionMode: 'reuse' },
-  { key: 'weeklyIndustry', expression: '0 0 9 * * 1 *', sessionMode: 'new' }
+  { key: 'dailyNews', expression: '0 0 8 * * * *', handleSessionMode: 'reuse' },
+  { key: 'weeklyIndustry', expression: '0 0 9 * * 1 *', handleSessionMode: 'new' }
 ] as const
 
 /* 读取设置表中的语言：数据库初始化早于主进程 i18n 运行时，需直接查表 */
@@ -65,9 +65,9 @@ export function seedExampleScheduledTasks(db: Database.Database): void {
   const language = readLanguage(db)
   const insert = db.prepare(`
     INSERT INTO desk_scheduled_task
-      (name, prompt, project_id, agent_id, provider_id, model_id,
-       reasoning_level, permission_mode, schedule_expression, session_mode,
-       enabled, last_run_at, last_run_status, last_error, last_session_id,
+      (name, handle_prompt, handle_project_id, handle_agent_id, handle_provider_id, handle_model_id,
+       handle_reasoning_level, handle_permission_mode, trigger_expression, handle_session_mode,
+       trigger_enabled, trigger_last_at, handle_last_status, handle_last_error, handle_last_session_id,
        add_time, update_time)
     VALUES (?, ?, ?, ?, 0, '', 'default', 'workspace-write', ?, ?, 0, '', '', '', 0, ?, ?)
   `)
@@ -80,7 +80,7 @@ export function seedExampleScheduledTasks(db: Database.Database): void {
         projectId,
         agentId,
         task.expression,
-        task.sessionMode,
+        task.handleSessionMode,
         now,
         now
       )

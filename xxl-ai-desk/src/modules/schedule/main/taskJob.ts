@@ -12,7 +12,7 @@ import type { CronOptions } from 'croner'
 import { t } from '@modules/common/main/i18n'
 import { toCronerExpression } from '@modules/schedule/shared'
 import type { ScheduledTaskDTO } from '@modules/schedule/shared'
-import { listScheduledTasks } from './scheduledTaskService'
+import { getScheduledTask, listScheduledTasks, markScheduledRun } from './scheduledTaskService'
 import { startScheduledRun } from './runner'
 import { skipRunLog } from './runLog'
 
@@ -36,7 +36,7 @@ const taskJobs = new Map<number, TaskJobEntry>()
 
 /* 任务签名：只有表达式或启停变化才需要重建计时器 */
 function taskSignature(task: ScheduledTaskDTO): string {
-  return `${task.enabled ? 1 : 0}|${task.scheduleExpression}`
+  return `${task.triggerEnabled ? 1 : 0}|${task.triggerExpression}`
 }
 
 /* 计时器选项：日 / 周取交集；展开后的列表按固定时刻处理，保持与旧实现的时区解释一致 */
@@ -68,28 +68,72 @@ export function clearTaskJobs(): void {
   }
 }
 
-/* 记录一次错过的计划触发：只留跳过日志，不补跑 */
-function recordMissedRun(taskId: number, target: number): void {
+/* 处理一次错过的计划触发：按任务策略忽略记账或立即执行一次（仅补最近一次） */
+function handleMissedRun(taskId: number, target: number): void {
+  const slotAt = new Date(target).toISOString()
+  const task = getScheduledTask(taskId)
+  /* 任务已删除：跳过记账，避免产生孤立运行日志 */
+  if (!task) {
+    return
+  }
+  if (task.triggerExpiredPolicy === 'runOnce') {
+    try {
+      const result = startScheduledRun(taskId, 'expired', slotAt)
+      log.warn(
+        `[schedule] 计划时刻已错过，按策略立即补跑 task=${taskId} slot=${slotAt} session=${result.sessionId}`
+      )
+    } catch (error) {
+      /* 补跑失败不能阻断后续重排，原因已由运行日志记录 */
+      log.error(`[schedule] 错过触发补跑失败 task=${taskId}`, error)
+    }
+    return
+  }
+  const reason = t('runtime.error.scheduleExpiredIgnored')
   try {
     skipRunLog({
       taskId,
-      triggerType: 'schedule',
-      slotAt: new Date(target).toISOString(),
+      triggerType: 'expired',
+      slotAt,
       status: 'skip',
-      error: t('runtime.error.scheduleRunMissed')
+      error: reason
+    })
+    /* 触发水位随计划时刻推进，避免下次装载重复判定同一时刻 */
+    markScheduledRun(taskId, {
+      triggerLastAt: slotAt,
+      handleLastStatus: 'skipped',
+      handleLastError: reason
     })
   } catch (error) {
     /* 记账失败不能阻断后续重排 */
     log.error(`[schedule] 错过触发记账失败 task=${taskId}`, error)
   }
-  log.warn(
-    `[schedule] 计划时刻已错过，重排下一轮 task=${taskId} slot=${new Date(target).toISOString()}`
-  )
+  log.warn(`[schedule] 计划时刻已错过，重排下一轮 task=${taskId} slot=${slotAt}`)
+}
+
+/*
+ * 装载 / 唤醒时判定错过：触发水位之后到现在的最近一次计划时刻。
+ *   - 水位为空（从未触发过）不做错过判定，避免把历史计划全量当作错过；
+ *   - 只处理最近一次，不回溯全部历史。
+ */
+function detectMissedOnArm(task: ScheduledTaskDTO, job: Cron): void {
+  const previous = job.previousRuns(1)[0]
+  if (!previous) {
+    return
+  }
+  const previousAt = previous.getTime()
+  const last = task.triggerLastAt ? Date.parse(task.triggerLastAt) : 0
+  if (!last) {
+    /* 无历史水位：本次只作为基线，不补记 */
+    return
+  }
+  if (previousAt > last) {
+    handleMissedRun(task.id, previousAt)
+  }
 }
 
 /* 创建任务调度器：规则无法转换或无未来触发时返回 null */
 function createTaskJob(task: ScheduledTaskDTO): TaskJobEntry | null {
-  const pattern = toCronerExpression(task.scheduleExpression)
+  const pattern = toCronerExpression(task.triggerExpression)
   if (!pattern) {
     log.error(`[schedule] 触发规则无法转换为调度表达式 task=${task.id}`)
     return null
@@ -101,6 +145,7 @@ function createTaskJob(task: ScheduledTaskDTO): TaskJobEntry | null {
       job.stop()
       return null
     }
+    detectMissedOnArm(task, job)
     return { job, signature: taskSignature(task), armedSlotAt: next.getTime() }
   } catch (error) {
     /* 单个任务创建失败只影响自身，巡检会按签名继续兜底 */
@@ -112,7 +157,7 @@ function createTaskJob(task: ScheduledTaskDTO): TaskJobEntry | null {
 /*
  * croner 触发回调：同步完成时刻推进与派发，立即返回。
  *   - slotAt 取期望触发时刻，保证 (task_id, slot_at) 幂等键稳定；
- *   - 迟到超过阈值只记跳过，不补跑；
+ *   - 迟到超过阈值按任务「调度过期策略」处理；
  *   - 执行异常由 executeRun 自己收尾，不冒泡到 croner。
  */
 function onTaskTick(taskId: number): void {
@@ -127,7 +172,7 @@ function onTaskTick(taskId: number): void {
     return
   }
   if (Date.now() - slotAt > MISSED_GRACE) {
-    recordMissedRun(taskId, slotAt)
+    handleMissedRun(taskId, slotAt)
     return
   }
   try {
@@ -144,8 +189,8 @@ export function syncTaskJob(task: ScheduledTaskDTO, force = false): void {
   const signature = taskSignature(task)
   if (
     !force &&
-    task.enabled &&
-    task.nextRunAt &&
+    task.triggerEnabled &&
+    task.triggerNextAt &&
     existing &&
     existing.signature === signature &&
     !existing.job.isStopped()
@@ -153,7 +198,7 @@ export function syncTaskJob(task: ScheduledTaskDTO, force = false): void {
     return
   }
   removeTaskJob(task.id)
-  if (!task.enabled || !task.nextRunAt) {
+  if (!task.triggerEnabled || !task.triggerNextAt) {
     return
   }
   const entry = createTaskJob(task)
@@ -177,7 +222,7 @@ export function resyncTaskJobs(): void {
 
 /* 巡检对账：缺失 / 已停止 / 时钟漂移 / 计时器丢失时重建，已删除任务清理 */
 export function reconcileTaskJob(task: ScheduledTaskDTO, now: number): void {
-  if (!task.enabled || !task.nextRunAt) {
+  if (!task.triggerEnabled || !task.triggerNextAt) {
     removeTaskJob(task.id)
     return
   }
@@ -200,9 +245,8 @@ export function reconcileTaskJob(task: ScheduledTaskDTO, now: number): void {
     }
     return
   }
-  /* 期望时刻已过仍未触发：超过宽限期判定计时器丢失，记跳过并重建 */
+  /* 期望时刻已过仍未触发：判定计时器丢失，重建时按持久化水位与过期策略处理 */
   if (now - entry.armedSlotAt > MISSED_GRACE) {
-    recordMissedRun(task.id, entry.armedSlotAt)
     syncTaskJob(task, true)
   }
 }
@@ -220,15 +264,5 @@ export function pruneTaskJobs(aliveTaskIds: Set<number>): void {
 export function pauseTaskJobs(): void {
   for (const entry of taskJobs.values()) {
     entry.job.pause()
-  }
-}
-
-/* 系统唤醒：按期望时刻补记错过的触发（不补跑） */
-export function recordArmedMissedRuns(): void {
-  const now = Date.now()
-  for (const [taskId, entry] of taskJobs) {
-    if (entry.armedSlotAt > 0 && now - entry.armedSlotAt > MISSED_GRACE) {
-      recordMissedRun(taskId, entry.armedSlotAt)
-    }
   }
 }

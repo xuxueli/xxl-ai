@@ -70,8 +70,8 @@ function buildTranscript(
     if (!body) {
       return ''
     }
-    const title = session.title || translate(language, 'agent.memorySessionUntitled')
-    return `${translate(language, 'agent.memorySessionHeader', [title])}\n\n${body}`
+    const title = session.title || translate(language, 'harness.memorySessionUntitled')
+    return `${translate(language, 'harness.memorySessionHeader', [title])}\n\n${body}`
   })
   const transcript = blocks.filter(Boolean).join('\n\n')
   return {

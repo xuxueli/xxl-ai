@@ -219,10 +219,10 @@
       "scheduleConcurrencyRange": "最大并发任务数需在 {0} ~ {1} 之间",
       "scheduleWatchdogRange": "任务巡检间隔需在 {0} ~ {1} 秒之间",
       "scheduleRunFailed": "任务运行失败，请查看会话详情",
-      "scheduleRunMissed": "计划触发时刻已错过（系统休眠或计时器延迟），本次已跳过并重排",
       "scheduleRunStale": "运行状态异常丢失，已强制结算本轮",
       "scheduleRunTimeoutStuck": "运行超时且未能正常终止，已强制结算本轮",
-      "scheduleRunInterrupted": "应用退出导致本轮中断"
+      "scheduleRunInterrupted": "应用退出导致本轮中断",
+      "scheduleExpiredIgnored": "调度已过期，本次执行已忽略"
     },
     "dialog": {
       "selectFolderTitle": "选择项目目录",

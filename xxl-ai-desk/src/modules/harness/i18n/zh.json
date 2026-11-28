@@ -1,5 +1,5 @@
 {
-  "agent": {
+  "harness": {
     "memorySessionHeader": "## 会话：{0}",
     "memorySessionUntitled": "未命名会话",
     "memoryInject": "\n\n## Agent 记忆\n以下为历史记忆，可能过时；如与当前指令或实际文件冲突，以当前信息为准。\n{0}",

@@ -78,24 +78,24 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
     <el-table-column :label="t('schedule.columns.task')" min-width="220">
       <template #default="{ row }">
         <span class="task-name">{{ row.name }}</span>
-        <div class="task-prompt">{{ row.prompt }}</div>
+        <div class="task-prompt">{{ row.handlePrompt }}</div>
       </template>
     </el-table-column>
 
     <el-table-column :label="t('schedule.columns.session')" min-width="160">
       <template #default="{ row }">
-        <div class="meta-line">{{ projectNames[row.projectId] || '-' }}</div>
-        <div class="meta-line muted">{{ agentNames[row.agentId] || '-' }}</div>
+        <div class="meta-line">{{ projectNames[row.handleProjectId] || '-' }}</div>
+        <div class="meta-line muted">{{ agentNames[row.handleAgentId] || '-' }}</div>
       </template>
     </el-table-column>
 
     <el-table-column :label="t('schedule.columns.schedule')" min-width="170">
       <template #default="{ row }">
-        <div class="rule-text">{{ describeScheduleExpression(row.scheduleExpression) }}</div>
+        <div class="rule-text">{{ describeScheduleExpression(row.triggerExpression) }}</div>
         <div class="meta-line muted">
           {{
-            row.nextRunAt
-              ? t('schedule.nextRun', [formatDateTime(row.nextRunAt)])
+            row.triggerNextAt
+              ? t('schedule.nextRun', [formatDateTime(row.triggerNextAt)])
               : t('schedule.nextRunNone')
           }}
         </div>
@@ -106,7 +106,7 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
       <template #default="{ row }">
         <div class="status-cell" @click.stop>
           <el-switch
-            :model-value="row.enabled"
+            :model-value="row.triggerEnabled"
             @change="(value: string | number | boolean) => onToggle(row, value)"
           />
         </div>

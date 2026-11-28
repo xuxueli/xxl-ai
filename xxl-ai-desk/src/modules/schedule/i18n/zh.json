@@ -36,7 +36,8 @@
     },
     "runTrigger": {
       "schedule": "定时触发",
-      "manual": "立即运行"
+      "manual": "立即运行",
+      "expired": "过期补偿"
     },
     "columns": {
       "task": "任务",
@@ -58,6 +59,13 @@
       "skipTip": "复用会话执行中则跳过本次调度。",
       "forceTip": "复用会话执行中则终止后重新触发。"
     },
+    "expiredPolicy": {
+      "label": "调度过期策略",
+      "ignore": "忽略",
+      "runOnce": "立即执行一次",
+      "ignoreTip": "记录最近一次错过的触发，不补跑。",
+      "runOnceTip": "因休眠或计时器丢失错过时立即补跑一次（仅补最近一次）；应用未运行期间不补跑。"
+    },
     "fields": {
       "name": "任务名称",
       "namePlaceholder": "例如：每日项目巡检",
@@ -76,8 +84,7 @@
       "timeout": "任务超时",
       "timeoutNone": "不限时",
       "timeoutCustom": "自定义",
-      "timeoutTip": "超过设定时长后由巡检主动终止本轮；不限时则不自动终止。",
-      "minutes": "分钟",
+      "timeoutTip": "超过设定时长（分钟）后由巡检主动终止本轮；不限时则不自动终止。",
       "enabled": "启用任务"
     },
     "section": {

@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
                 </span>
               </template>
             </el-table-column>
-            <el-table-column :label="t('schedule.logs.triggerType')" width="120">
+            <el-table-column :label="t('schedule.logs.triggerType')" width="140">
               <template #default="{ row }">{{ t(`schedule.runTrigger.${row.triggerType}`) }}</template>
             </el-table-column>
             <el-table-column :label="t('schedule.logs.status')" width="130">

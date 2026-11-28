@@ -166,7 +166,7 @@ export async function guardPaths(
   }
   const choice = await requestInteraction(options.sessionId, {
     kind: 'permission',
-    title: translate(language, 'agent.interaction.permissionHeader'),
+    title: translate(language, 'harness.interaction.permissionHeader'),
     permission: {
       tool: options.tool,
       action: options.action,

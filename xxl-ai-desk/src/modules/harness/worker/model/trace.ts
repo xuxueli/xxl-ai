@@ -61,6 +61,9 @@ interface TraceRun {
   phase: 'chat' | 'memory' | 'summary'
   step: number
   current: PendingTrace | null
+  /* 本轮供应商 / 模型回落值：请求未发出即失败时用于补记录 */
+  providerId: number
+  modelId: string
 }
 
 /* 采集器状态：按「会话 + 来源」隔离，避免记忆生成与对话并发时互相覆盖 */
@@ -145,11 +148,23 @@ function flushTrace(
 }
 
 /* 开始一轮采集 */
-export function beginTraceRun(target: TraceTarget, runId: string): void {
+export function beginTraceRun(
+  target: TraceTarget,
+  runId: string,
+  providerId = 0,
+  modelId = ''
+): void {
   const key = runKey(target)
   /* 同来源上一轮异常未收尾时先丢弃，避免状态串轮 */
   runs.delete(key)
-  runs.set(key, { runId, phase: target.phase, step: 0, current: null })
+  runs.set(key, {
+    runId,
+    phase: target.phase,
+    step: 0,
+    current: null,
+    providerId,
+    modelId
+  })
 }
 
 /* 采集钩子：供 Pi Agent / completeSimple 复用，避免各调用点重复拼装 */
@@ -288,12 +303,57 @@ export function handleTraceToolEnd(
   tool.durationMs = Number(result.durationMs) || Date.now() - tool.startedAt
 }
 
+/* 携带错误文案补记一条失败调用：请求未发出时也要留痕 */
+export function handleTraceFailure(
+  target: TraceTarget,
+  error: string,
+  startedAt = Date.now()
+): void {
+  const run = runs.get(runKey(target))
+  if (!run) {
+    return
+  }
+  /* 请求已发出：只补错误文案，响应缺失由落库阶段统一判为异常 */
+  if (run.current) {
+    if (!run.current.response) {
+      run.current.error = error
+    }
+    return
+  }
+  /*
+   * 请求未发出即失败（缺 API Key / 模型不存在等）：补一条无入参、无响应的失败记录，
+   * 否则这类异常在「模型通讯」里完全不可见。
+   */
+  run.step += 1
+  const endedAt = Date.now()
+  run.current = {
+    step: run.step,
+    providerId: run.providerId,
+    modelId: run.modelId,
+    startedAt,
+    endedAt,
+    httpStatus: 0,
+    request: '',
+    response: '',
+    status: 'error',
+    error,
+    inputTokens: 0,
+    outputTokens: 0,
+    reasoningTokens: 0,
+    toolCalls: new Map()
+  }
+}
+
 /* 结束一轮采集：落库最后一条；带 error 时标记异常 */
 export function endTraceRun(target: TraceTarget, error = '', aborted = false): void {
   const key = runKey(target)
   const run = runs.get(key)
   if (!run) {
     return
+  }
+  /* 整轮异常且没有任何请求记录（如模型解析失败）：补一条失败记录 */
+  if (error) {
+    handleTraceFailure(target, error)
   }
   if (run.current) {
     flushTrace(target, run, run.current, { error, aborted })

@@ -20,16 +20,16 @@ export type ScheduleFieldError =
 /* 校验名称 / 指令 / 触发规则；空串表示通过 */
 export function validateScheduleFields(input: {
   name: string
-  prompt: string
-  scheduleExpression: string
+  handlePrompt: string
+  triggerExpression: string
 }): ScheduleFieldError | '' {
   if (!input.name.trim()) {
     return 'scheduleNameRequired'
   }
-  if (!input.prompt.trim()) {
+  if (!input.handlePrompt.trim()) {
     return 'schedulePromptRequired'
   }
-  const expression = normalizeScheduleExpression(input.scheduleExpression)
+  const expression = normalizeScheduleExpression(input.triggerExpression)
   if (!expression) {
     return 'scheduleRuleInvalid'
   }

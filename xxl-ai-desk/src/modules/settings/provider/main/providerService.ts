@@ -236,6 +236,18 @@ export function ensureSeedProviders(): void {
 
   const presets: Array<Partial<ProviderDTO>> = [
     {
+      name: 'OpenRouter',
+      baseUrl: 'https://openrouter.ai/api/v1',
+      apiKey: '',
+      headers: {},
+      models: seedModels([
+        { id: 'deepseek-v4.1-flash', type: 'chat' },
+        { id: 'glm-5.3', type: 'general' }
+      ]),
+      enabled: true,
+      sort: 1
+    },
+    {
       name: 'OpenCodeGo',
       baseUrl: 'https://opencode.ai/zen/go/v1',
       apiKey: '',
@@ -245,7 +257,7 @@ export function ensureSeedProviders(): void {
         { id: 'glm-5.3', type: 'general' }
       ]),
       enabled: true,
-      sort: 1
+      sort: 2
     },
     {
       name: 'Ollama',
@@ -258,31 +270,62 @@ export function ensureSeedProviders(): void {
         { id: 'qwen3-embedding:0.6b', type: 'embedding' }
       ]),
       enabled: true,
-      sort: 2
+      sort: 3
     },
+    /* 以下供应商仅预置端点，模型由用户填写 Key 后通过「拉取模型」或手动添加 */
     {
       name: 'Deepseek',
       baseUrl: 'https://api.deepseek.com',
       apiKey: '',
       headers: {},
-      models: seedModels([
-        { id: 'deepseek-v4-flash', type: 'general' },
-        { id: 'deepseek-v4-pro', type: 'general' }
-      ]),
+      models: [],
       enabled: true,
-      sort: 3
+      sort: 4
+    },
+    {
+      name: '阿里云百炼',
+      baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      apiKey: '',
+      headers: {},
+      models: [],
+      enabled: true,
+      sort: 5
+    },
+    {
+      name: '火山方舟',
+      baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+      apiKey: '',
+      headers: {},
+      models: [],
+      enabled: true,
+      sort: 6
+    },
+    {
+      name: '硅基流动',
+      baseUrl: 'https://api.siliconflow.cn/v1',
+      apiKey: '',
+      headers: {},
+      models: [],
+      enabled: true,
+      sort: 7
     },
     {
       name: '智谱GLM',
       baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
       apiKey: '',
       headers: {},
-      models: seedModels([
-        { id: 'glm-5.3-flash', type: 'general' },
-        { id: 'glm-5.3', type: 'general' }
-      ]),
+      models: [],
       enabled: true,
-      sort: 4
+      sort: 8
+    },
+    {
+      name: '月之暗面Kimi',
+      baseUrl: 'https://api.moonshot.cn/v1',
+      apiKey: '',
+      headers: {},
+      models: [],
+      enabled: true,
+      sort: 9
     }
   ]
 

@@ -36,7 +36,10 @@ function normalizeStatus(value: unknown): ScheduleLogStatus {
 
 /* 日志触发方式归一：只保留已知方式，其余视为定时触发 */
 function normalizeTrigger(value: unknown): ScheduleLogTrigger {
-  return value === 'manual' ? 'manual' : 'schedule'
+  if (value === 'manual' || value === 'expired') {
+    return value
+  }
+  return 'schedule'
 }
 
 /* 行记录 → DTO */

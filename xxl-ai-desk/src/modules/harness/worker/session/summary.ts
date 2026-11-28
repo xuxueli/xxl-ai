@@ -13,11 +13,11 @@ import { completeText, textOf } from '../model/invoke'
 /* 摘要章节（按当前语言生成，作为固定章节名） */
 function dimensions(language: 'zh' | 'en'): string[] {
   return [
-    translate(language, 'agent.summaryDim.background'),
-    translate(language, 'agent.summaryDim.goal'),
-    translate(language, 'agent.summaryDim.decision'),
-    translate(language, 'agent.summaryDim.progress'),
-    translate(language, 'agent.summaryDim.todo')
+    translate(language, 'harness.summaryDim.background'),
+    translate(language, 'harness.summaryDim.goal'),
+    translate(language, 'harness.summaryDim.decision'),
+    translate(language, 'harness.summaryDim.progress'),
+    translate(language, 'harness.summaryDim.todo')
   ]
 }
 
@@ -29,9 +29,9 @@ export async function generateSessionSummaryContent(
     provider: { ...input.provider, sessionId: input.sessionId },
     modelId: input.modelId,
     language: input.language,
-    systemPrompt: translate(input.language, 'agent.summaryGen.system', dimensions(input.language)),
-    userContent: translate(input.language, 'agent.summaryGen.user', [
-      input.oldSummary.trim() || translate(input.language, 'agent.summaryGen.empty'),
+    systemPrompt: translate(input.language, 'harness.summaryGen.system', dimensions(input.language)),
+    userContent: translate(input.language, 'harness.summaryGen.user', [
+      input.oldSummary.trim() || translate(input.language, 'harness.summaryGen.empty'),
       input.transcript
     ]),
     temperature: 0.2,

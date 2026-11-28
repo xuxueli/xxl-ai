@@ -1,5 +1,5 @@
 {
-  "agent": {
+  "harness": {
     "memorySessionHeader": "## Session: {0}",
     "memorySessionUntitled": "Untitled session",
     "memoryInject": "\n\n## Agent Memory\nHistory memory may be outdated; if it conflicts with current instructions or actual files, trust the current information.\n{0}",

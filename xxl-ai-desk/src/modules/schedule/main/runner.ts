@@ -15,6 +15,7 @@ import type { HarnessEventPayload } from '@modules/harness/shared'
 import { getSettings } from '@modules/settings/settings/main'
 import type {
   ScheduleLogStatus,
+  ScheduleLogTrigger,
   ScheduleRunStartDTO,
   ScheduleRunStatus,
   ScheduledTaskDTO
@@ -65,10 +66,10 @@ interface ReusableSession {
 
 /* 复用条件：上次会话仍存在、归属该任务；是否空闲单独标记 */
 function reusableSessionOf(task: ScheduledTaskDTO): ReusableSession {
-  if (task.sessionMode !== 'reuse' || !task.lastSessionId) {
+  if (task.handleSessionMode !== 'reuse' || !task.handleLastSessionId) {
     return { sessionId: 0, busy: false }
   }
-  const session = getSession(task.lastSessionId)
+  const session = getSession(task.handleLastSessionId)
   if (!session || session.triggerType !== 'schedule' || session.scheduleTaskId !== task.id) {
     return { sessionId: 0, busy: false }
   }
@@ -90,7 +91,7 @@ async function executeRun(
   let failed = false
   let errorText = ''
   try {
-    await runTurn({ sessionId, text: task.prompt }, (payload: HarnessEventPayload) => {
+    await runTurn({ sessionId, text: task.handlePrompt }, (payload: HarnessEventPayload) => {
       if (payload.type === 'error') {
         failed = true
         errorText = payload.message ?? ''
@@ -105,10 +106,9 @@ async function executeRun(
     finishRunLog(logId, status, failed ? failureReason(errorText) : '')
     takeActiveRunLog(task.id)
     markScheduledRun(task.id, {
-      lastRunAt: startedAt.toISOString(),
-      lastRunStatus: status,
-      lastError: failed ? failureReason(errorText) : '',
-      lastSessionId: sessionId
+      handleLastStatus: status,
+      handleLastError: failed ? failureReason(errorText) : '',
+      handleLastSessionId: sessionId
     })
   } finally {
     markTaskRunning(task.id, false)
@@ -118,14 +118,14 @@ async function executeRun(
   }
 }
 
-/* 消费强制调度请求：存在待执行触发时按原计划时刻重新触发 */
+/* 消费强制调度请求：存在待执行触发时按原计划时刻与触发方式重新触发 */
 function runPendingForce(taskId: number): void {
-  const slotAt = takePendingForce(taskId)
-  if (slotAt === null) {
+  const pending = takePendingForce(taskId)
+  if (pending === null) {
     return
   }
   try {
-    startScheduledRun(taskId, 'schedule', slotAt)
+    startScheduledRun(taskId, pending.source, pending.slotAt)
   } catch (error) {
     log.error(`[schedule] 强制调度启动失败 task=${taskId}`, error)
   }
@@ -140,10 +140,18 @@ function settleWithoutRun(
   task: ScheduledTaskDTO,
   reason: string,
   status: ScheduleLogStatus,
-  source: 'schedule' | 'manual',
+  source: ScheduleLogTrigger,
   slotAt: string
 ): ScheduleRunStartDTO {
   skipRunLog({ taskId: task.id, triggerType: source, slotAt, status, error: reason })
+  /* 调度触发被跳过也推进触发水位，避免重启后重复判定为错过 */
+  if (slotAt) {
+    markScheduledRun(task.id, {
+      triggerLastAt: slotAt,
+      handleLastStatus: status === 'failed' ? 'failed' : 'skipped',
+      handleLastError: reason
+    })
+  }
   deps?.notifyScheduleChanged(task.id)
   if (source === 'manual') {
     throw new Error(reason)
@@ -156,9 +164,13 @@ function settleWithoutRun(
  *   - 先登记待执行请求，再终止会话：避免收尾先于登记导致补跑丢失；
  *   - 任务已无在途轮次（如复用会话被手动占用）时直接消费请求。
  */
-function forceRestart(task: ScheduledTaskDTO, slotAt: string): ScheduleRunStartDTO {
-  const sessionId = task.lastSessionId
-  setPendingForce(task.id, slotAt)
+function forceRestart(
+  task: ScheduledTaskDTO,
+  slotAt: string,
+  source: ScheduleLogTrigger
+): ScheduleRunStartDTO {
+  const sessionId = task.handleLastSessionId
+  setPendingForce(task.id, slotAt, source)
   log.warn(`[schedule] 会话阻塞策略=强制调度，终止进行中会话 task=${task.id} session=${sessionId}`)
   void (async () => {
     try {
@@ -184,27 +196,28 @@ function forceRestart(task: ScheduledTaskDTO, slotAt: string): ScheduleRunStartD
  */
 export function startScheduledRun(
   taskId: number,
-  source: 'schedule' | 'manual',
+  source: ScheduleLogTrigger,
   slotAt = ''
 ): ScheduleRunStartDTO {
   const task = getScheduledTask(taskId)
   if (!task) {
     throw new Error(t('runtime.error.scheduleTaskMissing'))
   }
-  if (source === 'schedule' && !task.enabled) {
+  /* 手动运行之外都按「调度触发」对待：停用即不执行、阻塞策略生效 */
+  const scheduledLike = source !== 'manual'
+  if (scheduledLike && !task.triggerEnabled) {
     return { sessionId: 0 }
   }
-  if (task.invalidReason) {
-    return settleWithoutRun(task, task.invalidReason, 'failed', source, slotAt)
+  if (task.handleInvalidReason) {
+    return settleWithoutRun(task, task.handleInvalidReason, 'failed', source, slotAt)
   }
-  /* 阻塞策略只对定时触发且「复用上次会话」的任务生效 */
-  const canForce =
-    source === 'schedule' && task.sessionMode === 'reuse' && task.sessionBlockPolicy === 'force'
+  /* 阻塞策略只对调度触发且「复用上次会话」的任务生效 */
+  const canForce = scheduledLike && task.handleSessionMode === 'reuse' && task.handleSessionBlockPolicy === 'force'
 
   /* 本任务仍有一轮在途：忽略或终止后强制调度 */
   if (isTaskRunning(task.id)) {
     if (canForce) {
-      return forceRestart(task, slotAt)
+      return forceRestart(task, slotAt, source)
     }
     return settleWithoutRun(
       task,
@@ -229,7 +242,7 @@ export function startScheduledRun(
   const reusable = reusableSessionOf(task)
   if (reusable.busy) {
     if (canForce) {
-      return forceRestart(task, slotAt)
+      return forceRestart(task, slotAt, source)
     }
     return settleWithoutRun(
       task,
@@ -251,12 +264,12 @@ export function startScheduledRun(
   if (!sessionId) {
     const session = createSession({
       title: buildSessionTitle(task.name, startedAt),
-      projectId: task.projectId,
-      agentId: task.agentId,
-      providerId: task.providerId,
-      modelId: task.modelId,
-      reasoningLevel: task.reasoningLevel,
-      permissionMode: task.permissionMode,
+      projectId: task.handleProjectId,
+      agentId: task.handleAgentId,
+      providerId: task.handleProviderId,
+      modelId: task.handleModelId,
+      reasoningLevel: task.handleReasoningLevel,
+      permissionMode: task.handlePermissionMode,
       triggerType: 'schedule',
       scheduleTaskId: task.id
     })
@@ -282,10 +295,11 @@ export function startScheduledRun(
   markTaskRunning(task.id, true)
   setActiveRunLog(task.id, logId)
   markScheduledRun(task.id, {
-    lastRunAt: startedAt.toISOString(),
-    lastRunStatus: '',
-    lastError: '',
-    lastSessionId: sessionId
+    /* 记录计划时刻作为触发水位；立即运行无计划时刻，不更新水位 */
+    triggerLastAt: slotAt || undefined,
+    handleLastStatus: '',
+    handleLastError: '',
+    handleLastSessionId: sessionId
   })
   deps?.notifyScheduleChanged(task.id)
 
@@ -299,7 +313,7 @@ export function startScheduledRun(
 /* 运行超时：终止会话当前轮次，交给 executeRun 收尾（不在此处改写运行态） */
 export function abortTimedOutRun(taskId: number): void {
   const task = getScheduledTask(taskId)
-  const sessionId = task?.lastSessionId ?? 0
+  const sessionId = task?.handleLastSessionId ?? 0
   if (sessionId && isTurnRunning(sessionId)) {
     log.warn(`[schedule] 运行超时，终止轮次 task=${taskId} session=${sessionId}`)
     void abortTurn(sessionId)
@@ -308,7 +322,7 @@ export function abortTimedOutRun(taskId: number): void {
 
 /* 本轮底层是否仍有在跑的 Agent 轮次：巡检据此判定运行态是否悬挂 */
 export function hasActiveTurn(taskId: number): boolean {
-  const sessionId = getScheduledTask(taskId)?.lastSessionId ?? 0
+  const sessionId = getScheduledTask(taskId)?.handleLastSessionId ?? 0
   return Boolean(sessionId && isTurnRunning(sessionId))
 }
 
@@ -319,7 +333,7 @@ export function hasActiveTurn(taskId: number): boolean {
  */
 export function forceFinishRun(taskId: number, reason: string): void {
   const logId = takeActiveRunLog(taskId)
-  const sessionId = getScheduledTask(taskId)?.lastSessionId ?? 0
+  const sessionId = getScheduledTask(taskId)?.handleLastSessionId ?? 0
   /* 运行态已判定丢失：先尝试终止真实轮次，避免留下无人接管的生成 */
   if (sessionId && isTurnRunning(sessionId)) {
     void abortTurn(sessionId)
@@ -331,7 +345,7 @@ export function forceFinishRun(taskId: number, reason: string): void {
   if (!task) {
     return
   }
-  markScheduledRun(task.id, { lastRunStatus: 'failed', lastError: reason })
+  markScheduledRun(task.id, { handleLastStatus: 'failed', handleLastError: reason })
   deps?.notifyScheduleChanged(task.id)
   log.warn(`[schedule] 强制结算运行态 task=${taskId}: ${reason}`)
 }
@@ -339,7 +353,7 @@ export function forceFinishRun(taskId: number, reason: string): void {
 /* 删除任务：先终止当前轮次，再清理进程内运行状态 */
 export async function stopScheduledRun(taskId: number): Promise<void> {
   const task = getScheduledTask(taskId)
-  const sessionId = task?.lastSessionId ?? 0
+  const sessionId = task?.handleLastSessionId ?? 0
   if (sessionId && isTaskRunning(taskId) && isTurnRunning(sessionId)) {
     await abortTurn(sessionId)
   }

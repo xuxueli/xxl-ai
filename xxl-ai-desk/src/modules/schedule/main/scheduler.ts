@@ -2,7 +2,7 @@
  * 定时任务调度生命周期：装配任务调度器 Map、统一巡检、系统唤醒与休眠策略。
  *   - 任务维度的 croner 实例由 taskJob 维护，统一巡检由 inspection 维护；
  *   - 本文件只做启动 / 停止 / 重排与唤醒编排，不承载计时器细节；
- *   - 启动不补跑历史计划，停用任务不创建调度器。
+ *   - 启动与唤醒只处理「持久化水位之后最近一次」错过，不回溯历史；停用任务不创建调度器。
  * @author xuxueli 2026-11-22
  */
 
@@ -14,7 +14,6 @@ import { disposeKeepAwake, syncKeepAwake } from './keepAwake'
 import {
   clearTaskJobs,
   pauseTaskJobs,
-  recordArmedMissedRuns,
   removeTaskJob,
   resyncTaskJobs,
   syncTaskJob
@@ -31,14 +30,13 @@ function onSuspend(): void {
   pauseTaskJobs()
 }
 
-/* 系统唤醒：错过记账 → 重建调度器 → 重建巡检链 → 同步休眠策略（任一步失败都不影响巡检恢复） */
+/* 系统唤醒：重建调度器（按水位处理错过）→ 重建巡检链 → 同步休眠策略（任一步失败都不影响巡检恢复） */
 function onResume(): void {
   try {
-    recordArmedMissedRuns()
+    rescheduleAll()
   } catch (error) {
-    log.error('[schedule] 唤醒错过检测失败', error)
+    log.error('[schedule] 唤醒重排失败', error)
   }
-  rescheduleAll()
   resyncWatchdog()
   try {
     syncKeepAwake()

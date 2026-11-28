@@ -5,28 +5,29 @@
 
 export const SCHEDULE_DDL = `
 CREATE TABLE IF NOT EXISTS desk_scheduled_task (
-  id                INTEGER PRIMARY KEY AUTOINCREMENT,
-  name              TEXT NOT NULL DEFAULT '',
-  prompt            TEXT NOT NULL DEFAULT '',
-  project_id        INTEGER NOT NULL DEFAULT 0,
-  agent_id          INTEGER NOT NULL DEFAULT 0,
-  provider_id       INTEGER NOT NULL DEFAULT 0,
-  model_id          TEXT NOT NULL DEFAULT '',
-  reasoning_level   TEXT NOT NULL DEFAULT 'default',
-  permission_mode   TEXT NOT NULL DEFAULT 'workspace-write',
-  schedule_expression TEXT NOT NULL DEFAULT '',
-  session_mode      TEXT NOT NULL DEFAULT 'reuse',
-  session_block_policy TEXT NOT NULL DEFAULT 'skip',
-  timeout_minutes   INTEGER NOT NULL DEFAULT 0,
-  enabled           INTEGER NOT NULL DEFAULT 1,
-  last_run_at       TEXT NOT NULL DEFAULT '',
-  last_run_status   TEXT NOT NULL DEFAULT '',
-  last_error        TEXT NOT NULL DEFAULT '',
-  last_session_id   INTEGER NOT NULL DEFAULT 0,
-  add_time          TEXT NOT NULL DEFAULT '',
-  update_time       TEXT NOT NULL DEFAULT ''
+  id                        INTEGER PRIMARY KEY AUTOINCREMENT,
+  name                      TEXT NOT NULL DEFAULT '',
+  handle_prompt             TEXT NOT NULL DEFAULT '',
+  handle_project_id         INTEGER NOT NULL DEFAULT 0,
+  handle_agent_id           INTEGER NOT NULL DEFAULT 0,
+  handle_provider_id        INTEGER NOT NULL DEFAULT 0,
+  handle_model_id           TEXT NOT NULL DEFAULT '',
+  handle_reasoning_level    TEXT NOT NULL DEFAULT 'default',
+  handle_permission_mode    TEXT NOT NULL DEFAULT 'workspace-write',
+  trigger_expression        TEXT NOT NULL DEFAULT '',
+  handle_session_mode       TEXT NOT NULL DEFAULT 'reuse',
+  handle_session_block_policy TEXT NOT NULL DEFAULT 'skip',
+  trigger_expired_policy    TEXT NOT NULL DEFAULT 'ignore',
+  handle_timeout_minutes    INTEGER NOT NULL DEFAULT 0,
+  trigger_enabled           INTEGER NOT NULL DEFAULT 1,
+  trigger_last_at           TEXT NOT NULL DEFAULT '',
+  handle_last_status        TEXT NOT NULL DEFAULT '',
+  handle_last_error         TEXT NOT NULL DEFAULT '',
+  handle_last_session_id    INTEGER NOT NULL DEFAULT 0,
+  add_time                  TEXT NOT NULL DEFAULT '',
+  update_time               TEXT NOT NULL DEFAULT ''
 );
-CREATE INDEX IF NOT EXISTS i_desk_scheduled_task_enabled ON desk_scheduled_task (enabled);
+CREATE INDEX IF NOT EXISTS i_desk_scheduled_task_enabled ON desk_scheduled_task (trigger_enabled);
 
 CREATE TABLE IF NOT EXISTS desk_scheduled_log (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,

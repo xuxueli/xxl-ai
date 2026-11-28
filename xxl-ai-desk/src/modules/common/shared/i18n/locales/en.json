@@ -219,10 +219,10 @@
       "scheduleConcurrencyRange": "Maximum concurrent tasks must be between {0} and {1}.",
       "scheduleWatchdogRange": "The task watchdog interval must be between {0} and {1} seconds.",
       "scheduleRunFailed": "Task run failed. Check the session for details.",
-      "scheduleRunMissed": "The scheduled time was missed (system sleep or timer delay). This run was skipped and rescheduled.",
       "scheduleRunStale": "The run state was lost unexpectedly and has been force-settled.",
       "scheduleRunTimeoutStuck": "The run timed out and could not be stopped cleanly; it has been force-settled.",
-      "scheduleRunInterrupted": "The run was interrupted because the app exited."
+      "scheduleRunInterrupted": "The run was interrupted because the app exited.",
+      "scheduleExpiredIgnored": "The schedule expired; this run was ignored."
     },
     "dialog": {
       "selectFolderTitle": "Select project folder",

@@ -27,9 +27,9 @@ files:
   - '!**/{test,tests,__tests__,example,examples,spec,specs,benchmark,benchmarks}/**'
   - '!**/*.{test,spec}.{js,cjs,mjs,ts}'
   - '!**/{LICENSE,LICENCE,LICENSE.txt,LICENSE.md,CHANGELOG.md,README.md,.editorconfig,.eslintrc,.eslintrc.js,.eslintrc.cjs,.prettierrc,.prettierrc.yaml,.npmignore,.gitignore,.travis.yml,tsconfig.json}'
-  # 原生依赖的构建期产物不参与运行：better-sqlite3 / node-pty 直接使用 prebuilds 中的 .node，源码与编译中间产物可剔除
+  # 原生依赖的构建期产物不参与运行：两者运行期都直接加载 prebuilds 中的 .node
   - '!node_modules/better-sqlite3/{deps,src,build}/**'
-  - '!node_modules/node-pty/{deps,src,third_party,build}/**'
+  - '!node_modules/node-pty/{deps,src,third_party}/**'
   # 编译原生模块用的 C++ 头文件，运行期不加载
   - '!node_modules/node-addon-api/**'
   # @google/genai 在 Node 下只走 dist/node 入口；dist 根与 web 变体是浏览器/多运行时产物
@@ -55,6 +55,7 @@ win:
   files:
     - '!src/**'
     - '!resources/**'
+    - '!node_modules/node-pty/build/**'
     - '!node_modules/better-sqlite3/prebuilds/{darwin-*,linux-*,linuxmusl-*}.node'
     - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*}/**'
 # macOS 安装包（dmg + zip，zip 用于自动更新）；icon 同时用于 App、Dock 与 DMG 卷
@@ -68,6 +69,7 @@ mac:
   files:
     - '!src/**'
     - '!resources/**'
+    - '!node_modules/node-pty/build/**'
     - '!node_modules/better-sqlite3/prebuilds/{linux-*,linuxmusl-*,win32-*}.node'
     - '!node_modules/node-pty/prebuilds/{linux-*,win32-*}/**'
 # Linux 安装包（AppImage + deb）

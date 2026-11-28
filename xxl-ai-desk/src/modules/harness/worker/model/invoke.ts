@@ -60,7 +60,7 @@ export async function completeText(input: CompleteInput): Promise<Message> {
     ? createTraceTarget(input.trace.sessionId, input.trace.source)
     : null
   if (traceTarget) {
-    beginTraceRun(traceTarget, randomUUID())
+    beginTraceRun(traceTarget, randomUUID(), input.provider.id, input.modelId)
   }
   try {
     const message = await models.completeSimple(

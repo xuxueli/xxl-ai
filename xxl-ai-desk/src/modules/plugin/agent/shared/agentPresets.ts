@@ -112,7 +112,7 @@ export const AGENT_AVATAR_PRESETS: AgentAvatarPreset[] = [
   },
   {
     id: 'custom',
-    icon: 'EditPen',
+    icon: 'MagicStick',
     color: '#8A8F99',
     labelKey: 'agent.avatar.custom'
   }

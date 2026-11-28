@@ -70,7 +70,7 @@
     "models": "模型列表",
     "modelsPlaceholder": "每行一个模型 ID，如 deepseek-chat",
     "modelPlaceholder": "选择或输入模型 ID",
-    "contextWindowPlaceholder": "上下文窗口（token）",
+    "contextWindowPlaceholder": "上下文窗口",
     "contextWindowHint": "上下文窗口默认 {0} tokens，可按模型修改",
     "modelTypeGeneral": "通用模型",
     "modelTypeChat": "对话模型",

@@ -1558,13 +1558,46 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 
 #### 6.4.7、定时任务
 
-- **运行实例即会话**：触发时创建或复用 `desk_session`（`trigger_type='schedule'`），执行调用 Harness 的 `runTurn`；消息、流式、终止、历史、摘要、记忆全部复用。
-- **前台实时渲染**：主进程发起的一轮通过 `turn-start` 下发，渲染层补建消息并接入同一流式状态机；手动与定时共用，按 `streamingIds` 去重。
-- **运行日志**：每次触发（含失败跳过 / 超时）写 `desk_scheduled_log`，`(task_id, slot_at)` 唯一保证同一计划时刻只执行一次；日志按任务与时间范围查询、清理，不自动裁剪。
-- **调度**：每个启用任务持有独立 croner 实例，表达式或启停变化只重建对应任务；系统休眠暂停，唤醒后补记并重建；启动不补跑。
-- **巡检兜底**：全局唯一巡检链负责对账、清理、跳过记录与超时终止；任务超时按任务字段配置，运行态悬挂超过阈值强制结算。
-- **会话选择**：支持复用上次会话或每次新建；复用会话进行中按任务策略跳过本次，或终止后按原计划重新触发。
-- **无人值守**：定时会话人机模式固定 `off`；权限审批自动拒绝，`ask_user` 交回模型自行决策，不进入渲染层交互队列。
+定时任务 = 会话模板 + Quartz 风格触发规则。主进程负责到点触发、准入裁决与兜底，执行完全复用 Harness，不另建运行链路。
+
+##### 6.4.7.1、任务模型
+
+| 配置 | 字段 | 说明 |
+|---|---|---|
+| 触发属性 · 触发规则 | `trigger_expression` | Quartz 7 段「秒 分 时 日 月 周 年」，本地时区，经 `toCronerExpression` 转 croner |
+| 执行属性 · 会话设置方式 | `handle_session_mode` | `new` 每次新建 / `reuse` 复用上次会话 |
+| 执行属性 · 会话阻塞策略 | `handle_session_block_policy` | `skip` 忙碌则跳过 / `force` 终止在途轮次后按原计划时刻重触发 |
+| 触发属性 · 调度过期策略 | `trigger_expired_policy` | `ignore` 记录最近一次错过（默认）/ `runOnce` 立即补跑一次 |
+| 执行属性 · 任务超时 | `handle_timeout_minutes` | `0` 不限时，超时由巡检终止本轮 |
+| 触发属性 · 启用 | `trigger_enabled` | 只影响后续调度，不终止在途运行 |
+
+会话属性（项目 / Agent / 供应商 / 模型 / 推理等级 / 权限模式）随任务保存为模板；项目或 Agent 失效时任务带 `handle_invalid_reason`（运行时派生），触发直接结算失败。
+
+##### 6.4.7.2、触发与准入
+
+- 每个启用任务一个 croner 实例（`taskJob.ts` 的 Map），表达式 / 启停变化只重建对应实例；回调只做「取计划时刻 → 准入 → 派发」，长轮次异步，不阻塞计时器，同一任务恒为串行；
+- 计划时刻 `slotAt` 即幂等键，迟到超过 60 秒视为错过；`suspend` 暂停全部计时器，`resume` 与启动时整体重建，并按持久化水位 `trigger_last_at` 判定回到运行前最近一次错过（首次建立水位时不回溯历史）；
+- 准入统一裁决：并发上限（`scheduleMaxConcurrency`，超限的定时触发记跳过）、会话阻塞策略、任务启停与引用有效性；通过后创建 / 复用会话并调用 `runTurn`。
+
+##### 6.4.7.3、过期、超时与巡检
+
+错过触发由 `taskJob#handleMissedRun` 统一处理，覆盖 cron 回调迟到、启动 / 唤醒时水位落后于最近一次计划、巡检发现计时器丢失：
+
+| 策略 | 行为 |
+|---|---|
+| `ignore`（默认） | 写一条 `desk_scheduled_log`：触发方式「过期补偿」、状态「失败跳过」、原因「调度已过期，本次执行已忽略」；只留最近一次记录，不补跑 |
+| `runOnce` | 以原计划时刻调用 `startScheduledRun` 补跑一次（日志触发方式记为「过期补偿」），仅补最近一次，仍受并发 / 阻塞 / 启停 / 幂等约束 |
+
+- 应用未运行期间的错过同样按策略处理：以 `trigger_last_at` 为水位，只处理最近一次，不回溯全部历史；规则或启停变化会重置水位；「保持电脑不睡眠」见 6.5.6；
+- 巡检为全局唯一单链（`setTimeout` + 10 秒看护，间隔 30~600 秒），负责对账重建、记录错过、终止超时轮次与结算悬挂运行态，异常必续排、链丢失自愈；
+- 运行标记与开始时刻只在 `runState.ts`（进程内）；`handle_last_status / handle_last_error` 记录上次触发结果，`trigger_last_at` 记录最后调度事件时刻（含跳过 / 错过）；手动运行不写水位。
+
+##### 6.4.7.4、会话、无人值守与日志
+
+- 触发即会话：创建 / 复用 `desk_session`（`trigger_type='schedule'`），执行走 `runTurn`；主进程发起的一轮经 `turn-start` 下发，渲染层接入同一流式状态机并按 `streamingIds` 去重；
+- `force` 阻塞策略先登记待执行请求再终止在途轮次，收尾后按原计划时刻重触发，避免补跑丢失；
+- 定时会话人机模式固定 `off`：审批自动拒绝、`ask_user` 交回模型，不进入渲染层交互队列；
+- 每次触发（含跳过 / 超时）写 `desk_scheduled_log`；触发方式区分手动运行 / 定时触发 / 过期补偿，`(task_id, slot_at)` 唯一保证至多一次；日志不自动裁剪，按任务 + 时间范围清理，删除任务时级联清理。
 
 #### 6.4.8、可观测
 
@@ -1575,11 +1608,12 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | 记录 | 含义 | 落位 |
 |---|---|---|
 | 运行日志 | 进程级排障日志，按天落盘 | `common/main/utils/logger.ts`、Harness Worker 日志 |
-| 模型通讯 | 单次模型 HTTP 请求的入参、响应、工具调用与用量 | `desk_llm_trace` |
+| 模型通讯 | 单次模型 HTTP 请求的入参、响应、工具调用与用量；请求未发出即失败（如缺 API Key）也会补一条失败记录 | `desk_llm_trace` |
 | 会话消息 | 会话内持久化的对话消息 | `desk_message` |
 | 会话观测 | 面向开发者的只读视图，聚合会话消息、模型通讯与会话信息 | 观测面板 |
 
 - 一次模型请求一条记录，同一轮用 `run_id` 串联、`step` 递增，保留工具循环的中间过程。
+- 请求未发出即失败（缺 API Key / 模型不存在等）也补一条失败记录，`request` 为空、`error` 为原始异常文案。
 - 采集按「会话 + 来源（对话 / 记忆 / 摘要）」隔离；`onPayload` 收尾上一条并开启新一条，工具结果按 `toolCallId` 归属。
 - Worker 只回传 trace，不访问数据库；落库失败只记运行日志，不阻断对话。
 - run 正常 / 异常 / 中止分别以 `success / error / aborted` 收尾，未拿到响应按 `error` 落库。
@@ -1607,7 +1641,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | `desk_setting` | 设置（`key / value`） |
 | `desk_skill` | 技能状态（`id` 目录名 / `name / description / version / source / source_id / enabled`，目录内容为权威） |
 | `desk_mcp` | MCP 服务（`name / type / transport / url / headers / command / args / env / cwd / config / remark / enabled / health`） |
-| `desk_scheduled_task` | 定时任务（`id / name / prompt / project_id / agent_id / provider_id / model_id / reasoning_level / permission_mode / schedule_expression / session_mode / session_block_policy / timeout_minutes / enabled / last_run_at / last_run_status / last_error / last_session_id / add_time / update_time`） |
+| `desk_scheduled_task` | 定时任务（`id / name / handle_prompt / handle_project_id / handle_agent_id / handle_provider_id / handle_model_id / handle_reasoning_level / handle_permission_mode / trigger_expression / handle_session_mode / handle_session_block_policy / trigger_expired_policy / handle_timeout_minutes / trigger_enabled / trigger_last_at / handle_last_status / handle_last_error / handle_last_session_id / add_time / update_time`） |
 | `desk_scheduled_log` | 运行日志（`id / task_id / trigger_type / slot_at / status / session_id / error / add_time / update_time`；`(task_id, slot_at)` 局部唯一，记录每次触发与失败跳过原因；不自动裁剪，按任务 + 时间范围手动清理，删除任务时一并清理） |
 | `desk_app_setting` | 应用状态（`app_id / installed / enabled / config / add_time / update_time`，安装与启用分离，`config` 为应用各自 JSON） |
 | `desk_llm_trace` | 模型通讯 trace（`session_id / run_id / step / phase / status / http_status / duration_ms / tokens / request / response / tool_calls / error / add_time`，仅开发者模式写入） |
@@ -1707,6 +1741,25 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 4. 重建成功后弹出启动提示，说明原因、结构差异、备份文件路径与日志目录；重建失败则弹出启动失败提示并退出，避免停留在白屏。
 
 按仓库约定，本地版**不为历史字段做迁移脚本**：结构不兼容时以备份 + 重建恢复可用性，旧数据保留在备份文件中。升级前的重要数据由用户按备份文件自行恢复；默认项目、数据目录与权限规则由初始化流程统一兜底。
+
+#### 6.5.6、保持电脑不睡眠
+
+定时任务依赖进程存活，系统进入睡眠会暂停计时器与任务执行。调度设置提供「保持电脑不睡眠」开关（`desk_setting.scheduleKeepAwake`）：开启后阻止系统因空闲进入睡眠，但允许屏幕关闭；合盖、手动睡眠、关机仍会暂停任务。
+
+**实现方式**
+
+- 统一使用 Electron 主进程的 `powerSaveBlocker`：`powerSaveBlocker.start('prevent-app-suspension')` 持锁，关闭时 `powerSaveBlocker.stop(blockerId)` 释放，不按系统写原生调用；
+- 应用内单例持有 blocker id（`modules/schedule/main/keepAwake.ts`），启停幂等：应用启动、设置保存、系统唤醒时同步开关状态，应用退出时统一释放，避免系统残留「不休眠」状态；
+- `prevent-app-suspension` 与 `prevent-display-sleep` 的区别：前者只阻止系统睡眠、屏幕仍可熄灭（当前选择）；后者会连屏幕一起常亮，仅在需要盯任务输出等场景才使用；
+- 仅阻止「空闲睡眠」，不阻止合盖、手动睡眠与关机：这三类属于用户显式操作，由系统电源策略决定，应用不越权干预。
+
+**各系统落地**
+
+| 系统 | powerSaveBlocker 底层实现 | 实际效果与边界 |
+|---|---|---|
+| macOS | `IOPMAssertionCreateWithName(kIOPMAssertionTypeNoIdleSleep)` 电源断言，进程退出自动释放 | 阻止系统空闲睡眠，屏幕可关；合盖 / 菜单睡眠仍生效 |
+| Windows | 独立线程调用 `SetThreadExecutionState(ES_CONTINUOUS \| ES_SYSTEM_REQUIRED)` | 阻止空闲待机与自动睡眠，屏幕可关；合盖 / 开始菜单睡眠仍生效 |
+| Linux | 经 D-Bus 向 `org.freedesktop.login1.Manager` 申请 `idle` 抑制（systemd-logind） | 阻止空闲休眠；无 logind 的极简环境可能不生效；合盖 / 手动 suspend 仍生效 |
 
 ## 七、版本更新日志
 
@@ -1932,18 +1985,9 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
   - Harness 内部必须按 9 个组件收口：Loop / Content / Session / Tool / Runtime / Model / Memory / Mcp / Skill。  
   - 其他模块只做数据支撑与渲染：配置 CRUD、消息落库、文件监听、WebView 控制、页面展示，不参与 Loop。 
 - 4、【重构】模块化重构：重构模块化目录设计，调整为「分组 → 领域」两级结构，并把公共模块与各分组主体统一归位；提升代码可维护性
-- 5、【ING】客户端压缩：客户端安装包压缩，精简客户端体积、提升下载速度；
-
-- 6、【ING】调度过期处理策略：如电脑休眠错过时间，启动之后如何处理策略；
-- 7、【ING】系统休眠设置：逻辑调整为休眠开、关；
-
-- 1、【ING】应用中心：
-  - 应用中心：设计应用统一契约（app.manifest），建设应用契约收集与应用注册能力；搭建应用宿主托管能力，提供路由挂载、i18n注册等能力，支持内部及动态外部应用托管注册；
-  - 内置应用：丰富内置应用集合，基于统一契约简化开发；
-  - 外部应用：提供应用开发规范及SKILL，支持外部应用开发及动态加载注册（安装路径下制定目录动态扫描、自动注册托管运行）；
-- 3、【ING】长程任务：Goal模式 方案；
-  - 任务规划（定义）：任务目标 + 验收标准 + 动态规划步骤；
-  - 任务执行（实例）：任务实例 + 当前步骤 + 进展；失败巡检，避免中断；循环检测，避免死循环；
+- 5、【发布】客户端压缩：客户端安装包压缩，精简客户端体积、提升下载速度；
+- 6、【新增】调度过期处略：任务执行过期时，如电脑关闭/休眠错过执行时间，启动后如何处理策略；支持 忽略、立即执行一起 等策略。
+- 7、【新增】新增预设模型供应商：完整覆盖 OpenRouter、OpenCodeGo、Ollama、Deepseek、阿里云百炼、火山方舟、硅基流动、智谱GLM、月之暗面Kimi 等模型供应商；
 
 **【云版（Web 服务端）】**
 
@@ -1962,6 +2006,16 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
     │   └── agent_{agentId}/user_{subjectKey}/      # Agent-用户维度工作区隔离； 
     └── tmp/{SKILL上传解析 ｜ 知识无聊上传}
 ```
+
+### v1.8.1 Release Notes[ING]
+- 1、【ING】应用中心：
+  - 应用中心：设计应用统一契约（app.manifest），建设应用契约收集与应用注册能力；搭建应用宿主托管能力，提供路由挂载、i18n注册等能力，支持内部及动态外部应用托管注册；
+  - 内置应用：丰富内置应用集合，基于统一契约简化开发；
+  - 外部应用：提供应用开发规范及SKILL，支持外部应用开发及动态加载注册（安装路径下制定目录动态扫描、自动注册托管运行）；
+- 2、【ING】长程任务：Goal模式 方案；
+  - 任务规划（定义）：任务目标 + 验收标准 + 动态规划步骤；
+  - 任务执行（实例）：任务实例 + 当前步骤 + 进展；失败巡检，避免中断；循环检测，避免死循环；
+
 
 ### TODO LIST
 - 1、Bot机器人：Super Agent 方案；桌面机器人，可在桌面悬浮窗中进行互动；体现工作状态，同步消息通知；

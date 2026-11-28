@@ -82,8 +82,8 @@ function mcpSection(servers: McpRuntimeConfig[]): string {
 export function buildSystemPrompt(sources: SystemPromptSources): string {
   return [
     sources.agentInstruction.trim(),
-    sources.memory ? translate(sources.language, 'agent.memoryInject', [sources.memory]) : '',
-    sources.summary ? translate(sources.language, 'agent.summaryInject', [sources.summary]) : '',
+    sources.memory ? translate(sources.language, 'harness.memoryInject', [sources.memory]) : '',
+    sources.summary ? translate(sources.language, 'harness.summaryInject', [sources.summary]) : '',
     skillSection(sources.skills),
     mcpSection(sources.mcpServers),
     permissionSection(sources.permissionMode),

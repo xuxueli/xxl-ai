@@ -13,10 +13,10 @@ import { completeText, textOf } from '../model/invoke'
 /* 维度标题（按当前语言生成，作为固定章节名） */
 function dimensions(language: 'zh' | 'en'): string[] {
   return [
-    translate(language, 'agent.memoryDim.preference'),
-    translate(language, 'agent.memoryDim.fact'),
-    translate(language, 'agent.memoryDim.decision'),
-    translate(language, 'agent.memoryDim.todo')
+    translate(language, 'harness.memoryDim.preference'),
+    translate(language, 'harness.memoryDim.fact'),
+    translate(language, 'harness.memoryDim.decision'),
+    translate(language, 'harness.memoryDim.todo')
   ]
 }
 
@@ -26,9 +26,9 @@ export async function generateMemoryContent(input: MemoryGenerateInput): Promise
     provider: { ...input.provider, sessionId: input.sessionId },
     modelId: input.modelId,
     language: input.language,
-    systemPrompt: translate(input.language, 'agent.memoryGen.system', dimensions(input.language)),
-    userContent: translate(input.language, 'agent.memoryGen.user', [
-      input.oldMemory.trim() || translate(input.language, 'agent.memoryGen.empty'),
+    systemPrompt: translate(input.language, 'harness.memoryGen.system', dimensions(input.language)),
+    userContent: translate(input.language, 'harness.memoryGen.user', [
+      input.oldMemory.trim() || translate(input.language, 'harness.memoryGen.empty'),
       input.transcript
     ]),
     temperature: 0.2,

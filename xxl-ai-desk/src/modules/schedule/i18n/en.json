@@ -30,7 +30,8 @@
     },
     "runTrigger": {
       "schedule": "Scheduled",
-      "manual": "Run now"
+      "manual": "Run now",
+      "expired": "Expired catch-up"
     },
     "logStatus": {
       "running": "In progress",
@@ -58,6 +59,13 @@
       "skipTip": "Reused session running: skip this run.",
       "forceTip": "Reused session running: stop it and rerun."
     },
+    "expiredPolicy": {
+      "label": "Expired schedule policy",
+      "ignore": "Ignore",
+      "runOnce": "Run once",
+      "ignoreTip": "Record the latest missed trigger without running it.",
+      "runOnceTip": "Run once immediately when a trigger is missed due to sleep or a lost timer (latest only). Missed runs while the app was closed are not backfilled."
+    },
     "fields": {
       "name": "Task name",
       "namePlaceholder": "e.g. Daily project review",
@@ -76,8 +84,7 @@
       "timeout": "Task timeout",
       "timeoutNone": "No limit",
       "timeoutCustom": "Custom",
-      "timeoutTip": "The watchdog stops this run once it exceeds the limit. With no limit, runs are never stopped automatically.",
-      "minutes": "minutes",
+      "timeoutTip": "The watchdog stops this run once it exceeds the limit in minutes. With no limit, runs are never stopped automatically.",
       "enabled": "Enable task"
     },
     "section": {

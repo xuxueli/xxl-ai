@@ -131,6 +131,8 @@ function emitEvent(sessionId: number, event: HostEvent): void {
 
 /* 执行一轮对话：流式事件回传主进程，结束后回传完整上下文（供主进程落库） */
 async function handleRun(input: RunAgentInput): Promise<void> {
+  /* 是否已开启本轮采集：运行时构建失败（如模型未找到）时需补建，保证异常留痕 */
+  let traceStarted = false
   try {
     /* 新一轮开始：清除上一次的终止标记 */
     clearSessionAbort(input.sessionId)
@@ -178,7 +180,13 @@ async function handleRun(input: RunAgentInput): Promise<void> {
       return
     }
     /* 本轮开始采集模型通讯 trace：观测数据始终记录，与开发者模式无关 */
-    beginTraceRun(createTraceTarget(input.sessionId), randomUUID())
+    beginTraceRun(
+      createTraceTarget(input.sessionId),
+      randomUUID(),
+      input.provider.id,
+      input.modelId
+    )
+    traceStarted = true
     const newMessages = await runPrompt(
       agent,
       input.text,
@@ -206,6 +214,14 @@ async function handleRun(input: RunAgentInput): Promise<void> {
     })
   } catch (error) {
     /* 运行时构建/执行异常（如模型未找到）：清理该会话缓存并回传错误，由主进程落库提示 */
+    if (!traceStarted) {
+      beginTraceRun(
+        createTraceTarget(input.sessionId),
+        randomUUID(),
+        input.provider.id,
+        input.modelId
+      )
+    }
     endTraceRun(createTraceTarget(input.sessionId), (error as Error).message)
     flushDelta(input.sessionId)
     cancelSessionInteractions(input.sessionId)

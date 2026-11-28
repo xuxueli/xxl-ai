@@ -60,12 +60,12 @@ function readWatchdogDelay(): number {
  * 不限时任务只在「标记运行中但底层已无在跑轮次」且持续过久时强制结算。
  */
 function checkRunTimeout(task: ScheduledTaskDTO, now: number): void {
-  if (!task.running) {
+  if (!task.handleRunning) {
     timeoutAborted.delete(task.id)
     return
   }
   const elapsed = now - getTaskRunningSince(task.id)
-  const timeoutMs = task.timeoutMinutes * 60_000
+  const timeoutMs = task.handleTimeoutMinutes * 60_000
   if (timeoutMs > 0 && elapsed >= timeoutMs) {
     if (!timeoutAborted.has(task.id)) {
       /* 首次到达超时：终止轮次，交给执行侧收尾 */

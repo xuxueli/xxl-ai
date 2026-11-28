@@ -14,63 +14,68 @@ export type ScheduleSessionMode = 'new' | 'reuse'
 /* 会话阻塞策略（仅复用上次会话时生效）：本次调度忽略 / 强制调度执行 */
 export type ScheduleSessionBlockPolicy = 'skip' | 'force'
 
+/* 调度过期策略：记录最近一次错过 / 错过时立即执行一次 */
+export type ScheduleExpiredPolicy = 'ignore' | 'runOnce'
+
 /* 上次运行结果：成功 / 失败 / 跳过（空串表示尚未运行） */
 export type ScheduleRunStatus = 'success' | 'failed' | 'skipped' | ''
 
 /* 运行日志状态：进行中 / 成功 / 失败跳过 / 失败 */
 export type ScheduleLogStatus = 'running' | 'success' | 'skip' | 'failed'
 
-/* 日志触发方式：定时触发 / 立即运行 */
-export type ScheduleLogTrigger = 'schedule' | 'manual'
+/* 日志触发方式：定时触发 / 立即运行 / 过期补偿 */
+export type ScheduleLogTrigger = 'schedule' | 'manual' | 'expired'
 
 /* 定时任务：会话模板 + 触发规则 + 上次运行结果 */
 export interface ScheduledTaskDTO {
   /* 主键 */
   id: number
-  /* 任务名称 */
+  /* 任务标识：名称 */
   name: string
-  /* 任务指令（运行时发送给 Agent 的文本） */
-  prompt: string
-  /* 会话属性：项目主键 */
-  projectId: number
-  /* 会话属性：Agent 主键 */
-  agentId: number
-  /* 会话属性：供应商主键（0 回退设置默认） */
-  providerId: number
-  /* 会话属性：模型 ID */
-  modelId: string
-  /* 会话属性：推理等级 */
-  reasoningLevel: ReasoningLevel
-  /* 会话属性：权限模式 */
-  permissionMode: PermissionMode
-  /* 触发规则：Quartz 风格 7 段表达式「秒 分 时 日 月 周 年」，本地时区 */
-  scheduleExpression: string
-  /* 会话设置方式：每次新建会话 / 复用上次会话 */
-  sessionMode: ScheduleSessionMode
-  /* 会话阻塞策略：复用会话进行中时忽略本次调度 / 终止后强制调度 */
-  sessionBlockPolicy: ScheduleSessionBlockPolicy
-  /* 任务超时时间（分钟，0 表示不限时）；超时后巡检主动终止本轮 */
-  timeoutMinutes: number
-  /* 是否参与调度 */
-  enabled: boolean
-  /* 上次真实运行时间（ISO，跳过不算运行） */
-  lastRunAt: string
-  /* 上次真实运行结果 */
-  lastRunStatus: ScheduleRunStatus
-  /* 上次失败原因 */
-  lastError: string
-  /* 上次生成的会话 ID（0 表示无） */
-  lastSessionId: number
+  /* 执行属性：运行时发送给 Agent 的文本 */
+  handlePrompt: string
+  /* 执行属性：项目主键 */
+  handleProjectId: number
+  /* 执行属性：Agent 主键 */
+  handleAgentId: number
+  /* 执行属性：供应商主键（0 回退设置默认） */
+  handleProviderId: number
+  /* 执行属性：模型 ID */
+  handleModelId: string
+  /* 执行属性：推理等级 */
+  handleReasoningLevel: ReasoningLevel
+  /* 执行属性：权限模式 */
+  handlePermissionMode: PermissionMode
+  /* 触发属性：Quartz 风格 7 段表达式「秒 分 时 日 月 周 年」，本地时区 */
+  triggerExpression: string
+  /* 执行属性：每次新建会话 / 复用上次会话 */
+  handleSessionMode: ScheduleSessionMode
+  /* 执行属性：复用会话进行中时忽略本次调度 / 终止后强制调度 */
+  handleSessionBlockPolicy: ScheduleSessionBlockPolicy
+  /* 触发属性：忽略并记录最近一次错过 / 立即执行一次 */
+  triggerExpiredPolicy: ScheduleExpiredPolicy
+  /* 执行属性：任务超时时间（分钟，0 表示不限时）；超时后巡检主动终止本轮 */
+  handleTimeoutMinutes: number
+  /* 触发属性：是否参与调度 */
+  triggerEnabled: boolean
+  /* 触发属性：最后调度事件时刻（ISO，取计划时刻；运行 / 跳过 / 错过都写，手动运行不写） */
+  triggerLastAt: string
+  /* 执行属性：上次触发结果 */
+  handleLastStatus: ScheduleRunStatus
+  /* 执行属性：上次失败原因 */
+  handleLastError: string
+  /* 执行属性：上次生成的会话 ID（0 表示无） */
+  handleLastSessionId: number
   /* 创建时间（ISO） */
   addTime: string
   /* 更新时间（ISO） */
   updateTime: string
   /* 运行时派生：下次触发时间（ISO），停用 / 无未来触发时间为 null */
-  nextRunAt: string | null
-  /* 运行时派生：当前进程内是否正在运行 */
-  running: boolean
-  /* 运行时派生：项目 / Agent 已失效时的提示（空串表示有效） */
-  invalidReason: string
+  triggerNextAt: string | null
+  /* 运行时派生：当前进程内是否正在执行 */
+  handleRunning: boolean
+  /* 运行时派生：执行引用已失效时的提示（空串表示有效） */
+  handleInvalidReason: string
 }
 
 /* 保存定时任务入参 */
@@ -78,18 +83,19 @@ export interface ScheduledTaskInput {
   /* 主键（空表示新建） */
   id?: number
   name: string
-  prompt: string
-  projectId: number
-  agentId: number
-  providerId: number
-  modelId: string
-  reasoningLevel: ReasoningLevel
-  permissionMode: PermissionMode
-  scheduleExpression: string
-  sessionMode: ScheduleSessionMode
-  sessionBlockPolicy: ScheduleSessionBlockPolicy
-  timeoutMinutes: number
-  enabled: boolean
+  handlePrompt: string
+  handleProjectId: number
+  handleAgentId: number
+  handleProviderId: number
+  handleModelId: string
+  handleReasoningLevel: ReasoningLevel
+  handlePermissionMode: PermissionMode
+  triggerExpression: string
+  handleSessionMode: ScheduleSessionMode
+  handleSessionBlockPolicy: ScheduleSessionBlockPolicy
+  triggerExpiredPolicy: ScheduleExpiredPolicy
+  handleTimeoutMinutes: number
+  triggerEnabled: boolean
 }
 
 /* 定时调度设置 */

@@ -78,19 +78,19 @@ export const useScheduleStore = defineStore('schedule', () => {
   const filteredTasks = computed(() => {
     const keyword = filters.keyword.trim().toLowerCase()
     return tasks.value.filter((task) => {
-      if (keyword && !`${task.name} ${task.prompt}`.toLowerCase().includes(keyword)) {
+      if (keyword && !`${task.name} ${task.handlePrompt}`.toLowerCase().includes(keyword)) {
         return false
       }
-      if (filters.projectId && task.projectId !== filters.projectId) {
+      if (filters.projectId && task.handleProjectId !== filters.projectId) {
         return false
       }
-      if (filters.agentId && task.agentId !== filters.agentId) {
+      if (filters.agentId && task.handleAgentId !== filters.agentId) {
         return false
       }
-      if (filters.status === 'enabled' && !task.enabled) {
+      if (filters.status === 'enabled' && !task.triggerEnabled) {
         return false
       }
-      if (filters.status === 'disabled' && task.enabled) {
+      if (filters.status === 'disabled' && task.triggerEnabled) {
         return false
       }
       return true
