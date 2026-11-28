@@ -27,6 +27,6 @@ export async function assembleBuiltinTools(context: ToolContext): Promise<Builti
   return {
     entries,
     tools: entries.map((entry) => entry.tool),
-    guide: buildToolGuide(entries)
+    guide: buildToolGuide(entries, context.language)
   }
 }

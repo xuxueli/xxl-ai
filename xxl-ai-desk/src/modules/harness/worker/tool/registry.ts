@@ -90,14 +90,18 @@ export async function createBuiltinToolEntries(context: ToolContext): Promise<To
 }
 
 /* 生成内置工具清单：名称 + 读写属性 + 一句话说明，避免模型臆造内置工具；MCP 工具由本轮工具列表提供 */
-export function buildToolGuide(entries: ToolEntry[]): string {
+export function buildToolGuide(entries: ToolEntry[], language: AppLanguage): string {
   if (entries.length === 0) {
     return ''
   }
-  const lines = entries.map(
-    ({ meta, tool }) => `- ${tool.name}（${meta.readOnly ? '只读' : '可写'}）：${tool.label}`
+  const lines = entries.map(({ meta, tool }) =>
+    translate(language, 'harness.prompt.toolLine', [
+      tool.name,
+      translate(language, meta.readOnly ? 'harness.prompt.readOnly' : 'harness.prompt.writable'),
+      tool.label
+    ])
   )
-  return `\n\n## 内置工具\n${lines.join('\n')}`
+  return translate(language, 'harness.prompt.builtinTool', [lines.join('\n')])
 }
 
 /* 运行时 PATH 注入（终端与 MCP stdio 共用） */

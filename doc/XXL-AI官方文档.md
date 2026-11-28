@@ -1996,7 +1996,8 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 **【云版（Web 服务端）】**
 
 - 1、【ING】SKILL本地上传：支持本地上传SKILL压缩包，自动解析识别并保存技能；
-- 2、【ING】云版本地运行时目录结构设计：SKILL共享，使用时结合Agent按需加载；工作区用户&Agent隔离；临时目录设计；提升云版沙箱操作安全行及体验；
+- 2、【ING】内置工具：支持内置工具的在线维护管理，支持Agent运行时自动装配可用内置工具；
+- 3、【ING】云版本地运行时目录结构设计：SKILL共享，使用时结合Agent按需加载；工作区用户&Agent隔离；临时目录设计；提升云版沙箱操作安全行及体验；
 
 ```
 {xxl-ai.runtime.root}/
