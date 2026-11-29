@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { SECTION_ENTRY, SECTION_ICON, sectionOfPath, type SectionKey } from '@renderer/shell/config/nav'
 import { useAppCenterStore } from '@modules/appCenter/appCenter/renderer'
+import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@renderer/shell/i18n'
 
 const route = useRoute()
@@ -76,17 +77,11 @@ function goApp(path: string): void {
   <nav class="sidebar-rail">
     <div class="rail-top">
       <div class="rail-group">
-        <el-tooltip
+        <DeskTooltip
           v-for="entry in TOP_ENTRIES"
           :key="entry.key"
           :content="t(entry.labelKey)"
           placement="right"
-          effect="light"
-          :show-after="0"
-          :hide-after="0"
-          :offset="8"
-          transition=""
-          popper-class="desk-tooltip"
         >
           <button
             class="rail-btn"
@@ -96,24 +91,18 @@ function goApp(path: string): void {
           >
             <el-icon><component :is="SECTION_ICON[entry.key]" /></el-icon>
           </button>
-        </el-tooltip>
+        </DeskTooltip>
       </div>
 
       <!-- 应用类入口：与固定入口用细线分隔，无应用时不展示 -->
       <template v-if="appEntries.length > 0">
         <div class="rail-divider" role="separator"></div>
         <div class="rail-group">
-          <el-tooltip
+          <DeskTooltip
             v-for="entry in appEntries"
             :key="entry.key"
             :content="t(entry.labelKey)"
             placement="right"
-            effect="light"
-            :show-after="0"
-            :hide-after="0"
-            :offset="8"
-            transition=""
-            popper-class="desk-tooltip"
           >
             <button
               class="rail-btn"
@@ -125,23 +114,17 @@ function goApp(path: string): void {
                 <component :is="entry.icon" />
               </el-icon>
             </button>
-          </el-tooltip>
+          </DeskTooltip>
         </div>
       </template>
     </div>
 
     <div class="rail-group">
-      <el-tooltip
+      <DeskTooltip
         v-for="entry in BOTTOM_ENTRIES"
         :key="entry.key"
         :content="t(entry.labelKey)"
         placement="right"
-        effect="light"
-        :show-after="0"
-        :hide-after="0"
-        :offset="8"
-        transition=""
-        popper-class="desk-tooltip"
       >
         <button
           class="rail-btn"
@@ -151,7 +134,7 @@ function goApp(path: string): void {
         >
           <el-icon><component :is="SECTION_ICON[entry.key]" /></el-icon>
         </button>
-      </el-tooltip>
+      </DeskTooltip>
     </div>
   </nav>
 </template>

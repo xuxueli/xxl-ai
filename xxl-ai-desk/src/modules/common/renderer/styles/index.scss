@@ -79,16 +79,19 @@ body.resizing-vertical {
   color: var(--desk-text);
 }
 
-/* 图标悬浮提示（左侧图标栏 / 顶栏）：浅色浮层 + 外阴影，与底层形成层次 */
+/* 图标悬浮提示（左侧图标栏 / 顶栏）：白底圆角卡片 + 细边框 + 柔和外阴影 */
 .desk-tooltip.el-popper {
-  padding: 6px 12px;
-  border-radius: 8px;
-  border-color: var(--desk-border);
+  padding: 8px 14px;
+  border: 1px solid var(--desk-border);
+  border-radius: 6px;
+  background: var(--desk-surface-elevated);
   font-size: var(--desk-font-sm);
+  line-height: 20px;
   color: var(--desk-text);
+  white-space: nowrap;
   box-shadow:
-    0 2px 6px color-mix(in srgb, var(--theme-shadow) 12%, transparent),
-    0 10px 28px color-mix(in srgb, var(--theme-shadow) 24%, transparent);
+    0 1px 3px color-mix(in srgb, var(--theme-shadow) 8%, transparent),
+    0 8px 20px color-mix(in srgb, var(--theme-shadow) 14%, transparent);
 }
 
 /* 浮层紧贴图标，不需要箭头 */

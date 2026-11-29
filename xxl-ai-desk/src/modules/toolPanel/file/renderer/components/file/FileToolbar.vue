@@ -119,7 +119,7 @@ const emit = defineEmits<{
       <div class="desk-toolbar-btn open-split" :class="{ disabled: !hasFile }">
         <DeskTooltip :content="t('panel.openDefault')">
           <button class="open-split-main" :disabled="!hasFile" @click="emit('open-default')">
-            <el-icon><DocumentAdd /></el-icon>
+            <el-icon><TopRight /></el-icon>
           </button>
         </DeskTooltip>
         <DeskTooltip :content="t('panel.open')">

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * 通用即时提示：图标按钮统一使用零延迟浅色气泡，避免原生 title 的展示延迟。
+ * 通用即时提示：图标按钮统一使用零延迟浅色气泡，移出即隐藏，且不做进出场动画。
  * @author xuxueli 2026-11-14
  */
 withDefaults(
@@ -28,7 +28,8 @@ withDefaults(
     :hide-after="0"
     :offset="offset"
     :disabled="disabled"
-    transition=""
+    :enterable="false"
+    transition="none"
   >
     <slot />
   </el-tooltip>
