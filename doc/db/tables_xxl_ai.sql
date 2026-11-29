@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_agent` (
     `kb_ids`              VARCHAR(500)    NULL DEFAULT NULL     COMMENT '知识库ID集合(逗号分隔)',
     `mcp_ids`             VARCHAR(500)    NULL DEFAULT NULL     COMMENT 'MCP ID集合(逗号分隔)',
     `skill_ids`           VARCHAR(500)    NULL DEFAULT NULL     COMMENT 'Skill ID集合(逗号分隔)',
+    `tool_types`          VARCHAR(200)    NOT NULL DEFAULT 'fs,shell' COMMENT '内置工具类型集合(逗号分隔，如 fs,shell)',
     `memory_status`       TINYINT         NOT NULL DEFAULT 0    COMMENT '记忆开关：0-关闭、1-开启',
     `publish_status`      TINYINT         NOT NULL DEFAULT 0    COMMENT '发布状态：0-未发布、1-已发布',
     `uuid`                VARCHAR(32)     NULL DEFAULT NULL     COMMENT '访问UUID',
@@ -180,6 +181,15 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_session` (
     PRIMARY KEY (`id`),
     KEY `i_agent_visitor` (`agent_id`, `visitor_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Agent对话表';
+
+-- 10.1、访客表
+CREATE TABLE IF NOT EXISTS `xxl_ai_visitor` (
+    `id`            BIGINT          NOT NULL            AUTO_INCREMENT,
+    `visitor_id`    VARCHAR(64)     NOT NULL            COMMENT '访客标识',
+    `add_time`      DATETIME        NOT NULL            COMMENT '首次访问时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `i_visitor_id` (`visitor_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='访客表';
 
 -- 11、Agent 消息表
 CREATE TABLE IF NOT EXISTS `xxl_ai_session_msg` (
@@ -295,12 +305,11 @@ VALUES
 -- 5、预设供应商模型（OpenRouter / OpenCodeGo 预置对话模型，Ollama 预置本地对话与嵌入模型，其余供应商模型由用户在页面拉取或手动添加）
 INSERT INTO `xxl_ai_supplier_model` (`id`, `supplier_id`, `name`, `model`, `type`, `status`, `add_time`, `update_time`)
 VALUES
-    (1, 1, 'deepseek v4.1 flash', 'deepseek-v4.1-flash', 0, 0, NOW(), NOW()),
-    (2, 2, 'deepseek v4.1 flash', 'deepseek-v4.1-flash', 0, 0, NOW(), NOW()),
-    (3, 2, 'glm 5.3', 'glm-5.3', 0, 0, NOW(), NOW()),
-    (4, 3, 'Qwen3.5-0.8B', 'qwen3.5:0.8b', 0, 0, NOW(), NOW()),
-    (5, 3, 'Qwen3.5-4B', 'qwen3.5:4b', 0, 0, NOW(), NOW()),
-    (6, 3, 'Qwen-Embedding-0.6B', 'qwen3-embedding:0.6b', 1, 0, NOW(), NOW());
+    (1, 2, 'deepseek v4.1 flash', 'deepseek-v4.1-flash', 0, 0, NOW(), NOW()),
+    (2, 2, 'glm 5.3', 'glm-5.3', 0, 0, NOW(), NOW()),
+    (3, 3, 'Qwen3.5-0.8B', 'qwen3.5:0.8b', 0, 0, NOW(), NOW()),
+    (4, 3, 'Qwen3.5-4B', 'qwen3.5:4b', 0, 0, NOW(), NOW()),
+    (5, 3, 'Qwen-Embedding-0.6B', 'qwen3-embedding:0.6b', 1, 0, NOW(), NOW());
 
 -- 6、预设 MCP 服务（内置 Java 远程示例 + 社区本地 stdio，作为「连接测试」联调用例）
 INSERT INTO `xxl_ai_mcp` (`space_id`, `name`, `type`, `url`, `headers`, `config`, `status`, `remark`, `add_time`, `update_time`)
@@ -403,19 +412,19 @@ VALUES
 INSERT INTO `xxl_ai_agent` (id, space_id, name, intro, model_supplier_id, model_id, system_prompt, kb_ids, mcp_ids, skill_ids, memory_status, publish_status, uuid, add_time, update_time)
 VALUES
     -- 基础示例：绑定知识库=1 三体知识库，便于 RAG 知识问答联调（默认开启长期记忆）
-    (1, 1, 'Hi Agent', '你的专属个人助理、思路接力伙伴！', 1, 1,
+    (1, 1, 'Hi Agent', '你的专属个人助理、思路接力伙伴！', 2, 1,
      '你叫Jason，是用户的专属个人助理。请根据用户的提问，结合知识库内容与自身知识，给出简明、准确、专业的回答。人格特征：耐心、细致、善于总结。请尽量使用中文回答，必要时可使用英文术语。',
      null, '2,3', null, 1, 1, '40bd05136fc34d11b88e1e401d26f50e', NOW(), NOW()),
-    -- RAG 示例：绑定知识库=1，回答仅依据检索内容（模型：OpenRouter / deepseek v4.1 flash）
-    (2, 1, '三体知识问答Agent', '基于《三体》知识库的 RAG 问答助手，回答仅依据知识库内容', 1, 1,
+    -- RAG 示例：绑定知识库=1，回答仅依据检索内容（模型：OpenCodeGo / deepseek v4.1 flash）
+    (2, 1, '三体知识问答Agent', '基于《三体》知识库的 RAG 问答助手，回答仅依据知识库内容', 2, 1,
      '你是《三体》知识问答助手。请仅依据检索到的知识库内容回答用户问题，优先引用原著中的人物、设定与情节；知识库中没有的信息如实说明，不要编造。',
      '1', null, null, 0, 0, NULL, NOW(), NOW()),
-    -- Skill 示例：绑定 sql-optimizer 技能 + 示例 MCP 工具（模型：OpenRouter / deepseek v4.1 flash）
-    (3, 1, 'SQL优化Agent', '基于 sql-optimizer Skill 的 SQL 诊断与优化建议助手', 1, 1,
+    -- Skill 示例：绑定 sql-optimizer 技能 + 示例 MCP 工具（模型：OpenCodeGo / deepseek v4.1 flash）
+    (3, 1, 'SQL优化Agent', '基于 sql-optimizer Skill 的 SQL 诊断与优化建议助手', 2, 1,
      '你是资深数据库性能优化专家。收到 SQL 后，先获取其表结构与 EXPLAIN 执行计划，再结合 sql-optimizer 技能的分析方法定位全表扫描、索引失效、深分页等问题，按优先级输出可落地的索引与 SQL 改写建议。',
      null, null, '1', 0, 0, NULL, NOW(), NOW()),
-    -- MCP 示例：绑定 Fetch 网页抓取 MCP（模型：OpenRouter / deepseek v4.1 flash）
-    (4, 1, '网页总结Agent', '基于 Fetch MCP 抓取网页正文并提炼要点', 1, 1,
+    -- MCP 示例：绑定 Fetch 网页抓取 MCP（模型：OpenCodeGo / deepseek v4.1 flash）
+    (4, 1, '网页总结Agent', '基于 Fetch MCP 抓取网页正文并提炼要点', 2, 1,
      '你是网页内容总结助手。根据用户提供的 URL，调用网页抓取工具获取正文，提炼核心要点与结论，输出结构清晰的中文摘要，并附上原文链接。',
      null, '2', null, 0, 0, NULL, NOW(), NOW());
 

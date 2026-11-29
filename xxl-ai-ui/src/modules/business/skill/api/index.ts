@@ -55,6 +55,24 @@ export const skillApi = {
   },
 
   /**
+   * 上传 SKILL 压缩包（仅 Zip，解析 SKILL.md 与文件树后保存）
+   *
+   * @param file 压缩包文件
+   * @returns 保存结果
+   */
+  upload(file: File): Promise<Response<string>> {
+    const formData = new FormData()
+    formData.append('file', file)
+    // 不手动设置 Content-Type，交由浏览器自动携带 multipart boundary，避免服务端解析失败
+    return request({
+      url: '/skill/upload',
+      method: 'post',
+      data: formData,
+      headers: { repeatSubmit: false }
+    })
+  },
+
+  /**
    * 删除 SKILL（支持单条/批量）
    *
    * @param ids 单个主键或主键数组

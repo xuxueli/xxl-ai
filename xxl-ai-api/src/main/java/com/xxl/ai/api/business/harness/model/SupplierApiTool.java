@@ -1,4 +1,4 @@
-package com.xxl.ai.api.business.harness.supplier;
+package com.xxl.ai.api.business.harness.model;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;

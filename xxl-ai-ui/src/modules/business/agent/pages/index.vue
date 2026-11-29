@@ -50,6 +50,7 @@
         <el-table-column :label="t('business.agent.name')" align="center" prop="name" min-width="130" show-overflow-tooltip />
         <el-table-column :label="t('business.agent.intro')" align="center" prop="intro" min-width="200" show-overflow-tooltip />
         <el-table-column :label="t('business.agent.modelSupplier')" align="center" prop="modelSupplierName" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('business.agent.model')" align="center" prop="modelName" min-width="150" show-overflow-tooltip />
         <el-table-column :label="t('business.agent.publishStatus')" align="center" width="90">
           <template #default="scope">
             <el-switch v-model="scope.row.publishStatus" :active-value="1" :inactive-value="0" @change="handlePublishChange(scope.row)" />
@@ -110,26 +111,44 @@
           </el-col>
           <el-col :span="12">
             <el-form-item :label="t('business.agent.model')" prop="modelId">
-              <el-select v-model="formState.form.modelId" style="width: 100%">
-                <el-option v-for="item in chatModelOptions" :key="item.id" :label="item.name" :value="item.id as number" />
+              <el-select v-model="formState.form.modelId" filterable style="width: 100%">
+                <el-option v-for="item in chatModelOptions" :key="item.id" :label="modelLabel(item)" :value="item.id as number" />
               </el-select>
             </el-form-item>
           </el-col>
         </el-row>
         <el-form-item :label="t('business.agent.kb')" prop="kbIds">
-          <el-select v-model="formState.form.kbIds" multiple filterable style="width: 100%">
-            <el-option v-for="item in kbOptions" :key="item.id" :label="item.name" :value="item.id as number" />
+          <el-select v-model="formState.form.kbIds" multiple filterable popper-class="agent-select-popper" style="width: 100%">
+            <el-option v-for="item in kbOptions" :key="item.id" :label="item.name" :value="item.id as number">
+              <div class="select-option-name">{{ item.name }}</div>
+              <div class="select-option-desc">{{ item.description }}</div>
+            </el-option>
           </el-select>
         </el-form-item>
         <el-form-item :label="t('business.agent.mcp')" prop="mcpIds">
-          <el-select v-model="formState.form.mcpIds" multiple filterable style="width: 100%">
-            <el-option v-for="item in mcpOptions" :key="item.id" :label="item.name" :value="item.id as number" />
+          <el-select v-model="formState.form.mcpIds" multiple filterable popper-class="agent-select-popper" style="width: 100%">
+            <el-option v-for="item in mcpOptions" :key="item.id" :label="item.name" :value="item.id as number">
+              <div class="select-option-name">{{ item.name }}</div>
+              <div class="select-option-desc">{{ item.remark || item.url }}</div>
+            </el-option>
           </el-select>
         </el-form-item>
         <el-form-item :label="t('business.agent.skill')" prop="skillIds">
-          <el-select v-model="formState.form.skillIds" multiple filterable style="width: 100%">
-            <el-option v-for="item in skillOptions" :key="item.id" :label="item.name" :value="item.id as number" />
+          <el-select v-model="formState.form.skillIds" multiple filterable popper-class="agent-select-popper" style="width: 100%">
+            <el-option v-for="item in skillOptions" :key="item.id" :label="item.name" :value="item.id as number">
+              <div class="select-option-name">{{ item.name }}</div>
+              <div class="select-option-desc">{{ item.description }}</div>
+            </el-option>
           </el-select>
+        </el-form-item>
+        <el-form-item :label="t('business.agent.builtinTool')">
+          <el-select v-model="formState.form.toolTypes" multiple popper-class="agent-select-popper" style="width: 100%">
+            <el-option v-for="item in toolCategoryOptions" :key="item.value" :label="item.name" :value="item.value">
+              <div class="select-option-name">{{ item.name }}</div>
+              <div class="select-option-desc">{{ item.description }}</div>
+            </el-option>
+          </el-select>
+          <div class="tool-switch-tip">{{ t('business.agent.builtinToolTip') }}</div>
         </el-form-item>
         <el-form-item :label="t('business.agent.memoryStatus')" prop="memoryStatus">
           <el-switch v-model="formState.form.memoryStatus" :active-value="1" :inactive-value="0" />
@@ -147,7 +166,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'Agent' })
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { t } from '@/i18n'
 import { Pagination, RightToolbar } from '@/components'
 import { useEnumOption } from '@/composables/useEnumOption'
@@ -161,6 +180,7 @@ import type { Agent, AgentForm, AgentQuery } from '../types'
 import type { Supplier, SupplierModel } from '@/modules/business/supplier/types'
 import type { Mcp } from '@/modules/business/mcp/types'
 import type { Skill } from '@/modules/business/skill/types'
+import type { BuiltinToolCategory } from '@/modules/business/tool/types'
 import type { KnowledgeBase } from '@/modules/business/knowledge/base/types'
 import type { FormInstance } from 'element-plus'
 import type { FormState, TableState } from '@/types'
@@ -203,6 +223,7 @@ const table = ref<TableState<Agent>>({
 // 编辑表单默认值：新增初始值与每次重置共用
 const FORM_DEFAULTS: Readonly<AgentForm> = {
   memoryStatus: 0,
+  toolTypes: ['fs', 'shell'],
   kbIds: [],
   mcpIds: [],
   skillIds: []
@@ -220,6 +241,12 @@ const formState = ref<FormState<AgentForm>>({
     modelId: [{ required: true, message: t('common.requiredMsg', [t('business.agent.model')]), trigger: 'change' }]
   }
 })
+
+// 内置工具分类下拉选项：与 MCP / SKILL 统一下拉交互，展示名称 + 描述
+const toolCategoryOptions = computed(() => [
+  { value: 'fs' as BuiltinToolCategory, name: t('business.tool.category.fs'), description: t('business.tool.categoryDesc.fs') },
+  { value: 'shell' as BuiltinToolCategory, name: t('business.tool.category.shell'), description: t('business.tool.categoryDesc.shell') }
+])
 
 // ---------------------- 分页检索 ----------------------
 
@@ -262,42 +289,86 @@ function syncSelection(selection: Agent[]) {
 }
 
 /** 加载绑定资源选项（供应商 / 知识库 / MCP / SKILL） */
-function loadBindOptions() {
-  supplierApi.listBySpace().then((response) => {
-    supplierOptions.value = response.data
-  })
-  knowledgeBaseApi.listBySpace().then((response) => {
-    kbOptions.value = response.data
-  })
-  mcpApi.listBySpace().then((response) => {
-    mcpOptions.value = response.data
-  })
-  skillApi.listBySpace().then((response) => {
-    skillOptions.value = response.data
-  })
+async function loadBindOptions() {
+  const [supplierResp, kbResp, mcpResp, skillResp] = await Promise.all([
+    supplierApi.listBySpace().catch(() => null),
+    knowledgeBaseApi.listBySpace().catch(() => null),
+    mcpApi.listBySpace().catch(() => null),
+    skillApi.listBySpace().catch(() => null)
+  ])
+  if (supplierResp) supplierOptions.value = supplierResp.data || []
+  if (kbResp) kbOptions.value = kbResp.data || []
+  if (mcpResp) mcpOptions.value = mcpResp.data || []
+  if (skillResp) skillOptions.value = skillResp.data || []
 }
 
-/** 供应商切换：加载该供应商下对话模型 */
-function handleSupplierChange(supplierId: number) {
-  formState.value.form.modelId = undefined
+/**
+ * 加载供应商下对话模型
+ *
+ * 编辑回显时保留当前已停用模型，避免下拉直接显示模型主键；
+ * 模型已删除时补一条占位项，提示用户重新选择。
+ */
+async function loadChatModels(supplierId?: number, currentModelId?: number) {
   chatModelOptions.value = []
   if (!supplierId) return
-  supplierModelApi.listBySupplier(supplierId).then((response) => {
-    chatModelOptions.value = response.data.filter((item) => item.type === 0 && item.status === 0)
-  })
+  const response = await supplierModelApi.listBySupplier(supplierId).catch(() => null)
+  const models = (response?.data || []).filter((item) => item.type === 0)
+  chatModelOptions.value = models.filter((item) => item.status === 0 || item.id === currentModelId)
+  if (currentModelId && !chatModelOptions.value.some((item) => item.id === currentModelId)) {
+    chatModelOptions.value.unshift({
+      id: currentModelId,
+      name: t('business.agent.modelInvalid', [String(currentModelId)]),
+      type: 0,
+      status: 0
+    })
+  }
+}
+
+/** 对话模型下拉文案：停用模型追加提示，避免与正常模型混淆 */
+function modelLabel(item: SupplierModel) {
+  const name = item.name || item.model || String(item.id)
+  return item.status === 1 ? t('business.agent.modelDisabled', [name]) : name
+}
+
+/** 供应商切换：重载对话模型并默认选中首个可用模型 */
+async function handleSupplierChange(supplierId: number) {
+  formState.value.form.modelId = undefined
+  await loadChatModels(supplierId)
+  const first = chatModelOptions.value.find((item) => item.status === 0)
+  if (first) formState.value.form.modelId = first.id
 }
 
 /** 重置编辑表单：重置表单数据为默认值 + 清除表单校验状态 */
 function resetForm() {
-  formState.value.form = { ...FORM_DEFAULTS, kbIds: [], mcpIds: [], skillIds: [] }
+  formState.value.form = {
+    ...FORM_DEFAULTS,
+    toolTypes: [...(FORM_DEFAULTS.toolTypes ?? [])],
+    kbIds: [],
+    mcpIds: [],
+    skillIds: []
+  }
   chatModelOptions.value = []
   formRef.value?.clearValidate()
 }
 
-/** 打开新增弹窗 */
-function openCreateForm() {
+/** 默认选中首个「有可用对话模型」的供应商与模型 */
+async function selectDefaultModel() {
+  for (const supplier of supplierOptions.value.filter((item) => item.status === 0)) {
+    await loadChatModels(supplier.id)
+    const first = chatModelOptions.value.find((item) => item.status === 0)
+    if (first) {
+      formState.value.form.modelSupplierId = supplier.id
+      formState.value.form.modelId = first.id
+      return
+    }
+  }
+}
+
+/** 打开新增弹窗：选项加载完成后再展示，避免下拉显示裸 ID */
+async function openCreateForm() {
   resetForm()
-  loadBindOptions()
+  await loadBindOptions()
+  await selectDefaultModel()
   formState.value.visible = true
   formState.value.title = t('common.titleAdd', [t('business.agent.agent')])
 }
@@ -305,17 +376,18 @@ function openCreateForm() {
 /**
  * 打开修改弹窗并回填详情
  *
- * 后端无 load 接口，列表行已包含编辑所需字段。
+ * 后端无 load 接口，列表行已包含编辑所需字段；先加载供应商与模型选项再展示弹窗，
+ * 保证对话模型直接显示名称而不是主键。
  *
  * @param row 行数据；顶部按钮调用时为空，此时回退到勾选行
  */
-function openEditForm(row?: Agent) {
+async function openEditForm(row?: Agent) {
   const id = row ? row.id : table.value.ids[0]
   if (id == null) return
   const current = row ?? table.value.list.find((item) => item.id === id)
   if (!current) return
   resetForm()
-  loadBindOptions()
+  await loadBindOptions()
   formState.value.form = {
     id: current.id,
     name: current.name,
@@ -326,14 +398,10 @@ function openEditForm(row?: Agent) {
     kbIds: current.kbIds ?? [],
     mcpIds: current.mcpIds ?? [],
     skillIds: current.skillIds ?? [],
+    toolTypes: current.toolTypes ?? ['fs', 'shell'],
     memoryStatus: current.memoryStatus ?? 0
   }
-  // 回显选中供应商的对话模型
-  if (current.modelSupplierId) {
-    supplierModelApi.listBySupplier(current.modelSupplierId).then((response) => {
-      chatModelOptions.value = response.data.filter((item) => item.type === 0 && item.status === 0)
-    })
-  }
+  await loadChatModels(current.modelSupplierId, current.modelId)
   formState.value.visible = true
   formState.value.title = t('common.titleEdit', [t('business.agent.agent')])
 }
@@ -415,3 +483,33 @@ function openAgentUrl(uuid: string) {
 
 getList()
 </script>
+
+<style scoped lang="scss">
+/* 下拉选项：名称 + 描述换行展示（下拉层 teleport 到 body，经 popper-class 限定作用域） */
+.select-option-name {
+  color: var(--el-text-color-primary);
+  line-height: 1.5;
+}
+
+.select-option-desc {
+  margin-top: 2px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+:global(.agent-select-popper .el-select-dropdown__item) {
+  height: auto;
+  min-height: 34px;
+  padding: 6px 12px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.tool-switch-tip {
+  margin-top: 6px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+</style>

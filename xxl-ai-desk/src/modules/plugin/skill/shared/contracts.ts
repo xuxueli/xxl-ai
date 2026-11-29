@@ -9,9 +9,9 @@ export type SkillSource = 'local' | 'skillssh' | 'github'
 export interface SkillDTO {
   /* 主键：技能目录名 */
   id: string
-  /* 技能名（SKILL.md frontmatter，缺失回落目录名） */
+  /* 技能名（SKILL.md frontmatter，必填；同名禁止导入） */
   name: string
-  /* 技能描述（frontmatter，缺失回落首段） */
+  /* 技能描述（frontmatter，可为空） */
   description: string
   /* 版本（frontmatter version，可选） */
   version: string

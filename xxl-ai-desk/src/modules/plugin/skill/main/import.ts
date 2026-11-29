@@ -65,6 +65,15 @@ function isInside(root: string, target: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))
 }
 
+/* 技能名兜底标识：非 ASCII 名称按内容生成稳定哈希，保证同名映射到同一目录 */
+function hashSkillName(value: string): string {
+  let hash = 5381
+  for (let index = 0; index < value.length; index += 1) {
+    hash = ((hash << 5) + hash + value.charCodeAt(index)) >>> 0
+  }
+  return hash.toString(36)
+}
+
 /* 技能名 → 目录名：小写、非法字符转连字符，保证跨平台可用 */
 function slugifySkillName(value: string): string {
   const slug = value
@@ -74,41 +83,19 @@ function slugifySkillName(value: string): string {
     .replace(/^-+|-+$/g, '')
     .replace(/^\.+/, '')
     .slice(0, 64)
-  return slug || `skill-${Date.now().toString(36)}`
-}
-
-/* 目录名去重：已存在时追加 -2 / -3 ... */
-export function uniqueSkillId(preferred: string): string {
-  const base = slugifySkillName(preferred)
-  let candidate = base
-  let index = 2
-  while (existsSync(join(getSkillsDir(), candidate))) {
-    candidate = `${base}-${index}`
-    index += 1
-  }
-  return candidate
-}
-
-/* 取正文第一段（frontmatter 缺失描述时的兜底） */
-function firstParagraph(body: string): string {
-  const line = body
-    .split('\n')
-    .map((item) => item.trim())
-    .find((item) => item !== '' && !item.startsWith('#') && !item.startsWith('---'))
-  return line ?? ''
+  return slug || `skill-${hashSkillName(value.trim())}`
 }
 
 /*
  * 解析 SKILL.md：读取 YAML frontmatter 的 name / description / version。
- * 无 frontmatter 时 name 回落目录名、description 回落正文首段；内容完整读取，不做截断。
+ * name 必填；description 允许为空；内容完整读取，不做截断。
  */
-export function parseSkillMeta(dir: string, fallbackName: string): ParsedSkillMeta {
+export function parseSkillMeta(dir: string): ParsedSkillMeta {
   const file = join(dir, 'SKILL.md')
   if (!existsSync(file)) {
     throw new Error(t('runtime.error.skillManifestNotFound'))
   }
   const raw = readFileSync(file, 'utf-8').replace(/\r\n/g, '\n')
-  let body = raw
   let data: Record<string, unknown> = {}
   if (raw.startsWith('---')) {
     const end = raw.indexOf('\n---', 3)
@@ -116,7 +103,6 @@ export function parseSkillMeta(dir: string, fallbackName: string): ParsedSkillMe
       throw new Error(t('runtime.error.skillFrontmatterUnclosed'))
     }
     const header = raw.slice(3, end).trim()
-    body = raw.slice(end + 4).replace(/^\n+/, '')
     if (header) {
       try {
         const parsed = parseYaml(header)
@@ -128,12 +114,14 @@ export function parseSkillMeta(dir: string, fallbackName: string): ParsedSkillMe
       }
     }
   }
-  const name = String(data.name ?? '').trim() || fallbackName.trim() || basename(dir)
-  const description =
-    String(data.description ?? '').trim() || firstParagraph(body) || '（暂无描述）'
+  const name = String(data.name ?? '').trim()
+  if (!name) {
+    throw new Error(t('runtime.error.skillNameRequired'))
+  }
+  const description = String(data.description ?? '').trim().replace(/\s+/g, ' ')
   return {
     name,
-    description: description.replace(/\s+/g, ' '),
+    description,
     version: String(data.version ?? '').trim()
   }
 }
@@ -218,9 +206,13 @@ function createTempDir(): string {
  *   - copy=false 时直接移动已解压的目录（Zip 导入）。
  */
 export async function commitSkillRoot(root: string, copy: boolean): Promise<ImportedSkill> {
-  const meta = parseSkillMeta(root, basename(root))
-  const id = uniqueSkillId(meta.name)
+  const meta = parseSkillMeta(root)
+  const id = slugifySkillName(meta.name)
   const target = join(getSkillsDir(), id)
+  /* 禁止同名：目录名由技能名归一化得到，已存在即视为同名 */
+  if (existsSync(target)) {
+    throw new Error(t('runtime.error.skillNameExists', [meta.name]))
+  }
 
   if (!copy) {
     await fs.rename(root, target)

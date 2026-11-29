@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -64,6 +65,21 @@ public class SkillController {
             return Response.ofFail(spaceResp.getMsg());
         }
         return skillService.insert(spaceResp.getData().getSpaceId(), dto);
+    }
+
+    /**
+     * 上传 SKILL 压缩包（仅 Zip，支持一包多技能，解析 SKILL.md 与文件树后保存）
+     */
+    @RequestMapping("/upload")
+    @XxlSso(permission = "skill:default")
+    public Response<String> upload(HttpServletRequest request,
+                                   @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                   @RequestParam("file") MultipartFile file) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            return Response.ofFail(spaceResp.getMsg());
+        }
+        return skillService.upload(spaceResp.getData().getSpaceId(), file);
     }
 
     /**

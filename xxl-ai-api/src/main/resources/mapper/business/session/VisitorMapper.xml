@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xxl.ai.api.business.session.mapper.VisitorMapper">
+
+	<insert id="insertIgnore" parameterType="java.lang.String">
+		INSERT IGNORE INTO xxl_ai_visitor (
+			visitor_id, add_time
+		) VALUES (
+			#{visitorId}, NOW()
+		);
+	</insert>
+
+</mapper>

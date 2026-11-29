@@ -63,21 +63,41 @@ cd docker && docker compose up -d --build              # 或起 docker 栈
 
 ```
 business/harness
-├── llm       LlmModelFactory、LlmChatTool
-├── chat      ChatStreamTool（任务队列 + 生成消费 + 结果流 + SSE 转发）
-├── rag       RagTool（向量化/检索/清理/Advisor）
+├── loop      ChatStreamTool（任务队列 + 生成消费 + 结果流 + SSE 转发）
+├── content   ContentTool（历史裁剪、系统指令 + 记忆、RAG Advisor 装配）
+├── session   SessionResultTool（助手消息回填与终态文案）
+├── tool      ToolAssemblyTool（MCP + Skill + 运行时沙箱工具装配）
+├── runtime   RuntimePathTool、RuntimeToolFactory、SkillShellTracker（工作区隔离与执行沙箱）
+├── model     LlmModelFactory、LlmChatTool、SupplierApiTool（模型构建/调用、供应商探测）
+├── memory    MemoryTool、MemoryArchiveTool（长期记忆注入与归档）
 ├── mcp       McpClientTool、McpToolFactory
-├── skill     SkillToolFactory（物化 + 执行沙箱）
-└── supplier  SupplierApiTool（供应商 HTTP 探测）
+├── skill     SkillToolFactory、SkillSyncTool、SkillPathTool（技能物化、上传临时目录、共享目录与工具装配）
+└── rag       RagTool（云版扩展：向量化/检索/清理/Advisor）
 ```
 
 判定一句话：是业务编排（校验归属、读写业务状态、组装返回）→ `business/{module}` 的 Service；只是它调用的底层能力（HTTP、SDK、模型、向量库、进程沙箱、SSE/队列）→ `harness`。
 
-- **单向依赖**：业务 Service/Controller 直接注入 harness 工具类。示例：`AgentServiceImpl`→`SkillToolFactory#evict`、`KnowledgeDocServiceImpl`/`KnowledgeBaseServiceImpl`→`RagTool`、`SupplierServiceImpl`→`SupplierApiTool`、`McpServiceImpl`→`McpClientTool`、`ChatService`→`ChatStreamTool`。
+- **单向依赖**：业务 Service/Controller 直接注入 harness 工具类。示例：`AgentServiceImpl`→`RuntimeToolFactory#evictAgent`、`SkillServiceImpl`→`SkillSyncTool#evict`、`KnowledgeDocServiceImpl`/`KnowledgeBaseServiceImpl`→`RagTool`、`SupplierServiceImpl`→`SupplierApiTool`、`McpServiceImpl`→`McpClientTool`、`ChatService`→`ChatStreamTool`。
 - **允许反向读元数据**：harness 可按 ID 经 business 的 Mapper/Service 读配置，但不把 CRUD 挪进 harness。
 - **禁止项**：`business/{module}` 不得新增 `client/rag/tool/stream` 等运行时子包，不得直接依赖 spring-ai / Milvus / MCP SDK / Redis；harness 不得新增 controller 与元数据表。
 - **命名**：harness 内新增能力优先 `XxxTool` / `XxxClient` / `XxxFactory`。
-- **例外**：`harness/chat/ChatStreamTool` 按 uuid 复校 Agent 并回填消息，属对话域运行时的既定行为。运行时接口 URL 保持不变，前端 `api/` 无需改动。
+- **例外**：`harness/loop/ChatStreamTool` 按 uuid 复校 Agent 并回填消息，属对话域运行时的既定行为。运行时接口 URL 保持不变，前端 `api/` 无需改动。
+
+### SKILL 上传约定（云版）
+
+- 入口：`SkillController#upload` → `SkillServiceImpl#upload`，临时目录由 `harness/skill/SkillPathTool#skillUploadDir(spaceId)` 提供；解析、校验、落库均在 `business/skill`，不把上传业务挪进 harness。
+- 仅支持 `.zip`（≤20MB）；先落 `{space}/tmp/skills/upload/{uuid}/`，解析完成后清理。Zip 内条目 ≤1000、单文件解压 ≤5MB、解压文本总量 ≤50MB。
+- 一个 Zip 可包含多个技能根：取全部 `SKILL.md` 所在目录，排除祖先根后逐个导入。
+- `SKILL.md` frontmatter 使用 SnakeYAML（`org.yaml:snakeyaml`，`SafeConstructor`）解析；`name` 必填（字母/数字/中划线、≤100），`description` 可为空，`version` 可选默认 `1.0`。
+- 存在二进制、非 UTF-8、超 5MB 或非法路径文件时，汇总明细并整包失败；包内或当前空间同名 SKILL 也整包失败，禁止自动追加后缀。
+- 写入 `xxl_ai_skill` / `xxl_ai_skill_file` 必须在一个事务内完成，先完成全部解析与校验再落库。
+
+### Agent 内置工具类型约定（云版）
+
+- `xxl_ai_agent.tool_types` 存逗号分隔的内置工具类型集合（默认 `fs,shell`），参考 `kb_ids / mcp_ids / skill_ids` 的存储方式；实体为 `String`，DTO 为 `List<String>`。
+- 新增工具类型只扩展类型集合与 `BuiltinToolCatalog`，禁止再为每个类型新增 `xxx_tool_status` 列。
+- 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关。
+- 内置工具展示名跨端统一：`Glob` 显示「查找文件」，`Grep` 显示「检索文件内容」；工具标识保持运行时真实名称，禁止为统一展示重命名注册工具。
 
 ## 标准流程
 

@@ -1,4 +1,4 @@
-package com.xxl.ai.api.business.harness.llm;
+package com.xxl.ai.api.business.harness.model;
 
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.tool.core.StringTool;

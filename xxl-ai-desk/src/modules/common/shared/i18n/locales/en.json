@@ -156,6 +156,8 @@
       "skillCommunityInvalidData": "skills.sh returned malformed data",
       "skillNotFound": "Skill not found; refresh the list",
       "skillManifestNotFound": "SKILL.md not found",
+      "skillNameRequired": "SKILL.md is missing the name attribute",
+      "skillNameExists": "SKILL name already exists: {0}",
       "skillFrontmatterUnclosed": "SKILL.md frontmatter is not closed",
       "skillFrontmatterInvalid": "SKILL.md frontmatter is not valid YAML",
       "zipEmptyPath": "The Zip contains an empty path",

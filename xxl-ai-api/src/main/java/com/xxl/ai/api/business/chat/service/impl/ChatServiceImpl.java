@@ -3,7 +3,7 @@ package com.xxl.ai.api.business.chat.service.impl;
 import com.xxl.ai.api.business.agent.mapper.AgentMapper;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.chat.service.ChatService;
-import com.xxl.ai.api.business.harness.chat.ChatStreamTool;
+import com.xxl.ai.api.business.harness.loop.ChatStreamTool;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.tool.core.StringTool;

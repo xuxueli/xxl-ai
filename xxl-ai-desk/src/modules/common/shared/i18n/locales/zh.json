@@ -156,6 +156,8 @@
       "skillCommunityInvalidData": "skills.sh 返回数据格式异常",
       "skillNotFound": "技能不存在，请刷新列表",
       "skillManifestNotFound": "未找到 SKILL.md",
+      "skillNameRequired": "SKILL.md 缺少 name 属性",
+      "skillNameExists": "SKILL 名称已存在：{0}",
       "skillFrontmatterUnclosed": "SKILL.md frontmatter 未闭合",
       "skillFrontmatterInvalid": "SKILL.md frontmatter 不是合法 YAML",
       "zipEmptyPath": "Zip 包含非法空路径",

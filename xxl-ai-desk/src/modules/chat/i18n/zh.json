@@ -76,7 +76,7 @@
       "moveFile": "移动文件",
       "listDir": "列出目录",
       "glob": "查找文件",
-      "search": "搜索内容",
+      "search": "检索文件内容",
       "command": "执行命令",
       "time": "获取当前时间",
       "readSkill": "读取技能",

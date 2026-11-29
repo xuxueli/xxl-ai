@@ -370,6 +370,9 @@
       "namePlaceholder": "仅字母/数字/中划线，如 code-review",
       "description": "SKILL描述",
       "version": "版本",
+      "upload": "上传SKILL",
+      "uploadTypeTip": "仅支持 .zip 格式的 SKILL 压缩包",
+      "uploadSizeTip": "SKILL 压缩包大小不能超过 20MB",
       "contentManage": "内容管理",
       "contentBack": "返回SKILL管理",
       "files": "文件",
@@ -394,6 +397,46 @@
       "confirmDeleteNode": "是否确认删除{1}\"{0}\"？（目录将递归删除其全部内容）",
       "confirmDelete": "是否确认删除 SKILL\"{0}\"？",
       "confirmBatchDelete": "是否确认删除选中的 {0} 个 SKILL？"
+    },
+    "tool": {
+      "intro": "本页展示平台内置的文件与终端工具能力目录；是否启用由 Agent 配置决定。",
+      "category": {
+        "fs": "文件工具",
+        "shell": "终端工具"
+      },
+      "categoryDesc": {
+        "fs": "在 Agent 工作区内读取、写入、编辑与查找文件；写入类操作需要工作区权限。",
+        "shell": "在 Agent 工作区内执行 shell 命令，支持后台命令与进程回收。"
+      },
+      "count": "{0} 个工具",
+      "name": "工具",
+      "identifier": "标识",
+      "permission": "权限",
+      "readOnly": "只读",
+      "writable": "可写",
+      "empty": "暂无内置工具",
+      "title": {
+        "Read": "读取文件",
+        "Write": "写入文件",
+        "Edit": "编辑文件",
+        "Glob": "查找文件",
+        "Grep": "检索文件内容",
+        "ListDirectory": "列出目录",
+        "Bash": "执行命令",
+        "BashOutput": "读取后台输出",
+        "KillShell": "终止后台命令"
+      },
+      "desc": {
+        "Read": "按行范围读取工作区内的文本文件",
+        "Write": "创建或覆盖文件，自动创建父目录",
+        "Edit": "将文件中的指定文本替换为新文本",
+        "Glob": "按 glob 模式查找匹配的文件路径",
+        "Grep": "按正则搜索文件内容并返回匹配行",
+        "ListDirectory": "列出目录下的文件与子目录",
+        "Bash": "在工作区内执行 shell 命令并返回输出，支持后台运行",
+        "BashOutput": "读取后台命令的输出，可按正则过滤行",
+        "KillShell": "终止指定的后台命令"
+      }
     },
     "knowledge": {
       "name": "知识库名称",
@@ -443,9 +486,13 @@
       "agent": "Agent",
       "modelSupplier": "模型供应商",
       "model": "对话模型",
+      "modelDisabled": "{0}（停用）",
+      "modelInvalid": "已失效模型（{0}）",
       "kb": "关联知识库",
       "mcp": "关联MCP",
       "skill": "关联Skill",
+      "builtinTool": "内置工具",
+      "builtinToolTip": "文件与终端工具限定在 Agent 工作区内执行；未选择的分类本轮对话不再装配对应工具。",
       "systemPrompt": "系统指令",
       "systemPromptPlaceholder": "请输入 Agent 系统指令",
       "publishSuccess": "发布成功",

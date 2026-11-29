@@ -69,6 +69,12 @@
 			<artifactId>ip2region</artifactId>
 		</dependency>
 
+		<!-- snakeyaml：SKILL.md frontmatter 解析（版本由 Spring Boot BOM 管理） -->
+		<dependency>
+			<groupId>org.yaml</groupId>
+			<artifactId>snakeyaml</artifactId>
+		</dependency>
+
 		<!-- redis -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

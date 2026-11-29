@@ -1,24 +1,18 @@
-package com.xxl.ai.api.business.harness.chat;
+package com.xxl.ai.api.business.harness.loop;
 
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.chat.service.ChatService;
-import com.xxl.ai.api.business.harness.llm.LlmChatTool;
-import com.xxl.ai.api.business.harness.mcp.McpToolFactory;
-import com.xxl.ai.api.business.harness.memory.MemoryTool;
-import com.xxl.ai.api.business.harness.rag.RagTool;
-import com.xxl.ai.api.business.harness.skill.SkillShellTracker;
-import com.xxl.ai.api.business.harness.skill.SkillToolFactory;
-import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
-import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
+import com.xxl.ai.api.business.harness.content.ContentTool;
+import com.xxl.ai.api.business.harness.model.LlmChatTool;
+import com.xxl.ai.api.business.harness.runtime.RuntimeToolFactory;
+import com.xxl.ai.api.business.harness.runtime.SkillShellTracker;
+import com.xxl.ai.api.business.harness.session.SessionResultTool;
+import com.xxl.ai.api.business.harness.tool.ToolAssemblyTool;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
-import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
 import com.xxl.ai.api.business.session.model.entity.Session;
-import com.xxl.ai.api.business.session.model.entity.SessionMsg;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.service.SupplierService;
-import com.xxl.ai.api.framework.util.I18nUtil;
-import com.xxl.tool.core.StringTool;
 import com.xxl.tool.id.UUIDTool;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
@@ -41,6 +35,7 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * 对话流工具（harness 运行时）：对话流的「发送/续传入口 + 生成 worker + 结果流 + SSE 转发」一体
@@ -50,13 +45,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *    {@link #submit} 投递任务（XADD 任务队列）→ {@link #open} 打开 SSE 连接；
  * 2、生成（worker 侧，{@link #start} 拉起的消费线程）：
  *    {@link #consumeLoop} → {@link #handleTask} → {@link #llmChat}（Agent 校验/装配 → LlmChatTool 流式）；
- *    增量经回调 → {@link #appendResult} 写结果流；结束 → {@link #saveAssistant} 回填消息 + {@link #ackTask} 确认；
+ *    增量经回调 → {@link #appendResult} 写结果流；结束 → {@link SessionResultTool#save} 回填消息 + {@link #ackTask} 确认；
  * 3、下发与续传（连接侧）：
  *    {@link #streamResult} 从结果流 XREAD 转发为 SSE；携带 lastEventId 时从断点之后重放，不重新生成。
  *
  * 【组件协作】
- *   业务：ChatService（会话校验）、SessionMsgMapper/SessionMapper（回填消息与对话活跃时间）；
- *   harness 兄弟工具：LlmChatTool（模型执行）、RagTool（RAG）、McpToolFactory/SkillToolFactory（工具装配）；
+ *   业务：ChatService（会话校验）；
+ *   harness 兄弟工具：ContentTool（历史/系统指令/RAG）、ToolAssemblyTool（工具装配）、
+ *   LlmChatTool（模型执行）、SessionResultTool（消息回填）；
  *   存储：Redis 任务队列 xxl:ai:chat:tasks + 结果流 xxl:ai:chat:result:{msgId}。
  *
  * 【关键约定】
@@ -119,23 +115,19 @@ public class ChatStreamTool implements SmartLifecycle {
     @Resource
     private ChatService chatService;
     @Resource
-    private SessionMsgMapper sessionMsgMapper;
-    @Resource
     private SessionMapper sessionMapper;
     @Resource
     private SupplierService supplierService;
     @Resource
     private LlmChatTool llmChatTool;
     @Resource
-    private McpToolFactory mcpToolFactory;
+    private ContentTool contentTool;
     @Resource
-    private SkillToolFactory skillToolFactory;
+    private ToolAssemblyTool toolAssemblyTool;
     @Resource
-    private RagTool ragTool;
+    private RuntimeToolFactory runtimeToolFactory;
     @Resource
-    private KnowledgeBaseMapper knowledgeBaseMapper;
-    @Resource
-    private MemoryTool memoryTool;
+    private SessionResultTool sessionResultTool;
 
     /** worker 线程数（单节点并发生成数） */
     @Value("${xxl-ai.chat.worker.count}")
@@ -149,9 +141,6 @@ public class ChatStreamTool implements SmartLifecycle {
     /** 单节点 SSE 最大并发连接数 */
     @Value("${xxl-ai.chat.sse.max}")
     private int sseMax;
-    /** 附加给模型的最近历史消息条数上限（控制上下文长度） */
-    @Value("${xxl-ai.chat.history.limit}")
-    private int historyLimit;
 
     /** 结果流 TTL 上次续期时刻（msgId → 毫秒），用于 EXPIRE 节流 */
     private final Map<Long, Long> resultExpireAt = new ConcurrentHashMap<>();
@@ -341,7 +330,10 @@ public class ChatStreamTool implements SmartLifecycle {
         // 先中断生成线程（打断流式阻塞读），再回收进程：
         // 进程回收逐个句柄最多等待 5s，若放在中断之前，迟到的中断可能落到 worker 复用的下一条会话任务上
         context.thread().interrupt();
-        context.shellTracker().cancel();
+        SkillShellTracker shellTracker = context.shellTracker().get();
+        if (shellTracker != null) {
+            shellTracker.cancel();
+        }
         return true;
     }
 
@@ -499,7 +491,7 @@ public class ChatStreamTool implements SmartLifecycle {
         String content = str(fields.get("content"));
 
         // 2、登记运行上下文：（供终止定位生成线程与工具进程），并累积增量以便失败/终止回填
-        RunContext context = new RunContext(Thread.currentThread(), skillToolFactory.newShellTracker(agentId), new AtomicBoolean());
+        RunContext context = new RunContext(Thread.currentThread(), new AtomicReference<>(), new AtomicBoolean());
         runContexts.put(sessionId, context);
 
         // 3、累积增量：思考过程与回复内容
@@ -521,7 +513,7 @@ public class ChatStreamTool implements SmartLifecycle {
         Throwable failure = null;
         try {
             // Agent 校验 → 装配历史/工具/RAG → harness 流式对话
-            chatText = llmChat(msgId, agentId, sessionId, content, onThinking, onContent, context.shellTracker);
+            chatText = llmChat(msgId, agentId, sessionId, content, onThinking, onContent, context);
         } catch (Throwable e) {
             failure = e;
         } finally {
@@ -530,7 +522,10 @@ public class ChatStreamTool implements SmartLifecycle {
 
             // 5、清理运行上下文与工具进程：
             runContexts.remove(sessionId, context);
-            context.shellTracker.cancel();
+            SkillShellTracker shellTracker = context.shellTracker().get();
+            if (shellTracker != null) {
+                shellTracker.cancel();
+            }
 
             // 6、写终态与回填消息：
             if (context.cancelled().get()) {
@@ -540,21 +535,21 @@ public class ChatStreamTool implements SmartLifecycle {
                 LlmChatTool.ChatText partial = chatText != null
                         ? chatText
                         : new LlmChatTool.ChatText(replyText.toString(), thinkText.toString());
-                saveAssistant(msgId, sessionId, terminatedText(partial.getContent(), partial.getThinking()),
+                sessionResultTool.save(msgId, sessionId, sessionResultTool.terminated(partial.getContent(), partial.getThinking()),
                         SessionConstant.MSG_STATUS_FAILED);
             } else if (failure != null) {
                 // b、生成失败：先回填正文与状态（status=2，追加失败提示保证正文非空），再下发 error 终态，保证前端收到 error 后回读消息时正文与状态已就绪，不会停留在"思考中"占位
                 String errorMsg = failure.getMessage()!=null ? failure.getMessage() : failure.toString();
                 logger.error("Chat 生成失败, msgId={}, sessionId={}, err={}", msgId, sessionId, errorMsg, failure);
 
-                saveAssistant(msgId, sessionId,
-                        failedText(replyText.toString(), thinkText.toString(), errorMsg),
+                sessionResultTool.save(msgId, sessionId,
+                        sessionResultTool.failed(replyText.toString(), thinkText.toString(), errorMsg),
                         SessionConstant.MSG_STATUS_FAILED
                 );
                 appendResult(msgId, EVENT_ERROR, errorMsg);
             } else {
                 // c、生成成功：回填完整结果（status=1）
-                saveAssistant(msgId, sessionId, chatText, SessionConstant.MSG_STATUS_DONE);
+                sessionResultTool.save(msgId, sessionId, chatText, SessionConstant.MSG_STATUS_DONE);
             }
 
             // 7、写终态（done/error）并 XACK，避免客户端 SSE 阻塞等待
@@ -562,22 +557,6 @@ public class ChatStreamTool implements SmartLifecycle {
             // ack 任务，避免 PEL 堆积
             ackTask(record.getId());
         }
-    }
-
-    /**
-     * 追加人工终止记录到正文末尾（文案取自后端 i18n）
-     */
-    private LlmChatTool.ChatText terminatedText(String content, String thinking) {
-        return new LlmChatTool.ChatText((content == null ? "" : content) + "\n\n> " + I18nUtil.getString(TERMINATED_NOTICE_KEY), thinking);
-    }
-
-    /**
-     * 追加生成失败记录到正文末尾（文案取自后端 i18n，附失败原因）：
-     */
-    private LlmChatTool.ChatText failedText(String content, String thinking, String errorMsg) {
-        String notice = I18nUtil.getString(FAILED_NOTICE_KEY);
-        String suffix = StringTool.isNotBlank(errorMsg) ? "：" + errorMsg : "";
-        return new LlmChatTool.ChatText((content == null ? "" : content) + "\n\n> " + notice + suffix, thinking);
     }
 
     // ==================== 任务结果队列操作（Redis Stream）： ====================
@@ -745,7 +724,7 @@ public class ChatStreamTool implements SmartLifecycle {
      * @param content 内容
      * @param onThinking 思考流回调
      * @param onContent 内容流回调
-     * @param shellTracker 技能壳跟踪器
+     * @param context 运行上下文
      * @return 完整内容与思考文本
      * @throws Exception 异常
      */
@@ -755,7 +734,7 @@ public class ChatStreamTool implements SmartLifecycle {
                                          String content,
                                          java.util.function.Consumer<String> onThinking,
                                          java.util.function.Consumer<String> onContent,
-                                         SkillShellTracker shellTracker) throws Exception {
+                                         RunContext context) throws Exception {
 
         // 1、解析模型运行时：
         // 生成发生在 worker 节点，需以 agent_id 重新校验 Agent 可用性（请求节点与 worker 可能不同）
@@ -772,41 +751,27 @@ public class ChatStreamTool implements SmartLifecycle {
 
         // 2、装配生成上下文：
 
-        // 2.1、历史消息（角色 / 内容 平行列表）：仅取当前助手占位之前最近的 historyLimit 条，避免上下文过长
-        // 查询按 id 倒序取最近 N 条，此处按 id 升序排列还原为对话时间顺序
-        List<SessionMsg> recentMsgs = sessionMsgMapper.listRecentBySessionId(sessionId, msgId, historyLimit);
-        recentMsgs.sort(Comparator.comparingLong(SessionMsg::getId));
-        List<String> roleList = new ArrayList<>();
-        List<String> contentList = new ArrayList<>();
-        for (SessionMsg historyMsg : recentMsgs) {
-            // 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
-            if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
-                    && historyMsg.getStatus() == SessionConstant.MSG_STATUS_GENERATING) {
-                continue;
-            }
-            roleList.add(historyMsg.getRole());
-            contentList.add(historyMsg.getContent());
+        // 2.1、历史消息（跳过未完成助手占位，去除重复注入的本轮提问）
+        ContentTool.History history = contentTool.loadHistory(sessionId, msgId);
+
+        // 2.2、会话与系统指令：访客标识作为工作区隔离维度（user_{visitorId}）
+        Session session = sessionMapper.load(sessionId);
+        String visitorId = session == null ? null : session.getVisitorId();
+        String systemPrompt = contentTool.buildSystemPrompt(agent, session);
+
+        // 2.3、工具装配：MCP 工具 + Skill 工具（无技能时不注册）+ 按 Agent 开关装配的文件/终端工具
+        SkillShellTracker shellTracker = runtimeToolFactory.newShellTracker(agent.getSpaceId(), agent.getId(), visitorId);
+        context.shellTracker().set(shellTracker);
+        // 竞争兜底：跟踪器登记前已被终止，立即回收
+        if (context.cancelled().get()) {
+            shellTracker.cancel();
         }
-        // 末尾为本次刚落库的当前提问，移除避免重复注入
-        if (!roleList.isEmpty() && SessionConstant.ROLE_USER.equals(roleList.get(roleList.size() - 1))) {
-            roleList.remove(roleList.size() - 1);
-            contentList.remove(contentList.size() - 1);
-        }
+        Object[] tools = toolAssemblyTool.build(agent, shellTracker, visitorId);
 
-        // 2.2、系统指令：
-        String systemPrompt = buildSystemPrompt(agent);
-
-        // 2.3、长期记忆注入：
-        systemPrompt = injectMemory(agent, sessionId, systemPrompt);
-
-        // 2.4、工具装配：MCP 工具 + Skill 工具（无技能时不注册）+ 终端/文件执行工具
-        Object[] tools = buildTools(agent, shellTracker);
-
-        // 2.5、RAG Advisor 装配：降级提示先写入思考流，并并入最终思考文本，保证刷新后一致
-        List<String> degradeNotices = new ArrayList<>();
-        List<Object> advisors = buildAdvisors(agent, degradeNotices);
+        // 2.4、RAG Advisor 装配：降级提示先写入思考流，并并入最终思考文本，保证刷新后一致
+        ContentTool.Advisors contentAdvisors = contentTool.buildAdvisors(agent);
         StringBuilder noticeText = new StringBuilder();
-        for (String notice : degradeNotices) {
+        for (String notice : contentAdvisors.notices()) {
             if (onThinking != null) {
                 onThinking.accept(notice);
             }
@@ -814,98 +779,12 @@ public class ChatStreamTool implements SmartLifecycle {
         }
 
         // 3、harness 流式对话：增量回调写思考流与内容流，最终返回完整内容与思考文本
-        LlmChatTool.ChatText chatText = llmChatTool.chat(runtime, systemPrompt, roleList, contentList, content, tools, advisors,
-                "xxl-ai-session-" + sessionId, onThinking, onContent);
+        LlmChatTool.ChatText chatText = llmChatTool.chat(runtime, systemPrompt, history.roles(), history.contents(),
+                content, tools, contentAdvisors.advisors(), "xxl-ai-session-" + sessionId, onThinking, onContent);
         if (!noticeText.isEmpty()) {
             chatText = new LlmChatTool.ChatText(chatText.getContent(), noticeText + chatText.getThinking());
         }
         return chatText;
-    }
-
-    /**
-     * 系统指令：Agent 配置的非空则用，否则按名称默认引导
-     */
-    private String buildSystemPrompt(Agent agent) {
-        if (StringTool.isNotBlank(agent.getSystemPrompt())) {
-            return agent.getSystemPrompt().trim();
-        }
-        /*String name = StringTool.isBlank(agent.getName()) ? "AI 助手" : agent.getName();
-        return "你是 " + name + " 的智能助手。";*/
-        return "";
-    }
-
-    /**
-     * 长期记忆注入：Agent 开启记忆时，按会话所属访客读取记忆并合并进系统指令
-     *
-     * 记忆注入失败（如查询异常）时降级为原始系统指令，保证对话主流程可用。
-     */
-    private String injectMemory(Agent agent, long sessionId, String systemPrompt) {
-        if (agent.getMemoryStatus() != 1) {
-            return systemPrompt;
-        }
-        try {
-            Session session = sessionMapper.load(sessionId);
-            if (session == null || StringTool.isBlank(session.getVisitorId())) {
-                return systemPrompt;
-            }
-            String memory = memoryTool.loadMemory(agent.getId(), session.getVisitorId());
-            return memoryTool.mergePrompt(systemPrompt, memory);
-        } catch (Exception e) {
-            logger.warn("长期记忆注入失败，已降级跳过, agentId={}, sessionId={}, err={}",
-                    agent.getId(), sessionId, e.getMessage());
-            return systemPrompt;
-        }
-    }
-
-    /**
-     * 工具装配：MCP 工具 + Skill 工具（无技能时不注册）+ 终端/文件执行工具
-     *
-     * Shell 命令统一经 tracker 执行，便于会话终止或生成结束时回收后台进程。
-     */
-    private Object[] buildTools(Agent agent, SkillShellTracker tracker) {
-        List<Object> tools = new ArrayList<>();
-        tools.addAll(mcpToolFactory.buildTools(agent));
-        Object skillTool = skillToolFactory.buildTool(agent);
-        if (skillTool != null) {
-            tools.add(skillTool);
-        }
-        tools.addAll(skillToolFactory.buildExecutorTools(agent, tracker));
-        return tools.toArray();
-    }
-
-    /**
-     * RAG Advisor：按 Agent 绑定的知识库逐个装配（单库失败降级跳过，不影响其余知识库与对话主流程）
-     */
-    private List<Object> buildAdvisors(Agent agent, List<String> degradeNotices) {
-        List<Object> advisorList = new ArrayList<>();
-        for (Long kbId : splitIds(agent.getKbIds())) {
-            KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(kbId);
-            if (knowledgeBase == null || knowledgeBase.getSpaceId() != agent.getSpaceId()) {
-                continue;
-            }
-            try {
-                Object advisor = ragTool.buildAdvisor(knowledgeBase);
-                if (advisor != null) {
-                    advisorList.add(advisor);
-                }
-            } catch (Exception e) {
-                // 单个知识库不可用（如向量库不可达）时降级：跳过 RAG，保证对话主流程可用
-                logger.warn("Agent 知识库 RAG 装配失败，已降级跳过, agentId={}, kbId={}, name={}, err={}",
-                        agent.getId(), kbId, knowledgeBase.getName(), e.getMessage());
-                degradeNotices.add("【知识库降级】「" + knowledgeBase.getName() + "」检索服务不可用，本次对话已跳过 RAG 上下文。\n");
-            }
-        }
-        return advisorList;
-    }
-
-    /**
-     * 回填助手消息（占位记录）内容、思考过程与生成状态，并刷新对话活跃时间
-     */
-    private void saveAssistant(long msgId, long sessionId, LlmChatTool.ChatText chatText, int status) {
-        String content = chatText == null || chatText.getContent() == null ? "" : chatText.getContent();
-        String reasoning = chatText != null && StringTool.isNotBlank(chatText.getThinking()) ? chatText.getThinking() : null;
-        sessionMsgMapper.updateAssistant(msgId, content, reasoning, status);
-        sessionMapper.touch(sessionId);
     }
 
     // ==================== 通用工具方法 ====================
@@ -940,28 +819,11 @@ public class ChatStreamTool implements SmartLifecycle {
     }
 
     /**
-     * 逗号分隔字符串转 ID 集合
+     * 生成运行上下文：生成线程（终止时中断）、后台进程跟踪器（装配后登记，终止/结束时回收）、终止标记
      */
-    private List<Long> splitIds(String ids) {
-        List<Long> list = new ArrayList<>();
-        if (StringTool.isBlank(ids)) {
-            return list;
-        }
-        for (String id : ids.split(",")) {
-            if (StringTool.isNotBlank(id)) {
-                try {
-                    list.add(Long.parseLong(id.trim()));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        return list;
-    }
-
-    /**
-     * 生成运行上下文：生成线程（终止时中断）、后台进程跟踪器（终止/结束时回收）、终止标记
-     */
-    private record RunContext(Thread thread, SkillShellTracker shellTracker, AtomicBoolean cancelled) {
+    private record RunContext(Thread thread,
+                              AtomicReference<SkillShellTracker> shellTracker,
+                              AtomicBoolean cancelled) {
     }
 
 }

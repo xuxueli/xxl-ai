@@ -1,0 +1,159 @@
+package com.xxl.ai.api.business.harness.content;
+
+import com.xxl.ai.api.business.agent.model.entity.Agent;
+import com.xxl.ai.api.business.harness.memory.MemoryTool;
+import com.xxl.ai.api.business.harness.rag.RagTool;
+import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
+import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
+import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
+import com.xxl.ai.api.business.session.model.entity.Session;
+import com.xxl.ai.api.business.session.model.entity.SessionMsg;
+import com.xxl.tool.core.StringTool;
+import jakarta.annotation.Resource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/**
+ * 内容装配（harness content）
+ *
+ * 负责一轮对话的提示词与上下文材料：
+ *  - 历史消息装载与裁剪（跳过未完成助手占位、去除重复注入的本轮提问）
+ *  - 系统指令构建与长期记忆合并
+ *  - RAG Advisor 装配与降级提示
+ *
+ * @author xxl-ai 2026-11-29
+ */
+@Component
+public class ContentTool {
+
+    private static final Logger logger = LoggerFactory.getLogger(ContentTool.class);
+
+    @Resource
+    private SessionMsgMapper sessionMsgMapper;
+    @Resource
+    private MemoryTool memoryTool;
+    @Resource
+    private RagTool ragTool;
+    @Resource
+    private KnowledgeBaseMapper knowledgeBaseMapper;
+
+    /** 附加给模型的最近历史消息条数上限（控制上下文长度） */
+    @Value("${xxl-ai.chat.history.limit}")
+    private int historyLimit;
+
+    /**
+     * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条
+     */
+    public History loadHistory(long sessionId, long msgId) {
+        // 查询按 id 倒序取最近 N 条，此处按 id 升序排列还原为对话时间顺序
+        List<SessionMsg> recentMsgs = sessionMsgMapper.listRecentBySessionId(sessionId, msgId, historyLimit);
+        recentMsgs.sort(Comparator.comparingLong(SessionMsg::getId));
+        List<String> roleList = new ArrayList<>();
+        List<String> contentList = new ArrayList<>();
+        for (SessionMsg historyMsg : recentMsgs) {
+            // 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
+            if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
+                    && historyMsg.getStatus() == SessionConstant.MSG_STATUS_GENERATING) {
+                continue;
+            }
+            roleList.add(historyMsg.getRole());
+            contentList.add(historyMsg.getContent());
+        }
+        // 末尾为本次刚落库的当前提问，移除避免重复注入
+        if (!roleList.isEmpty() && SessionConstant.ROLE_USER.equals(roleList.get(roleList.size() - 1))) {
+            roleList.remove(roleList.size() - 1);
+            contentList.remove(contentList.size() - 1);
+        }
+        return new History(roleList, contentList);
+    }
+
+    /**
+     * 系统指令：Agent 配置的非空则用；开启记忆时按会话访客合并长期记忆
+     *
+     * 记忆注入失败（如查询异常）时降级为原始系统指令，保证对话主流程可用。
+     */
+    public String buildSystemPrompt(Agent agent, Session session) {
+        String systemPrompt = StringTool.isNotBlank(agent.getSystemPrompt())
+                ? agent.getSystemPrompt().trim()
+                : "";
+        if (agent.getMemoryStatus() != 1) {
+            return systemPrompt;
+        }
+        try {
+            if (session == null || StringTool.isBlank(session.getVisitorId())) {
+                return systemPrompt;
+            }
+            String memory = memoryTool.loadMemory(agent.getId(), session.getVisitorId());
+            return memoryTool.mergePrompt(systemPrompt, memory);
+        } catch (Exception e) {
+            logger.warn("长期记忆注入失败，已降级跳过, agentId={}, sessionId={}, err={}",
+                    agent.getId(), session == null ? null : session.getId(), e.getMessage());
+            return systemPrompt;
+        }
+    }
+
+    /**
+     * RAG Advisor：按 Agent 绑定的知识库逐个装配（单库失败降级跳过，不影响其余知识库与对话主流程）
+     */
+    public Advisors buildAdvisors(Agent agent) {
+        List<Object> advisorList = new ArrayList<>();
+        List<String> degradeNotices = new ArrayList<>();
+        for (Long kbId : splitIds(agent.getKbIds())) {
+            KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(kbId);
+            if (knowledgeBase == null || knowledgeBase.getSpaceId() != agent.getSpaceId()) {
+                continue;
+            }
+            try {
+                Object advisor = ragTool.buildAdvisor(knowledgeBase);
+                if (advisor != null) {
+                    advisorList.add(advisor);
+                }
+            } catch (Exception e) {
+                // 单个知识库不可用（如向量库不可达）时降级：跳过 RAG，保证对话主流程可用
+                logger.warn("Agent 知识库 RAG 装配失败，已降级跳过, agentId={}, kbId={}, name={}, err={}",
+                        agent.getId(), kbId, knowledgeBase.getName(), e.getMessage());
+                degradeNotices.add("【知识库降级】「" + knowledgeBase.getName() + "」检索服务不可用，本次对话已跳过 RAG 上下文。\n");
+            }
+        }
+        return new Advisors(advisorList, degradeNotices);
+    }
+
+    /**
+     * 逗号分隔字符串转 ID 集合
+     */
+    private List<Long> splitIds(String ids) {
+        List<Long> list = new ArrayList<>();
+        if (StringTool.isBlank(ids)) {
+            return list;
+        }
+        for (String id : ids.split(",")) {
+            if (StringTool.isNotBlank(id)) {
+                try {
+                    list.add(Long.parseLong(id.trim()));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
+     * 历史消息（角色 / 内容平行列表）
+     */
+    public record History(List<String> roles, List<String> contents) {
+    }
+
+    /**
+     * RAG 装配结果：Advisor 列表与降级提示
+     */
+    public record Advisors(List<Object> advisors, List<String> notices) {
+    }
+
+}

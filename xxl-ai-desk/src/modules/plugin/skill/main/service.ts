@@ -106,7 +106,7 @@ export function listSkills(): SkillDTO[] {
 function syncSkillRow(id: string, rowMap: Map<string, SkillRow>, now: string): boolean {
   let meta: ReturnType<typeof parseSkillMeta>
   try {
-    meta = parseSkillMeta(join(getSkillsDir(), id), id)
+    meta = parseSkillMeta(join(getSkillsDir(), id))
   } catch {
     return false
   }

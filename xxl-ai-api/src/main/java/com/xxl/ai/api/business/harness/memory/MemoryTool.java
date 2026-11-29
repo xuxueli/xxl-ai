@@ -1,7 +1,7 @@
 package com.xxl.ai.api.business.harness.memory;
 
 import com.xxl.ai.api.business.agent.model.entity.Agent;
-import com.xxl.ai.api.business.harness.llm.LlmChatTool;
+import com.xxl.ai.api.business.harness.model.LlmChatTool;
 import com.xxl.ai.api.business.memory.mapper.MemoryMapper;
 import com.xxl.ai.api.business.memory.model.entity.Memory;
 import com.xxl.ai.api.business.session.constant.SessionConstant;

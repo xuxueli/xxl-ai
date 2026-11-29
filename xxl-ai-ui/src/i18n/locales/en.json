@@ -370,6 +370,9 @@
       "namePlaceholder": "Letters/digits/hyphen only, e.g. code-review",
       "description": "Skill Description",
       "version": "Version",
+      "upload": "Upload SKILL",
+      "uploadTypeTip": "Only .zip SKILL archives are supported",
+      "uploadSizeTip": "SKILL archive must not exceed 20MB",
       "contentManage": "Content",
       "contentBack": "Back to Skills",
       "files": "Files",
@@ -394,6 +397,46 @@
       "confirmDeleteNode": "Delete {1} \"{0}\"? (a folder removes all of its contents recursively)",
       "confirmDelete": "Are you sure to delete SKILL \"{0}\"?",
       "confirmBatchDelete": "Are you sure to delete the selected {0} SKILLs?"
+    },
+    "tool": {
+      "intro": "This page lists the built-in file and terminal tools; whether they are enabled is decided by the Agent configuration.",
+      "category": {
+        "fs": "File Tools",
+        "shell": "Terminal Tools"
+      },
+      "categoryDesc": {
+        "fs": "Read, write, edit and search files inside the Agent workspace; write operations require workspace permission.",
+        "shell": "Run shell commands inside the Agent workspace, including background commands and process cleanup."
+      },
+      "count": "{0} tools",
+      "name": "Tool",
+      "identifier": "Identifier",
+      "permission": "Permission",
+      "readOnly": "Read-only",
+      "writable": "Writable",
+      "empty": "No built-in tools",
+      "title": {
+        "Read": "Read File",
+        "Write": "Write File",
+        "Edit": "Edit File",
+        "Glob": "Find Files",
+        "Grep": "Search File Contents",
+        "ListDirectory": "List Directory",
+        "Bash": "Run Command",
+        "BashOutput": "Read Background Output",
+        "KillShell": "Kill Background Command"
+      },
+      "desc": {
+        "Read": "Read a text file in the workspace, optionally by line range",
+        "Write": "Create or overwrite a file and create parent directories automatically",
+        "Edit": "Replace the specified text in a file with new text",
+        "Glob": "Find matching file paths by glob pattern",
+        "Grep": "Search file contents by regular expression and return matching lines",
+        "ListDirectory": "List files and subdirectories of a directory",
+        "Bash": "Run a shell command in the workspace and return its output, with background support",
+        "BashOutput": "Read output of a background command, filterable by regular expression",
+        "KillShell": "Kill the specified background command"
+      }
     },
     "knowledge": {
       "name": "KB Name",
@@ -443,9 +486,13 @@
       "agent": "Agent",
       "modelSupplier": "Model Supplier",
       "model": "Chat Model",
+      "modelDisabled": "{0} (disabled)",
+      "modelInvalid": "Invalid model ({0})",
       "kb": "Knowledge Bases",
       "mcp": "MCPs",
       "skill": "Skills",
+      "builtinTool": "Built-in Tools",
+      "builtinToolTip": "File and terminal tools are limited to the Agent workspace; categories not selected are no longer assembled for the conversation.",
       "systemPrompt": "System Prompt",
       "systemPromptPlaceholder": "Enter the agent system prompt",
       "publishSuccess": "Published",

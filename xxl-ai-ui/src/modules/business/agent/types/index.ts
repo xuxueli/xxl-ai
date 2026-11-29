@@ -20,6 +20,8 @@ export interface Agent {
   modelSupplierName?: string
   /** 模型 ID */
   modelId?: number
+  /** 模型名称（列表联查展示） */
+  modelName?: string
   /** 系统指令 */
   systemPrompt?: string
   /** 知识库 ID 集合 */
@@ -28,6 +30,8 @@ export interface Agent {
   mcpIds?: number[]
   /** SKILL ID 集合 */
   skillIds?: number[]
+  /** 内置工具类型集合（如 fs、shell，后续新增类型无需改表结构） */
+  toolTypes?: string[]
   /** 记忆开关：0-关闭、1-开启 */
   memoryStatus?: number
   /** 发布状态：0-未发布、1-已发布 */
@@ -56,5 +60,15 @@ export interface AgentQuery {
 /** 新增/修改表单：复用实体中的可编辑字段 */
 export type AgentForm = Pick<
   Agent,
-  'id' | 'name' | 'intro' | 'modelSupplierId' | 'modelId' | 'systemPrompt' | 'kbIds' | 'mcpIds' | 'skillIds' | 'memoryStatus'
+  | 'id'
+  | 'name'
+  | 'intro'
+  | 'modelSupplierId'
+  | 'modelId'
+  | 'systemPrompt'
+  | 'kbIds'
+  | 'mcpIds'
+  | 'skillIds'
+  | 'toolTypes'
+  | 'memoryStatus'
 >

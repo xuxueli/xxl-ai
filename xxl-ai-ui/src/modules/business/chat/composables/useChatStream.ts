@@ -138,6 +138,15 @@ async function readStream(
   // 待拼装的事件数据（同一事件内的多条 data: 行）
   let dataLines: string[] = []
 
+  /**
+   * 取 SSE 字段值：冒号后的可选单个空格是字段分隔符，不属于内容
+   * （Spring 7.1+ 的 SseEmitter 输出 `data: xxx`，直接 substring 会把空格拼进增量）
+   */
+  const fieldValue = (line: string, length: number): string => {
+    const value = line.substring(length)
+    return value.startsWith(' ') ? value.substring(1) : value
+  }
+
   /** 派发单个事件：命中终态返回 true，终止读取 */
   const dispatch = (data: string): boolean => {
     // 终态事件（done/error）：后端专用事件名，不再混入内容通道
@@ -186,16 +195,16 @@ async function readStream(
         continue
       }
       if (line.startsWith('event:')) {
-        eventName = line.substring(6).trim()
+        eventName = fieldValue(line, 6).trim()
         continue
       }
       if (line.startsWith('id:')) {
-        eventId = line.substring(3).trim()
+        eventId = fieldValue(line, 3).trim()
         continue
       }
       if (line.startsWith('data:')) {
-        // 保留原始内容：不做 trim，避免丢失 Markdown 空行/缩进（多行内容由 join('\n') 还原）
-        dataLines.push(line.substring(5))
+        // 仅去掉字段分隔符空格，保留内容自身的前导空格与空行/缩进（多行内容由 join('\n') 还原）
+        dataLines.push(fieldValue(line, 5))
         continue
       }
       // 忽略其它字段（retry / 注释行等）

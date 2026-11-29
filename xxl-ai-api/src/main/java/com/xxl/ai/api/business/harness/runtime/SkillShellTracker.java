@@ -1,4 +1,4 @@
-package com.xxl.ai.api.business.harness.skill;
+package com.xxl.ai.api.business.harness.runtime;
 
 import org.springaicommunity.agent.common.exec.ExecBackend;
 import org.springaicommunity.agent.common.exec.ExecHandle;

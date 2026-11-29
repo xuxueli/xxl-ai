@@ -282,8 +282,18 @@ modules/{module}/
 - 默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
 - 项目记忆手动入口在「扩展中心 → 项目记忆」，不在 Agent 页另建。
 - 「扩展中心 → 内置工具」是产品能力目录，不是注册表镜像：只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 页重复的能力；排除 MCP 工具、`read_skill` 等插件内部工具与单一业务辅助工具；分类按白名单维护。
+- 内置工具展示名跨端统一：`Glob` / `glob_files` 显示为「查找文件」，`Grep` / `search_files` 显示为「检索文件内容」；工具标识保持运行时真实名称，禁止为统一展示而重命名注册工具。
 
-### 3.6 扩展落位
+### 3.6 SKILL 导入 [硬]
+
+- 入口：`plugin/skill/main/import.ts#parseSkillMeta / commitSkillRoot`，`main/service.ts` 负责落位后登记；渲染层只处理结果展示。
+- `SKILL.md` 的 `name` 必填；`description` 允许为空，不再回退目录名 / 正文首段。
+- 禁止同名：目录名由技能名归一化生成，目标目录已存在即失败，不追加 `-2 / -3`；非 ASCII 名称使用稳定哈希生成目录名，禁止随机兜底绕过同名校验。
+- 一个 Zip 可包含多个技能根，由 `listSkillRoots` 递归识别并逐项导入。
+- 本地目录 / Zip 导入不做体积与数量校验；在线安装阈值统一维护在 `plugin/skill/shared/skillLimits.ts`。
+- 导入结果使用 `renderer/components/SkillImportResultDialog.vue`：汇总成功 / 跳过数量并分组展示明细；禁止再用 `ElMessageBox.alert` 拼接纯文本。文案统一走 `plugin.skillCenter.import*`，zh/en 成对。
+
+### 3.7 扩展落位
 
 | 需求 | 落位 |
 |---|---|

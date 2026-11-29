@@ -91,10 +91,11 @@ public enum XxlRoleEnum {
         resources.add(res(31, 3, "对话管理", ResourceTypeEnum.MENU, "session:default", "/session", "message", 301));
         resources.add(res(32, 3, "长期记忆", ResourceTypeEnum.MENU, "memory:default", "/memory", "star", 302));
 
-        // 扩展中心（目录：SKILL技能 + MCP工具）
+        // 扩展中心（目录：SKILL技能 + MCP工具 + 内置工具）
         resources.add(res(4, 0, "扩展中心", ResourceTypeEnum.CATALOG, "extension", "/extension", "tool", 400));
         resources.add(res(41, 4, "SKILL技能", ResourceTypeEnum.MENU, "skill:default", "/skill", "skill", 401));
         resources.add(res(42, 4, "MCP工具", ResourceTypeEnum.MENU, "mcp:default", "/mcp", "link", 402));
+        resources.add(res(43, 4, "内置工具", ResourceTypeEnum.MENU, "tool:default", "/tool", "code", 403));
         resources.add(resHidden(411, 0, "SKILL内容", ResourceTypeEnum.MENU, "skill:default", "/skill/content", "", 403));
 
         // 知识库

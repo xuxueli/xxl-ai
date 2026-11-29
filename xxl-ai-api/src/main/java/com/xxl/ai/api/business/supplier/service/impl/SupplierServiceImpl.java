@@ -2,7 +2,7 @@ package com.xxl.ai.api.business.supplier.service.impl;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
-import com.xxl.ai.api.business.harness.supplier.SupplierApiTool;
+import com.xxl.ai.api.business.harness.model.SupplierApiTool;
 import com.xxl.ai.api.business.supplier.mapper.SupplierMapper;
 import com.xxl.ai.api.business.supplier.mapper.SupplierModelMapper;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;

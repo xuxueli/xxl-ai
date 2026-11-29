@@ -11,10 +11,12 @@
 		<result column="model_supplier_id" property="modelSupplierId" />
 		<result column="model_supplier_name" property="modelSupplierName" />
 		<result column="model_id" property="modelId" />
+		<result column="model_name" property="modelName" />
 		<result column="system_prompt" property="systemPrompt" />
 		<result column="kb_ids" property="kbIds" />
 		<result column="mcp_ids" property="mcpIds" />
 		<result column="skill_ids" property="skillIds" />
+		<result column="tool_types" property="toolTypes" />
 		<result column="memory_status" property="memoryStatus" />
 		<result column="publish_status" property="publishStatus" />
 		<result column="uuid" property="uuid" />
@@ -33,6 +35,7 @@
 		t.kb_ids,
 		t.mcp_ids,
 		t.skill_ids,
+		t.tool_types,
 		t.memory_status,
 		t.publish_status,
 		t.uuid,
@@ -43,10 +46,10 @@
 	<insert id="insert" parameterType="com.xxl.ai.api.business.agent.model.entity.Agent" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_agent (
 			space_id, name, intro, model_supplier_id, model_id, system_prompt,
-			kb_ids, mcp_ids, skill_ids, memory_status, publish_status, uuid, add_time, update_time
+			kb_ids, mcp_ids, skill_ids, tool_types, memory_status, publish_status, uuid, add_time, update_time
 		) VALUES (
 			 #{spaceId}, #{name}, #{intro}, #{modelSupplierId}, #{modelId}, #{systemPrompt},
-			 #{kbIds}, #{mcpIds}, #{skillIds}, #{memoryStatus}, #{publishStatus}, #{uuid}, NOW(), NOW()
+			 #{kbIds}, #{mcpIds}, #{skillIds}, #{toolTypes}, #{memoryStatus}, #{publishStatus}, #{uuid}, NOW(), NOW()
 		 );
 	</insert>
 
@@ -72,6 +75,7 @@
 			kb_ids = #{kbIds},
 			mcp_ids = #{mcpIds},
 			skill_ids = #{skillIds},
+			tool_types = #{toolTypes},
 			memory_status = #{memoryStatus},
 			publish_status = #{publishStatus},
 			uuid = #{uuid},
@@ -111,9 +115,10 @@
 	</select>
 
 	<select id="pageList" parameterType="java.util.HashMap" resultMap="Agent">
-		SELECT <include refid="Base_Column_List" />, s.name AS model_supplier_name
+		SELECT <include refid="Base_Column_List" />, s.name AS model_supplier_name, m.name AS model_name
 		FROM xxl_ai_agent AS t
 		LEFT JOIN xxl_ai_supplier AS s ON t.model_supplier_id = s.id
+		LEFT JOIN xxl_ai_supplier_model AS m ON t.model_id = m.id
 		WHERE t.space_id = #{spaceId}
 		<if test="name != null and name != ''">
 			AND t.name like CONCAT(CONCAT('%', #{name}), '%')

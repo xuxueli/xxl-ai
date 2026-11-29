@@ -5,6 +5,7 @@ import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
+import com.xxl.ai.api.business.session.mapper.VisitorMapper;
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionMsgDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
@@ -38,6 +39,8 @@ public class SessionServiceImpl implements SessionService {
     private SessionMapper sessionMapper;
     @Resource
     private SessionMsgMapper sessionMsgMapper;
+    @Resource
+    private VisitorMapper visitorMapper;
 
     // ==================== 公开访问 ====================
 
@@ -52,6 +55,10 @@ public class SessionServiceImpl implements SessionService {
         }
         if (agent.getPublishStatus() != 1) {
             return Response.ofFail("Agent 未发布，暂不可访问");
+        }
+        // 登记访客：作为工作区 user_{visitorId} 的身份来源（已存在则保留首次访问时间）
+        if (StringTool.isNotBlank(visitorId)) {
+            visitorMapper.insertIgnore(visitorId);
         }
         Session session = new Session();
         session.setAgentId(agent.getId());

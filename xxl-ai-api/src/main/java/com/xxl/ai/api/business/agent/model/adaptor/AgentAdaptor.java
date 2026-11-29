@@ -36,6 +36,8 @@ public class AgentAdaptor {
         agent.setKbIds(joinIds(dto.getKbIds()));
         agent.setMcpIds(joinIds(dto.getMcpIds()));
         agent.setSkillIds(joinIds(dto.getSkillIds()));
+        // 未传工具类型时按默认开启文件 / 终端；空集合表示全部关闭
+        agent.setToolTypes(dto.getToolTypes() == null ? "fs,shell" : joinValues(dto.getToolTypes()));
         agent.setMemoryStatus(dto.getMemoryStatus());
         agent.setPublishStatus(dto.getPublishStatus());
         agent.setUuid(dto.getUuid());
@@ -57,10 +59,12 @@ public class AgentAdaptor {
         dto.setModelSupplierId(agent.getModelSupplierId());
         dto.setModelSupplierName(agent.getModelSupplierName());
         dto.setModelId(agent.getModelId());
+        dto.setModelName(agent.getModelName());
         dto.setSystemPrompt(agent.getSystemPrompt());
         dto.setKbIds(splitIds(agent.getKbIds()));
         dto.setMcpIds(splitIds(agent.getMcpIds()));
         dto.setSkillIds(splitIds(agent.getSkillIds()));
+        dto.setToolTypes(splitValues(agent.getToolTypes()));
         dto.setMemoryStatus(agent.getMemoryStatus());
         dto.setPublishStatus(agent.getPublishStatus());
         dto.setUuid(agent.getUuid());
@@ -91,6 +95,29 @@ public class AgentAdaptor {
                 .filter(StringTool::isNotBlank)
                 .map(Long::parseLong)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * 字符串集合转逗号分隔字符串（去空、去重）
+     */
+    private static String joinValues(List<String> values) {
+        if (CollectionTool.isEmpty(values)) {
+            return null;
+        }
+        return values.stream().filter(StringTool::isNotBlank)
+                .map(String::trim).distinct().collect(Collectors.joining(","));
+    }
+
+    /**
+     * 逗号分隔字符串转字符串集合（去空、去重）
+     */
+    private static List<String> splitValues(String values) {
+        if (StringTool.isBlank(values)) {
+            return new ArrayList<>();
+        }
+        return Arrays.stream(values.split(","))
+                .filter(StringTool::isNotBlank)
+                .map(String::trim).distinct().collect(Collectors.toList());
     }
 
 }

@@ -153,7 +153,7 @@ function matchSkillRoots(archive: GithubArchive, input: InstallFromGithubInput):
       return true
     }
     try {
-      const meta = parseSkillMeta(dir, base)
+      const meta = parseSkillMeta(dir)
       return targets.has(inlineSlug(meta.name))
     } catch {
       return false
@@ -212,7 +212,7 @@ function locateSkillDir(archive: GithubArchive, input: InstallFromGithubInput): 
 /* 解析已解压技能的元信息，供巡检结果使用 */
 function inspectSkill(dir: string): ParsedSkillMeta | null {
   try {
-    return parseSkillMeta(dir, basename(dir))
+    return parseSkillMeta(dir)
   } catch {
     return null
   }
@@ -241,7 +241,7 @@ export async function installFromGithub(input: InstallFromGithubInput): Promise<
   const archive = await acquireGithubArchive(repo, ref)
   const skillDir = locateSkillDir(archive, input)
   assertSkillDir(skillDir)
-  const meta = parseSkillMeta(skillDir, basename(skillDir))
+  const meta = parseSkillMeta(skillDir)
   const sourceId = input.sourceId || canonicalSkillSourceId(repo, meta.name)
   const existing = findSkillBySourceId(sourceId)
   if (existing) {

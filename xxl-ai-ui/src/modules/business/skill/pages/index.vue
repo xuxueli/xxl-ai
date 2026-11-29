@@ -35,6 +35,13 @@
           <el-button type="primary" plain icon="Plus" @click="openCreateForm" v-hasPermi="['skill:default']">{{ t('common.add') }}</el-button>
         </el-col>
         <el-col :span="1.5">
+          <el-upload :show-file-list="false" accept=".zip" :before-upload="handleBeforeUpload" :http-request="handleUpload" :disabled="uploading">
+            <el-button type="primary" plain icon="Upload" :loading="uploading" v-hasPermi="['skill:default']">{{
+              t('business.skill.upload')
+            }}</el-button>
+          </el-upload>
+        </el-col>
+        <el-col :span="1.5">
           <el-button type="success" plain icon="Edit" :disabled="table.single" @click="openEditForm()" v-hasPermi="['skill:default']">
             {{ t('common.modify') }}
           </el-button>
@@ -52,7 +59,13 @@
         <el-table-column type="selection" width="45" align="center" />
         <el-table-column :label="t('common.id')" align="center" prop="id" width="80" />
         <el-table-column :label="t('business.skill.name')" align="center" prop="name" min-width="150" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.skill.description')" align="center" prop="description" min-width="240" :show-overflow-tooltip="true" />
+        <el-table-column
+          :label="t('business.skill.description')"
+          align="center"
+          prop="description"
+          min-width="240"
+          :show-overflow-tooltip="{ popperClass: 'skill-desc-tooltip' }"
+        />
         <el-table-column :label="t('business.skill.version')" align="center" prop="version" width="90" />
         <el-table-column :label="t('common.status')" align="center" width="90">
           <template #default="scope">
@@ -124,7 +137,7 @@ import modal from '@/utils/modal'
 import { Pagination, RightToolbar } from '@/components'
 import { skillApi } from '../api'
 import type { Skill, SkillForm, SkillQuery } from '../types'
-import type { FormInstance } from 'element-plus'
+import type { FormInstance, UploadRequestOptions } from 'element-plus'
 import type { FormState, TableState } from '@/types'
 
 const router = useRouter()
@@ -133,6 +146,7 @@ const router = useRouter()
 
 const queryRef = ref<FormInstance>() /* 搜索栏表单 */
 const formRef = ref<FormInstance>() /* 编辑表单 ref */
+const uploading = ref(false) /* SKILL 压缩包上传中 */
 const queryParams = ref<SkillQuery>({ pageNum: 1, pageSize: 10, name: undefined, status: -1 })
 
 const table = ref<TableState<Skill>>({ list: [], total: 0, loading: true, showSearch: true, ids: [], single: true, multiple: true })
@@ -243,6 +257,36 @@ function closeForm() {
   formState.value.visible = false
 }
 
+// ---------------------- 上传 SKILL ----------------------
+
+/** 上传前校验：仅允许 .zip 且不超 20MB */
+function handleBeforeUpload(file: File): boolean {
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    modal.msgError(t('business.skill.uploadTypeTip'))
+    return false
+  }
+  if (file.size > 20 * 1024 * 1024) {
+    modal.msgError(t('business.skill.uploadSizeTip'))
+    return false
+  }
+  return true
+}
+
+/** 上传 SKILL 压缩包（自定义 http-request，走业务接口） */
+async function handleUpload(options: UploadRequestOptions) {
+  uploading.value = true
+  await skillApi
+    .upload(options.file as File)
+    .then((response) => {
+      modal.msgSuccess(response.data || t('common.addSuccess'))
+      getList()
+    })
+    .catch(() => {})
+    .finally(() => {
+      uploading.value = false
+    })
+}
+
 // ---------------------- 内容管理 ----------------------
 
 /** 跳转内容管理页（隐藏路由，按 loadView 映射 skill/pages/content.vue，仅需 skillId） */
@@ -254,3 +298,13 @@ function goContent(row: Skill) {
 
 getList()
 </script>
+
+<style scoped lang="scss">
+/* 描述悬浮提示：限制最大宽度并允许换行，避免超长描述横向撑满屏幕 */
+:global(.skill-desc-tooltip) {
+  max-width: 420px;
+  line-height: 1.6;
+  white-space: normal;
+  word-break: break-word;
+}
+</style>

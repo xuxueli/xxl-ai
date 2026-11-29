@@ -393,6 +393,7 @@ npm run build:win
 #### 3.6 编写 SKILL 技能
 
 - 「SKILL技能」新增技能，填写名称与描述；系统自动播种固定骨架 `SKILL.md` + `scripts/` + `reference/`。
+- 支持「上传SKILL」导入本地 Zip：自动解析 `SKILL.md` 的 frontmatter 信息生成SKILL并导入SKILL文件及内容。
 
 ![图片](https://www.xuxueli.com/project/static/xxl-ai/images/img_10.png "SKILL技能管理：技能列表与内容管理入口")
 
@@ -478,7 +479,7 @@ npm run build:win
 
 - **Agent**：新建 / 编辑 / 删除 Agent，配置名称、描述、图标、系统指令、SKILL、MCP 与内置工具分类；首次启动预置通用助手、编程助手、陪伴交流三个 Agent，默认 Agent 不可删除；
 - **MCP 工具**：管理远程（Streamable HTTP）/ 本地（stdio）服务，支持连通测试、工具列举与市场发现；
-- **SKILL 技能**：管理本地技能，支持目录 / Zip 导入、GitHub 安装与 skills.sh 市场；
+- **SKILL 技能**：管理本地技能，支持目录 / Zip 导入、GitHub 安装与 skills.sh 市场；导入要求 `SKILL.md` 的 `name` 必填、`description` 可空，同名禁止，一个 Zip 可导入多个技能，导入结果通过专用弹框展示成功 / 跳过明细；本地目录 / Zip 导入不做体积与数量限制（在线安装另有阈值）；
 - **内置工具**：查看客户端内置能力目录（文件 / 终端 / 浏览器 / 人机交互 / 通用），是否启用由 Agent 配置决定；
 - **项目记忆**：按项目维度管理跨会话记忆，支持开关、查看 / 编辑与生成时间展示；每轮对话自动注入当前项目的记忆。
 
@@ -607,7 +608,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 | 多模型供应商 | 供应商 + 模型两级管理，连通性测试、远程模型自动导入，区分对话 / 嵌入模型 | 供应商 + 模型本地配置，首次启动预置 OpenCodeGo / Ollama / Deepseek / 智谱GLM，支持 `{session}` 请求头占位与模型上下文窗口 |
 | 流式对话 | SSE + Redis Stream 无状态化，支持集群部署与断线 / 刷新续传，思考折叠 + Markdown 渲染 | 主进程 / 运行时进程 IPC 事件流，思考 / 工具 / 正文按发生顺序时间线渲染，轮次耗时摘要、会话状态信息条、代码高亮 |
 | MCP 工具 | 远程（Streamable HTTP）与本地（stdio）在线管理、连通测试，运行时自动装配 | 扩展中心统一管理 + mcp.so 市场发现，按 Agent 勾选后装配 |
-| SKILL 技能 | 在线管理 `SKILL.md` + 文件树，自动物化为可执行技能目录 | 扩展中心统一管理 + skills.sh / GitHub 市场安装，按 Agent 勾选后装配 |
+| SKILL 技能 | 在线管理 `SKILL.md` + 文件树，支持本地上传 Zip（一包多技能、同名禁止），自动物化为可执行技能目录 | 扩展中心统一管理 + 目录 / Zip 导入 + skills.sh / GitHub 市场安装，按 Agent 勾选后装配 |
 | RAG 知识库 | 知识库 + 文档管理，分片向量化入 Milvus，对话自动检索注入 | / |
 | 本地系统能力 | 不直接操作本机文件 / 终端 / 浏览器 | **核心差异**：本地文件读写与检索、终端命令（node-pty + xterm）、Git 变更审核、统一工具面板（文件 / Git / 终端 / 浏览器） |
 | 读 / 写安全控制 | 空间归属 + RBAC + 审计日志 | **三档权限模式**：仅可查看全局读、工作区内修改限定项目与系统临时目录、完全权限全局读写；敏感操作统一拦截，越界在输入框位置内联展示审批「允许本次 / 本会话允许 / 拒绝」 |
@@ -770,7 +771,7 @@ xxl-ai/
 │       │   ├── XxlAiApiApplication.java       # 启动类
 │       │   ├── framework/                     # 平台内置：系统管理、登录鉴权、审计日志、工具组件等
 │       │   └── business/                      # 业务扩展包：space/supplier/knowledge/mcp/skill/agent/chat
-│       │       └── harness/                   # 运行时支撑层：llm/chat/rag/mcp/skill/supplier（无 controller）
+│       │       └── harness/                   # 运行时支撑层：loop/content/session/tool/runtime/model/memory/mcp/skill/rag（无 controller）
 │       └── resources/
 │           ├── application.properties         # 主配置文件
 │           ├── mapper/
@@ -851,12 +852,12 @@ XXL-AI 开发期前后端分离、部署期合并：前端产物内嵌进 API ja
 
 | 组件 | 目录 | 职责 |
 |---|---|---|
-| Agent | `business/agent` + `harness/chat` | 能力编排单元：模型、系统指令、知识、MCP、SKILL、记忆的组合与对话装配 |
-| 供应商 | `business/supplier` + `harness/supplier` | OpenAI 兼容供应商与模型（对话 / 嵌入）接入，模型实例构建与缓存 |
+| Agent | `business/agent` + `harness/loop` | 能力编排单元：模型、系统指令、知识、MCP、SKILL、记忆的组合与对话装配 |
+| 供应商 | `business/supplier` + `harness/model` | OpenAI 兼容供应商与模型（对话 / 嵌入）接入，模型实例构建与缓存 |
 | SKILL | `business/skill` + `harness/skill` | 技能文件树物化为可执行沙箱，注入技能索引与读取工具 |
 | MCP | `business/mcp` + `harness/mcp` | 远程 / 本地 MCP 服务接入，工具转换为 spring-ai 工具回调 |
 | 知识 | `business/knowledge` + `harness/rag` | 知识库文档分片向量化入 Milvus，对话检索上下文注入 |
-| 记忆 | `business/memory` + `harness/llm` | 短期会话消息、长期巩固式记忆、语义知识、程序技能四类记忆 |
+| 记忆 | `business/memory` + `harness/memory` | 短期会话消息、长期巩固式记忆、语义知识、程序技能四类记忆 |
 
 #### 5.4.1、Agent
 
@@ -902,7 +903,9 @@ Agent 是云版的能力编排单元：一个 Agent = **模型（供应商 + 模
 
 SKILL 以 `SKILL.md` + 文件树沉淀领域知识与脚本，运行时把 DB 中的技能文件树物化为可执行目录，供 Agent 读取与执行：
 
-- **SKILL `SkillToolFactory`**：将 DB 技能文件树物化为 `{skill.root}/agent_{agentId}/{skillName}/`，构建 `SkillsTool` 及配套 shell / 文件执行工具（bash、Read/Write/Edit、Glob、Grep、List），技能内容变更按更新时间指纹自动重建。
+- **SKILL `SkillToolFactory` + `SkillSyncTool`**：将 DB 技能文件树按空间共享物化为 `{runtime.root}/space_{spaceId}/skills/skill_{skillId}/`（`.locks` 跨节点串行、守护线程按更新时间指纹同步），构建 `SkillsTool`；
+- **SKILL 上传 `SkillServiceImpl#upload` + `SkillPathTool#skillUploadDir`**：Zip 先落 `{space}/tmp/skills/upload/{uuid}/`，通过 SnakeYAML 解析 `SKILL.md` frontmatter，识别一包多技能，校验非法文件与同名后事务写入 `xxl_ai_skill` / `xxl_ai_skill_file`，最后清理临时目录；
+- **运行时 `RuntimeToolFactory`**：独立于技能元数据，按 Agent 的 `tool_types` 集合（默认 `fs,shell`）装配终端 / 文件执行工具（Bash / BashOutput / KillShell、Read / Write / Edit、Glob、Grep、ListDirectory），工作目录限定 `projects/agent_{agentId}/user_{visitorId}/`。
 
 #### 5.4.4、MCP 工具
 
@@ -928,7 +931,7 @@ MCP 负责把外部工具接进会话，支持远程（Streamable HTTP）与本�
 | 短期 / 工作记忆 | `xxl_ai_session_msg` + `ChatStreamTool` | 按会话装载的历史消息（含思考过程、状态机） |
 | 情景记忆（画像 / 偏好） | `xxl_ai_memory` + `MemoryTool` + `MemoryArchiveTool` | 巩固式长期记忆，Agent × 访客 维度 |
 | 语义记忆（共享知识） | knowledge 模块 + `RagTool` + Milvus | 知识库分片向量化与检索注入 |
-| 程序记忆（技能） | skill 模块 + `SkillToolFactory` 沙箱 | 可执行技能物化到终端 / 文件沙箱 |
+| 程序记忆（技能） | skill 模块 + `SkillSyncTool` 物化 / `RuntimeToolFactory` 沙箱 | 可执行技能物化到终端 / 文件沙箱 |
 
 整体链路（`business/harness` 运行时）：
 
@@ -1046,7 +1049,7 @@ content 的固定维度（无内容的维度整节省略）：
 | 短期 / 工作记忆 | SessionMsg（含 reasoning、状态机） | 上下文内 |
 | 语义记忆（知识） | knowledge 模块 + `RagTool` + Milvus | 外部检索 |
 | 情景记忆（画像 / 偏好） | `Memory` 实体 + `MemoryTool` + `MemoryArchiveTool` | 巩固式 |
-| 程序记忆（技能） | skill 模块 + `SkillToolFactory` 沙箱 | 可执行 |
+| 程序记忆（技能） | skill 模块 + `SkillSyncTool` 物化 / `RuntimeToolFactory` 沙箱 | 可执行 |
 
 巩固式记忆并非没有代价，工程取舍在于：**抽取延迟**（归档需额外调模型，故异步定时而非对话内同步）、**幻觉污染**（固定维度 + 定长截断 + Markdown 规范化约束，管理端可人工干预）、**定长截断丢信息**（2000 字符上限使「近期进展」不断覆盖旧的，本质是滚动窗口式遗忘，属有意取舍）、**一致性**（注入时约定「冲突以当前表述为准」）。
 
@@ -1077,8 +1080,8 @@ POST /chat/send
 |---|---|---|
 | 接入 | `ChatController`（business/chat/controller） | `/chat/**` 路由：元数据与 `send`/`resume` 均走 `ChatService` |
 | 应用 | `ChatService`（business/chat/service） | 会话元数据 CRUD + 会话校验（单一校验源）+ 流式发送/续传编排（落库一轮 → 投递任务 → 打开 SSE 连接） |
-| 生成器 | `ChatStreamTool`（harness/chat） | 对话生成 worker（`SmartLifecycle`）：任务队列 + 生成消费 + 结果流 + SSE 转发 + 生成编排（装配上下文/工具/RAG → `LlmChatTool` → 回填消息 status=1/2） |
-| 生成引擎 | `LlmChatTool`（harness/llm） | 按已装配的上下文/工具/RAG 执行一次流式对话，增量经回调输出（与传输层解耦） |
+| 生成器 | `ChatStreamTool`（harness/loop） | 对话生成 worker（`SmartLifecycle`）：任务队列 + 生成消费 + 结果流 + SSE 转发 + 生成编排（装配上下文/工具/RAG → `LlmChatTool` → 回填消息 status=1/2） |
+| 生成引擎 | `LlmChatTool`（harness/model） | 按已装配的上下文/工具/RAG 执行一次流式对话，增量经回调输出（与传输层解耦） |
 
 发送流转：
 
@@ -1998,10 +2001,7 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 
 **【云版（Web 服务端）】**
 
-- 1、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
-- 1、【】SKILL本地上传：支持本地上传SKILL压缩包，自动解析识别并保存技能；
-- 2、【】内置工具：支持内置工具的在线查看（扩展中心新增菜单，支持 文件、终端 这两块，其具体能力和desk对齐），支持Agent灵活选择编排选用工具；
-- 3、【】云版本地运行时目录结构设计：SKILL共享，使用时结合Agent按需加载；工作区用户&Agent隔离；临时目录设计；提升云版沙箱操作安全行及体验；
+- 1、【规范】云版Agent运行时目录规范：标准化云版Agent运行时目录结构，全局SKILL共享引用，工作区Agent&用户二级隔离，临时目录设计规范化；提升云版沙箱操作安全行及体验
 
 ```
 {xxl-ai.runtime.root}/
@@ -2013,10 +2013,15 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
     │       └── SKILL.md ...
     ├── projects/
     │   └── agent_{agentId}/user_{userId}/      # Agent-用户维度工作区隔离； 
-    ├── tmp/
-    │   ├── skills/{skillId}/          # SKILL下载缓存目录，下载后解压并解析；
-    │   └── ...                        # 其他临时目录
+    └── tmp/
+        ├── skills/{skillId}/          # SKILL下载缓存目录，下载后解压并解析；
+        └── ...                        # 其他临时目录
 ```
+
+- 2、【新增】内置工具：支持内置工具的在线查看（扩展中心新增菜单，支持 文件、终端 这两块，其具体能力和desk对齐），支持Agent灵活选择编排选用工具；
+- 3、【新增】SKILL本地上传：支持上传本地SKILL压缩包，自动解析识别床间SKILL、并保存技能内容；
+- 4、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
+
 
 ### v1.8.1 Release Notes[ING]
 - 1、【ING】应用中心：
@@ -2109,6 +2114,8 @@ RAG知识库：                                             【+展示：资料�
     个性化：
     关于我们：
 ```
+
+- 11、SKILL版本：SKILL支持版本管理，支持多版本内容管理和升级切换；
 
 ## 八、其他
 
