@@ -37,6 +37,7 @@ import {
   type BrowserActionKind,
   type BrowserCursorBox
 } from '@modules/toolPanel/browser/renderer/composables/browserCursor'
+import { capturePageOf } from '@modules/toolPanel/browser/renderer/composables/browserStage'
 import {
   BROWSER_READ_DEFAULT_CHARS,
   BROWSER_READ_MAX_CHARS,
@@ -769,7 +770,8 @@ export async function screenshotActiveTab(sessionId: string): Promise<BrowserAct
   }
   const { tab, view } = page
   try {
-    const image = await view.capturePage()
+    /* 隐藏或离屏的 guest 需先移入窗口参与合成，否则会抛 UnknownVizError */
+    const image = await capturePageOf(sessionId, tab.id, view)
     const size = image.getSize()
     return {
       ok: true,

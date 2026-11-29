@@ -12,5 +12,6 @@ export {
   openBrowserRequest
 } from './composables/browserRuntime'
 export { pinWarmSession, setSessionHost, warmSessions } from './composables/browserSessionHost'
+export { captureStage } from './composables/browserStage'
 export { createBrowserTab, useBrowserSessionStore } from './store'
 export type { BrowserTab } from './store'

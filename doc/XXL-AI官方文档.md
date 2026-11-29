@@ -1993,7 +1993,8 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 - 8、【强化】项目记忆：扩展中心新增项目记忆，支持查看、编辑、删除项目记忆；项目记忆可按项目维度进行管理，支持跨会话沉淀和主动注入；
 - 0、【强化】上下文规范精简：标准化上下文结构并重构提示词生成逻辑；精简非必须提示词，极端情况下（Agent自定义，不预设提示词/不绑定工具）
 - 10、【修复】模型停用检测：新建对话、定时任务触发时主动进行模型停用检测，避免模型停用后系统导致；
-- 11、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
+- 11、【修复】浏览器截图：修复浏览器截图功能，支持非前台窗口截图，提升截图成功率；
+- 12、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
 **【云版（Web 服务端）】**
 
@@ -2011,7 +2012,7 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
     │       ├── .fingerprint
     │       └── SKILL.md ...
     ├── projects/
-    │   └── agent_{agentId}/user_{subjectKey}/      # Agent-用户维度工作区隔离； 
+    │   └── agent_{agentId}/user_{userId}/      # Agent-用户维度工作区隔离； 
     ├── tmp/
     │   ├── skills/{skillId}/          # SKILL下载缓存目录，下载后解压并解析；
     │   └── ...                        # 其他临时目录

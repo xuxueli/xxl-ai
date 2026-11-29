@@ -24,6 +24,10 @@ export const LAYOUT = {
     treeMinWidth: 150,
     /* 工具栏低于该宽度时把低频动作收进「更多」 */
     toolbarCompactWidth: 880
+  },
+  /* 浏览器工具：截图舞台兜底区域（面板锚点缺失时使用） */
+  browser: {
+    captureStage: { top: 60, left: 60, width: 800, height: 600 }
   }
 } as const
 

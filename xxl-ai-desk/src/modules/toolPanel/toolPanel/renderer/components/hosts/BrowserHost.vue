@@ -19,6 +19,7 @@ import {
 } from '@modules/toolPanel/browser/renderer'
 import { BrowserAgentOverlay } from '@modules/toolPanel/browser/renderer'
 import {
+  captureStage,
   pinWarmSession,
   setSessionHost,
   warmSessions
@@ -66,6 +67,18 @@ const activeLoading = computed(
 
 /* 宿主样式：当前会话且浏览器可见时贴合面板锚点，其余离屏保活（尺寸沿用锚点，避免切换时重排） */
 function hostStyle(sessionId: string): Record<string, string> {
+  const stage = captureStage.value
+  /* 截图舞台：临时移入窗口保证 guest 参与合成，默认透明不遮挡界面 */
+  if (stage?.sessionId === sessionId) {
+    return {
+      top: `${stage.rect.top}px`,
+      left: `${stage.rect.left}px`,
+      width: `${stage.rect.width}px`,
+      height: `${stage.rect.height}px`,
+      visibility: 'visible',
+      opacity: `${stage.opacity}`
+    }
+  }
   const rect = browser.anchor
   if (sessionId === currentKey.value && activeVisible.value && activeHasPage.value && rect) {
     return {
