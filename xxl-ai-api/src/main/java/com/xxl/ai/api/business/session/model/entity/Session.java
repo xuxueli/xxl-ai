@@ -15,6 +15,7 @@ public class Session {
     private String title;       /* 对话标题 */
     private Date addTime;       /* 新增时间 */
     private Date updateTime;    /* 更新时间 */
+    private String status;      /* 会话状态：idle-空闲 / running-生成中（列表派生，不落库） */
 
     public long getId() {
         return id;
@@ -62,6 +63,14 @@ public class Session {
 
     public void setUpdateTime(Date updateTime) {
         this.updateTime = updateTime;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
     }
 
 }
