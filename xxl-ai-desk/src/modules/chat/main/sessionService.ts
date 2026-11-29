@@ -591,23 +591,49 @@ export function appendTurnMessages(
   getDb().transaction((tx) => insertTurnMessages(tx, sessionId, turnId, messages))
 }
 
-/* 删除指定的会话消息（按消息ID），与前端渲染保持一致 */
+/* 删除指定的会话消息：按轮次收敛，用户提问删除整轮，助手/工具消息只删除本轮非用户部分 */
 export function deleteMessages(sessionId: number, ids: number[]): void {
   if (!sessionId || ids.length === 0) {
     return
   }
+  const db = getDb()
+  const targets = db
+    .select({ id: messageTable.id, turnId: messageTable.turnId, role: messageTable.role })
+    .from(messageTable)
+    .where(and(eq(messageTable.sessionId, sessionId), inArray(messageTable.id, ids)))
+    .all()
+  if (targets.length === 0) {
+    return
+  }
+  /* 每轮是否需要整轮删除：命中用户提问即整轮 */
+  const turnDeletes = new Map<number, boolean>()
+  for (const target of targets) {
+    turnDeletes.set(target.turnId, Boolean(turnDeletes.get(target.turnId)) || target.role === 'user')
+  }
+  const turnRows = db
+    .select({ id: messageTable.id, turnId: messageTable.turnId, role: messageTable.role })
+    .from(messageTable)
+    .where(and(eq(messageTable.sessionId, sessionId), inArray(messageTable.turnId, [...turnDeletes.keys()])))
+    .all()
+  const deleteIds = turnRows
+    .filter((row) => {
+      const whole = turnDeletes.get(row.turnId)
+      return whole === true || (whole === false && row.role !== 'user')
+    })
+    .map((row) => row.id)
+  if (deleteIds.length === 0) {
+    return
+  }
   /* 删除范围触及摘要覆盖区：摘要已失真，清空后下一轮重新压缩 */
   const summary = getSessionSummary(sessionId)
-  if (summary.summary && ids.some((id) => id <= summary.lastMessageId)) {
+  if (summary.summary && deleteIds.some((id) => id <= summary.lastMessageId)) {
     clearSessionSummary(sessionId)
   }
-  getDb()
-    .delete(messageTable)
-    .where(and(eq(messageTable.sessionId, sessionId), inArray(messageTable.id, ids)))
+  db.delete(messageTable)
+    .where(and(eq(messageTable.sessionId, sessionId), inArray(messageTable.id, deleteIds)))
     .run()
   /* 删除消息会改变上下文构成：分项立即失效，等待下一轮重新采集 */
-  getDb()
-    .update(sessionTable)
+  db.update(sessionTable)
     .set({ contextBreakdown: '' })
     .where(eq(sessionTable.id, sessionId))
     .run()

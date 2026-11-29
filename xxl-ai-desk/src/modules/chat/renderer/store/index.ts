@@ -659,14 +659,21 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /* 删除指定消息：同步删除存储与前端渲染，并重建会话上下文 */
+  /* 删除指定消息：按轮次收敛后回读消息，避免遗留同轮助手/工具片段 */
   async function removeMessages(ids: number[]): Promise<void> {
-    if (!currentId.value || ids.length === 0) {
+    const sessionId = currentId.value
+    if (!sessionId || ids.length === 0) {
       return
     }
-    await api.session.removeMessages(currentId.value, ids)
-    const removed = new Set(ids)
-    messages.value = messages.value.filter((item) => !removed.has(item.id))
+    await api.session.removeMessages(sessionId, ids)
+    try {
+      const stored = await api.session.messages(sessionId)
+      if (currentId.value === sessionId) {
+        messages.value = mapStoredMessages(stored)
+      }
+    } catch (error) {
+      ElMessage.error(t('chat.loadMessagesFailed', [(error as Error).message]))
+    }
     /* 主进程已清空会话分项：本地同步失效，避免删除后仍展示旧分项 */
     if (currentSession.value) {
       currentSession.value.contextBreakdown = null

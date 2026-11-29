@@ -60,7 +60,7 @@ src/
 │   └── settings/                     # 系统设置分组
 │       ├── settings/                 # 常规设置 / 运行时 / 个性化 / 关于（desk_setting）
 │       └── provider/                 # 模型供应商（desk_provider）
-├── main/                             # 主进程入口壳：index / ipc / db / i18n / window
+├── main/                             # 主进程入口壳：index / ipc / db / i18n / window / harnessWiring
 ├── preload/                          # 预加载入口壳：index / deskApi 类型 / index.d.ts
 └── renderer/src/
     ├── main.ts · App.vue · env.d.ts
@@ -140,7 +140,7 @@ modules/{module}/
 | `src/{main,preload,renderer}` 入口壳 | 组合根：装配窗口 / IPC / DB / i18n / 路由 | 各模块公共面（仅装配） | 领域规则、SQL、状态机 |
 
 - 跨模块只允许 `@modules/{module}/{shared,main,preload,renderer,worker,i18n}` 公共入口；`i18n` 仅组合根读取。
-- 组合根仅限：`src/main/{index,ipc,db,i18n}.ts`、`src/preload/{index,deskApi}.ts`、`src/renderer/src/main.ts`、`shell/{router,i18n}`。
+- 组合根仅限：`src/main/{index,ipc,db,i18n,window,harnessWiring}.ts`、`src/preload/{index,deskApi}.ts`、`src/renderer/src/main.ts`、`shell/{router,i18n}`。
 - 渲染层禁止 `window.desk`（除 `common/renderer/api/index.ts`）、`fs`、`child_process`。
 - `common/main/utils/*` 中不依赖 Electron / DB / 主进程状态的纯工具（如 `pathGuard`）允许 worker 引用，需在文件头注明「主进程与 Agent 运行时共用」。
 - **运行时门面**：`modules/{module}/main/*` 编排 → Harness → worker；`harness/worker` 提供沙箱、工具注册表与执行。
@@ -195,7 +195,7 @@ modules/{module}/
 ### 2.2 数据 [硬]
 
 - 结构变更两处同步：`main/schema.ts` 与 `main/ddl.ts`（只面向全新安装，不做旧库迁移），并由 `src/main/db.ts` 聚合。
-- **SQLite 无外键级联**：删除父记录（项目 / 会话 / 消息 / 终端）由所属 service 手动级联并清理运行时。
+- **SQLite 无外键级联**：删除父记录（项目 / 会话 / 消息 / 终端）由所属 service 手动级联并清理运行时；删除消息按轮次收敛——用户提问删除整轮，助手 / 工具消息只删本轮非用户部分，渲染层删除后回读消息。
 - **会话双绑定**：`desk_session.project_id / agent_id` 创建后不可修改；能力配置只存 `desk_agent`，禁止冗余进会话。
 - **项目记忆按项目**：`desk_project.memory_enabled` 控制注入，正文与游标随项目行保存；禁止在会话表另存。
 - **上下文分项只存会话级**：`desk_session.context_breakdown` 是唯一来源；`desk_message.data` 只存 Pi 原始消息；估算值按 CJK 1 token/字、其余 4 字符/token；删除消息时清空分项。
