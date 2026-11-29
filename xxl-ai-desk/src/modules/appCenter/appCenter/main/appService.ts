@@ -117,10 +117,10 @@ function upsertState(
   return toState(row)
 }
 
-/* 安装应用（幂等） */
+/* 安装应用（幂等）：安装即启用，卸载后重新安装同样默认打开 */
 export function installApp(appId: string): AppStateDTO {
   requireInstallableApp(appId)
-  return upsertState(appId, { installed: true })
+  return upsertState(appId, { installed: true, enabled: true })
 }
 
 /* 卸载应用：仅更新状态，保留配置 */

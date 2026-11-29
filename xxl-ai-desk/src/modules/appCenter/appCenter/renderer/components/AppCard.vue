@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /*
- * 应用卡片：我的应用（启用 / 设置 / 打开）与应用市场（安装 / 卸载 / 打开）两种形态。
+ * 应用卡片：我的应用与应用市场共用，两页仅展示范围不同。
  *   - 状态统一为「圆点 + 文案」，避免颜色单独承载语义；
+ *   - 右上角为启用开关，底部为操作脚：左侧设置 / 安装 / 卸载，右下角打开；
  *   - 描述最多两行，底部操作区固定，保证卡片高度一致；
  *   - 一卡最多一个主按钮，卸载使用次级危险样式。
  * @author xuxueli 2026-11-08
@@ -9,11 +10,11 @@
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import type { AppItem } from '@modules/appCenter/appCenter/renderer/store'
+import { appSettingsOf } from '../appSettings'
 
 const props = withDefaults(
   defineProps<{
     app: AppItem
-    mode: 'installed' | 'market'
     busy?: boolean
   }>(),
   { busy: false }
@@ -29,25 +30,25 @@ const emit = defineEmits<{
 /* 建设中状态 */
 const building = computed(() => props.app.availability === 'building')
 
-/* 状态文案：市场不显示「未安装」，统一用「可使用」 */
+/* 已安装且非建设中：展示启用开关与打开按钮 */
+const installed = computed(() => !building.value && props.app.installed)
+
+/* 是否提供设置面板：未注册设置的应用不展示设置按钮 */
+const hasSettings = computed(() => Boolean(appSettingsOf(props.app.id)))
+
+/* 状态文案：未安装统一显示「可使用」，已安装按启用状态展示 */
 const statusText = computed(() => {
-  if (props.mode === 'market') {
-    if (building.value) {
-      return t('appCenter.availability.building')
-    }
-    return props.app.installed
-      ? t('appCenter.installed')
-      : t('appCenter.availability.available')
+  if (building.value) {
+    return t('appCenter.availability.building')
+  }
+  if (!installed.value) {
+    return t('appCenter.availability.available')
   }
   return props.app.enabled ? t('appCenter.enabled') : t('appCenter.disabled')
 })
 
-/* 状态高亮：已安装 / 已启用为绿色，建设中为橙色 */
-const statusActive = computed(() =>
-  props.mode === 'market'
-    ? props.app.availability === 'available' && props.app.installed
-    : props.app.enabled
-)
+/* 状态高亮：已安装且已启用为绿色，建设中为橙色 */
+const statusActive = computed(() => installed.value && props.app.enabled)
 </script>
 
 <template>
@@ -69,7 +70,8 @@ const statusActive = computed(() =>
         </div>
       </div>
       <el-switch
-        v-if="mode === 'installed'"
+        v-if="installed"
+        class="app-toggle"
         :model-value="app.enabled"
         :loading="busy"
         @update:model-value="(value: boolean | string | number) => emit('toggle', value)"
@@ -79,31 +81,32 @@ const statusActive = computed(() =>
     <div class="app-desc">{{ t(app.descKey) }}</div>
 
     <div class="app-actions">
-      <template v-if="mode === 'market'">
+      <div class="app-actions-left">
         <el-button v-if="building" disabled>
           {{ t('appCenter.availability.building') }}
         </el-button>
-        <el-button
-          v-else-if="app.installed"
-          type="danger"
-          plain
-          :loading="busy"
-          @click="emit('uninstall')"
-        >
-          {{ t('appCenter.uninstall') }}
-        </el-button>
+        <template v-else-if="installed">
+          <el-button v-if="hasSettings" @click="emit('settings')">
+            {{ t('appCenter.settings') }}
+          </el-button>
+          <el-button class="uninstall-button" :loading="busy" @click="emit('uninstall')">
+            {{ t('appCenter.uninstall') }}
+          </el-button>
+        </template>
         <el-button v-else type="primary" :loading="busy" @click="emit('install')">
           {{ t('appCenter.install') }}
         </el-button>
-      </template>
-      <template v-else>
-        <el-button @click="emit('settings')">
-          {{ t('appCenter.settings') }}
-        </el-button>
-        <el-button type="primary" :disabled="!app.enabled" @click="emit('open')">
+      </div>
+      <div class="app-actions-right">
+        <el-button
+          v-if="installed"
+          type="primary"
+          :disabled="!app.enabled"
+          @click="emit('open')"
+        >
           {{ t('appCenter.open') }}
         </el-button>
-      </template>
+      </div>
     </div>
   </div>
 </template>
@@ -132,6 +135,13 @@ const statusActive = computed(() =>
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* 启用开关固定在卡片右上角 */
+.app-toggle {
+  flex-shrink: 0;
+  align-self: flex-start;
+  margin-top: 2px;
 }
 
 .app-icon {
@@ -224,12 +234,48 @@ const statusActive = computed(() =>
   line-height: 1.6;
 }
 
-/* 操作区固定在卡片底部 */
+/* 卡片脚：左侧设置 / 安装 / 卸载，右下角打开；贴边铺满卡片底部 */
 .app-actions {
-  margin-top: auto;
+  margin: auto -16px -16px;
+  padding: 7px 14px;
+  border-top: 1px solid var(--desk-border);
+  border-radius: 0 0 12px 12px;
+  background: var(--desk-surface-sidebar);
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 8px;
+}
+
+/* 脚部按钮紧凑化，避免按钮高度撑高整条操作栏 */
+.app-actions :deep(.el-button) {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: var(--desk-font-xs);
+}
+
+.app-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
+.app-actions-left,
+.app-actions-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 卸载默认保持中性，仅在悬停时提示危险色 */
+.uninstall-button {
+  border-color: var(--desk-border);
+  background: transparent;
+  color: var(--desk-text-secondary);
+}
+
+.uninstall-button:hover {
+  border-color: color-mix(in srgb, var(--desk-danger) 32%, var(--desk-border));
+  background: color-mix(in srgb, var(--desk-danger) 6%, transparent);
+  color: var(--desk-danger);
 }
 </style>

@@ -38,11 +38,14 @@ const appEntries = computed(() =>
     }))
 )
 
+/* 单个应用入口是否高亮：只匹配当前应用自身路径 */
+function isAppActive(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`)
+}
+
 /* 是否处于某个应用页面 */
 const appActive = computed(() =>
-  appEntries.value.some(
-    (entry) => route.path === entry.path || route.path.startsWith(`${entry.path}/`)
-  )
+  appEntries.value.some((entry) => isAppActive(entry.path))
 )
 
 /* 当前所属板块 */
@@ -106,7 +109,7 @@ function goApp(path: string): void {
           >
             <button
               class="rail-btn"
-              :class="{ active: appActive }"
+              :class="{ active: isAppActive(entry.path) }"
               :aria-label="t(entry.labelKey)"
               @click="goApp(entry.path)"
             >

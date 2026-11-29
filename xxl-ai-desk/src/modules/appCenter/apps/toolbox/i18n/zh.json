@@ -1,0 +1,132 @@
+{
+  "toolbox": {
+    "title": "工具箱",
+    "subtitle": "常用开发与文本处理工具，全部本地执行",
+    "searchPlaceholder": "搜索工具",
+    "emptySearch": "没有匹配的工具",
+    "localOnly": "所有计算均在本地完成",
+    "group": {
+      "data": "数据",
+      "text": "文本",
+      "time": "时间",
+      "digest": "摘要"
+    },
+    "tool": {
+      "json": {
+        "title": "JSON 格式化",
+        "desc": "格式化、压缩、转义与树视图"
+      },
+      "encoding": {
+        "title": "编码转换",
+        "desc": "Base64、URL、HTML 与 Unicode 编解码"
+      },
+      "timestamp": {
+        "title": "时间戳转换",
+        "desc": "时间戳与日期互转，支持秒和毫秒"
+      },
+      "diff": {
+        "title": "文本对比",
+        "desc": "逐行对比两段文本的差异"
+      },
+      "text": {
+        "title": "文本处理",
+        "desc": "去重、排序、去空行与文本统计"
+      },
+      "hash": {
+        "title": "哈希计算",
+        "desc": "计算文本的 SHA 系列摘要"
+      }
+    },
+    "common": {
+      "input": "输入",
+      "output": "输出",
+      "copy": "复制",
+      "copied": "已复制",
+      "copyFailed": "复制失败",
+      "clear": "清空",
+      "swap": "交换",
+      "useAsInput": "用作输入"
+    },
+    "json": {
+      "indent": "缩进",
+      "indent2": "2 空格",
+      "indent4": "4 空格",
+      "format": "格式化",
+      "minify": "压缩",
+      "escape": "转义",
+      "unescape": "去除转义",
+      "sample": "示例",
+      "expandAll": "展开",
+      "collapseAll": "折叠",
+      "valid": "JSON 合法",
+      "invalid": "JSON 非法",
+      "invalidAt": "JSON 非法：{0}（第 {1} 行，第 {2} 列）",
+      "invalidPlain": "JSON 非法：{0}",
+      "tooLarge": "内容超过 {0}，已停止解析与格式化",
+      "emptyOutput": "解析后的 JSON 会在右侧以树视图展示"
+    },
+    "encoding": {
+      "kind": "转换类型",
+      "direction": "方向",
+      "encode": "编码",
+      "decode": "解码",
+      "base64": "Base64",
+      "url": "URL",
+      "html": "HTML",
+      "unicode": "Unicode",
+      "decodeFailed": "解码失败，请检查输入内容",
+      "placeholder": "输入要转换的文本",
+      "emptyOutput": "转换结果会实时显示在这里"
+    },
+    "timestamp": {
+      "current": "当前时间",
+      "currentHint": "每秒刷新",
+      "toDate": "时间戳 → 日期",
+      "toTimestamp": "日期 → 时间戳",
+      "unit": "单位",
+      "seconds": "秒",
+      "milliseconds": "毫秒",
+      "timestampPlaceholder": "输入时间戳，例如 1735689600",
+      "datetimePlaceholder": "选择日期和时间",
+      "local": "本地时间",
+      "utc": "UTC 时间",
+      "iso": "ISO 8601",
+      "secondsResult": "秒级时间戳",
+      "millisecondsResult": "毫秒时间戳",
+      "invalid": "请输入合法的值",
+      "emptyHint": "输入时间戳或选择日期后查看结果",
+      "now": "现在"
+    },
+    "diff": {
+      "original": "原文",
+      "changed": "修改后",
+      "result": "差异结果",
+      "unified": "统一",
+      "split": "并排",
+      "identical": "两侧内容一致",
+      "added": "新增 {0} 行",
+      "removed": "删除 {0} 行",
+      "tooLarge": "文本过长，单侧最多 {0} 行",
+      "emptyResult": "在两侧输入文本后自动对比",
+      "placeholder": "输入要对比的文本"
+    },
+    "text": {
+      "trim": "去除行首尾空格",
+      "removeEmpty": "删除空行",
+      "dedupe": "去重",
+      "sort": "排序",
+      "reverse": "反转",
+      "numbering": "添加行号",
+      "stats": "字符 {0} · 不含空格 {1} · 词 {2} · 行 {3}",
+      "placeholder": "输入要处理的文本",
+      "emptyOutput": "选择上方操作后，结果会显示在这里"
+    },
+    "hash": {
+      "algorithm": "算法",
+      "compute": "计算哈希",
+      "placeholder": "输入要计算摘要的文本",
+      "emptyOutput": "点击计算后显示摘要",
+      "failed": "计算失败：{0}"
+    }
+  }
+}

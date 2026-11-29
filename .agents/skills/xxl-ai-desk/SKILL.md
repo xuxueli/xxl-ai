@@ -304,6 +304,7 @@ modules/{module}/
 - 顶栏：首页图标（纯展示）+ 软件名（`appName` 优先、回落 `app.name`）+ 板块图标与标题（首页=会话标题，插件=插件，设置=系统设置，应用页=应用名）；软件名与标题间细线仅在有标题时展示；交互控件 `no-drag`；标题只展示，不重复侧栏操作。
 - 子菜单：标题 18px/600，条目 14px/400，选中 600 + 浅底；不展示 Logo；图标栏常驻；切板块直接跳变并默认展开，仅首页会话列表可折叠，其它板块固定展示；子应用页不渲染外壳子菜单。
 - 应用入口按注册表顺序追加，与固定入口用分隔线隔开；无启用应用时不渲染分隔线。
+- 图标栏每个入口只按自身路径高亮（`route.path === entry.path || startsWith(entry.path + '/')`）；禁止多个入口共用同一个 `active` 布尔，否则会出现多个图标同时选中。
 - 外壳不承载域逻辑与启动逻辑：域逻辑下沉模块，启动编排在 `shell/composables/useAppBootstrap.ts`。
 - 布局结构图与 `shell/layout` 组件只做装配，不实现默认值、校验、派生、状态流转；`SidebarContent` 是唯一装配侧栏域内容的位置。
 - 跨「子菜单 ↔ 页面」的选中态放所属域 store（如 `settings/settings/renderer/store.ts` 的 `activeTab`），不塞进 `layout`。
@@ -313,7 +314,7 @@ modules/{module}/
 - JS 尺寸只取 `common/renderer/config/layout.ts#LAYOUT`，CSS 取 `common/renderer/styles/tokens.scss`；跨进程尺寸下沉 `common/shared`；禁止魔法数。
 - 基线：顶栏 38px、面板标题栏 36px、图标栏 44px；子菜单默认 240 / 最小 150；工具面板默认视口 50% / 最小 150（文件树展开 300）；文件树默认 240 / 最小 150；文件正文最小 150；会话区最小 400；窗口最小宽 900（44 + 150 + 300 + 400）。
 - 上限只在 `common/renderer/config/layout.ts` 推导（`sidebarWidthMax` / `toolPanelWidthMax` / `toolPanelMinWidth` 纯函数）；composable 只做 store 读写与响应式装配，组件内禁止重复硬编码 min/max。
-- 页面标题区按内容自适应（标题 20px + 说明 16px + 间距），`PageHeading` 分隔线与正文 28px 对齐；笔记目录树默认 260 / 最小 150，工具栏 < 880px 时低频动作收进「更多」。
+- 页面标题区按内容自适应（标题 20px + 说明 16px + 间距），`PageHeading` 分隔线与正文 28px 对齐；笔记目录树默认 240 / 最小 150，工具栏 < 880px 时低频动作收进「更多」。
 - 尺寸令牌：`--desk-header-height` / `--desk-rail-width` / `--desk-sidebar-width` / `--desk-terminal-height` / `--desk-panel-header-height`；自绘 SVG 统一 `.desk-svg-icon`。
 - 子菜单与工具面板的上限都要为会话区保留 400px（双向成立）；面板宽度 `0` = 按视口比例，正数 = 自定义像素，复位回自动；工具面板宽度 / 文件树宽度按会话持久化。
 - 本地文件：渲染层一律经 `common/renderer/utils/localFileUrl.ts#toLocalFileUrl()` 转 `desk-file://`，禁止 `file://`；新增文件类型同步 `common/shared/fileTypes.ts` 与 `src/renderer/index.html` 的 CSP。
@@ -321,12 +322,18 @@ modules/{module}/
 - 页面标题复用 `PageHeading`；工具条复用全局 `.desk-toolbar*`；顶栏按钮复用 `NavbarIconButton`；编辑器主题复用 `EditorThemeMenu`，笔记与文件工具共用 `EDITOR_THEME_STORAGE_KEY`。
 - 工具面板 Tab 固定顺序：文件 → Git → 终端 → 浏览器 →（开发者模式）会话观测；关闭后回退文件面板。
 - 弹层 `append-to-body` 并处理拖拽区；列表 / 表格复用统一规范；颜色 / 字号只用 tokens（`--desk-font-*` / `--desk-icon-md`）。
+- 日期 / 时间选择统一用 `el-date-picker`，禁止原生 `datetime-local` / `date` 输入（样式与主题脱节）。
+- 紧凑区域的 Element Plus 控件（select / input / date-picker）必须显式对齐所在面板密度：28px 高、6px 圆角、`--desk-font-xs`、主题描边与聚焦光晕；禁止直接使用组件默认尺寸。teleport 弹层用 `popper-class` + scoped 内 `:global()` 限定作用域并写明影响面。
+- 面板标题栏一行承载「标题 + 操作」，禁止在标题栏下再叠一条只放同组按钮的工具条；操作区 `flex: 1` 且允许换行，仅在窄宽时兜底。
+- 主按钮统一「浅品牌底 + 明确边框 + 品牌深色文字」（`--desk-btn-bg` / `--desk-btn-border` / `--desk-btn-text`），自绘按钮同样遵循；禁止用 `--desk-primary` 实色铺满做强调。
 - 配色分层 `--desk-surface-chrome`（顶栏 + 图标栏）> `--desk-surface-panel`（子菜单）> `--desk-surface-content`（正文）；不加分隔线，仅「子菜单 ↔ 正文」保留 1px `--desk-border`。
 - `STORAGE_VERSION` 升级会清空工具面板状态，仅在结构不兼容时使用；默认值调整优先字段级归一化。
 
 ### 4.3 应用中心与内置应用
 
-- `appCenter/appCenter`：注册表（`shared/registry.ts`）、安装 / 启用 / 配置（`desk_app_setting`）、我的应用 / 应用市场；安装决定是否出现在「我的应用」，启用决定图标栏入口。
+- `appCenter/appCenter`：注册表（`shared/registry.ts`）、安装 / 启用 / 配置（`desk_app_setting`）、我的应用 / 应用市场；安装决定是否出现在「我的应用」，启用决定图标栏入口（安装即默认启用，卸载后重新安装同样默认启用）。
+- 我的应用与应用市场共用同一张卡片与同一套操作（`renderer/composables/useAppActions.ts`），差异只在数据范围；禁止按页面复制卡片分支或各写一套安装 / 卸载逻辑。
+- 卡片操作布局固定：左下启用开关 + 打开，右下设置 + 安装 / 卸载；一卡最多一个主按钮，卸载用次级危险样式。
 - 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts` 交互。
 - 应用设置面板：appCenter 维护 `appSettings` 注册表，`shell/appSettings.ts` 按 `appId` 登记；不产生 appCenter → 子应用反向依赖。
 - 笔记参考：目录树只展示目录与 `.md`，根级 `resource` 与隐藏项不展示；复用 `DirectoryWatcher`（按已展开目录非递归 + 50ms 去抖）并只重载变更目录；渲染层 store 负责 `bindWatcher` / `unbindWatcher`，组件只处理 UI。
@@ -371,6 +378,9 @@ modules/{module}/
 - 为旧版本保留双读 / 双写 / 旧字段分支 → 兼容债长期化，新逻辑被旧路径污染。
 - 单一调用方拆文件、纯 re-export 层、单行 wrapper → 碎片化，阅读与跳转成本上升。
 - 同一标签 / 格式化 / 归一在多个模块各写一份 → 职责未收拢，改一处漏一处。
+- 多个图标入口共用同一个 `active` 布尔 → 任一应用页面下所有应用图标同时高亮。
+- 原生 `datetime-local` 或 Element Plus 默认尺寸控件直接混进紧凑面板 → 尺寸、圆角、字号与主题脱节。
+- 自绘主按钮用实色 `--desk-primary` 铺满 → 与全局浅品牌底主按钮不一致，在工具栏里格外突兀。
 
 ## 6. 开发流程
 
@@ -421,7 +431,8 @@ modules/{module}/
 - [ ] **观测**：三 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；轮询仅当前 Tab 可见。
 - [ ] **渲染**：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；弹层 `append-to-body`。
 - [ ] **尺寸**：单源于 `layout.ts` / `tokens.scss`；跨进程常量共享；无魔法数。
-- [ ] **应用中心**：仅注册表登记；安装 / 启用 / 配置走 `desk_app_setting`；应用页隐藏子菜单、顶栏取应用名、启用后图标栏出现。
+- [ ] **应用中心**：仅注册表登记；安装 / 启用 / 配置走 `desk_app_setting`；应用页隐藏子菜单、顶栏取应用名、启用后图标栏出现；图标栏每个入口按自身路径高亮；两个应用页共用同一卡片与操作，仅数据范围不同。
+- [ ] **控件密度**：日期 / 时间用 `el-date-picker`；紧凑面板内的 Element Plus 控件已对齐 28px / 6px / 12px 与主题描边；teleport 弹层经 `popper-class` + `:global()` 限定；标题栏单行承载操作，无多余工具条。
 - [ ] **目录监听 / 文件**：复用 `DirectoryWatcher`（非递归 + 去抖）；页面 `bindWatcher` / `unbindWatcher`，退出 `dispose`；本地文件走 `toLocalFileUrl`，新增类型同步 CSP。
 - [ ] **内置工具 / 技能库**：目录只收录客户端核心能力，未混入 MCP / SKILL 内部工具；技能库读写不触发审批，`read_skill` 只认已启用技能。
 - [ ] **交付**：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。

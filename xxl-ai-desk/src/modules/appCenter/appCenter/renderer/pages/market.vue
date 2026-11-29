@@ -1,18 +1,27 @@
 <script setup lang="ts">
 /*
- * 应用中心 - 应用市场：内置应用目录，安装后进入「我的应用」。
+ * 应用中心 - 应用市场：内置应用目录，卡片与我的应用一致，仅展示范围不同。
  * @author xuxueli 2026-11-08
  */
 import { computed, onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
 import { PageHeading } from '@modules/common/renderer/components'
 import AppCard from '@modules/appCenter/appCenter/renderer/components/AppCard.vue'
-import { useAppCenterStore, type AppItem } from '@modules/appCenter/appCenter/renderer'
+import { useAppActions } from '@modules/appCenter/appCenter/renderer'
 import { APP_CATEGORIES, type AppAvailability, type AppCategory } from '@modules/appCenter/appCenter/shared'
 
-const store = useAppCenterStore()
-const busyId = ref('')
+const {
+  store,
+  busyId,
+  settingsVisible,
+  settingsComponent,
+  install,
+  uninstall,
+  toggle,
+  open,
+  openSettings
+} = useAppActions()
+
 const keyword = ref('')
 const category = ref<'all' | AppCategory>('all')
 const installStatus = ref<'all' | 'installed' | 'notInstalled'>('all')
@@ -72,54 +81,6 @@ function resetFilters(): void {
   availability.value = 'all'
 }
 
-/* 错误对象 → 可读文本 */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-/* 安装应用：建设中应用按钮不可点击，此处仅做兜底防御 */
-async function install(app: AppItem): Promise<void> {
-  if (app.availability === 'building') {
-    ElMessage.info(t('appCenter.buildingTip', [t(app.titleKey)]))
-    return
-  }
-  busyId.value = app.id
-  try {
-    await store.install(app.id)
-    ElMessage.success(t('appCenter.installSuccess', [t(app.titleKey)]))
-  } catch (installError) {
-    ElMessage.error(messageOf(installError))
-  } finally {
-    busyId.value = ''
-  }
-}
-
-/* 卸载应用：确认后从我的应用移除 */
-async function uninstall(app: AppItem): Promise<void> {
-  try {
-    await ElMessageBox.confirm(
-      t('appCenter.uninstallConfirm', [t(app.titleKey)]),
-      t('appCenter.uninstall'),
-      {
-        type: 'warning',
-        confirmButtonText: t('common.confirm'),
-        cancelButtonText: t('common.cancel')
-      }
-    )
-  } catch {
-    return
-  }
-  busyId.value = app.id
-  try {
-    await store.uninstall(app.id)
-    ElMessage.success(t('appCenter.uninstallSuccess', [t(app.titleKey)]))
-  } catch (uninstallError) {
-    ElMessage.error(messageOf(uninstallError))
-  } finally {
-    busyId.value = ''
-  }
-}
-
 onMounted(async () => {
   await store.ensureLoaded()
 })
@@ -170,6 +131,7 @@ onMounted(async () => {
       <div class="category-bar">
         <button
           class="category-chip"
+          type="button"
           :class="{ active: category === 'all' }"
           @click="category = 'all'"
         >
@@ -180,6 +142,7 @@ onMounted(async () => {
           v-for="key in availableCategories"
           :key="key"
           class="category-chip"
+          type="button"
           :class="{ active: category === key }"
           @click="category = key"
         >
@@ -187,7 +150,7 @@ onMounted(async () => {
           <span class="chip-count">{{ categoryCounts.get(key) }}</span>
         </button>
         <span class="filter-count">
-          {{ t('appCenter.filter.count', [filteredApps.length]) }}
+          {{ t('appCenter.filter.count', [String(filteredApps.length)]) }}
         </span>
       </div>
 
@@ -196,10 +159,12 @@ onMounted(async () => {
           v-for="app in filteredApps"
           :key="app.id"
           :app="app"
-          mode="market"
           :busy="busyId === app.id"
           @install="install(app)"
           @uninstall="uninstall(app)"
+          @toggle="(value) => toggle(app, value)"
+          @settings="openSettings(app)"
+          @open="open(app)"
         />
       </div>
       <div v-else class="market-empty">
@@ -209,6 +174,12 @@ onMounted(async () => {
         </el-button>
       </div>
     </el-scrollbar>
+
+    <component
+      :is="settingsComponent"
+      v-if="settingsComponent"
+      v-model="settingsVisible"
+    />
   </div>
 </template>
 

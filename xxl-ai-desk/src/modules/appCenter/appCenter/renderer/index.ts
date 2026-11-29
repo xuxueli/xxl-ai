@@ -6,3 +6,4 @@
 export { useAppCenterStore } from './store'
 export type { AppItem } from './store'
 export { appSettingsOf, registerAppSettings } from './appSettings'
+export { useAppActions } from './composables/useAppActions'

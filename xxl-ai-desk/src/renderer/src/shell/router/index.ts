@@ -67,6 +67,11 @@ const router = createRouter({
       component: () => import('@modules/appCenter/apps/note/renderer/pages/index.vue')
     },
     {
+      path: '/apps/toolbox',
+      name: 'apps-toolbox',
+      component: () => import('@modules/appCenter/apps/toolbox/renderer/pages/index.vue')
+    },
+    {
       path: '/plugin',
       component: () => import('@modules/plugin/plugin/renderer/pages/index.vue'),
       redirect: NAV_SECTIONS.plugin.entryPath,

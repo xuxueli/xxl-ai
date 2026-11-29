@@ -10,6 +10,8 @@ import zhAppCenter from '@modules/appCenter/appCenter/i18n/zh.json'
 import enAppCenter from '@modules/appCenter/appCenter/i18n/en.json'
 import zhNote from '@modules/appCenter/apps/note/i18n/zh.json'
 import enNote from '@modules/appCenter/apps/note/i18n/en.json'
+import zhToolbox from '@modules/appCenter/apps/toolbox/i18n/zh.json'
+import enToolbox from '@modules/appCenter/apps/toolbox/i18n/en.json'
 import zhBrowser from '@modules/toolPanel/browser/i18n/zh.json'
 import enBrowser from '@modules/toolPanel/browser/i18n/en.json'
 import zhChat from '@modules/chat/i18n/zh.json'
@@ -35,6 +37,7 @@ registerMessages({
     ...zhApp,
     ...zhAppCenter,
     ...zhNote,
+    ...zhToolbox,
     ...zhBrowser,
     ...zhChat,
     ...zhGit,
@@ -50,6 +53,7 @@ registerMessages({
     ...enApp,
     ...enAppCenter,
     ...enNote,
+    ...enToolbox,
     ...enBrowser,
     ...enChat,
     ...enGit,

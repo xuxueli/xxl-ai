@@ -45,19 +45,20 @@ export const BUILTIN_APPS: BuiltinApp[] = [
     availability: 'available'
   },
   {
+    id: 'toolbox',
+    titleKey: 'appCenter.toolbox',
+    descKey: 'appCenter.toolboxDesc',
+    icon: 'Suitcase',
+    path: '/apps/toolbox',
+    category: 'efficiency',
+    availability: 'available'
+  },
+  {
     id: 'official-account',
     titleKey: 'appCenter.officialAccount',
     descKey: 'appCenter.officialAccountDesc',
     icon: 'EditPen',
     category: 'content',
-    availability: 'building'
-  },
-  {
-    id: 'toolbox',
-    titleKey: 'appCenter.toolbox',
-    descKey: 'appCenter.toolboxDesc',
-    icon: 'Tools',
-    category: 'efficiency',
     availability: 'building'
   },
 ]

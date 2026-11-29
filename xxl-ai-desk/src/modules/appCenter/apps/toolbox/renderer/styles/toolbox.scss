@@ -1,0 +1,340 @@
+/*
+ * 工具箱公共样式：作用域限定在 .toolbox-app，供各工具复用操作按钮、文本区与状态样式。
+ * @author xuxueli 2026-11-29
+ */
+
+.toolbox-app {
+  /* 代码区字号 / 行高：与笔记编辑器保持一致 */
+  --toolbox-code-line-height: 22px;
+  /* 纯文本工具输入输出区默认行数与高度（含上下内边距） */
+  --toolbox-code-lines: 15;
+  --toolbox-code-area-height: calc(
+    var(--toolbox-code-lines) * var(--toolbox-code-line-height) + 24px
+  );
+
+  /* 工具根容器：纵向铺满面板 */
+  .toolbox-tool {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* 双栏容器 */
+  .toolbox-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  /* 纯文本工具（编码转换 / 哈希计算）：输入输出区默认 15 行高度，不随窗口继续拉伸 */
+  .toolbox-grid.code-lines {
+    flex: 0 0 auto;
+  }
+
+  .toolbox-grid.code-lines .tool-pane-body {
+    flex: 0 0 var(--toolbox-code-area-height);
+    height: var(--toolbox-code-area-height);
+  }
+
+  /* 操作栏 */
+  .toolbox-toolbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .toolbox-toolbar-spacer {
+    flex: 1;
+  }
+
+  /* 分段控件 / 动作组：同一视觉外壳，模式切换与成组动作共用 */
+  .toolbox-segmented {
+    flex-shrink: 0;
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--desk-border);
+    border-radius: 8px;
+    background: var(--desk-surface-chrome);
+  }
+
+  .toolbox-segmented-item {
+    height: 22px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--desk-text-tertiary);
+    font-family: inherit;
+    font-size: var(--desk-font-xs);
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .toolbox-segmented-item:hover:not(:disabled) {
+    color: var(--desk-text);
+  }
+
+  /* 选中项 / 悬停项：白色浮起块，作为唯一的强调方式 */
+  .toolbox-segmented-item.active,
+  .toolbox-segmented-item:hover:not(:disabled) {
+    background: var(--desk-surface-elevated);
+    box-shadow: var(--desk-shadow-soft);
+  }
+
+  /* 选中项 / 默认动作：与选中项同一强调，但语义不同（模式状态 / 默认主操作） */
+  .toolbox-segmented-item.active,
+  .toolbox-segmented-item.primary {
+    background: var(--desk-surface-elevated);
+    color: var(--desk-text);
+    font-weight: 600;
+    box-shadow: var(--desk-shadow-soft);
+  }
+
+  .toolbox-segmented-item:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  /* 次要操作按钮 */
+  .toolbox-button {
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--desk-border);
+    border-radius: 6px;
+    background: var(--desk-surface-elevated);
+    color: var(--desk-text-secondary);
+    font-size: var(--desk-font-xs);
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
+  }
+
+  .toolbox-button:hover:not(:disabled) {
+    background: var(--desk-primary-soft);
+    border-color: var(--desk-input-border-hover);
+    color: var(--desk-text);
+  }
+
+  .toolbox-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  /* 主操作按钮：沿用全局主按钮规范（浅品牌底 + 明确边框），不铺满实色 */
+  .toolbox-button.primary {
+    border-color: var(--desk-btn-border);
+    background: var(--desk-btn-bg);
+    color: var(--desk-btn-text);
+  }
+
+  .toolbox-button.primary:hover:not(:disabled) {
+    border-color: var(--desk-btn-border);
+    background: var(--desk-btn-bg-hover);
+    color: var(--desk-btn-text);
+  }
+
+  /* 纯图标按钮 */
+  .toolbox-icon-button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--desk-text-tertiary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--desk-icon-md);
+    cursor: pointer;
+    transition:
+      background 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .toolbox-icon-button:hover:not(:disabled) {
+    background: var(--desk-primary-soft);
+    color: var(--desk-text);
+  }
+
+  .toolbox-icon-button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* 文本输入 / 输出区：等宽字体，贴近编辑器观感 */
+  .toolbox-textarea,
+  .toolbox-output {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 12px;
+    border: none;
+    outline: none;
+    background: var(--desk-code-bg);
+    color: var(--desk-text);
+    font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Cascadia Code',
+      'Liberation Mono', monospace;
+    font-size: var(--desk-font-sm);
+    line-height: var(--toolbox-code-line-height);
+  }
+
+  .toolbox-textarea {
+    resize: none;
+    display: block;
+  }
+
+  .toolbox-textarea::placeholder {
+    color: var(--desk-text-tertiary);
+  }
+
+  .toolbox-output {
+    display: block;
+    overflow: auto;
+    white-space: pre;
+    tab-size: 2;
+  }
+
+  .toolbox-output.wrap {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* 空状态：占满内容区并居中 */
+  .toolbox-empty {
+    height: 100%;
+    min-height: 120px;
+    padding: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: var(--desk-text-tertiary);
+    font-size: var(--desk-font-xs);
+    background: var(--desk-code-bg);
+  }
+
+  /* 错误提示条 */
+  .toolbox-error {
+    margin: 10px;
+    padding: 8px 10px;
+    border: 1px solid color-mix(in srgb, var(--desk-danger) 32%, transparent);
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--desk-danger) 8%, transparent);
+    color: var(--desk-danger);
+    font-size: var(--desk-font-xs);
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  /* 状态文案 */
+  .toolbox-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: var(--desk-font-xs);
+    white-space: nowrap;
+  }
+
+  .toolbox-status.ok {
+    color: var(--desk-success);
+  }
+
+  .toolbox-status.error {
+    color: var(--desk-danger);
+  }
+
+  .toolbox-status.muted {
+    color: var(--desk-text-tertiary);
+  }
+
+  /* 字段与输入框 */
+  .toolbox-input {
+    width: 100%;
+    height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--desk-border);
+    border-radius: 6px;
+    outline: none;
+    background: var(--desk-surface-elevated);
+    color: var(--desk-text);
+    font-family: inherit;
+    font-size: var(--desk-font-xs);
+    transition:
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+
+  .toolbox-input:focus {
+    border-color: var(--desk-input-border-focus);
+    box-shadow: var(--desk-focus-ring);
+  }
+
+  .toolbox-input::placeholder {
+    color: var(--desk-text-tertiary);
+  }
+
+  /* 结果行：标签 + 等宽值 + 复制 */
+  .toolbox-result-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+  }
+
+  .toolbox-result-label {
+    flex-shrink: 0;
+    width: 92px;
+    color: var(--desk-text-tertiary);
+    font-size: var(--desk-font-xs);
+  }
+
+  .toolbox-result-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--desk-text);
+    font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+    font-size: var(--desk-font-xs);
+  }
+
+  .toolbox-muted {
+    color: var(--desk-text-tertiary);
+  }
+
+  /* 计数器 / 标签 */
+  .toolbox-badge {
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 10px;
+    background: var(--desk-surface-chrome);
+    color: var(--desk-text-tertiary);
+    font-size: 11px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+}

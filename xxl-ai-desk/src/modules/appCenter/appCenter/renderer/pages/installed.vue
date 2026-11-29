@@ -1,59 +1,26 @@
 <script setup lang="ts">
 /*
- * 应用中心 - 我的应用：已安装应用列表，支持启用、设置与打开。
+ * 应用中心 - 我的应用：已安装应用列表，卡片与应用市场一致，仅展示范围不同。
  * @author xuxueli 2026-11-08
  */
-import { computed, onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
 import { PageHeading } from '@modules/common/renderer/components'
 import AppCard from '@modules/appCenter/appCenter/renderer/components/AppCard.vue'
-import { appSettingsOf, useAppCenterStore, type AppItem } from '@modules/appCenter/appCenter/renderer'
+import { useAppActions } from '@modules/appCenter/appCenter/renderer'
 
 const router = useRouter()
-const store = useAppCenterStore()
-const settingsVisible = ref(false)
-const settingsAppId = ref('')
-const busyId = ref('')
-
-/* 当前应用设置面板组件：由应用设置注册表提供 */
-const settingsComponent = computed(() =>
-  settingsAppId.value ? appSettingsOf(settingsAppId.value) : undefined
-)
-
-/* 错误对象 → 可读文本 */
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-/* 切换启用状态 */
-async function onToggle(app: AppItem, value: boolean | string | number): Promise<void> {
-  busyId.value = app.id
-  try {
-    await store.setEnabled(app.id, Boolean(value))
-  } catch (toggleError) {
-    ElMessage.error(messageOf(toggleError))
-  } finally {
-    busyId.value = ''
-  }
-}
-
-/* 打开应用 */
-function openApp(app: AppItem): void {
-  if (app.enabled && app.path) {
-    void router.push(app.path)
-  }
-}
-
-/* 打开应用设置：按注册表取对应组件 */
-function openSettings(app: AppItem): void {
-  if (!appSettingsOf(app.id)) {
-    return
-  }
-  settingsAppId.value = app.id
-  settingsVisible.value = true
-}
+const {
+  store,
+  busyId,
+  settingsVisible,
+  settingsComponent,
+  uninstall,
+  toggle,
+  open,
+  openSettings
+} = useAppActions()
 
 onMounted(async () => {
   await store.ensureLoaded()
@@ -73,11 +40,11 @@ onMounted(async () => {
           v-for="app in store.installedApps"
           :key="app.id"
           :app="app"
-          mode="installed"
           :busy="busyId === app.id"
-          @toggle="(value) => onToggle(app, value)"
+          @uninstall="uninstall(app)"
+          @toggle="(value) => toggle(app, value)"
           @settings="openSettings(app)"
-          @open="openApp(app)"
+          @open="open(app)"
         />
       </div>
 

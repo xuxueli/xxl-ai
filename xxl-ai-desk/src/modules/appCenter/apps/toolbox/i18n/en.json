@@ -1,0 +1,132 @@
+{
+  "toolbox": {
+    "title": "Toolbox",
+    "subtitle": "Everyday developer and text utilities, all local",
+    "searchPlaceholder": "Search tools",
+    "emptySearch": "No matching tools",
+    "localOnly": "Everything runs locally",
+    "group": {
+      "data": "Data",
+      "text": "Text",
+      "time": "Time",
+      "digest": "Digest"
+    },
+    "tool": {
+      "json": {
+        "title": "JSON Formatter",
+        "desc": "Format, minify, escape and browse JSON"
+      },
+      "encoding": {
+        "title": "Encoding",
+        "desc": "Base64, URL, HTML and Unicode conversion"
+      },
+      "timestamp": {
+        "title": "Timestamp",
+        "desc": "Convert timestamps and dates in seconds or milliseconds"
+      },
+      "diff": {
+        "title": "Text Diff",
+        "desc": "Compare two texts line by line"
+      },
+      "text": {
+        "title": "Text Tools",
+        "desc": "Deduplicate, sort, trim and count text"
+      },
+      "hash": {
+        "title": "Hash",
+        "desc": "Compute SHA digests for text"
+      }
+    },
+    "common": {
+      "input": "Input",
+      "output": "Output",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "clear": "Clear",
+      "swap": "Swap",
+      "useAsInput": "Use as input"
+    },
+    "json": {
+      "indent": "Indent",
+      "indent2": "2 spaces",
+      "indent4": "4 spaces",
+      "format": "Format",
+      "minify": "Minify",
+      "escape": "Escape",
+      "unescape": "Unescape",
+      "sample": "Sample",
+      "expandAll": "Expand",
+      "collapseAll": "Collapse",
+      "valid": "Valid JSON",
+      "invalid": "Invalid JSON",
+      "invalidAt": "Invalid JSON: {0} (line {1}, column {2})",
+      "invalidPlain": "Invalid JSON: {0}",
+      "tooLarge": "Content exceeds {0}; parsing and formatting are disabled",
+      "emptyOutput": "Parsed JSON will appear here as a tree"
+    },
+    "encoding": {
+      "kind": "Conversion",
+      "direction": "Direction",
+      "encode": "Encode",
+      "decode": "Decode",
+      "base64": "Base64",
+      "url": "URL",
+      "html": "HTML",
+      "unicode": "Unicode",
+      "decodeFailed": "Decode failed. Check the input.",
+      "placeholder": "Enter text to convert",
+      "emptyOutput": "Converted output will appear here"
+    },
+    "timestamp": {
+      "current": "Current time",
+      "currentHint": "Updates every second",
+      "toDate": "Timestamp → Date",
+      "toTimestamp": "Date → Timestamp",
+      "unit": "Unit",
+      "seconds": "Seconds",
+      "milliseconds": "Milliseconds",
+      "timestampPlaceholder": "Enter a timestamp, e.g. 1735689600",
+      "datetimePlaceholder": "Select date and time",
+      "local": "Local time",
+      "utc": "UTC time",
+      "iso": "ISO 8601",
+      "secondsResult": "Timestamp (s)",
+      "millisecondsResult": "Timestamp (ms)",
+      "invalid": "Enter a valid value",
+      "emptyHint": "Enter a timestamp or pick a date to see results",
+      "now": "Now"
+    },
+    "diff": {
+      "original": "Original",
+      "changed": "Changed",
+      "result": "Diff",
+      "unified": "Unified",
+      "split": "Split",
+      "identical": "Both sides are identical",
+      "added": "{0} added",
+      "removed": "{0} removed",
+      "tooLarge": "Text too large. Each side is limited to {0} lines.",
+      "emptyResult": "Enter text on both sides to compare",
+      "placeholder": "Enter text to compare"
+    },
+    "text": {
+      "trim": "Trim lines",
+      "removeEmpty": "Remove empty lines",
+      "dedupe": "Deduplicate",
+      "sort": "Sort",
+      "reverse": "Reverse",
+      "numbering": "Add line numbers",
+      "stats": "{0} chars · {1} without spaces · {2} words · {3} lines",
+      "placeholder": "Enter text to process",
+      "emptyOutput": "Choose an action above to see the result"
+    },
+    "hash": {
+      "algorithm": "Algorithm",
+      "compute": "Compute hash",
+      "placeholder": "Enter text to hash",
+      "emptyOutput": "Click compute to see the digest",
+      "failed": "Compute failed: {0}"
+    }
+  }
+}
