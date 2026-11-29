@@ -258,29 +258,60 @@ java -jar xxl-ai-api/target/xxl-ai-api-*.jar
 
 #### 2.1.6 方式三：Docker Compose 部署（生产部署）
 
+##### A、Docker Compose一键安装方式
+
 支持 Docker Compose 一键部署（api 镜像直接打包"已内嵌前端"的 jar，页面与接口同在 8080）：
 
 ```
-# 第一步：代码clone本部 + 前往仓库目录
+# 前提：代码clone本部 + 前往仓库目录
 git clone https://github.com/xuxueli/xxl-ai.git
 cd ./xxl-ai
 
-# 第二步：构建前端并同步产物（npm run build 构建 dist，npm run sync:dist 复制到 xxl-ai-api 静态资源目录）
+# 第一步：构建前端并同步产物（npm run build 构建 dist，npm run sync:dist 复制到 xxl-ai-api 静态资源目录）
 cd xxl-ai-ui && npm install && npm run build && npm run sync:dist && cd ..
 
-# 第三步：构建后端
+# 第二步：构建后端
 mvn clean package
 
-# 第四步：进入 docker 目录（支持自定义 .env 配置，如修改 MYSQL_PATH 配置设置 Mysql 数据持久化目录）
+# 第三步：进入 docker 目录（支持自定义 .env 配置，如修改 MYSQL_PATH 配置设置 Mysql 数据持久化目录）
 cd ./docker/
 cat .env
 
-# 第五步：启动/停止项目
+# 第四步：启动/停止项目
 docker compose up -d
 docker compose down
+```
 
-# 其他：指定 docker compose 文件启动（轻量版，省略 Milvus）
-#docker compose -f docker-compose-lite.yml up -d
+##### B、Docker镜像分步骤安装方式
+
+支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：
+
+- **Docker镜像打包**：
+
+```
+# 第一步：构建前端并同步产物（npm run build 构建 dist，npm run sync:dist 复制到 xxl-ai-api 静态资源目录）
+cd ./xxl-ai
+cd xxl-ai-ui && npm install && npm run build && npm run sync:dist && cd ..
+
+# 第二步：构建后端
+mvn clean package
+
+# 第三步：Image打包（AMD架构）
+docker build \
+	-t xuxueli/xxl-ai-api:{指定版本} ./xxl-ai-api \
+	--platform linux/amd64  
+```
+
+- **Docker Compose 启动容器**：
+
+```
+# 第一步：进入 docker 目录（支持自定义 .env 配置，如修改 MYSQL_PATH 配置设置 Mysql 数据持久化目录）
+cd ./docker/
+cat .env
+
+# 第二步：启动/停止项目 （注意：yml中版本需要和上述打包版本一致）
+docker compose -f docker-compose-release.yml up -d
+docker compose -f docker-compose-release.yml down
 ```
 
 ### 2.2 本地版
