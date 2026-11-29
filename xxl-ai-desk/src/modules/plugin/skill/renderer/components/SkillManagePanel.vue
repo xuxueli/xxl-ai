@@ -10,6 +10,7 @@ import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
 import SkillGithubInstallDialog from '@modules/plugin/skill/renderer/components/SkillGithubInstallDialog.vue'
+import SkillImportResultDialog from '@modules/plugin/skill/renderer/components/SkillImportResultDialog.vue'
 import type { SkillDTO, SkillImportResult } from '@modules/plugin/skill/shared'
 
 const emit = defineEmits<{
@@ -20,6 +21,9 @@ const emit = defineEmits<{
 const skill = useSkillStore()
 /* 从 GitHub 安装弹框 */
 const githubVisible = ref(false)
+/* 导入结果弹框 */
+const importResultVisible = ref(false)
+const importResult = ref<SkillImportResult | null>(null)
 
 /* 首次进入加载列表（已加载则复用 store 状态） */
 onMounted(() => {
@@ -61,7 +65,7 @@ async function onReveal(row: SkillDTO): Promise<void> {
 }
 
 /* 导入结果汇总：成功与失败逐条列出，便于用户修正后重试 */
-async function showImportResult(result: SkillImportResult | null): Promise<void> {
+function showImportResult(result: SkillImportResult | null): void {
   if (!result) {
     return
   }
@@ -69,29 +73,15 @@ async function showImportResult(result: SkillImportResult | null): Promise<void>
     ElMessage.warning(t('plugin.skillCenter.importNoSkill'))
     return
   }
-  const lines = [
-    ...result.imported.map((item) => `✓ ${item.name}`),
-    ...result.failed.map((item) => `✗ ${item.name}：${item.reason}`)
-  ]
-  const summary =
-    result.failed.length === 0
-      ? t('plugin.skillCenter.importSuccess', [result.imported.length])
-      : t('plugin.skillCenter.importSummary', [result.imported.length, result.failed.length])
-  try {
-    await ElMessageBox.alert(lines.join('\n'), summary, {
-      confirmButtonText: t('common.confirm'),
-      customClass: 'skill-import-result'
-    })
-  } catch {
-    /* 关闭弹窗不视为失败 */
-  }
+  importResult.value = result
+  importResultVisible.value = true
 }
 
 /* 导入技能：目录与 Zip 共用结果处理 */
 async function onImport(kind: 'directory' | 'zip'): Promise<void> {
   try {
     const result = kind === 'zip' ? await skill.importZip() : await skill.importDirectory()
-    await showImportResult(result)
+    showImportResult(result)
   } catch (error) {
     ElMessage.error(ipcErrorMessage(error))
   }
@@ -253,6 +243,7 @@ async function onRefresh(): Promise<void> {
     </el-table>
 
     <SkillGithubInstallDialog v-model:visible="githubVisible" @installed="emit('detail', $event)" />
+    <SkillImportResultDialog v-model:visible="importResultVisible" :result="importResult" />
   </div>
 </template>
 
@@ -304,12 +295,6 @@ async function onRefresh(): Promise<void> {
   margin-bottom: 12px;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
-}
-
-/* 导入结果：逐条展示失败原因，需保留换行 */
-:global(.skill-import-result .el-message-box__message) {
-  white-space: pre-line;
-  line-height: 1.7;
 }
 
 /* 单元格悬浮提示：限制最大宽度并允许换行，避免长描述把提示框撑得过宽 */
