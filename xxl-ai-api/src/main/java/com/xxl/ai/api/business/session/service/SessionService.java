@@ -47,6 +47,11 @@ public interface SessionService {
      */
     Response<List<SessionMsg>> msgList(long sessionId);
 
+    /**
+     * 删除单条消息（公开访问）：删除用户提问时连带其后的助手回复
+     */
+    Response<String> deleteMsg(long sessionId, List<Long> ids);
+
     // ==================== 管理端 ====================
 
     /**

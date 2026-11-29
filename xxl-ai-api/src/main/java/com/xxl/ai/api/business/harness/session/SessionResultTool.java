@@ -6,6 +6,8 @@ import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
 import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,6 +22,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class SessionResultTool {
 
+    private static final Logger logger = LoggerFactory.getLogger(SessionResultTool.class);
+
     /** 人工终止提示文案 key（追加到被终止回复正文末尾） */
     private static final String TERMINATED_NOTICE_KEY = "chat_terminated_notice";
     /** 生成失败提示文案 key（追加到失败回复正文末尾） */
@@ -31,21 +35,44 @@ public class SessionResultTool {
     private SessionMapper sessionMapper;
 
     /**
-     * 回填助手消息（占位记录）内容、思考过程与生成状态，并刷新对话活跃时间
+     * 回填助手消息（占位记录）内容、思考过程、执行过程片段、用量、步数与生成状态，并刷新对话活跃时间
      */
-    public void save(long msgId, long sessionId, LlmChatTool.ChatText chatText, int status) {
+    public void save(long msgId, long sessionId, String parts, LlmChatTool.ChatText chatText, int status) {
         String content = chatText == null || chatText.getContent() == null ? "" : chatText.getContent();
         String reasoning = chatText != null && StringTool.isNotBlank(chatText.getThinking()) ? chatText.getThinking() : null;
-        sessionMsgMapper.updateAssistant(msgId, content, reasoning, status);
+        String usage = chatText == null ? null : chatText.getUsage();
+        int steps = chatText == null ? 0 : chatText.getSteps();
+        sessionMsgMapper.updateAssistant(msgId, content, reasoning, parts, usage, steps, status);
         sessionMapper.touch(sessionId);
     }
 
     /**
-     * 追加人工终止记录到正文末尾（文案取自后端 i18n）
+     * 生成中快照回写：把已产生的正文、思考与执行过程片段落库（不改状态）
+     *
+     * 关键节点（工具执行结束）调用，生成进程异常退出时仍可从数据库恢复已执行过程；
+     * 回写失败只记录日志，不影响本轮生成。
      */
-    public LlmChatTool.ChatText terminated(String content, String thinking) {
+    public void snapshot(long msgId, String content, String reasoning, String parts) {
+        try {
+            sessionMsgMapper.updateAssistantSnapshot(msgId,
+                    content == null ? "" : content,
+                    StringTool.isNotBlank(reasoning) ? reasoning : null,
+                    parts);
+        } catch (Exception e) {
+            logger.warn("助手消息快照回写失败, msgId={}, err={}", msgId, e.getMessage());
+        }
+    }
+
+    /**
+     * 追加人工终止记录到正文末尾（保留本轮用量/步数/截断标记）
+     */
+    public LlmChatTool.ChatText terminated(LlmChatTool.ChatText chatText) {
+        if (chatText == null) {
+            chatText = new LlmChatTool.ChatText("", "");
+        }
         return new LlmChatTool.ChatText(
-                (content == null ? "" : content) + "\n\n> " + I18nUtil.getString(TERMINATED_NOTICE_KEY), thinking);
+                (chatText.getContent() == null ? "" : chatText.getContent()) + "\n\n> " + I18nUtil.getString(TERMINATED_NOTICE_KEY),
+                chatText.getThinking(), chatText.isTruncated(), chatText.getUsage(), chatText.getSteps());
     }
 
     /**

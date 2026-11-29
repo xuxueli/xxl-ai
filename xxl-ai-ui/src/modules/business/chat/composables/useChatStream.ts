@@ -11,6 +11,12 @@ import { t } from '@/i18n'
 /** 流式增量回调 */
 export type ChatStreamHandler = (text: string) => void
 
+/** 工具调用事件回调（data 为 JSON 文本） */
+export type ToolStreamHandler = (payload: string) => void
+
+/** 流结束结果：正常结束 / 失败 / 续传耗尽 / 用户终止 */
+export type ChatStreamResult = 'done' | 'error' | 'timeout' | 'stopped'
+
 /** 流状态：msgId 由 stream 事件回填，lastEventId 为已处理的结果流条目 */
 interface ChatStreamState {
   msgId?: number
@@ -30,15 +36,16 @@ export function useChatStream() {
     payload: { uuid: string; visitorId: string; sessionId: number; content: string },
     onThinking: ChatStreamHandler,
     onContent: ChatStreamHandler,
+    onTool: ToolStreamHandler | undefined,
     onError?: (message: string) => void
-  ) {
+  ): Promise<ChatStreamResult> {
     stopped = false
     controller = new AbortController()
     const reader = await chatApi.sendStream(payload.uuid, payload.visitorId, payload.sessionId, payload.content, controller.signal)
     if (!reader) {
       throw new Error('empty stream')
     }
-    await streamWithResume(reader, {}, onThinking, onContent, onError, () => stopped, controller.signal)
+    return streamWithResume(reader, {}, onThinking, onContent, onTool, onError, () => stopped, controller.signal)
   }
 
   /**
@@ -48,14 +55,15 @@ export function useChatStream() {
     msgId: number,
     onThinking: ChatStreamHandler,
     onContent: ChatStreamHandler,
+    onTool: ToolStreamHandler | undefined,
     onError?: (message: string) => void
-  ) {
-    if (!msgId) return
+  ): Promise<ChatStreamResult> {
+    if (!msgId) return 'timeout'
     stopped = false
     controller = new AbortController()
     const reader = await chatApi.resumeStream(msgId, undefined, controller.signal)
-    if (!reader) return
-    await streamWithResume(reader, { msgId }, onThinking, onContent, onError, () => stopped, controller.signal)
+    if (!reader) return 'timeout'
+    return streamWithResume(reader, { msgId }, onThinking, onContent, onTool, onError, () => stopped, controller.signal)
   }
 
   /**
@@ -84,34 +92,37 @@ async function streamWithResume(
   state: ChatStreamState,
   onThinking: ChatStreamHandler,
   onContent: ChatStreamHandler,
+  onTool: ToolStreamHandler | undefined,
   onError: ((message: string) => void) | undefined,
   isStopped: () => boolean,
   signal: AbortSignal
-) {
+): Promise<ChatStreamResult> {
   let attempts = 0
   while (reader) {
-    if (isStopped()) return
-    let completed = false
+    if (isStopped()) return 'stopped'
+    let terminal: ChatStreamResult | null = null
     try {
-      completed = await readStream(reader, onThinking, onContent, onError, state)
+      terminal = await readStream(reader, onThinking, onContent, onTool, onError, state)
     } catch (e) {
       // 网络中断：进入续传分支
-      completed = false
+      terminal = null
     }
-    if (completed || isStopped()) return
+    if (terminal) return terminal
+    if (isStopped()) return 'stopped'
     // 未正常结束且已获得 msgId：携带断点续传（最多 3 次）
-    if (!state.msgId || attempts >= 3) return
+    if (!state.msgId || attempts >= 3) return 'timeout'
     attempts++
     await new Promise((resolve) => setTimeout(resolve, 500 * attempts))
-    if (isStopped()) return
+    if (isStopped()) return 'stopped'
     try {
       const resumed = await chatApi.resumeStream(state.msgId, state.lastEventId, signal)
-      if (!resumed) return
+      if (!resumed) return 'timeout'
       reader = resumed
     } catch (e) {
-      return
+      return 'timeout'
     }
   }
+  return 'timeout'
 }
 
 /**
@@ -121,15 +132,16 @@ async function streamWithResume(
  * Spring SseEmitter 会将含换行的内容按行拆成多条 data: 行，同一事件内的 data: 内容必须以换行连接还原，
  * 否则多行/段落（如 ## 标题 + 正文）会被拼成单行，导致 markdown 实时渲染格式错乱（而刷新后从库中读取完整内容正常）。
  *
- * @returns 是否收到终态（done/error）；未收到即视为中断，由调用方携带 state 续传
+ * @returns 终态（done/error）；未收到终态返回 null，由调用方携带 state 续传
  */
 async function readStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   onThinking: ChatStreamHandler,
   onContent: ChatStreamHandler,
+  onTool: ToolStreamHandler | undefined,
   onError: ((message: string) => void) | undefined,
   state: ChatStreamState
-): Promise<boolean> {
+): Promise<'done' | 'error' | null> {
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
   let eventName = 'message'
@@ -147,33 +159,35 @@ async function readStream(
     return value.startsWith(' ') ? value.substring(1) : value
   }
 
-  /** 派发单个事件：命中终态返回 true，终止读取 */
-  const dispatch = (data: string): boolean => {
+  /** 派发单个事件：命中终态返回终态类型，终止读取 */
+  const dispatch = (data: string): 'done' | 'error' | null => {
     // 终态事件（done/error）：后端专用事件名，不再混入内容通道
     if (eventName === 'done') {
       if (eventId) state.lastEventId = eventId
-      return true
+      return 'done'
     }
     if (eventName === 'error') {
       if (eventId) state.lastEventId = eventId
       modal.msgError(data || t('business.chat.failed'))
       onError?.(data)
-      return true
+      return 'error'
     }
-    if (!data) return false
+    if (!data) return null
     if (eventName === 'stream') {
       state.msgId = Number(data)
-      return false
+      return null
     }
-    if (eventName === 'ping') return false
+    if (eventName === 'ping') return null
     if (eventName === 'thinking') {
       onThinking(data)
+    } else if (eventName === 'tool') {
+      onTool?.(data)
     } else {
       onContent(data)
     }
     // 仅内容事件推进断点，续传时从该 id 之后继续
     if (eventId) state.lastEventId = eventId
-    return false
+    return null
   }
 
   while (true) {
@@ -189,7 +203,8 @@ async function readStream(
         if (dataLines.length > 0) {
           const data = dataLines.join('\n')
           dataLines = []
-          if (dispatch(data)) return true
+          const terminal = dispatch(data)
+          if (terminal) return terminal
         }
         eventId = ''
         continue
@@ -214,5 +229,5 @@ async function readStream(
   if (dataLines.length > 0) {
     return dispatch(dataLines.join('\n'))
   }
-  return false
+  return null
 }

@@ -170,8 +170,9 @@ watch(
   width: 14px;
 }
 
+/* 键名沿用编辑器 JSON 的 property 色，避免与值同灰或对比不足 */
 .json-node-key {
-  color: var(--desk-text-secondary);
+  color: var(--code-blue);
 }
 
 .json-node-key.index {

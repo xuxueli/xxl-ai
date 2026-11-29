@@ -124,7 +124,11 @@ public class ChatServiceImpl implements ChatService {
         if (sessionId <= 0) {
             return Response.ofFail("无效的会话标识");
         }
-        chatStreamTool.cancel(sessionId);
+        boolean cancelled = chatStreamTool.cancel(sessionId);
+        // 本节点无进行中生成（worker 重启/任务丢失/已卡死）：把残留的生成中消息结算为中断，避免永远运行中
+        if (!cancelled) {
+            chatStreamTool.settle(sessionId);
+        }
         return Response.ofSuccess();
     }
 

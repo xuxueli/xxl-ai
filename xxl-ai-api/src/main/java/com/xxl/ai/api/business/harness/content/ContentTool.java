@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.harness.rag.RagTool;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.constant.SessionMsgStatusEnum;
 import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMsg;
@@ -60,7 +61,7 @@ public class ContentTool {
         for (SessionMsg historyMsg : recentMsgs) {
             // 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
             if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
-                    && historyMsg.getStatus() == SessionConstant.MSG_STATUS_GENERATING) {
+                    && historyMsg.getStatus() == SessionMsgStatusEnum.GENERATING.getCode()) {
                 continue;
             }
             roleList.add(historyMsg.getRole());

@@ -10,6 +10,7 @@
 		<result column="title" property="title" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
+		<result column="status" property="status" />
 	</resultMap>
 
 	<resultMap id="SessionDTO" type="com.xxl.ai.api.business.session.model.dto.SessionDTO" >
@@ -67,7 +68,10 @@
 	</select>
 
 	<select id="listByVisitor" parameterType="java.util.HashMap" resultMap="Session">
-		SELECT <include refid="Base_Column_List" />
+		SELECT <include refid="Base_Column_List" />,
+			CASE WHEN (SELECT COUNT(1) FROM xxl_ai_session_msg AS m
+				WHERE m.session_id = t.id AND m.status = 0) <![CDATA[ > ]]> 0
+				THEN 'running' ELSE 'idle' END AS `status`
 		FROM xxl_ai_session AS t
 		WHERE t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
 		ORDER BY t.id DESC

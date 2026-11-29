@@ -99,6 +99,16 @@ business/harness
 - 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关。
 - 内置工具展示名跨端统一：`Glob` 显示「查找文件」，`Grep` 显示「检索文件内容」；工具标识保持运行时真实名称，禁止为统一展示重命名注册工具。
 
+### 对话运行时约定（云版）
+
+- **状态单一数据源**：`xxl_ai_session_msg.status` 为唯一状态，编码由 `SessionMsgStatusEnum` 定义：`0 生成中 / 1 完成 / 2 失败 / 3 中断 / 4 截断`。前端 `pending = status === 0`、`generating = 当前会话存在 pending`、`busy = submitting || generating`；禁止再维护 `sending`、手工会话状态等并行状态；会话列表 `status`（`SessionStatusEnum`：`idle / running`）由后端按「是否存在 status=0 消息」派生，与消息状态是两个维度，禁止合并。
+- **执行过程片段**：`turn_parts` 存 JSON 数组（按发生顺序的 `thinking / tool / text`）；工具片段含 `id/name/label/status/args/result/details/durationMs`。Java 与前端字段仍为 `parts`，DB 列为 `turn_parts`。
+- **轮次统计**：`turn_usage` 存 `input/output/totalTokens/cacheRead/cacheWrite` JSON，`turn_steps` 存模型响应次数；`status/turn_*` 由 `SessionResultTool#save` 统一回填。
+- **SSE 事件**：`stream / thinking / message / tool / ping / done / error`；`tool` 的 data 为 JSON（开始带 `label/args`，结束带 `result/details/durationMs`）。
+- **快照与收敛**：工具结束立即回写快照，思考/正文按 3s 节流回写（`updateAssistantSnapshot`，不改 status）；生成中消息超过 30 分钟且再次打开/续传时结算为失败；`stop` 在本节点无运行上下文时把生成中消息结算为中断。
+- **前端终态收敛**：流结果 `done/error` 回读消息列表；`timeout` 先 `stopStream` 再延迟回读；`stopped` 本地置 `status=3` 后延迟回读。离开会话只断前台流并递增 token，后端继续生成。
+- **消息操作**：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除接口 `/chat/session/msgDelete`，删除用户提问时后端连带删除其后的助手回复。
+
 ## 标准流程
 
 0. **需求落盘（先建立）**：先按「需求落盘（xxl-ai-spec）」一节在项目根 `xxl-ai-spec/{yyyyMMdd}-{business}/` 创建需求子目录，随后确认的需求结论、方案、SQL 全部落入该目录（见下文专属章节）。
@@ -487,6 +497,8 @@ if (role == ADMIN) {
 
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
+- [ ] 会话状态以 `xxl_ai_session_msg.status` 为唯一数据源；前端忙碌态由 `pending` 派生，无并行发送/运行标记；会话列表 `status` 为派生只读。
+- [ ] 助手消息落 `turn_parts / turn_usage / turn_steps`；工具结束与文本流式（3s 节流）回写快照，终态由 `save` 统一回填。
 
 ### 联调与交付
 

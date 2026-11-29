@@ -18,6 +18,8 @@ export interface Session {
   addTime?: string
   /** 更新时间 */
   updateTime?: string
+  /** 会话状态：idle-空闲 / running-生成中（后端按消息状态派生） */
+  status?: string
   [key: string]: unknown
 }
 
@@ -33,10 +35,18 @@ export interface SessionMsg {
   reasoning?: string
   /** 消息内容 */
   content: string
-  /** 状态：0-生成中、1-完成、2-失败（含主动终止；生成中可据消息 ID 断点续传） */
+  /** 执行过程片段（JSON：思考/工具/正文，按发生顺序；助手消息） */
+  parts?: string
+  /** 本轮 Token 用量（JSON：input/output/totalTokens/cacheRead/cacheWrite） */
+  usage?: string
+  /** 本轮模型响应次数 */
+  steps?: number
+  /** 状态：0-生成中、1-完成、2-失败、3-中断、4-截断（生成中可据消息 ID 断点续传） */
   status?: number
   /** 添加时间 */
   addTime?: string
+  /** 更新时间 */
+  updateTime?: string
   [key: string]: unknown
 }
 

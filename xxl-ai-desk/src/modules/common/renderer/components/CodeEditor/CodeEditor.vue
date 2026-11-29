@@ -621,7 +621,9 @@ watch(value, (next) => {
   const current = view.state.doc.toString()
   if (next !== current) {
     view.dispatch({
-      changes: { from: 0, to: current.length, insert: next }
+      changes: { from: 0, to: current.length, insert: next },
+      /* 外部整体替换（格式化 / 切换文件等）后横向回到最左，避免长行内容停留在行尾 */
+      effects: EditorView.scrollIntoView(0, { x: 'start', y: 'nearest' })
     })
   }
 })

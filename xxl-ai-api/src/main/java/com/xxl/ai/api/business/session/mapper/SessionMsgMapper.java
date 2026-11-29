@@ -18,13 +18,28 @@ public interface SessionMsgMapper {
 
     int insert(SessionMsg sessionMsg);
 
-    /** 回填助手消息生成结果（内容、思考、状态） */
+    /** 按主键查询消息 */
+    SessionMsg load(@Param("id") long id);
+
+    /** 回填助手消息生成结果（内容、思考、执行过程片段、用量、步数、状态） */
     int updateAssistant(@Param("id") long id,
                         @Param("content") String content,
                         @Param("reasoning") String reasoning,
+                        @Param("parts") String parts,
+                        @Param("usage") String usage,
+                        @Param("steps") int steps,
                         @Param("status") int status);
 
+    /** 生成中快照回写：内容、思考与执行过程片段（不改状态，用于进程异常后的恢复） */
+    int updateAssistantSnapshot(@Param("id") long id,
+                                @Param("content") String content,
+                                @Param("reasoning") String reasoning,
+                                @Param("parts") String parts);
+
     int deleteBySessionId(@Param("sessionId") long sessionId);
+
+    /** 按消息 ID 删除指定会话内的消息（公开对话页删除单条消息） */
+    int deleteByIds(@Param("sessionId") long sessionId, @Param("ids") List<Long> ids);
 
     /** 按 Agent ID 删除消息（Agent 删除时级联清理） */
     int deleteByAgentId(@Param("agentId") long agentId);

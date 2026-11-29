@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.sso.core.annotation.XxlSso;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,6 +75,16 @@ public class ChatSessionController {
     @XxlSso(login = false)
     public Response<List<SessionMsg>> msgList(@RequestParam("sessionId") long sessionId) {
         return sessionService.msgList(sessionId);
+    }
+
+    /**
+     * 删除消息（公开）：删除用户提问时附带删除其后的助手回复
+     */
+    @RequestMapping("/msgDelete")
+    @XxlSso(login = false)
+    public Response<String> msgDelete(@RequestParam("sessionId") long sessionId,
+                                      @RequestBody List<Long> ids) {
+        return sessionService.deleteMsg(sessionId, ids);
     }
 
 }

@@ -9,6 +9,9 @@
 		<result column="role" property="role" />
 		<result column="reasoning" property="reasoning" />
 		<result column="content" property="content" />
+		<result column="turn_parts" property="parts" />
+		<result column="turn_usage" property="usage" />
+		<result column="turn_steps" property="steps" />
 		<result column="status" property="status" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
@@ -31,6 +34,9 @@
 		t.role,
 		t.reasoning,
 		t.content,
+		t.turn_parts,
+		t.turn_usage,
+		t.turn_steps,
 		t.status,
 		t.add_time,
 		t.update_time
@@ -48,13 +54,34 @@
 		UPDATE xxl_ai_session_msg
 		SET content = #{content},
 			reasoning = #{reasoning},
+			turn_parts = #{parts},
+			turn_usage = #{usage},
+			turn_steps = #{steps},
 			status = #{status},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="updateAssistantSnapshot" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_msg
+		SET content = #{content},
+			reasoning = #{reasoning},
+			turn_parts = #{parts},
 			update_time = NOW()
 		WHERE id = #{id}
 	</update>
 
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
 		DELETE FROM xxl_ai_session_msg WHERE session_id = #{sessionId}
+	</delete>
+
+	<delete id="deleteByIds" parameterType="java.util.HashMap">
+		DELETE FROM xxl_ai_session_msg
+		WHERE session_id = #{sessionId}
+		  AND id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">
+			#{id}
+		</foreach>
 	</delete>
 
 	<delete id="deleteByAgentId" parameterType="java.util.HashMap">
@@ -68,6 +95,12 @@
 		FROM xxl_ai_session_msg AS t
 		WHERE t.session_id = #{sessionId}
 		ORDER BY t.id ASC
+	</select>
+
+	<select id="load" parameterType="java.util.HashMap" resultMap="SessionMsg">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_session_msg AS t
+		WHERE t.id = #{id}
 	</select>
 
 	<select id="pageBySessionId" parameterType="java.util.HashMap" resultMap="SessionMsgDTO">

@@ -14,6 +14,18 @@ const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
 /** 公开对话 API，调用方式：chatApi.sendStream(...) */
 export const chatApi = {
   /**
+   * 签发访客标识（服务端生成，前端获取后自行持久化）
+   *
+   * @returns 访客标识
+   */
+  createVisitor(): Promise<Response<string>> {
+    return request({
+      url: '/chat/visitor/create',
+      method: 'get'
+    })
+  },
+
+  /**
    * 创建对话
    *
    * @param uuid Agent 发布 UUID
@@ -83,6 +95,22 @@ export const chatApi = {
       url: '/chat/session/msgList',
       method: 'get',
       params: { sessionId }
+    })
+  },
+
+  /**
+   * 删除消息（公开访问）：删除用户提问时后端会连带删除其后的助手回复
+   *
+   * @param sessionId 对话主键
+   * @param id 消息主键
+   * @returns 删除结果
+   */
+  deleteMsg(sessionId: number, id: number): Promise<Response<string>> {
+    return request({
+      url: '/chat/session/msgDelete',
+      method: 'post',
+      params: { sessionId },
+      data: [id]
     })
   },
 

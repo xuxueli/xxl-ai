@@ -9,6 +9,28 @@
 @use './element-overrides.scss';
 @use './markdown.scss';
 
+/* ==================== 会话区语义令牌 ==================== */
+
+/*
+ * 对齐 desk 亮色主题：正文色 > 次要色 > 三级色 > 更弱色，分隔线统一取 border。
+ * 会话区当前按浅色版式渲染，故令牌只定义在 :root（不随暗色主题切换），避免深色文本落到白底上。
+ */
+:root {
+  --chat-text: #1f2328;
+  --chat-text-secondary: #5c6672;
+  --chat-text-tertiary: #7d8794;
+  --chat-text-quaternary: #a8b0ba;
+  --chat-border: #d3d9e0;
+  --chat-border-strong: #a1aab4;
+  --chat-panel-bg: #f0f3f6;
+  --chat-code-bg: #f6f8fa;
+  --chat-code-border: #d0d7de;
+  --chat-code-inline-bg: rgba(31, 35, 40, 0.07);
+  --chat-font-xs: 12px;
+  --chat-font-sm: 13px;
+  --chat-font-base: 14px;
+}
+
 /* ==================== 全局基础 ==================== */
 body {
   height: 100%;

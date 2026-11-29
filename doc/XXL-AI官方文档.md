@@ -36,7 +36,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 
 - 1、Agent 编排：模型 + 系统指令 + 知识库 + MCP + SKILL 组合为 Agent，各类资源均支持多选绑定；
 - 2、一键发布：发布后生成 UUID 公开访问地址，管理端可查看该 Agent 的访客对话与消息记录；
-- 3、流式对话：SSE 流式输出（思考过程 / 回复内容），基于 Redis Stream 无状态化，支持集群部署与断线 / 刷新续传；
+- 3、流式对话：SSE 流式输出（思考过程 / 工具调用 / 回复内容），按发生顺序成时间线，基于 Redis Stream 无状态化，支持集群部署与断线 / 刷新续传；
 
 - **MCP + SKILL + RAG，让 Agent 真能干活（标准化扩展）**
 
@@ -438,6 +438,8 @@ npm run build:win
 ![图片](https://www.xuxueli.com/project/static/xxl-ai/images/img_17.png "Agent 发布页：免登录对话入口")
 
 - 对话支持 **思考过程折叠展示**（「深度思考」可展开 / 收起）与 **Markdown 实时渲染**；下图为 Agent 自我介绍示例。
+- 执行过程按「思考 → 工具 → 正文」时间线展示，工具卡片带参数、状态与耗时；轮次摘要展示完成 / 中断 / 失败 / 截断与用时、步数、Token。
+- 消息底部提供时间、复制、删除与（用户提问）编辑；删除用户提问时同步移除其后的助手回复。
 
 ![图片](https://www.xuxueli.com/project/static/xxl-ai/images/img_18.png "对话实例：Agent 自我介绍")
 
@@ -606,14 +608,14 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 |---|---|---|
 | Agent 编排与发布 | 模型 + 系统指令 + 知识库 + MCP + SKILL 组合，一键发布生成免登录公开地址 `/#/chat/{uuid}`，管理端可查看访客对话与消息记录 | 多 Agent 管理：扩展中心按 Agent 配置指令 / SKILL / MCP / 内置工具，会话创建即绑定 Agent，运行时按 Agent 实时装配 |
 | 多模型供应商 | 供应商 + 模型两级管理，连通性测试、远程模型自动导入，区分对话 / 嵌入模型 | 供应商 + 模型本地配置，首次启动预置 OpenCodeGo / Ollama / Deepseek / 智谱GLM，支持 `{session}` 请求头占位与模型上下文窗口 |
-| 流式对话 | SSE + Redis Stream 无状态化，支持集群部署与断线 / 刷新续传，思考折叠 + Markdown 渲染 | 主进程 / 运行时进程 IPC 事件流，思考 / 工具 / 正文按发生顺序时间线渲染，轮次耗时摘要、会话状态信息条、代码高亮 |
+| 流式对话 | SSE + Redis Stream 无状态化，支持集群部署与断线 / 刷新续传；思考 / 工具 / 正文时间线、轮次状态与 Token 统计 | 主进程 / 运行时进程 IPC 事件流，思考 / 工具 / 正文按发生顺序时间线渲染，轮次耗时摘要、会话状态信息条、代码高亮 |
 | MCP 工具 | 远程（Streamable HTTP）与本地（stdio）在线管理、连通测试，运行时自动装配 | 扩展中心统一管理 + mcp.so 市场发现，按 Agent 勾选后装配 |
 | SKILL 技能 | 在线管理 `SKILL.md` + 文件树，支持本地上传 Zip（一包多技能、同名禁止），自动物化为可执行技能目录 | 扩展中心统一管理 + 目录 / Zip 导入 + skills.sh / GitHub 市场安装，按 Agent 勾选后装配 |
 | RAG 知识库 | 知识库 + 文档管理，分片向量化入 Milvus，对话自动检索注入 | / |
 | 本地系统能力 | 不直接操作本机文件 / 终端 / 浏览器 | **核心差异**：本地文件读写与检索、终端命令（node-pty + xterm）、Git 变更审核、统一工具面板（文件 / Git / 终端 / 浏览器） |
 | 读 / 写安全控制 | 空间归属 + RBAC + 审计日志 | **三档权限模式**：仅可查看全局读、工作区内修改限定项目与系统临时目录、完全权限全局读写；敏感操作统一拦截，越界在输入框位置内联展示审批「允许本次 / 本会话允许 / 拒绝」 |
 | 会话与上下文 | 会话 / 消息落 MySQL，按空间隔离；公开端以 `uuid` + `visitorId` 隔离 | 会话 / 消息落本地 SQLite，1:1 归属项目并绑定 Agent；生成中会话内存缓存，切换不丢流式增量；项目维度记忆 |
-| 会话可靠性 | SSE + Redis Stream，断线 / 刷新可续传 | 用户提问发送即落库，完成消息按快照落库，流式回复草稿定时落库；异常退出后可恢复到最近一次完整内容 |
+| 会话可靠性 | SSE + Redis Stream，断线 / 刷新可续传；工具结束快照 + 文本 3s 节流快照，生成中转超时兜底 | 用户提问发送即落库，完成消息按快照落库，流式回复草稿定时落库；异常退出后可恢复到最近一次完整内容 |
 | 定时任务 | / | 定时任务：Cron触发规则、任务列表 / 运行日志 / 调度设置、立即运行、会话复用与阻塞策略、任务超时、最大并发、巡检兜底、保持电脑不休眠、定时会话交互自动结算 |
 | 应用中心与内置应用 | / | 应用中心 + 内置笔记：安装 / 启用 / 配置分离，应用设置面板按应用注册，卸载不清除本地业务文件 |
 | 界面自定义 | 主题与 i18n | 应用名称 / Slogan、Logo、会话区背景图与不透明度、浅色 / 深色 / 跟随系统 + 多主题配色、中 / 英双语 |
@@ -888,7 +890,7 @@ Agent 是云版的能力编排单元：一个 Agent = **模型（供应商 + 模
                        └──────────────────────────────┘
 ```
 
-- **对话编排 `LlmChatTool`**：按已装配的「系统指令 + 历史消息 + 当前提问 + 工具 + RAG Advisor」，经 `ChatClient` 流式对话，思考过程（`reasoningContent`）与回复内容经回调增量输出；
+- **对话编排 `LlmChatTool`**：按已装配的「系统指令 + 历史消息 + 当前提问 + 工具 + RAG Advisor」，经 `ChatClient` 流式对话，思考过程（`reasoningContent`）与回复内容经回调增量输出，并累计 Token 用量、响应步数与截断标记；
 - **发布即隔离**：公开端以 Agent 的 `uuid` + 访客 `visitorId` 隔离会话，管理端按空间与权限查看；
 - **组件装配**：模型见 5.4.2，SKILL 见 5.4.3，MCP 见 5.4.4，知识见 5.4.5，记忆见 5.4.6，装配顺序见 5.5.4。
 
@@ -979,7 +981,10 @@ SessionMsg 实体（短期记忆）
   role       角色：user-用户 / assistant-助手
   reasoning  思考过程（推理模型 reasoning_content）
   content    消息内容
-  status     状态：0-生成中 / 1-完成 / 2-失败
+  turnParts  执行过程片段（JSON：思考 / 工具 / 正文，按发生顺序）
+  turnUsage  本轮 Token 用量（JSON）
+  turnSteps  本轮模型响应次数
+  status     状态：0-生成中 / 1-完成 / 2-失败 / 3-中断 / 4-截断
 ```
 
 对话发起时，`ChatStreamTool` 按会话装载历史消息（角色序列 + 内容序列）作为短期记忆，与系统指令、长期记忆、工具、RAG 上下文一起拼成最终的生成输入。
@@ -1080,7 +1085,7 @@ POST /chat/send
 |---|---|---|
 | 接入 | `ChatController`（business/chat/controller） | `/chat/**` 路由：元数据与 `send`/`resume` 均走 `ChatService` |
 | 应用 | `ChatService`（business/chat/service） | 会话元数据 CRUD + 会话校验（单一校验源）+ 流式发送/续传编排（落库一轮 → 投递任务 → 打开 SSE 连接） |
-| 生成器 | `ChatStreamTool`（harness/loop） | 对话生成 worker（`SmartLifecycle`）：任务队列 + 生成消费 + 结果流 + SSE 转发 + 生成编排（装配上下文/工具/RAG → `LlmChatTool` → 回填消息 status=1/2） |
+| 生成器 | `ChatStreamTool`（harness/loop） | 对话生成 worker（`SmartLifecycle`）：任务队列 + 生成消费 + 结果流 + SSE 转发 + 生成编排（装配上下文/工具/RAG → `LlmChatTool` → 回填 status=1/2/3/4、`turn_parts/turn_usage/turn_steps`） |
 | 生成引擎 | `LlmChatTool`（harness/model） | 按已装配的上下文/工具/RAG 执行一次流式对话，增量经回调输出（与传输层解耦） |
 
 发送流转：
@@ -1090,8 +1095,8 @@ POST /chat/send
   ├─ 校验 + 落用户消息(status=1) + 助手占位(status=0) → chatStreamTool.submit(任务)
   └─ chatStreamTool.open(msgId)：XREAD 结果流 → SSE
 worker（消费组）：XREADGROUP 任务 → ChatStreamTool.handleTask（校验 / 装配历史与工具 / 调 LlmChatTool）
-  ├─ 增量经回调 → appendResult(msgId, thinking/message)（本地累积，供失败回填）
-  └─ 回填 updateAssistant(内容, status)；写终态 done/error + ack
+  ├─ 增量经回调 → appendResult(msgId, thinking/message/tool)（本地累积，供失败回填）
+  └─ 回填 updateAssistant(内容, 思考, 步骤 JSON, 用量, 步数, status)；写终态 done/error + ack
 ```
 
 续传流转：
@@ -1108,6 +1113,7 @@ SSE 事件协议（`ChatStreamTool` 的 `EVENT_*` 常量）：
 | `stream` | `msgId` | 连接建立即下发，客户端据此断线续传 |
 | `thinking` | 思考过程增量 | 推理模型 `reasoning_content` |
 | `message` | 回复内容增量 | Markdown 文本增量 |
+| `tool` | 工具调用 JSON | 开始带 `label/args`，结束带 `result/details/durationMs` |
 | `ping` | `ping` | 空闲心跳保活 |
 | `done` | 空 | 生成结束（终态） |
 | `error` | 错误提示 | 生成失败（终态） |
@@ -1116,9 +1122,10 @@ SSE 事件协议（`ChatStreamTool` 的 `EVENT_*` 常量）：
 
 接口与续传：
 
-- `POST /chat/send?uuid&visitorId&convId&content`：落库用户消息 + 助手占位后投递任务并转发；
+- `POST /chat/send`（body：`uuid / visitorId / sessionId / content`）：落库用户消息 + 助手占位后投递任务并转发；
 - `POST /chat/resume?msgId&lastEventId`：从结果流 `lastEventId` 之后继续转发，不重新生成；
-- `xxl_ai_session_msg.status`（0-生成中、1-完成、2-失败）：发送即落助手占位；刷新后前端发现 `status=0` 即按 msgId 自动续传，生成结果不丢失。
+- `xxl_ai_session_msg.status`（0-生成中、1-完成、2-失败、3-中断、4-截断）：发送即落助手占位；刷新后前端发现 `status=0` 即按 msgId 自动续传，生成结果不丢失。
+- `POST /chat/session/msgDelete?sessionId`：删除消息；用户提问连带删除其后的助手回复。
 
 集群与可靠性：
 
@@ -1126,7 +1133,10 @@ SSE 事件协议（`ChatStreamTool` 的 `EVENT_*` 常量）：
 - **至少一次消费**：消费组竞争消费；worker 宕机后超时未确认任务由其他节点认领（认领阈值 > 单次生成最长耗时，避免误抢在途任务）；
 - **连接容错**：转发线程池满时回退「服务繁忙」；Redis 读取连续失败达阈值才中断，客户端可再续传；
 - **保留窗口**：结果流按 TTL（默认 600s，追加时续期）保留，即断线/刷新的续传时间窗；
-- **生成不受连接影响**：客户端断开后 worker 仍完成生成并落库。
+- **生成不受连接影响**：客户端断开后 worker 仍完成生成并落库；
+- **过程快照**：工具结束立即回写 `content/reasoning/turn_parts`，文本流式按 3s 节流回写，异常退出可恢复已执行过程；
+- **状态兜底**：生成中消息超过 30 分钟再次打开/续传时结算为失败；`/chat/stop` 在本节点无运行上下文时把残留生成中消息结算为中断；
+- **状态收敛**：以助手消息 `status` 为唯一数据源（`SessionMsgStatusEnum`），前端 `pending / generating / busy` 全部派生；会话列表 `status`（`SessionStatusEnum`：`idle / running`）同样由消息状态子查询派生、不落库；流结束（done/error/timeout/stopped）统一回读数据库收敛，不维护并行的发送/运行标记。
 
 相关配置（`application.properties`）：
 
@@ -1189,6 +1199,51 @@ public Response<PageModel<MessageDTO>> pageList(...) { ... }
 **空间授权**：`xxl_ai_user_space` 维护用户-空间授权关系，管理员可见全部空间，普通用户仅见已授权空间；请求头 `xxl-space-id` 决定当前空间，后端统一按空间过滤数据（见 5.5.3）。
 
 **公开端隔离**：公开对话地址以 Agent `uuid` 标识，访客凭 `visitorId` 区分会话，不进入管理端权限体系；管理端查看访客会话时仍受空间与菜单权限约束。
+
+#### 5.5.6、运行时目录设计
+
+云版运行时文件统一落 `xxl-ai.runtime.root`，按「空间 → Agent → 访客」逐级隔离；关系数据、缓存与向量数据分别见 5.5.1 / 5.5.3。
+
+##### 1、目录树
+
+```text
+{xxl-ai.runtime.root}/
+└── space_{spaceId}/                                  # 业务空间隔离
+    ├── skills/                                       # SKILL 共享物化目录
+    │   ├── .locks/skill_{skillId}.lock               # 物化锁，避免并发重复同步
+    │   └── skill_{skillId}/
+    │       ├── .fingerprint                          # 版本指纹，变更即重新物化
+    │       └── SKILL.md ...
+    ├── projects/
+    │   └── agent_{agentId}/user_{visitorId}/         # Agent × 访客工作区
+    └── tmp/
+        └── skills/
+            ├── {skillId}/                            # SKILL 下载 / 解压缓存
+            └── upload/                               # SKILL Zip 上传临时目录
+```
+
+##### 2、目录职责
+
+| 目录 | 用途 | 生命周期 |
+|---|---|---|
+| `skills/skill_{skillId}` | 技能文件树，供技能工具与文件工具读取，同空间共享 | 按 `.fingerprint` 校验版本并同步；技能变更 / 停用 / 删除时清理 |
+| `projects/agent_{agentId}/user_{visitorId}` | 文件与终端工具的唯一工作区 | 删除 Agent 时整体清理 |
+| `tmp/skills` | 技能下载、解压与上传临时文件 | 解析完成即清理，不参与备份 |
+
+##### 3、隔离与清理
+
+- `space_{spaceId}` 隔离业务空间，技能、工作区、临时文件均不跨空间。
+- `visitorId` 仅保留字母、数字、中划线、下划线、点，最长 64，空值归为 `anonymous`，避免路径穿越。
+- `skills` 由 `SkillSyncTool` 按指纹守护同步；`projects` 由 `RuntimeToolFactory#evictAgent` 在 Agent 删除时回收。
+- 运行时目录不进入数据库备份；`tmp` 可随时清理，`projects` 是否保留按业务备份策略决定。
+
+##### 4、配置
+
+```properties
+xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
+```
+
+目录需挂载持久卷，避免容器重建丢失 Agent 工作区；SKILL 与 `tmp` 可按需重建。
 
 ## 六、总体设计（本地版）
 
@@ -1979,7 +2034,7 @@ docker compose down
 sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 ```
 
-### v1.8.0 Release Notes[ING]
+### v1.8.0 Release Notes[2026-11-29]
 
 **【本地版（Desk 桌面端）】**
 
@@ -2001,26 +2056,14 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 
 **【云版（Web 服务端）】**
 
-- 1、【规范】云版Agent运行时目录规范：标准化云版Agent运行时目录结构，全局SKILL共享引用，工作区Agent&用户二级隔离，临时目录设计规范化；提升云版沙箱操作安全行及体验
-
-```
-{xxl-ai.runtime.root}/
-└── space_{spaceId}/
-    ├── skills/
-    │   ├── .locks/skill_{skillId}.lock
-    │   └── skill_{skillId}/           # SKILL全局共享，使用时按需加载多个SKILL目录；（守护线程，定期检测版本、同步）
-    │       ├── .fingerprint
-    │       └── SKILL.md ...
-    ├── projects/
-    │   └── agent_{agentId}/user_{userId}/      # Agent-用户维度工作区隔离； 
-    └── tmp/
-        ├── skills/{skillId}/          # SKILL下载缓存目录，下载后解压并解析；
-        └── ...                        # 其他临时目录
-```
-
-- 2、【新增】内置工具：支持内置工具的在线查看（扩展中心新增菜单，支持 文件、终端 这两块，其具体能力和desk对齐），支持Agent灵活选择编排选用工具；
-- 3、【新增】SKILL本地上传：支持上传本地SKILL压缩包，自动解析识别床间SKILL、并保存技能内容；
-- 4、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
+- 1、【规范】云版Agent运行时目录规范：标准化云版Agent运行时目录结构，全局SKILL共享引用，工作区Agent&用户二级隔离，临时目录设计规范化；提升云版沙箱操作安全行及体验；
+- 2、【新增】SKILL本地上传：支持上传本地SKILL压缩包，自动解析识别床间SKILL并保存技能内容，提升SKILL维护管理体验；
+- 3、【新增】可编排内置工具：支持内置工具的在线查看（扩展中心新增菜单，支持 文件、终端 这两块，其具体能力和desk对齐），支持Agent灵活选择编排选用工具；
+- 4、【Harness】Harness模块标准化：承担并收敛Agent运行全部逻辑，其他模块只负责数据支撑和渲染等，不参与会话Loop逻辑；
+  - Agent 运行逻辑只能在 Harness：模型请求、工具执行、MCP/SKILL 装配、上下文组装、会话轮次、运行时进程。
+  - Harness 内部必须按 9 个组件收口：Loop / Content / Session / Tool / Runtime / Model / Memory / Mcp / Skill。  
+- 5、【升级】云版会话交互升级：对齐Desk版本会话体验，支持工具调用时间线、思考折叠、工具调用状态与耗时展示等；
+- 6、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
 
 ### v1.8.1 Release Notes[ING]

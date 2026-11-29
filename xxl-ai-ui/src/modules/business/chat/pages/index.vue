@@ -42,6 +42,7 @@
             <el-icon class="session-edit" @click.stop="startEditSessionTitle(session)"><EditPen /></el-icon>
           </template>
           <el-icon class="session-del" @click.stop="deleteSession(session)"><Delete /></el-icon>
+          <span v-if="isSessionRunning(session)" class="session-running" :title="t('business.chat.sessionRunning')"></span>
         </div>
         <el-empty v-if="!sessionLoading && sessionList.length === 0" :description="t('business.chat.noSession')" :image-size="60" />
       </div>
@@ -89,38 +90,24 @@
             <div v-for="(msg, index) in messages" :key="index" class="msg-row" :class="msg.role">
               <div class="msg-body">
                 <div class="msg-bubble">
-                  <!-- 思考过程：可折叠展示（业界常见体验，如 DeepSeek "深度思考"） -->
-                  <div v-if="msg.reasoning" class="msg-reasoning">
-                    <div class="msg-reasoning-toggle" @click="toggleThinking(index)">
-                      <el-icon class="reasoning-icon"><MagicStick /></el-icon>
-                      <span class="reasoning-label">{{
-                        msg.showThinking ? t('business.chat.hideThinking') : t('business.chat.thinking')
-                      }}</span>
-                      <el-icon class="reasoning-arrow" :class="{ open: msg.showThinking }"><ArrowDown /></el-icon>
-                    </div>
-                    <div
-                      v-if="msg.showThinking"
-                      :ref="(el) => bindReasoningBody(index, el)"
-                      class="msg-reasoning-body"
-                      @scroll="handleReasoningScroll(index, $event)"
-                    >
-                      {{ msg.reasoning }}
-                    </div>
-                  </div>
-                  <!-- 回复内容：生成失败（status=2，含主动终止）且无内容时不再显示"思考中" -->
-                  <span v-if="!msg.content && msg.status !== 2" class="msg-streaming"
-                    >{{ t('business.chat.thinkingStreaming') }}<span class="streaming-dots"><span></span><span></span><span></span></span
-                  ></span>
-                  <!-- 访客输入：纯文本；模型返回：Markdown 渲染（净化防XSS） -->
-                  <MarkdownView v-if="msg.role === 'assistant'" :content="msg.content" />
+                  <!-- 助手消息：执行过程时间线（思考/工具/正文 + 轮次状态） -->
+                  <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" />
+                  <!-- 访客输入：纯文本 -->
                   <span v-else>{{ msg.content }}</span>
-                  <!-- 异常消息状态提示：生成失败 -->
-                  <div v-if="msg.role === 'assistant' && msg.status === 2" class="msg-status-tip">
-                    <span>{{ t('business.chat.failed') }}</span>
-                  </div>
                 </div>
-                <!-- 发送时间：鼠标悬浮展示 -->
-                <div class="msg-time">{{ timeText(msg) }}</div>
+                <!-- 底部操作：发送时间 + 复制 / 删除 /（用户消息）编辑 -->
+                <div v-if="!msg.pending" class="message-actions">
+                  <span class="message-time">{{ timeText(msg) }}</span>
+                  <el-tooltip :content="t('common.copy')" placement="top">
+                    <el-icon class="action" @click="copyMessage(msg)"><CopyDocument /></el-icon>
+                  </el-tooltip>
+                  <el-tooltip :content="t('common.delete')" placement="top">
+                    <el-icon class="action" @click="removeMessage(msg)"><Delete /></el-icon>
+                  </el-tooltip>
+                  <el-tooltip v-if="msg.role === 'user'" :content="t('business.chat.editAndRetry')" placement="top">
+                    <el-icon class="action" @click="editMessage(msg)"><EditPen /></el-icon>
+                  </el-tooltip>
+                </div>
               </div>
             </div>
           </template>
@@ -129,20 +116,22 @@
             <div class="chat-new-inner">
               <div class="chat-new-title">{{ agent?.name || 'Agent' }}</div>
               <div v-if="agent?.intro" class="chat-new-sub">{{ agent.intro }}</div>
-              <el-input
-                ref="newChatInputRef"
-                v-model="inputText"
-                type="textarea"
-                :rows="6"
-                resize="none"
-                :placeholder="t('business.chat.inputPlaceholder')"
-                @keydown.enter.exact.prevent="handleSend"
-              />
-              <div class="chat-new-footer">
-                <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-                <el-button type="primary" :loading="sending" @click="handleSend">
-                  {{ t('business.chat.send') }}
-                </el-button>
+              <div class="chat-input-inner">
+                <el-input
+                  ref="newChatInputRef"
+                  v-model="inputText"
+                  type="textarea"
+                  :autosize="{ minRows: 2, maxRows: 10 }"
+                  resize="none"
+                  :placeholder="t('business.chat.inputPlaceholder')"
+                  @keydown.enter.exact.prevent="handleSend"
+                />
+                <div class="input-footer">
+                  <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
+                  <el-button type="primary" :loading="submitting" :disabled="busy" @click="handleSend">
+                    {{ t('business.chat.send') }}
+                  </el-button>
+                </div>
               </div>
             </div>
           </div>
@@ -161,20 +150,21 @@
       <div class="chat-input" v-if="currentSessionId">
         <div class="chat-input-inner">
           <el-input
+            ref="chatInputRef"
             v-model="inputText"
             type="textarea"
-            :rows="3"
+            :autosize="{ minRows: 2, maxRows: 10 }"
             resize="none"
             :placeholder="t('business.chat.inputPlaceholder')"
-            :disabled="sending"
+            :disabled="busy"
             @keydown.enter.exact.prevent="handleSend"
           />
           <div class="input-footer">
             <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-            <el-button v-if="sending" type="danger" plain @click="handleStop">
+            <el-button v-if="generating" type="danger" plain @click="handleStop">
               {{ t('business.chat.stop') }}
             </el-button>
-            <el-button v-else type="primary" @click="handleSend">
+            <el-button v-else type="primary" :loading="submitting" :disabled="submitting" @click="handleSend">
               {{ t('business.chat.send') }}
             </el-button>
           </div>
@@ -190,15 +180,15 @@ import logo from '@/assets/images/logo.png'
 import { useRoute, useRouter } from 'vue-router'
 import { chatApi } from '../api'
 import { useChatStream } from '../composables/useChatStream'
-import MarkdownView from '../components/MarkdownView.vue'
-import type { AgentChatInfo } from '../types'
+import MessageTimeline from '../components/MessageTimeline.vue'
+import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload, UsageLike } from '../types'
 import type { Session, SessionMsg } from '@/modules/business/session/types'
 import { parseTime } from '@/utils/common'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
 import { SvgIcon } from '@/components'
 import { useFullscreen } from '@vueuse/core'
-import { nextTick, onMounted, ref, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 
 const { sendMessage, resumeMessage, stopMessage } = useChatStream()
 
@@ -215,19 +205,26 @@ const agent = ref<AgentChatInfo>()
 const sessionList = ref<Session[]>([])
 const sessionLoading = ref(false)
 const currentSessionId = ref<number | undefined>(undefined)
-/** 对话消息（含前端流式字段 showThinking） */
-interface SessionMsgItem extends SessionMsg {
-  showThinking?: boolean
-}
-const messages = ref<SessionMsgItem[]>([])
+/** 对话消息（执行过程片段 + 轮次时间，供时间线渲染） */
+const messages = ref<ChatMessage[]>([])
 const inputText = ref('')
-const sending = ref(false)
+/** 仅在「创建会话 / 建立流」的短暂窗口置位，之后由消息状态派生忙碌态 */
+const submitting = ref(false)
+/** 当前前台流标识：离开会话时失效，避免旧流回调影响新视图 */
+let activeToken = 0
 const chatBodyRef = ref<HTMLElement>()
+/** 当前会话是否存在生成中消息（唯一忙碌判定依据） */
+const generating = computed(() => messages.value.some((msg) => msg.pending))
+/** 输入区忙碌：建立流中或当前会话生成中 */
+const busy = computed(() => submitting.value || generating.value)
+
 /** 是否贴近对话底部（控制「回到底部」按钮显隐与流式自动跟随） */
 const nearBottom = ref(true)
 /** 新建对话状态：未建会话，中间区域展示输入框 */
 const newChat = ref(false)
 const newChatInputRef = ref<any>()
+/** 底部输入框（编辑用户消息时回填并聚焦） */
+const chatInputRef = ref<any>()
 /** 左侧对话面板折叠状态 */
 const collapsed = ref(false)
 /** 对话标题编辑状态 */
@@ -237,12 +234,13 @@ const editingTitle = ref('')
 // ---------------------- 初始化逻辑 ----------------------
 
 /**
- * 生成访客标识（浏览器维度，localStorage 持久化）
+ * 生成访客标识（服务端签发，浏览器维度 localStorage 持久化）
  */
-function ensureVisitorId() {
+async function ensureVisitorId() {
   let id = localStorage.getItem('xxl-ai-agent-visitor')
   if (!id) {
-    id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+    const res = await chatApi.createVisitor()
+    id = res.data
     localStorage.setItem('xxl-ai-agent-visitor', id)
   }
   visitorId.value = id
@@ -258,7 +256,11 @@ async function init() {
     agent.value = undefined
     return
   }
-  ensureVisitorId()
+  try {
+    await ensureVisitorId()
+  } catch {
+    return
+  }
   await loadSessionList()
   // 定位指定对话：优先路径参数 /chat/:uuid/:session，其次查询参数 /chat/:uuid?sessionId=；合法则自动切换，否则默认进入新建对话内容
   const sessionParam = Array.isArray(route.params.session) ? route.params.session[0] : (route.params.session as string | undefined)
@@ -286,13 +288,14 @@ async function loadSessionList() {
 
 /** 新建对话：不立即建会话，进入新建状态并聚焦输入框，输入+发送后才生成对话 */
 function handleNewChat() {
-  if (sending.value) return
   // 已在新建对话状态：提示并聚焦，不重复进入
   if (newChat.value && !currentSessionId.value) {
     modal.msgWarning(t('business.chat.newChatAlready'))
     newChatInputRef.value?.focus()
     return
   }
+  // 离开当前会话：断开前台流（后端继续生成，返回时续传）
+  detachStream()
   currentSessionId.value = undefined
   messages.value = []
   newChat.value = true
@@ -310,6 +313,26 @@ function togglePanel() {
   collapsed.value = !collapsed.value
 }
 
+/** 断开当前前台流：后端生成不受影响，返回会话时按消息状态续传 */
+function detachStream() {
+  if (!submitting.value && !generating.value) return
+  // 离开前把当前会话的运行状态快照到列表，供非当前会话展示
+  const sessionId = currentSessionId.value
+  if (sessionId) {
+    const session = sessionList.value.find((item) => item.id === sessionId)
+    if (session) session.status = generating.value ? 'running' : 'idle'
+  }
+  stopMessage()
+  // 递增而非归零：旧流与后续新流的 token 永不复用
+  activeToken++
+  submitting.value = false
+}
+
+/** 会话是否运行中：当前会话按消息状态派生，其它会话用服务端下发状态 */
+function isSessionRunning(session: Session) {
+  return session.id === currentSessionId.value ? generating.value : session.status === 'running'
+}
+
 /** 同步 URL 中的 sessionId 查询参数（点击对话/新建对话/发送时体现当前会话） */
 function syncUrlSessionId(sessionId?: number) {
   router.replace({ path: `/chat/${uuid.value}`, query: sessionId ? { sessionId: String(sessionId) } : {} })
@@ -317,6 +340,10 @@ function syncUrlSessionId(sessionId?: number) {
 
 /** 选中对话：加载消息 */
 async function selectSession(sessionId: number) {
+  // 点击当前对话：无需重复加载/续传
+  if (sessionId === currentSessionId.value) return
+  // 切换会话：断开上一个会话的前台流（后端继续生成，返回时续传）
+  detachStream()
   currentSessionId.value = sessionId
   newChat.value = false
   syncUrlSessionId(sessionId)
@@ -325,18 +352,65 @@ async function selectSession(sessionId: number) {
   // 进入会话（含刷新）默认定位到底部，并等待图片等资源加载完成后再校准
   await jumpToBottom()
   pinBottomAfterAssets()
-  // 存在生成中的助手消息（如刷新页面/切换对话后）：自动断点续传并展开思考区
+  // 存在生成中的助手消息（如刷新页面/切换对话后）：自动断点续传
   const pending = messages.value.find((m) => m.role === 'assistant' && m.status === 0 && m.id != null)
   if (pending) {
-    pending.showThinking = true
     void resumeGenerating(pending)
   }
 }
 
-/** 拉取会话消息，并重置前端流式展示状态 */
+/** 拉取会话消息：按落库状态还原执行过程片段与轮次时间 */
 async function loadMessages(sessionId: number) {
   const res = await chatApi.listMsg(sessionId)
-  messages.value = res.data.map((m) => ({ ...m, showThinking: false }))
+  messages.value = res.data.map(toChatMessage)
+}
+
+/** 会话消息 → 渲染消息：优先使用落库片段，历史数据回退为「思考 + 正文」 */
+function toChatMessage(msg: SessionMsg): ChatMessage {
+  return {
+    ...msg,
+    parts: parseParts(msg),
+    usage: parseUsage(msg),
+    steps: msg.steps,
+    pending: msg.status === 0,
+    error: msg.status === 2 || msg.status === 4,
+    startedAt: parseTimestamp(msg.addTime),
+    endedAt: msg.status === 0 ? undefined : parseTimestamp(msg.updateTime)
+  }
+}
+
+/** 解析本轮 Token 用量 JSON（缺失或非法返回 undefined） */
+function parseUsage(msg: SessionMsg): UsageLike | undefined {
+  if (!msg.usage) return undefined
+  try {
+    const usage = JSON.parse(msg.usage)
+    return usage && typeof usage === 'object' ? (usage as UsageLike) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** 解析执行过程片段 JSON（缺失或非法时按思考/正文回退） */
+function parseParts(msg: SessionMsg): MessagePart[] {
+  if (msg.parts) {
+    try {
+      const parts = JSON.parse(msg.parts)
+      if (Array.isArray(parts) && parts.length > 0) return parts as MessagePart[]
+    } catch {
+      // 片段损坏时回退到思考/正文
+    }
+  }
+  const parts: MessagePart[] = []
+  if (msg.reasoning) parts.push({ type: 'thinking', text: msg.reasoning })
+  if (msg.content) parts.push({ type: 'text', text: msg.content })
+  return parts
+}
+
+/** 解析消息时间（yyyy-MM-dd HH:mm:ss）为毫秒时间戳 */
+function parseTimestamp(value?: string): number | undefined {
+  if (!value) return undefined
+  const time = new Date(value.replace(/-/g, '/')).getTime()
+  return Number.isNaN(time) ? undefined : time
 }
 
 /** 重新加载当前对话消息（终止后回显后端已落库的终止内容，避免占位一直显示"思考中"） */
@@ -347,36 +421,105 @@ async function reloadMessages() {
   await followBottom()
 }
 
+/** 终止后延迟回读：取消生成由 worker 异步收尾，立即回读可能仍读到 status=0 */
+function reloadAfterStop(sessionId: number) {
+  setTimeout(() => {
+    if (currentSessionId.value === sessionId) {
+      reloadMessages()
+    }
+  }, 500)
+}
+
 /**
- * 续传生成中的助手消息：从结果流起点重放全部增量，回填到对应消息
+ * 续传生成中的助手消息：从结果流起点重放全部增量，按原顺序重建执行过程
  */
-async function resumeGenerating(msg: SessionMsgItem) {
+async function resumeGenerating(msg: ChatMessage) {
   if (msg.id == null) return
-  const idx = messages.value.indexOf(msg)
-  sending.value = true
+  const sessionId = msg.sessionId
+  // 占位消息未落库思考/正文，先清空片段后按重放事件重建；最终状态统一以回读数据库为准
+  msg.parts = []
+  msg.reasoning = ''
+  msg.content = ''
+  msg.pending = true
+  const token = ++activeToken
   try {
-    await resumeMessage(
+    const outcome = await resumeMessage(
       msg.id,
       (chunk) => {
-        const m = messages.value[idx]
-        if (m) m.reasoning = (m.reasoning || '') + chunk
-        stickReasoning(idx)
-        followBottom()
+        msg.reasoning = (msg.reasoning || '') + chunk
+        appendTextPart(msg, 'thinking', chunk)
+        if (activeToken === token) followBottom()
       },
       (chunk) => {
-        const m = messages.value[idx]
-        if (m) m.content += chunk
-        followBottom()
+        msg.content += chunk
+        appendTextPart(msg, 'text', chunk)
+        if (activeToken === token) followBottom()
       },
-      // 续传过程中生成失败：同样回读后端失败态消息，终止"思考中"占位
-      () => reloadMessages()
+      (payload) => handleToolEvent(msg, payload)
     )
+    if (activeToken !== token) return
+    if (outcome === 'timeout') {
+      // 续传耗尽：让后端结算残留「生成中」消息，再延迟回读状态，避免永远运行中
+      if (sessionId != null) {
+        await chatApi.stopStream(sessionId).catch(() => {})
+        reloadAfterStop(sessionId)
+      }
+      return
+    }
+    if (outcome === 'done' || outcome === 'error') {
+      await reloadMessages()
+    }
   } catch (e) {
-    // 续传失败保留已展示内容
+    // 续传异常：保留已重放内容
   } finally {
-    sending.value = false
-    await followBottom()
+    if (activeToken === token) await followBottom()
   }
+}
+
+/** 追加文本片段：与上一段同类型则合并，保持思考/工具/正文交替顺序 */
+function appendTextPart(msg: ChatMessage, type: 'thinking' | 'text', chunk: string) {
+  const last = msg.parts[msg.parts.length - 1]
+  if (last && last.type === type) {
+    last.text += chunk
+    return
+  }
+  msg.parts.push(type === 'thinking' ? { type: 'thinking', text: chunk } : { type: 'text', text: chunk })
+}
+
+/** 处理工具调用事件（JSON）：开始事件新增片段，结束事件回填状态与耗时 */
+function handleToolEvent(msg: ChatMessage, data: string) {
+  try {
+    applyToolPart(msg, JSON.parse(data) as ToolCallPayload)
+  } catch {
+    // 忽略无法解析的事件
+  }
+}
+
+/** 应用工具调用负载到消息片段 */
+function applyToolPart(msg: ChatMessage, payload: ToolCallPayload) {
+  const part = msg.parts.find((item) => item.type === 'tool' && item.tool.id === payload.id)
+  if (!part) {
+    msg.parts.push({
+      type: 'tool',
+      tool: {
+        id: payload.id,
+        name: payload.name,
+        label: payload.label,
+        status: payload.status,
+        args: payload.args,
+        result: payload.result,
+        details: payload.details,
+        durationMs: payload.durationMs
+      }
+    })
+    return
+  }
+  if (part.type !== 'tool') return
+  part.tool.status = payload.status
+  if (payload.label !== undefined) part.tool.label = payload.label
+  if (payload.result !== undefined) part.tool.result = payload.result
+  if (payload.details !== undefined) part.tool.details = payload.details
+  if (payload.durationMs !== undefined) part.tool.durationMs = payload.durationMs
 }
 
 // ---------------------- 对话标题修改 ----------------------
@@ -429,20 +572,21 @@ function deleteSession(session: Session) {
  *   - 新建状态下首次发送才创建对话（左侧列表新增、右侧展示正文）；
  *   - 创建失败返回 null，并结束发送态。
  */
-async function ensureSession(): Promise<number | null> {
+async function ensureSession(token: number): Promise<number | null> {
   if (currentSessionId.value) return currentSessionId.value
   try {
     const res = await chatApi.createSession(uuid.value, visitorId.value)
     const session = res.data
+    // 新对话置顶（列表按 id 倒序）
+    sessionList.value.unshift(session)
+    // 等待创建期间已离开当前视图：会话已落库，但不再切换当前界面
+    if (activeToken !== token) return null
     currentSessionId.value = session.id
     newChat.value = false
     syncUrlSessionId(session.id)
-    // 新对话置顶（列表按 id 倒序）
-    sessionList.value.unshift(session)
     return session.id
   } catch (e) {
-    modal.msgError(t('business.chat.sendFail'))
-    sending.value = false
+    if (activeToken === token) modal.msgError(t('business.chat.sendFail'))
     return null
   }
 }
@@ -454,54 +598,71 @@ async function handleSend() {
     modal.msgWarning(t('business.chat.questionRequired'))
     return
   }
-  if (sending.value) return
+  if (busy.value) return
   inputText.value = ''
-  sending.value = true
+  submitting.value = true
+  const token = ++activeToken
 
-  const sessionId = await ensureSession()
-  if (sessionId == null) return
+  const sessionId = await ensureSession(token)
+  if (sessionId == null || activeToken !== token) {
+    if (activeToken === token) submitting.value = false
+    return
+  }
 
-  // 本地追加用户消息
+  // 本地追加用户消息与助手占位（status=0 即生成中，最终以回读数据库为准）
   const now = new Date().toISOString()
-  const userMsg: SessionMsgItem = { sessionId, role: 'user', content, showThinking: false, addTime: now }
+  const userMsg: ChatMessage = { sessionId, role: 'user', content, parts: [], addTime: now }
   messages.value.push(userMsg)
-  const assistantMsg: SessionMsgItem = {
+  const assistantMsg: ChatMessage = {
     sessionId,
     role: 'assistant',
     content: '',
     reasoning: '',
-    showThinking: true,
+    parts: [],
+    status: 0,
+    pending: true,
+    startedAt: Date.now(),
     addTime: now
   }
-  const assistantIdx = messages.value.push(assistantMsg) - 1
+  messages.value.push(assistantMsg)
+  submitting.value = false
   await jumpToBottom()
 
   try {
-    await sendMessage(
+    const outcome = await sendMessage(
       { uuid: uuid.value, visitorId: visitorId.value, sessionId, content },
       (chunk) => {
         // 经响应式代理累加思考过程，触发视图逐段更新
-        const msg = messages.value[assistantIdx]
-        if (msg) msg.reasoning += chunk
-        stickReasoning(assistantIdx)
-        followBottom()
+        assistantMsg.reasoning = (assistantMsg.reasoning || '') + chunk
+        appendTextPart(assistantMsg, 'thinking', chunk)
+        if (activeToken === token) followBottom()
       },
       (chunk) => {
         // 经响应式代理累加回复内容，触发视图逐段更新并按 Markdown 渲染
-        const msg = messages.value[assistantIdx]
-        if (msg) msg.content += chunk
-        followBottom()
+        assistantMsg.content += chunk
+        appendTextPart(assistantMsg, 'text', chunk)
+        if (activeToken === token) followBottom()
       },
-      // 生成失败：参考终止逻辑，从后端回读失败态消息（status=2 + 失败提示），终止"思考中"占位
-      () => reloadMessages()
+      (payload) => handleToolEvent(assistantMsg, payload)
     )
+    if (activeToken !== token) return
+    if (outcome === 'timeout') {
+      // 前台续传耗尽：让后端结算并延迟回读，避免一直停留在运行中
+      await chatApi.stopStream(sessionId).catch(() => {})
+      reloadAfterStop(sessionId)
+    } else if (outcome === 'done' || outcome === 'error') {
+      // 终态以数据库为准（含完成/失败/截断状态与用量）
+      await reloadMessages()
+    }
     // 流结束后再次校准：Markdown 块（代码/表格等）渲染完成后高度变化
     await followBottom()
     requestAnimationFrame(() => followBottom())
   } catch (e) {
-    modal.msgError(t('business.chat.sendFail'))
+    if (activeToken === token) {
+      modal.msgError(t('business.chat.sendFail'))
+      await reloadMessages()
+    }
   } finally {
-    sending.value = false
     // 首条消息后后端自动生成了对话标题（首次提问内容，超50字截断补"..."），本地同步刷新左侧标题
     const session = sessionList.value.find((c) => c.id === sessionId)
     if (session) {
@@ -517,20 +678,24 @@ async function handleSend() {
  */
 async function handleStop() {
   const sessionId = currentSessionId.value
-  if (!sending.value || !sessionId) return
+  if (!generating.value || !sessionId) return
   // 先中断前端流（避免继续渲染、不再自动续传），后端终止为独立请求不影响此步
   stopMessage()
+  activeToken++
+  // 本地先标记中断态：避免等待回读期间短暂显示「已完成」
+  const pendingMsg = [...messages.value].reverse().find((m) => m.role === 'assistant' && m.pending)
+  if (pendingMsg) {
+    pendingMsg.pending = false
+    pendingMsg.status = 3
+    pendingMsg.endedAt = Date.now()
+  }
   // 通知后端终止（失败重试），成功后再回读落库内容
   const stopped = await requestStop(sessionId)
   if (!stopped) {
     modal.msgError(t('business.chat.stopFail'))
   }
-  // 稍候重新拉取消息：回显后端已落库的内容（status=2），避免占位一直显示"思考中"
-  setTimeout(() => {
-    if (currentSessionId.value === sessionId) {
-      reloadMessages()
-    }
-  }, 500)
+  // 稍候重新拉取消息：回显后端已落库的内容（status=3 中断），避免占位一直显示"思考中"
+  reloadAfterStop(sessionId)
 }
 
 /**
@@ -550,45 +715,6 @@ async function requestStop(sessionId: number): Promise<boolean> {
   return false
 }
 
-/** 展开/收起思考过程 */
-function toggleThinking(index: number) {
-  const msg = messages.value[index]
-  if (msg) msg.showThinking = !msg.showThinking
-  // 展开且仍在生成中：直接定位到最新内容
-  if (msg?.showThinking) stickReasoning(index)
-}
-
-/** 思考正文容器：消息下标 → 元素（生成中吸底用） */
-const reasoningBodies = new Map<number, HTMLElement>()
-/** 思考区是否跟随底部：用户上翻后暂停跟随，回到底部附近恢复 */
-const reasoningSticky = new Map<number, boolean>()
-
-/** 登记思考正文容器（v-for 中 ref 需用函数形式）；首次挂载即定位到最新内容 */
-function bindReasoningBody(index: number, el: Element | ComponentPublicInstance | null) {
-  if (el instanceof HTMLElement) {
-    reasoningBodies.set(index, el)
-    if (reasoningSticky.get(index) !== false) {
-      el.scrollTop = el.scrollHeight
-    }
-  } else {
-    reasoningBodies.delete(index)
-  }
-}
-
-/** 用户滚动思考区：据距底距离决定是否继续跟随 */
-function handleReasoningScroll(index: number, event: Event) {
-  const el = event.target as HTMLElement
-  reasoningSticky.set(index, el.scrollHeight - el.scrollTop - el.clientHeight < 24)
-}
-
-/** 思考区吸底：内容增长时始终展示最新内容（用户上翻查看时不打扰） */
-async function stickReasoning(index: number) {
-  if (reasoningSticky.get(index) === false) return
-  await nextTick()
-  const el = reasoningBodies.get(index)
-  if (el) el.scrollTop = el.scrollHeight
-}
-
 // ---------------------- 访客信息 ----------------------
 
 /** 访客下拉：复制访客信息并提示 */
@@ -601,9 +727,49 @@ async function handleVisitorCommand() {
 
 // ---------------------- 会话消息 ----------------------
 
-/** 消息发送时间（无值时返回空，悬浮时展示） */
-function timeText(msg: SessionMsgItem) {
-  return msg.addTime ? parseTime(msg.addTime) || '' : ''
+/** 消息发送时间：当天仅时分，跨天补充月日（无值返回空） */
+function timeText(msg: ChatMessage) {
+  if (!msg.addTime) return ''
+  const date = new Date(msg.addTime.replace(/-/g, '/'))
+  if (Number.isNaN(date.getTime())) return parseTime(msg.addTime) || ''
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const hourMinute = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  const now = new Date()
+  const sameDay =
+    date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
+  return sameDay ? hourMinute : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${hourMinute}`
+}
+
+/** 复制消息正文 */
+async function copyMessage(msg: ChatMessage) {
+  if (!msg.content) return
+  await copyText(msg.content)
+  modal.msgSuccess(t('business.chat.copySuccess'))
+}
+
+/** 编辑用户消息：回填输入框并聚焦（发送后重新提问） */
+function editMessage(msg: ChatMessage) {
+  if (msg.role !== 'user' || busy.value) return
+  inputText.value = msg.content
+  nextTick(() => chatInputRef.value?.focus())
+}
+
+/** 删除消息：生成中禁止删除；用户提问由后端连带删除其后的助手回复 */
+function removeMessage(msg: ChatMessage) {
+  const sessionId = currentSessionId.value
+  if (msg.id == null || !sessionId) return
+  if (busy.value) {
+    modal.msgWarning(t('business.chat.deleteMessageRunning'))
+    return
+  }
+  modal
+    .confirm(t('business.chat.deleteMessageConfirm'))
+    .then(async () => {
+      await chatApi.deleteMsg(sessionId, msg.id as number)
+      await reloadMessages()
+      modal.msgSuccess(t('common.deleteSuccess'))
+    })
+    .catch(() => {})
 }
 
 // ---------------------- 滚动 ----------------------
@@ -829,6 +995,26 @@ onMounted(() => {
   font-size: 13px;
 }
 
+/* 会话运行中：标题前呼吸圆点 */
+.session-running {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+  animation: session-running-pulse 1.2s infinite ease-in-out;
+}
+
+@keyframes session-running-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .session-del {
   visibility: hidden;
   cursor: pointer;
@@ -1033,9 +1219,15 @@ onMounted(() => {
   white-space: nowrap;
 }
 
-/* 新建对话输入框：圆角 */
-:deep(.chat-new .el-textarea__inner) {
-  border-radius: 12px;
+/* 新建对话输入框：与底部输入框共用卡片样式 */
+:deep(.chat-new .el-textarea__inner),
+:deep(.chat-input .el-textarea__inner) {
+  padding: 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
 }
 
 /* 底部输入框：浮层内卡片式输入，宽度与内容列保持一致 */
@@ -1068,27 +1260,6 @@ onMounted(() => {
   &:focus-within {
     background: #fff;
     border-color: var(--el-color-primary);
-  }
-}
-
-:deep(.chat-input .el-textarea__inner) {
-  padding: 4px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  font-size: 14px;
-}
-
-.chat-new-footer {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  .input-tip {
-    font-size: 12px;
-    color: #909399;
   }
 }
 
@@ -1128,7 +1299,7 @@ onMounted(() => {
   .msg-bubble {
     max-width: 100%;
     border-radius: 12px;
-    font-size: 14px;
+    font-size: var(--chat-font-base);
     line-height: 1.75;
     word-break: break-word;
     white-space: pre-wrap;
@@ -1137,140 +1308,49 @@ onMounted(() => {
   &.assistant .msg-bubble {
     padding: 0;
     background: transparent;
-    color: #303133;
+    color: var(--chat-text);
   }
 
   &.user .msg-bubble {
     padding: 10px 16px;
     background: #e8f0fe;
-    color: #303133;
+    color: var(--chat-text);
   }
 
-  /* 发送时间：默认隐藏，鼠标悬浮展示 */
-  .msg-time {
+  /* 底部操作：默认隐藏，鼠标悬浮展示（时间 + 复制 / 删除 / 编辑） */
+  .message-actions {
     margin-top: 4px;
-    font-size: 11px;
-    color: #c0c4cc;
-    line-height: 1.4;
-    text-align: left;
-    visibility: hidden;
-  }
-
-  &.user .msg-time {
-    text-align: right;
-  }
-
-  &:hover .msg-time {
-    visibility: visible;
-  }
-}
-
-/* 思考过程（可折叠，业界常见体验） */
-.msg-reasoning {
-  margin-bottom: 8px;
-  border: 1px dashed #dfcfa6;
-  background: #faf6ec;
-  border-radius: 6px;
-  overflow: hidden;
-
-  .msg-reasoning-toggle {
     display: flex;
     align-items: center;
-    gap: 5px;
-    padding: 6px 10px;
-    font-size: 12px;
-    color: #a0884f;
-    cursor: pointer;
-    user-select: none;
-
-    .reasoning-icon {
-      font-size: 13px;
-    }
-
-    .reasoning-label {
-      font-weight: 600;
-    }
-
-    .reasoning-arrow {
-      font-size: 11px;
-      transition: transform 0.2s;
-
-      &.open {
-        transform: rotate(180deg);
-      }
-    }
+    gap: 10px;
+    line-height: 1.4;
+    opacity: 0;
+    transition: opacity 0.15s ease;
   }
 
-  .msg-reasoning-body {
-    margin: 0 10px 8px;
-    padding-top: 6px;
-    /* 单次思考限高：超长思考在区内滚动，避免整页被持续撑高 */
-    max-height: min(360px, 42vh);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-top: 1px dashed #eadfcb;
-    font-size: 12.5px;
-    color: #8a8370;
-    line-height: 1.7;
-    white-space: pre-wrap;
-    word-break: break-word;
+  &.user .message-actions {
+    justify-content: flex-end;
   }
-}
 
-.msg-streaming {
-  display: inline-flex;
-  align-items: center;
-  color: #b0b3b8;
-  font-style: italic;
-}
-
-/* 消息状态提示：生成失败 */
-.msg-status-tip {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 6px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 1.6;
-  color: #f56c6c;
-  background: #fef0f0;
-}
-
-/* 思考中：省略号逐点跳动，呈现滚动加载效果 */
-.streaming-dots {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  margin-left: 3px;
-}
-
-.streaming-dots span {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: currentColor;
-  animation: streaming-scroll 1.2s infinite ease-in-out;
-}
-
-.streaming-dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-
-.streaming-dots span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-
-@keyframes streaming-scroll {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.25;
-  }
-  30% {
-    transform: translateY(-4px);
+  &:hover .message-actions {
     opacity: 1;
+  }
+
+  .message-time {
+    font-size: var(--chat-font-xs);
+    color: var(--chat-text-quaternary);
+    user-select: none;
+  }
+
+  .message-actions .action {
+    font-size: var(--chat-font-base);
+    color: var(--chat-text-quaternary);
+    cursor: pointer;
+    transition: color 0.15s ease;
+
+    &:hover {
+      color: var(--el-color-primary);
+    }
   }
 }
 

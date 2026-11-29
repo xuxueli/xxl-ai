@@ -1,5 +1,8 @@
 package com.xxl.ai.api.business.harness.model;
 
+import com.google.gson.Gson;
+import com.xxl.ai.api.business.harness.tool.ToolCallListener;
+import com.xxl.ai.api.business.harness.tool.ToolTraceCallback;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
@@ -9,13 +12,20 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.FinishReasonCategory;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -33,6 +43,8 @@ public class LlmChatTool {
     /** 思考过程元数据键（spring-ai OpenAI 推理模型 reason_content） */
     private static final String KEY_REASONING = "reasoningContent";
 
+    private static final Gson GSON = new Gson();
+
     @Resource
     private LlmModelFactory llmModelFactory;
 
@@ -49,6 +61,7 @@ public class LlmChatTool {
      * @param sessionId    会话标识（Header {session} 占位替换）
      * @param onThinking   思考过程增量回调（可空）
      * @param onContent    回复内容增量回调（可空）
+     * @param onToolCall   工具调用轨迹回调（可空，为空时不追踪）
      * @return 完整回复（内容 + 思考过程）
      */
     public ChatText chat(SupplierRuntime runtime,
@@ -60,7 +73,8 @@ public class LlmChatTool {
                          List<Object> advisorObjects,
                          String sessionId,
                          Consumer<String> onThinking,
-                         Consumer<String> onContent) {
+                         Consumer<String> onContent,
+                         ToolCallListener onToolCall) {
 
         // 创建 ChatClient（spring-ai）
         ChatClient chatClient = llmModelFactory.chatClient(runtime, sessionId);
@@ -69,9 +83,20 @@ public class LlmChatTool {
         ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
                 .messages(buildMessages(systemPrompt, roleList, contentList, content));
 
-        // 附加工具（ToolCallback / @Tool 对象）
+        // 附加工具（ToolCallback / ToolCallbackProvider / @Tool 对象）：
+        // 需要轨迹时逐个归一为 ToolCallback 并包装，旁路回传执行事件；否则沿用 ChatClient 原生装配
         if (tools != null && tools.length > 0) {
-            spec = spec.tools(tools);
+            if (onToolCall != null) {
+                List<ToolCallback> traced = new ArrayList<>();
+                for (Object tool : tools) {
+                    addTracedCallbacks(traced, tool, onToolCall);
+                }
+                if (!traced.isEmpty()) {
+                    spec = spec.toolCallbacks(traced);
+                }
+            } else {
+                spec = spec.tools(tools);
+            }
         }
 
         // 附加对话 Advisor
@@ -89,6 +114,23 @@ public class LlmChatTool {
 
         // 流式对话并经回调输出：思考过程增量 / 回复内容增量
         return stream(spec, onThinking, onContent);
+    }
+
+    /**
+     * 工具归一化：ToolCallback 直接包装、ToolCallbackProvider 展开、@Tool 对象转为方法回调，统一加入追踪
+     */
+    private static void addTracedCallbacks(List<ToolCallback> traced, Object tool, ToolCallListener listener) {
+        if (tool instanceof ToolCallback callback) {
+            traced.add(new ToolTraceCallback(callback, listener));
+        } else if (tool instanceof ToolCallbackProvider provider) {
+            for (ToolCallback callback : provider.getToolCallbacks()) {
+                traced.add(new ToolTraceCallback(callback, listener));
+            }
+        } else {
+            for (ToolCallback callback : ToolCallbacks.from(tool)) {
+                traced.add(new ToolTraceCallback(callback, listener));
+            }
+        }
     }
 
     /**
@@ -134,12 +176,39 @@ public class LlmChatTool {
         // 思考过程增量计算：与上轮累积内容比较，取首现差异子串；无变化返回 null
         String prevReasoning = "";
 
+        // 用量与步数：按模型响应（finishReason 边界）归并 usage，累计本轮步数
+        Usage pendingUsage = null;
+        int promptTokens = 0;
+        int completionTokens = 0;
+        long cacheReadTokens = 0;
+        long cacheWriteTokens = 0;
+        int steps = 0;
+        boolean truncated = false;
+
         // 逐条消费流式响应
         for (ChatResponse chatResponse : chatResponses.toIterable()) {
 
+            // 先取用量：部分供应商在最后一个 chunk 才下发 usage
+            if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
+                pendingUsage = chatResponse.getMetadata().getUsage();
+            }
+
             // 获取生成结果（包含思考过程与回复内容）
             Generation generation = chatResponse.getResult();
+            String finishReason = generation == null || generation.getMetadata() == null
+                    ? null : generation.getMetadata().getFinishReason();
             if (generation == null || generation.getOutput() == null) {
+                // 无生成结果但已到一个响应边界：结算用量与步数
+                if (StringTool.isNotBlank(finishReason)) {
+                    steps++;
+                    if (pendingUsage != null) {
+                        promptTokens += nullSafe(pendingUsage.getPromptTokens());
+                        completionTokens += nullSafe(pendingUsage.getCompletionTokens());
+                        cacheReadTokens += nullSafe(pendingUsage.getCacheReadInputTokens());
+                        cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
+                        pendingUsage = null;
+                    }
+                }
                 continue;
             }
             Message output = generation.getOutput();
@@ -165,8 +234,67 @@ public class LlmChatTool {
                 }
             }
 
+            // 响应结束边界：结算用量、步数与截断标记
+            if (StringTool.isNotBlank(finishReason)) {
+                steps++;
+                if (generation.getMetadata().getFinishReasonCategory() == FinishReasonCategory.TRUNCATED) {
+                    truncated = true;
+                }
+                if (pendingUsage != null) {
+                    promptTokens += nullSafe(pendingUsage.getPromptTokens());
+                    completionTokens += nullSafe(pendingUsage.getCompletionTokens());
+                    cacheReadTokens += nullSafe(pendingUsage.getCacheReadInputTokens());
+                    cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
+                    pendingUsage = null;
+                }
+            }
+
         }
-        return new ChatText(fullText.toString(), thinkText.toString());
+
+        // 兜底：未上报 finishReason 的供应商，按有内容记 1 步
+        if (steps == 0 && (fullText.length() > 0 || thinkText.length() > 0)) {
+            steps = 1;
+        }
+        // 未结算的尾部用量
+        if (pendingUsage != null) {
+            promptTokens += nullSafe(pendingUsage.getPromptTokens());
+            completionTokens += nullSafe(pendingUsage.getCompletionTokens());
+            cacheReadTokens += nullSafe(pendingUsage.getCacheReadInputTokens());
+            cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
+        }
+        String usage = buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens);
+        return new ChatText(fullText.toString(), thinkText.toString(), truncated, usage, steps);
+    }
+
+    /**
+     * 用量整数读取：空值按 0
+     */
+    private static int nullSafe(Integer value) {
+        return value == null ? 0 : value;
+    }
+
+    /**
+     * 用量长整数读取：空值按 0
+     */
+    private static long nullSafe(Long value) {
+        return value == null ? 0 : value;
+    }
+
+    /**
+     * 本轮用量汇总为 JSON（无用量返回 null）
+     */
+    private static String buildUsage(int promptTokens, int completionTokens, long cacheReadTokens, long cacheWriteTokens) {
+        int totalTokens = promptTokens + completionTokens;
+        if (totalTokens <= 0) {
+            return null;
+        }
+        Map<String, Object> usage = new LinkedHashMap<>();
+        usage.put("input", promptTokens);
+        usage.put("output", completionTokens);
+        usage.put("totalTokens", totalTokens);
+        usage.put("cacheRead", cacheReadTokens);
+        usage.put("cacheWrite", cacheWriteTokens);
+        return GSON.toJson(usage);
     }
 
     /**
@@ -183,16 +311,26 @@ public class LlmChatTool {
     }
 
     /**
-     * LLM 对话结果（内容 + 思考过程）
+     * LLM 对话结果（内容 + 思考过程 + 用量/步数/截断标记）
      */
     public static class ChatText {
 
-        private String content;     /* 回复内容 */
-        private String thinking;    /* 思考过程（推理模型，可为空） */
+        private String content;         /* 回复内容 */
+        private String thinking;        /* 思考过程（推理模型，可为空） */
+        private boolean truncated;      /* 是否因输出长度上限被截断 */
+        private String usage;           /* 本轮 Token 用量（JSON，可空） */
+        private int steps;              /* 本轮模型响应次数 */
 
         public ChatText(String content, String thinking) {
+            this(content, thinking, false, null, 0);
+        }
+
+        public ChatText(String content, String thinking, boolean truncated, String usage, int steps) {
             this.content = content;
             this.thinking = thinking;
+            this.truncated = truncated;
+            this.usage = usage;
+            this.steps = steps;
         }
 
         public String getContent() {
@@ -201,6 +339,18 @@ public class LlmChatTool {
 
         public String getThinking() {
             return thinking;
+        }
+
+        public boolean isTruncated() {
+            return truncated;
+        }
+
+        public String getUsage() {
+            return usage;
+        }
+
+        public int getSteps() {
+            return steps;
         }
 
     }

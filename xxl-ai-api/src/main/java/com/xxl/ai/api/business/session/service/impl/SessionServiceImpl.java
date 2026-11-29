@@ -3,14 +3,16 @@ package com.xxl.ai.api.business.session.service.impl;
 import com.xxl.ai.api.business.agent.mapper.AgentMapper;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
+import com.xxl.ai.api.business.session.constant.SessionMsgStatusEnum;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
-import com.xxl.ai.api.business.session.mapper.VisitorMapper;
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionMsgDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMsg;
 import com.xxl.ai.api.business.session.service.SessionService;
+import com.xxl.ai.api.business.session.service.VisitorService;
 import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.StringTool;
 import com.xxl.tool.response.PageModel;
@@ -21,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 对话 Service 实现
@@ -40,7 +44,7 @@ public class SessionServiceImpl implements SessionService {
     @Resource
     private SessionMsgMapper sessionMsgMapper;
     @Resource
-    private VisitorMapper visitorMapper;
+    private VisitorService visitorService;
 
     // ==================== 公开访问 ====================
 
@@ -56,14 +60,14 @@ public class SessionServiceImpl implements SessionService {
         if (agent.getPublishStatus() != 1) {
             return Response.ofFail("Agent 未发布，暂不可访问");
         }
-        // 登记访客：作为工作区 user_{visitorId} 的身份来源（已存在则保留首次访问时间）
-        if (StringTool.isNotBlank(visitorId)) {
-            visitorMapper.insertIgnore(visitorId);
-        }
+        // 登记访客：兼容服务端签发前已在本地的历史访客标识（已存在则保留首次访问时间）
+        visitorService.register(visitorId);
         Session session = new Session();
         session.setAgentId(agent.getId());
         session.setVisitorId(visitorId);
         session.setTitle(StringTool.isBlank(title) ? "新对话" : title);
+        // 新建会话无消息，返回空闲态；列表接口按消息状态派生
+        session.setStatus(SessionStatusEnum.IDLE.getCode());
         sessionMapper.insert(session);
         return Response.ofSuccess(session);
     }
@@ -113,6 +117,48 @@ public class SessionServiceImpl implements SessionService {
     @Override
     public Response<List<SessionMsg>> msgList(long sessionId) {
         return Response.ofSuccess(sessionMsgMapper.listBySessionId(sessionId));
+    }
+
+    /**
+     * 删除单条消息（公开访问）：删除用户提问时连带其后的助手回复，避免留下孤立答复
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Response<String> deleteMsg(long sessionId, List<Long> ids) {
+        if (sessionId <= 0 || CollectionTool.isEmpty(ids)) {
+            return Response.ofFail("参数无效");
+        }
+        if (sessionMapper.load(sessionId) == null) {
+            return Response.ofFail("对话不存在");
+        }
+        List<SessionMsg> messages = sessionMsgMapper.listBySessionId(sessionId);
+        Set<Long> removeIds = new HashSet<>();
+        for (Long id : ids) {
+            if (id != null) {
+                removeIds.add(id);
+            }
+        }
+        if (removeIds.isEmpty()) {
+            return Response.ofFail("参数无效");
+        }
+        for (int index = 0; index < messages.size(); index++) {
+            SessionMsg msg = messages.get(index);
+            if (!removeIds.contains(msg.getId())) {
+                continue;
+            }
+            // 用户提问：连带紧随其后的助手回复一起删除
+            if (SessionConstant.ROLE_USER.equals(msg.getRole()) && index + 1 < messages.size()) {
+                SessionMsg next = messages.get(index + 1);
+                if (SessionConstant.ROLE_ASSISTANT.equals(next.getRole())) {
+                    removeIds.add(next.getId());
+                }
+            }
+        }
+        if (!removeIds.isEmpty()) {
+            sessionMsgMapper.deleteByIds(sessionId, new ArrayList<>(removeIds));
+            sessionMapper.touch(sessionId);
+        }
+        return Response.ofSuccess();
     }
 
     // ==================== 管理端 ====================
@@ -192,14 +238,14 @@ public class SessionServiceImpl implements SessionService {
         userMsg.setSessionId(sessionId);
         userMsg.setRole(SessionConstant.ROLE_USER);
         userMsg.setContent(content);
-        userMsg.setStatus(SessionConstant.MSG_STATUS_DONE);
+        userMsg.setStatus(SessionMsgStatusEnum.DONE.getCode());
         sessionMsgMapper.insert(userMsg);
         // 落库助手消息占位（status=0 生成中），其ID即结果流标识，刷新页面后据此续传
         SessionMsg assistantMsg = new SessionMsg();
         assistantMsg.setSessionId(sessionId);
         assistantMsg.setRole(SessionConstant.ROLE_ASSISTANT);
         assistantMsg.setContent("");
-        assistantMsg.setStatus(SessionConstant.MSG_STATUS_GENERATING);
+        assistantMsg.setStatus(SessionMsgStatusEnum.GENERATING.getCode());
         sessionMsgMapper.insert(assistantMsg);
         // 刷新对话更新时间
         sessionMapper.touch(sessionId);
@@ -211,7 +257,7 @@ public class SessionServiceImpl implements SessionService {
      */
     @Override
     public void fail(long msgId, long sessionId) {
-        sessionMsgMapper.updateAssistant(msgId, "", null, SessionConstant.MSG_STATUS_FAILED);
+        sessionMsgMapper.updateAssistant(msgId, "", null, null, null, 0, SessionMsgStatusEnum.FAILED.getCode());
         sessionMapper.touch(sessionId);
     }
 
