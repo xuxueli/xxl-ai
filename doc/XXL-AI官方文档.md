@@ -2107,7 +2107,8 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 - 2、【ING】长程任务：Goal模式 方案；
   - 任务规划（定义）：任务目标 + 验收标准 + 动态规划步骤；
   - 任务执行（实例）：任务实例 + 当前步骤 + 进展；失败巡检，避免中断；循环检测，避免死循环；
-
+- 3、【ING】Docker Compose发布规范：完善部署规范；
+- 4、【ING】Agent示例：与Desk对齐；
 
 ### TODO LIST
 - 1、Bot机器人：Super Agent 方案；桌面机器人，可在桌面悬浮窗中进行互动；体现工作状态，同步消息通知；
