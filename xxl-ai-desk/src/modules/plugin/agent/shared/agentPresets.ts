@@ -2,16 +2,20 @@
  * Agent 预设标识：图标 + 颜色 + 一套默认配置，供列表、编辑抽屉、会话选择器与顶栏统一使用。
  *   - avatar 只落库预设 id，图标与颜色由本表统一派生；
  *   - 图标必须使用渲染入口已全局注册的 Element Plus 图标；
- *   - 预设配置用于新建时一键完善名称 / 描述 / 指令。
+ *   - 预设配置用于新建时一键完善名称 / 描述 / 指令与工具组合。
  * @author xuxueli 2026-11-07
  */
+
+import { EMPTY_AGENT_TOOLS, type AgentToolSwitches } from './contracts'
 
 /* 预设模板配置：点击预设后回填到编辑表单 */
 export interface AgentPresetConfig {
   /* 描述文案 key */
   descriptionKey: string
-  /* 默认指令文案 key */
-  promptKey: string
+  /* 默认指令文案 key；缺省表示不预置指令 */
+  promptKey?: string
+  /* 预设工具开关；缺省使用默认组合 */
+  tools?: AgentToolSwitches
 }
 
 /* 预设标识 */
@@ -108,6 +112,16 @@ export const AGENT_AVATAR_PRESETS: AgentAvatarPreset[] = [
     preset: {
       descriptionKey: 'agent.preset.companion.description',
       promptKey: 'agent.presets.companion.prompt'
+    }
+  },
+  {
+    id: 'minimal',
+    icon: 'Minus',
+    color: '#8A8F99',
+    labelKey: 'agent.avatar.minimal',
+    preset: {
+      descriptionKey: 'agent.preset.minimal.description',
+      tools: { ...EMPTY_AGENT_TOOLS }
     }
   },
   {

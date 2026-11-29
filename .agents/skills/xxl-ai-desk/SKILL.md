@@ -248,6 +248,7 @@ modules/{module}/
 
 - 属性变化只落 `desk_session`，Loop 每轮读取；`status` 在开始 / 等待 / 结算 / 失败 / 终止时回写，启动时把遗留运行态结算 `failed`。
 - 提示词统一经 `harness/main/content/prompt.ts#buildSystemPrompt(ContentSources)` 生成，顺序：Agent 指令 → 记忆 → 摘要 → SKILL 索引 → MCP 索引 → 权限说明 → 工具约束 → 人机交互说明；空段省略。
+- `SystemPromptSources` 是提示词唯一数据源：指令、记忆、摘要、SKILL、MCP、权限模式与工具开关均在该结构内维护；禁止把权限 / 工具字段移出，或在 worker 另建提示词装配。无工具等条件只在 `buildSystemPrompt` 渲染时按数据源省略。
 - 提示词计入装配指纹（`harness/main/loop/turn.ts` 生成哈希）；配置变化后下一轮自动重建，配置模块不调用运行时清理。
 
 ### 3.3 工具与沙箱 [硬]

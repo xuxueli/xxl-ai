@@ -143,7 +143,7 @@ async function onReveal(): Promise<void> {
           <div class="meta-row">
             <span class="meta-label">{{ t('plugin.skillCenter.description') }}</span>
             <span class="meta-value">
-              {{ detail.description || t('plugin.skillCenter.noDescription') }}
+              {{ detail.description || t('common.noDescription') }}
             </span>
           </div>
         </div>

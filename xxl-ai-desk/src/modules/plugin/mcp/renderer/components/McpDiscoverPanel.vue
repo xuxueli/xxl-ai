@@ -211,7 +211,7 @@ onUnmounted(() => {
               {{ t('plugin.mcpCenter.remoteServer') }}
             </el-tag>
           </div>
-          <div class="card-desc">{{ item.description || t('plugin.mcpCenter.noDescription') }}</div>
+          <div class="card-desc">{{ item.description || t('common.noDescription') }}</div>
           <div class="card-meta">
             <span v-if="item.author" class="card-author">{{ item.author }}</span>
             <span v-if="item.category" class="card-category">{{ item.category }}</span>

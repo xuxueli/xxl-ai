@@ -95,22 +95,30 @@ defineExpose({ editText })
 /* 已存在会话时锁定为所属项目（项目不可改）；新建对话时可自由选择 */
 const locked = computed(() => Boolean(chat.currentId))
 
-/* 当前模型：已生成对话取会话配置，新建对话取上次选择 */
+/* 新建对话的可用模型：默认配置不可用时回落到首个可用模型 */
+const draftTarget = computed(() =>
+  provider.resolveSessionTarget(
+    settings.settings.sessionDefaults.providerId,
+    settings.settings.sessionDefaults.modelId
+  )
+)
+
+/* 当前模型：已存在会话严格取会话绑定，不做回退；新建对话取可用默认 */
 const currentModelId = computed(() =>
-  locked.value ? chat.currentSession?.modelId ?? '' : settings.settings.sessionDefaults.modelId
+  locked.value ? chat.currentSession?.modelId ?? '' : draftTarget.value.modelId
 )
 const currentModelLabel = computed(() => currentModelId.value || t('settings.selectModel'))
 
-/* 当前供应商：已生成对话取会话配置，新建对话取上次选择 */
+/* 当前供应商：已存在会话严格取会话绑定，不做回退；新建对话取可用默认 */
 const currentProviderId = computed(() =>
-  locked.value
-    ? chat.currentSession?.providerId || settings.settings.sessionDefaults.providerId
-    : settings.settings.sessionDefaults.providerId
+  locked.value ? chat.currentSession?.providerId ?? 0 : draftTarget.value.providerId
 )
 
-/* 当前模型：结合供应商与模型 ID 定位，避免不同供应商同名模型串位 */
+/* 当前模型：结合供应商与模型 ID 定位，停用供应商按不可用处理 */
 const currentModel = computed(() => {
-  const providerItem = provider.providers.find((item) => item.id === currentProviderId.value)
+  const providerItem = provider.providers.find(
+    (item) => item.id === currentProviderId.value && item.enabled
+  )
   return providerItem?.models.find((item) => item.id === currentModelId.value) ?? null
 })
 
@@ -201,6 +209,10 @@ function onSend(): void {
   }
   if (!chat.currentId && !agent.currentId) {
     ElMessage.warning(t('agent.needAgent'))
+    return
+  }
+  if (!currentModel.value) {
+    ElMessage.warning(t('chat.needModel'))
     return
   }
   /* 关联文件以相对项目根目录的路径追加，Agent 可按需通过文件工具读取 */

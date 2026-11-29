@@ -71,22 +71,23 @@ function resetForm(): void {
   }
 }
 
-/* 预设 Agent：按预设填充名称 / 描述 / 指令；SKILL / MCP 清空，内置工具重置为默认组合 */
+/* 预设 Agent：按预设填充名称 / 描述 / 指令与工具；SKILL / MCP 清空 */
 function applyAgentPreset(preset: AgentAvatarPreset): void {
   selectedPresetId.value = preset.id
   form.value.avatar = preset.id
   form.value.skillIds = []
   form.value.mcpIds = []
-  form.value.tools = { ...DEFAULT_AGENT_TOOLS }
   if (!preset.preset) {
     form.value.name = ''
     form.value.description = ''
     form.value.systemPrompt = ''
+    form.value.tools = { ...EMPTY_AGENT_TOOLS }
     return
   }
   form.value.name = t(preset.labelKey)
   form.value.description = t(preset.preset.descriptionKey)
-  form.value.systemPrompt = t(preset.preset.promptKey)
+  form.value.systemPrompt = preset.preset.promptKey ? t(preset.preset.promptKey) : ''
+  form.value.tools = { ...(preset.preset.tools ?? DEFAULT_AGENT_TOOLS) }
 }
 
 /* 工具开关：分类标识即 Agent 工具开关字段 */

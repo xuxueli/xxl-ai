@@ -92,6 +92,7 @@ function toTraceDTO(row: typeof llmTraceTable.$inferSelect): LlmTraceDTO {
     id: row.id,
     sessionId: row.sessionId,
     runId: row.runId,
+    turnId: row.turnId,
     step: row.step,
     providerId: row.providerId,
     modelId: row.modelId,
@@ -120,6 +121,7 @@ export function recordTrace(sessionId: number, trace: LlmTraceInput): void {
     .values({
       sessionId,
       runId: trace.runId ?? '',
+      turnId: Number(trace.turnId) || 0,
       step: Number(trace.step) || 0,
       providerId: trace.providerId || 0,
       modelId: trace.modelId ?? '',

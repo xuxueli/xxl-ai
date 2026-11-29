@@ -59,6 +59,8 @@ interface PendingTrace {
 interface TraceRun {
   runId: string
   phase: 'chat' | 'memory' | 'summary'
+  /* 归属轮次（= 本轮用户提问消息 ID，非对话来源为 0） */
+  turnId: number
   step: number
   current: PendingTrace | null
   /* 本轮供应商 / 模型回落值：请求未发出即失败时用于补记录 */
@@ -128,6 +130,7 @@ function flushTrace(
       : trace.status
   sink(target.sessionId, {
     runId: run.runId,
+    turnId: run.turnId,
     step: trace.step,
     providerId: trace.providerId,
     modelId: trace.modelId,
@@ -152,7 +155,8 @@ export function beginTraceRun(
   target: TraceTarget,
   runId: string,
   providerId = 0,
-  modelId = ''
+  modelId = '',
+  turnId = 0
 ): void {
   const key = runKey(target)
   /* 同来源上一轮异常未收尾时先丢弃，避免状态串轮 */
@@ -160,6 +164,7 @@ export function beginTraceRun(
   runs.set(key, {
     runId,
     phase: target.phase,
+    turnId: Number(turnId) || 0,
     step: 0,
     current: null,
     providerId,

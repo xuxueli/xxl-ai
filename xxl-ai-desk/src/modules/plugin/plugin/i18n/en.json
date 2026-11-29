@@ -5,7 +5,6 @@
     "skill": "SKILL Skills",
     "builtin": "Built-in Tools",
     "memory": "Project Memory",
-    "wip": "Under construction, stay tuned!",
     "mcpCenter": {
       "tabManage": "MCP Management",
       "tabDiscover": "MCP Market",
@@ -57,7 +56,6 @@
       "browseDiscover": "Browse in Market",
       "discoverSearch": "Search MCP servers…",
       "discoverEmpty": "No matching MCP servers",
-      "noDescription": "No description",
       "discoverDetail": "Details",
       "addToMine": "Add to my MCP",
       "discoverConfig": "Install config",
@@ -107,7 +105,6 @@
       "importSuccess": "{0} skill(s) imported",
       "importSummary": "{0} skill(s) imported, {1} skipped",
       "importNoSkill": "No importable skill found",
-      "noDescription": "No description",
       "detailTitle": "Skill details",
       "detailContent": "SKILL.md",
       "detailFiles": "Supporting files",

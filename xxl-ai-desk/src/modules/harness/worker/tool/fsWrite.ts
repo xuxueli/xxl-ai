@@ -149,7 +149,7 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
           { path: displayPath(rootDir, checked.abs), directory: info.isDirectory() }
         )
       } catch (error) {
-        return toolError(tr(context, 'runtime.tool.deleteFailed', [(error as Error).message]))
+        return toolError(tr(context, 'common.deleteFailed', [(error as Error).message]))
       }
     }
   }

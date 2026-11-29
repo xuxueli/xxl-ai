@@ -54,6 +54,8 @@ export type PathAction = 'read' | 'write' | 'command'
 export interface RunAgentInput {
   /* 会话主键 */
   sessionId: number
+  /* 归属轮次（= 本轮用户提问消息 ID），模型通讯据此关联会话消息 */
+  turnId: number
   /* 供应商运行时配置 */
   provider: ProviderModelConfig
   /* 模型 ID */

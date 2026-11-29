@@ -10,9 +10,14 @@ import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
 import { getAgentById } from '@modules/plugin/agent/main'
 import { getProject } from '@modules/plugin/project/main'
+import { getProvider } from '@modules/settings/provider/main'
 import { getSettings } from '@modules/settings/settings/main'
 import { DEFAULT_PERMISSION_MODE, normalizePermissionMode } from '@modules/common/shared/permission'
-import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@modules/common/shared/model'
+import {
+  DEFAULT_REASONING_LEVEL,
+  isSessionModel,
+  normalizeReasoningLevel
+} from '@modules/common/shared/model'
 import {
   SCHEDULE_DEFAULT_EXPRESSION,
   nextRunTimes,
@@ -73,7 +78,20 @@ function findRow(id: number): ScheduledTaskRow | undefined {
   return getDb().select().from(scheduledTaskTable).where(eq(scheduledTaskTable.id, id)).get()
 }
 
-/* 项目 / Agent 失效提示：列表与运行前共用同一判断，避免两处口径不一致 */
+/* 供应商 / 模型失效提示：保存与运行共用同一判断，禁止静默回退 */
+function targetInvalidReason(providerId: number, modelId: string): string {
+  const provider = providerId ? getProvider(providerId) : null
+  if (!provider || !provider.enabled) {
+    return t('runtime.error.scheduleProviderMissing')
+  }
+  const model = provider.models.find((item) => item.id === modelId)
+  if (!model || !isSessionModel(model)) {
+    return t('runtime.error.scheduleModelMissing')
+  }
+  return ''
+}
+
+/* 项目 / Agent / 供应商 / 模型失效提示：列表与运行前共用同一判断，避免两处口径不一致 */
 function invalidReasonOf(row: ScheduledTaskRow): string {
   if (!row.handleProjectId || !getProject(row.handleProjectId)) {
     return t('runtime.error.scheduleProjectMissing')
@@ -81,7 +99,7 @@ function invalidReasonOf(row: ScheduledTaskRow): string {
   if (!row.handleAgentId || !getAgentById(row.handleAgentId)) {
     return t('runtime.error.scheduleAgentMissing')
   }
-  return ''
+  return targetInvalidReason(row.handleProviderId, row.handleModelId)
 }
 
 /* 行记录 → DTO（运行时派生字段在这里统一回填） */
@@ -155,6 +173,10 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
   }
   if (!input.handleAgentId || !getAgentById(input.handleAgentId)) {
     throw new Error(t('runtime.error.scheduleAgentMissing'))
+  }
+  const targetError = targetInvalidReason(input.handleProviderId, input.handleModelId)
+  if (targetError) {
+    throw new Error(targetError)
   }
 
   const db = getDb()

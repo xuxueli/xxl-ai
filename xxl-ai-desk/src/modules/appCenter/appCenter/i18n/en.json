@@ -38,7 +38,6 @@
     },
     "filter": {
       "all": "All",
-      "installed": "Installed",
       "notInstalled": "Not installed",
       "reset": "Reset",
       "count": "{0} apps",

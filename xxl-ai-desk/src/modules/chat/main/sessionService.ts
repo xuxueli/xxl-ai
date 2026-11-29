@@ -175,7 +175,7 @@ export function updateSession(id: number, patch: Partial<SessionDTO>): SessionDT
   const db = getDb()
   const existing = id ? db.select().from(sessionTable).where(eq(sessionTable.id, id)).get() : undefined
   if (!existing) {
-    throw new Error(t('runtime.error.sessionMissing'))
+    throw new Error(t('runtime.sessionMissing'))
   }
   const record = {
     ...existing,
@@ -322,7 +322,7 @@ export function saveSessionSummary(
     ? db.select().from(sessionTable).where(eq(sessionTable.id, sessionId)).get()
     : undefined
   if (!existing) {
-    throw new Error(t('runtime.error.sessionMissing'))
+    throw new Error(t('runtime.sessionMissing'))
   }
   const updateTime = new Date().toISOString()
   db.update(sessionTable)

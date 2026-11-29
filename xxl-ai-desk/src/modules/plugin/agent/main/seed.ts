@@ -2,7 +2,7 @@
  * Agent 内置种子：首次初始化写入 3 个预设 Agent（默认 Agent 不允许删除）。
  *   - 通用助手（默认）/ 编程助手 / 陪伴交流；
  *   - MCP / SKILL 默认不选择；
- *   - 内置工具统一使用默认组合：文件 / 终端 / 浏览器 / 人机交互开启，通用关闭。
+ *   - 内置工具使用预设组合，未指定时回落到默认组合：文件 / 终端 / 浏览器 / 人机交互开启，通用关闭。
  * @author xuxueli 2026-11-07
  */
 
@@ -80,8 +80,10 @@ export function seedDefaultAgent(db: Database.Database): void {
       const builtin = index === 0 ? 1 : 0
       const name = translate(language, preset.labelKey)
       const description = translate(language, preset.preset.descriptionKey)
-      const systemPrompt = translate(language, preset.preset.promptKey)
-      const tools = DEFAULT_AGENT_TOOLS
+      const systemPrompt = preset.preset.promptKey
+        ? translate(language, preset.preset.promptKey)
+        : ''
+      const tools = preset.preset.tools ?? DEFAULT_AGENT_TOOLS
       const toolValues = [
         tools.fs ? 1 : 0,
         tools.shell ? 1 : 0,

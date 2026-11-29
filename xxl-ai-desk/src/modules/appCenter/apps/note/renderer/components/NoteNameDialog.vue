@@ -164,6 +164,10 @@ async function confirm(): Promise<void> {
           popper-class="note-dir-select-popper"
           class="note-name-dir-select"
         >
+          <!-- 选中项前缀：与下拉目录项一致的文件夹图标 -->
+          <template #prefix>
+            <el-icon class="note-dir-select-prefix"><Folder /></el-icon>
+          </template>
           <!-- 目录项：与笔记树一致的文件夹图标，层级由缩进表达 -->
           <template #default="{ data }">
             <span class="note-dir-option">
@@ -218,6 +222,12 @@ async function confirm(): Promise<void> {
 
 .note-name-dir-select {
   width: 100%;
+}
+
+/* 选中项前缀：文件夹图标与目录项同色（外层已由 select 提供 6px 间距） */
+.note-dir-select-prefix {
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-md);
 }
 
 /* 目录项：文件夹图标 + 名称，单行省略 */

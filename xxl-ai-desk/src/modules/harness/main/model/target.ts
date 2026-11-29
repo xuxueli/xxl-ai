@@ -15,38 +15,32 @@ export type TargetResult =
   | { provider: HarnessProviderConfig; modelId: string }
   | { error: string }
 
-/* 会话运行时目标：优先会话绑定，缺失时回退设置默认，再回退供应商首个对话模型 */
+/* 运行时目标解析：会话必须绑定可用供应商与模型，不做静默回退 */
 export function resolveRuntimeTarget(
   session: HarnessSessionSnapshot,
-  settings: HarnessSettings,
   provider: HarnessProviderConfig | null,
   language: string
 ): TargetResult {
-  /* 供应商：会话已指定则必须仍存在且启用；未指定时回退设置默认供应商 */
+  /* 供应商：会话已指定则必须仍存在且启用 */
   if (!provider) {
     return { error: translate(language, 'runtime.providerMissing') }
   }
   if (!provider.enabled) {
     return { error: translate(language, 'runtime.providerDisabled', [provider.name]) }
   }
-  /* 模型：会话已指定则必须仍在供应商模型列表内，否则提示更换 */
-  if (session.modelId) {
-    const bound = provider.models.find((item) => item.id === session.modelId)
-    if (!bound) {
-      return { error: translate(language, 'runtime.modelMissing', [session.modelId]) }
-    }
-    /* 嵌入 / 文生图模型不能用于对话，提示重新选择 */
-    if (!isSessionModel(bound)) {
-      return { error: translate(language, 'runtime.modelNotChat', [session.modelId]) }
-    }
-    return { provider, modelId: session.modelId }
+  /* 模型：必须绑定且在供应商模型列表内，禁止回退默认配置 */
+  if (!session.modelId) {
+    return { error: translate(language, 'runtime.modelRequired') }
   }
-  /* 未指定模型：回退设置默认模型，其次供应商首个可对话模型 */
-  const modelId = pickModel(provider.models, settings.sessionDefaults.modelId)
-  if (!modelId) {
-    return { error: translate(language, 'runtime.providerNoModel') }
+  const bound = provider.models.find((item) => item.id === session.modelId)
+  if (!bound) {
+    return { error: translate(language, 'runtime.modelMissing', [session.modelId]) }
   }
-  return { provider, modelId }
+  /* 嵌入 / 文生图模型不能用于对话，提示重新选择 */
+  if (!isSessionModel(bound)) {
+    return { error: translate(language, 'runtime.modelNotChat', [session.modelId]) }
+  }
+  return { provider, modelId: session.modelId }
 }
 
 /* 后台任务目标：只做可用性回退，不产出用户错误提示 */

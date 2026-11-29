@@ -140,7 +140,7 @@ function cancel(): void {
         {{ request.round }}/{{ request.total }}
       </span>
       <div class="footer-actions">
-        <el-button @click="cancel">{{ t('chat.interaction.cancel') }}</el-button>
+        <el-button @click="cancel">{{ t('common.cancel') }}</el-button>
         <el-button type="primary" @click="submit">{{ t('chat.interaction.submit') }}</el-button>
       </div>
     </div>

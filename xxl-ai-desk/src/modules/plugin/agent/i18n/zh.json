@@ -45,7 +45,6 @@
     "sessionCount": "关联会话",
     "updateTime": "更新时间",
     "empty": "暂无 Agent",
-    "noDescription": "暂无描述",
     "delete": "删除 Agent",
     "deleteConfirm": "确定删除 Agent「{0}」吗？",
     "builtinUndeletable": "默认 Agent 不允许删除",
@@ -59,6 +58,7 @@
       "planner": "计划执行",
       "curator": "知识整理",
       "companion": "陪伴交流",
+      "minimal": "极简 Agent",
       "custom": "自定义"
     },
     "basicTitle": "基本信息",
@@ -100,6 +100,9 @@
       },
       "companion": {
         "description": "日常陪伴与对话，关闭文件与命令工具。"
+      },
+      "minimal": {
+        "description": "不预置指令与工具，仅保留模型基础对话能力。"
       }
     }
   }

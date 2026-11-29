@@ -110,13 +110,13 @@ const menuItems = computed<NoteMenuItem[]>(() => {
       { action: 'newNote', labelKey: 'note.newNote', icon: 'DocumentAdd' },
       { action: 'newFolder', labelKey: 'note.newFolder', icon: 'FolderAdd' },
       { action: 'rename', labelKey: 'note.rename', icon: 'EditPen' },
-      { action: 'trash', labelKey: 'note.delete', icon: 'Delete' }
+      { action: 'trash', labelKey: 'common.delete', icon: 'Delete' }
     ]
   }
   return [
     { action: 'rename', labelKey: 'note.rename', icon: 'EditPen' },
     { action: 'copy', labelKey: 'note.copy', icon: 'CopyDocument' },
-    { action: 'trash', labelKey: 'note.delete', icon: 'Delete' }
+    { action: 'trash', labelKey: 'common.delete', icon: 'Delete' }
   ]
 })
 

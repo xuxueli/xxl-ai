@@ -373,7 +373,7 @@ onBeforeUnmount(stopSummaryPolling)
             <span class="field-value" :title="row.title ?? row.value">{{ row.value }}</span>
           </div>
         </div>
-        <div v-else class="info-empty">{{ t('toolPanel.observation.noData') }}</div>
+        <div v-else class="info-empty">{{ t('common.empty') }}</div>
       </section>
 
       <!-- Token 用量 -->
@@ -385,7 +385,7 @@ onBeforeUnmount(stopSummaryPolling)
             <span class="field-value" :title="row.title ?? row.value">{{ row.value }}</span>
           </div>
         </div>
-        <div v-else class="info-empty">{{ t('toolPanel.observation.noData') }}</div>
+        <div v-else class="info-empty">{{ t('common.empty') }}</div>
       </section>
 
       <!-- 上下文已用 -->
@@ -416,7 +416,7 @@ onBeforeUnmount(stopSummaryPolling)
             </div>
           </div>
         </template>
-        <div v-else class="info-empty">{{ t('toolPanel.observation.noData') }}</div>
+        <div v-else class="info-empty">{{ t('common.empty') }}</div>
       </section>
 
       <!-- 会话摘要 -->
@@ -455,41 +455,43 @@ onBeforeUnmount(stopSummaryPolling)
 </template>
 
 <style scoped lang="scss">
-/* 信息区：紧凑分区，靠留白与细分隔线建立层次，不使用嵌套卡片 */
+/* 信息区：分区留白 + 细分隔线建立层次，不使用嵌套卡片 */
 .session-info {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 18px;
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px 16px 18px;
   /* 容器查询：按面板实际宽度统一各分区的列数 */
   container-type: inline-size;
 }
 
 /* 分区之间用细分隔线隔离，避免整块空白 */
 .info-section + .info-section {
-  padding-top: 12px;
+  padding-top: 16px;
   border-top: 1px solid var(--desk-border-soft);
 }
 
-/* 分区标题：小号次级色，上下留白收紧 */
+/* 分区标题：与设置页分组标题同字号，颜色收敛为次级色，避免压过数值 */
 .section-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 10px;
   color: var(--desk-text-secondary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-sm);
   font-weight: 600;
-  letter-spacing: 0.02em;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
 }
 
 /* 上下文占用百分比：贴着标题右侧，不再占用独立行 */
 .section-meta {
   margin-left: auto;
   color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
@@ -506,8 +508,8 @@ onBeforeUnmount(stopSummaryPolling)
 .field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 16px;
-  row-gap: 10px;
+  column-gap: 18px;
+  row-gap: 12px;
 }
 
 @container (min-width: 440px) {
@@ -526,24 +528,28 @@ onBeforeUnmount(stopSummaryPolling)
 .field {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .field-label {
   overflow: hidden;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
+  font-weight: 400;
+  letter-spacing: 0.01em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 数值与列表正文一致：13px / 400，靠颜色而非字重区分标签 */
 .field-value {
   overflow: hidden;
   color: var(--desk-text);
   font-size: var(--desk-font-sm);
-  font-weight: 500;
+  font-weight: 400;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -551,8 +557,8 @@ onBeforeUnmount(stopSummaryPolling)
 
 /* 上下文进度：细轨道，仅在窗口已知时展示 */
 .context-bar {
-  height: 3px;
-  margin-bottom: 6px;
+  height: 4px;
+  margin-bottom: 8px;
   overflow: hidden;
   border-radius: 999px;
   background: var(--desk-border-soft);
@@ -582,13 +588,14 @@ onBeforeUnmount(stopSummaryPolling)
   align-items: center;
   gap: 6px;
   width: 100%;
-  margin-top: 8px;
+  margin-top: 10px;
   padding: 4px 0;
   border: none;
   background: transparent;
   color: var(--desk-text-secondary);
   font: inherit;
   font-size: var(--desk-font-xs);
+  font-weight: 400;
   text-align: left;
   cursor: pointer;
 }
@@ -608,15 +615,15 @@ onBeforeUnmount(stopSummaryPolling)
 
 .summary-content {
   max-height: 240px;
-  margin-top: 6px;
+  margin-top: 8px;
   overflow: auto;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border: 1px solid var(--desk-border-soft);
   border-radius: 6px;
   background: var(--desk-surface-content);
   color: var(--desk-text-secondary);
-  font-size: var(--desk-font-xs);
-  line-height: 1.6;
+  font-size: var(--desk-font-sm);
+  line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -624,6 +631,6 @@ onBeforeUnmount(stopSummaryPolling)
 .info-empty {
   padding: 4px 0;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-xs);
+  font-size: var(--desk-font-sm);
 }
 </style>

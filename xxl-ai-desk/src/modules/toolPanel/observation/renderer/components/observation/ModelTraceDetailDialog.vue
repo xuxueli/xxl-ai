@@ -3,10 +3,12 @@
  * 模型通讯详情：概览 / 请求 / 响应 / 工具调用 / 错误，JSON 格式化并支持复制。
  * @author xuxueli 2026-11-01
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import { prettyJson, prettyValue, tracePhaseText, traceStatusText } from '@modules/toolPanel/observation/renderer/utils/observationDisplay'
+import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import type { LlmTraceDTO } from '@modules/toolPanel/observation/shared'
 
 const props = defineProps<{
@@ -24,6 +26,27 @@ const visible = computed({
   get: () => props.modelValue,
   set: (value: boolean) => emit('update:modelValue', value)
 })
+
+/* 供应商名称：trace 只存主键，打开详情时按需解析，避免展示无意义的数字 */
+const providerName = ref('')
+
+watch(
+  () => [props.modelValue, props.trace?.providerId] as const,
+  async ([open, providerId]) => {
+    providerName.value = ''
+    if (!open || !providerId) {
+      return
+    }
+    try {
+      const providers = await api.provider.list()
+      providerName.value = providers.find((item) => item.id === providerId)?.name ?? ''
+    } catch {
+      /* 解析失败只展示模型 ID，不阻断详情 */
+      providerName.value = ''
+    }
+  },
+  { immediate: true }
+)
 
 /* 复制到剪贴板 */
 async function copy(text: string): Promise<void> {
@@ -46,9 +69,12 @@ async function copy(text: string): Promise<void> {
   >
     <div v-if="props.trace" class="trace-body">
       <div class="trace-meta">
-        <span>{{ t('toolPanel.observation.step') }} #{{ props.trace.step }}</span>
-        <span>{{ props.trace.providerId }} / {{ props.trace.modelId }}</span>
+        <span>{{ formatLocaleDateTime(props.trace.addTime) }}</span>
+        <span>{{ providerName ? `${providerName} / ${props.trace.modelId}` : props.trace.modelId }}</span>
         <span>{{ tracePhaseText(props.trace.phase) }}</span>
+        <span v-if="props.trace.turnId > 0">
+          {{ t('toolPanel.observation.messageId') }}#{{ props.trace.turnId }}
+        </span>
         <span>{{ traceStatusText(props.trace.status) }}</span>
         <span>{{ t('toolPanel.observation.duration') }} {{ props.trace.durationMs }}ms</span>
         <span>{{ t('toolPanel.observation.httpStatus') }} {{ props.trace.httpStatus || '—' }}</span>

@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS desk_llm_trace (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
   session_id       INTEGER NOT NULL DEFAULT 0,
   run_id           TEXT NOT NULL DEFAULT '',
+  turn_id          INTEGER NOT NULL DEFAULT 0,
   step             INTEGER NOT NULL DEFAULT 0,
   provider_id      INTEGER NOT NULL DEFAULT 0,
   model_id         TEXT NOT NULL DEFAULT '',

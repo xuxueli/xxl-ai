@@ -49,6 +49,8 @@ export interface ToolCallTraceDTO {
 export interface LlmTraceInput {
   /* 一轮对话的运行标识（同一 run 内 step 递增） */
   runId: string
+  /* 归属轮次（= 本轮用户提问消息 ID，非对话来源为 0） */
+  turnId: number
   /* 本轮第几次模型调用（从 1 开始） */
   step: number
   /* 供应商主键 */

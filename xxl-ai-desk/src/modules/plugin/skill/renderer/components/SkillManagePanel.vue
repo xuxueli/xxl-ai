@@ -183,7 +183,7 @@ async function onRefresh(): Promise<void> {
         :show-overflow-tooltip="{ popperClass: 'skill-cell-tooltip' }"
       >
         <template #default="{ row }">
-          {{ row.description || t('plugin.skillCenter.noDescription') }}
+          {{ row.description || t('common.noDescription') }}
         </template>
       </el-table-column>
       <el-table-column

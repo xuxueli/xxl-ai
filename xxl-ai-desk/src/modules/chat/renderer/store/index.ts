@@ -205,15 +205,21 @@ export const useChatStore = defineStore('chat', () => {
     const settings = useSettingsStore()
     const project = useProjectStore()
     const agent = useAgentStore()
+    const provider = useProviderStore()
     const targetProjectId = projectId ?? project.currentId
     const targetAgentId = agentId ?? agent.currentId ?? agent.defaultAgent?.id ?? 0
     const defaults = settings.settings.sessionDefaults
+    /* 新建前校验默认模型：供应商停用 / 模型移除时改用首个可用项并落库 */
+    const target = provider.resolveSessionTarget(defaults.providerId, defaults.modelId)
+    if (target.providerId !== defaults.providerId || target.modelId !== defaults.modelId) {
+      await settings.saveSessionDefaults(target)
+    }
     const session = await api.session.create({
       title: NEW_CHAT_TITLE,
       projectId: targetProjectId,
       agentId: targetAgentId,
-      providerId: defaults.providerId,
-      modelId: defaults.modelId,
+      providerId: target.providerId,
+      modelId: target.modelId,
       reasoningLevel: defaults.reasoningLevel,
       permissionMode: permissionMode ?? defaults.permissionMode
     })

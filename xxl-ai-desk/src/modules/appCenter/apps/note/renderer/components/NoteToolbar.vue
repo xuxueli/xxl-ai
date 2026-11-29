@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * 笔记工具栏：左侧格式化动作、右侧查找 / 目录 / 主题 / 帮助与视图切换。
+ * 笔记工具栏：左侧格式化动作、右侧查找 / 目录 / 主题 / 帮助 / 视图切换与笔记目录开关。
  * @author xuxueli 2026-11-08
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -46,7 +46,7 @@ const mode = computed<NoteMode>({
 
 /* 视图切换：统一使用图标按钮，与其它工具按钮同一尺寸 */
 const modes = [
-  { value: 'edit', icon: 'modeEdit', labelKey: 'note.modeEdit' },
+  { value: 'edit', icon: 'modeEdit', labelKey: 'common.edit' },
   { value: 'split', icon: 'modeSplit', labelKey: 'note.modeSplit' },
   { value: 'preview', icon: 'modePreview', labelKey: 'note.modePreview' }
 ] as const
@@ -148,21 +148,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="toolbarRef" class="desk-toolbar">
-    <!-- 左侧：树开关 + 格式化动作 -->
+    <!-- 左侧：格式化动作 -->
     <div class="desk-toolbar-main">
-      <DeskTooltip :content="store.treeCollapsed ? t('note.treeExpand') : t('note.treeCollapse')">
-        <button
-          class="desk-toolbar-btn"
-          :class="{ active: store.treeCollapsed }"
-          :aria-label="store.treeCollapsed ? t('note.treeExpand') : t('note.treeCollapse')"
-          @click="store.toggleTree"
-        >
-          <SidebarToggleIcon class="tree-toggle-icon" :collapsed="store.treeCollapsed" />
-        </button>
-      </DeskTooltip>
-
-      <span class="desk-toolbar-divider"></span>
-
       <!-- 标题：H1–H6，再次选择同一级别取消标题 -->
       <el-dropdown trigger="click" @command="onHeadingCommand">
         <button
@@ -340,10 +327,10 @@ onBeforeUnmount(() => {
       </el-dropdown>
     </div>
 
-    <!-- 右侧：查找 / 目录 / 主题 / 帮助 / 视图切换 -->
+    <!-- 右侧：查找 / 目录 / 主题 / 帮助 / 视图切换 / 笔记目录开关 -->
     <div class="desk-toolbar-actions">
       <DeskTooltip :content="t('note.findReplace')">
-        <button class="desk-toolbar-btn" @click="emit('find')">
+        <button class="desk-toolbar-btn" :disabled="!store.current" @click="emit('find')">
           <NoteToolbarIcon name="search" />
         </button>
       </DeskTooltip>
@@ -364,6 +351,7 @@ onBeforeUnmount(() => {
       <EditorThemeMenu
         :theme="editorTheme"
         :title="t('note.theme')"
+        :disabled="!store.current"
         @select="emit('theme-command', $event)"
       />
 
@@ -387,6 +375,19 @@ onBeforeUnmount(() => {
           </button>
         </DeskTooltip>
       </div>
+
+      <!-- 笔记目录开关：位于预览右侧 -->
+      <span class="desk-toolbar-divider"></span>
+      <DeskTooltip :content="store.treeCollapsed ? t('note.treeExpand') : t('note.treeCollapse')">
+        <button
+          class="desk-toolbar-btn"
+          :class="{ active: store.treeCollapsed }"
+          :aria-label="store.treeCollapsed ? t('note.treeExpand') : t('note.treeCollapse')"
+          @click="store.toggleTree"
+        >
+          <SidebarToggleIcon class="tree-toggle-icon" :collapsed="store.treeCollapsed" />
+        </button>
+      </DeskTooltip>
     </div>
   </div>
 

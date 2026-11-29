@@ -16,6 +16,8 @@ defineProps<{
   theme: EditorThemeId
   /* 悬浮提示与无障碍名称 */
   title: string
+  /* 是否禁用：无编辑内容时不可切换 */
+  disabled?: boolean
 }>()
 
 const emit = defineEmits<{ select: [theme: EditorThemeId] }>()
@@ -25,9 +27,10 @@ const emit = defineEmits<{ select: [theme: EditorThemeId] }>()
   <DeskTooltip :content="title">
     <el-dropdown
       trigger="click"
+      :disabled="disabled"
       @command="(command: string) => emit('select', command as EditorThemeId)"
     >
-      <button class="desk-toolbar-btn" :aria-label="title">
+      <button class="desk-toolbar-btn" :disabled="disabled" :aria-label="title">
         <PaletteIcon class="theme-icon" />
       </button>
       <template #dropdown>

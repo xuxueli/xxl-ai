@@ -149,7 +149,7 @@ onMounted(async () => {
             <span class="filter-label">{{ t('appCenter.filter.installStatus') }}</span>
             <el-select v-model="installStatus" class="filter-select">
               <el-option :label="t('appCenter.filter.all')" value="all" />
-              <el-option :label="t('appCenter.filter.installed')" value="installed" />
+              <el-option :label="t('appCenter.installed')" value="installed" />
               <el-option :label="t('appCenter.filter.notInstalled')" value="notInstalled" />
             </el-select>
           </label>

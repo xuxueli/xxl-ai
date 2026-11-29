@@ -233,7 +233,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="panelRef" class="browser-panel">
-    <!-- 标签页栏：左侧标签横向滚动，右侧新建固定 -->
+    <!-- 标签页栏：左侧标签按可用宽度等比收缩，右侧新建固定 -->
     <div class="tab-bar">
       <div class="tab-list">
         <div
@@ -432,7 +432,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* 标签页栏：左侧标签横向滚动，右侧新建固定；与其它工具条等高，用弱描边分出层次 */
+/* 标签页栏：左侧标签按可用宽度等比收缩，右侧新建固定；与其它工具条等高，用弱描边分出层次 */
 .tab-bar {
   flex-shrink: 0;
   height: var(--desk-toolbar-height);
@@ -444,6 +444,7 @@ onBeforeUnmount(() => {
   background: var(--desk-bg-elevated);
 }
 
+/* 不出现横纵滚动条：标签超出时按比例压缩 */
 .tab-list {
   flex: 1;
   min-width: 0;
@@ -451,15 +452,17 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .tab {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
+  flex: 1 1 0;
+  min-width: 0;
   max-width: 168px;
+  overflow: hidden;
   height: 24px;
   padding: 0 4px 0 8px;
   border-radius: 7px;

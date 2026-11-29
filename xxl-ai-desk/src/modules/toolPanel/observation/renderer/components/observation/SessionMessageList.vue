@@ -60,9 +60,11 @@ function openDetail(item: StoredMessage): void {
         @click="openDetail(row.item)"
       >
         <div class="observation-row-head">
+          <span class="observation-meta observation-time">{{ formatLocaleDateTime(row.item.addTime) }}</span>
           <span class="observation-role">{{ row.item.role || '—' }}</span>
-          <span class="observation-meta">#{{ row.item.id }}</span>
-          <span class="observation-meta">{{ formatLocaleDateTime(row.item.addTime) }}</span>
+          <span class="observation-meta">
+            {{ t('toolPanel.observation.messageId') }}#{{ row.item.id }}
+          </span>
         </div>
         <div class="observation-text" :class="row.preview.kind">
           <span v-if="previewTag(row.preview.kind)" class="observation-tag">
@@ -95,9 +97,9 @@ function openDetail(item: StoredMessage): void {
     >
       <div v-if="detail" class="detail-body">
         <div class="detail-meta">
-          <span>{{ detail.role }}</span>
-          <span>#{{ detail.id }}</span>
           <span>{{ formatLocaleDateTime(detail.addTime) }}</span>
+          <span>{{ detail.role }}</span>
+          <span>{{ t('toolPanel.observation.messageId') }}#{{ detail.id }}</span>
         </div>
         <div class="detail-section">
           <div class="detail-label">{{ t('toolPanel.observation.content') }}</div>

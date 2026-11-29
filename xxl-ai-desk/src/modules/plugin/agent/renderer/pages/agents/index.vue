@@ -116,7 +116,7 @@ function toolCount(tools: AgentDTO['tools']): number {
           show-overflow-tooltip
         >
           <template #default="{ row }">
-            {{ row.description || t('agent.noDescription') }}
+            {{ row.description || t('common.noDescription') }}
           </template>
         </el-table-column>
         <el-table-column :label="t('plugin.mcp')" width="100" align="center">

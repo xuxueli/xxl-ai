@@ -58,7 +58,7 @@ const shortcutRows = computed<ShortcutRow[]>(() => [
   { labelKey: 'note.format.orderedList', keys: [modKey, 'Shift', '7'] },
   { labelKey: 'note.format.heading', keys: [modKey, '1 ~ 6'] },
   { labelKey: 'note.findReplace', keys: [modKey, 'F'] },
-  { labelKey: 'note.format.save', keys: [modKey, 'S'] }
+  { labelKey: 'common.save', keys: [modKey, 'S'] }
 ])
 </script>
 

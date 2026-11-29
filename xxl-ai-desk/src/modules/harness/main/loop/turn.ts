@@ -313,9 +313,9 @@ export async function runTurn(
     setStatus('running')
 
     /* 会话引用的供应商/模型若已删除或停用，直接提示用户重新选择，不做静默切换 */
-    const providerId = session.providerId || settings.sessionDefaults.providerId
-    const provider = providerId ? data.getProvider(providerId) : null
-    const target = resolveRuntimeTarget(session, settings, provider, language)
+    /* 会话必须已绑定供应商与模型，缺失直接失败，不回退全局默认 */
+    const provider = session.providerId ? data.getProvider(session.providerId) : null
+    const target = resolveRuntimeTarget(session, provider, language)
     if ('error' in target) {
       fail(target.error)
       return
@@ -389,6 +389,7 @@ export async function runTurn(
     /* 交运行时进程执行：只下发模型上下文，结束后回传本轮新增消息供追加落库 */
     const runInput: RunAgentInput = {
       sessionId,
+      turnId,
       provider: toRunProvider(target.provider, sessionId),
       modelId,
       reasoningLevel: session.reasoningLevel,

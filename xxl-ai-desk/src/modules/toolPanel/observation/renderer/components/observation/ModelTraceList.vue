@@ -9,8 +9,13 @@ import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { usePagedList } from '@modules/toolPanel/observation/renderer/composables/usePagedList'
-import { formatLocaleTime } from '@modules/common/renderer/utils/format'
-import { previewOfTrace, previewTag, traceStatusText } from '@modules/toolPanel/observation/renderer/utils/observationDisplay'
+import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
+import {
+  previewOfTrace,
+  tracePhaseText,
+  tracePreviewTag,
+  traceStatusText
+} from '@modules/toolPanel/observation/renderer/utils/observationDisplay'
 import ModelTraceDetailDialog from '@modules/toolPanel/observation/renderer/components/observation/ModelTraceDetailDialog.vue'
 import type { LlmTraceDTO } from '@modules/toolPanel/observation/shared'
 
@@ -29,9 +34,13 @@ const { items, total, page, pageSize, loading, error, changePage } =
     fetchPage: (query) => api.observation.traces(query)
   })
 
-/* 预生成摘要：避免模板中重复解析 JSON */
+/* 预生成摘要：避免模板中重复解析 JSON；头部只展示 Token 总量，分项留在详情 */
 const rows = computed(() =>
-  items.value.map((item) => ({ item, preview: previewOfTrace(item) }))
+  items.value.map((item) => ({
+    item,
+    preview: previewOfTrace(item),
+    tokens: item.inputTokens + item.outputTokens
+  }))
 )
 
 /* 详情弹窗 */
@@ -85,21 +94,34 @@ async function clearTraces(): Promise<void> {
         @click="openDetail(row.item)"
       >
         <div class="observation-row-head">
-          <span class="observation-step">#{{ row.item.step }}</span>
+          <span class="observation-meta observation-time">{{ formatLocaleDateTime(row.item.addTime) }}</span>
           <span class="observation-model">{{ row.item.modelId }}</span>
+          <span class="observation-meta">{{ tracePhaseText(row.item.phase) }}</span>
           <span class="observation-status" :class="row.item.status">
             {{ traceStatusText(row.item.status) }}
           </span>
           <span class="observation-meta">{{ row.item.durationMs }}ms</span>
-          <span class="observation-meta">{{ row.item.inputTokens }}/{{ row.item.outputTokens }}</span>
-          <span class="observation-meta">{{ t('toolPanel.observation.tools') }} {{ row.item.toolCalls.length }}</span>
-          <span class="observation-meta">{{ formatLocaleTime(row.item.addTime) }}</span>
-        </div>
-        <div class="observation-text" :class="row.preview.kind">
-          <span v-if="previewTag(row.preview.kind)" class="observation-tag">
-            {{ previewTag(row.preview.kind) }}
+          <span v-if="row.item.turnId > 0" class="observation-meta">
+            {{ t('toolPanel.observation.messageId') }}#{{ row.item.turnId }}
           </span>
-          <span class="observation-text-body">{{ row.preview.text }}</span>
+          <span class="observation-meta">{{ t('toolPanel.observation.tokensTotal') }} {{ row.tokens }}</span>
+        </div>
+        <div class="observation-text" :class="row.preview.kind" :title="row.preview.text">
+          <span v-if="tracePreviewTag(row.preview.kind)" class="observation-tag">
+            {{ tracePreviewTag(row.preview.kind) }}
+          </span>
+          <span v-if="row.preview.kind === 'tool' && row.preview.tools?.length" class="observation-tools">
+            <span
+              v-for="(tool, index) in row.preview.tools || []"
+              :key="index"
+              class="observation-tool"
+              :class="{ error: tool.isError }"
+            >
+              <span class="observation-tool-name">{{ tool.name }}</span>
+              <span v-if="tool.detail" class="observation-tool-detail">{{ tool.detail }}</span>
+            </span>
+          </span>
+          <span v-else class="observation-text-body">{{ row.preview.text || t('toolPanel.observation.emptyContent') }}</span>
         </div>
       </button>
     </div>
@@ -136,32 +158,64 @@ async function clearTraces(): Promise<void> {
   color: var(--desk-text-tertiary);
 }
 
-/* 步骤号：略强于普通元信息 */
-.observation-step {
-  font-weight: 600;
-  color: var(--desk-text-secondary);
-}
-
-/* 模型 ID：超长省略，避免挤压同行其它字段 */
+/* 模型 ID：胶囊样式，超长省略，避免挤压同行其它字段 */
 .observation-model {
   max-width: 180px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--desk-selected-bg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* 状态标签：默认成功色，失败 / 中止单独着色 */
-.observation-status {
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: var(--desk-selected-bg);
-}
-
+/* 状态结果：纯文本展示，失败 / 中止单独着色 */
 .observation-status.error {
   color: var(--el-color-danger);
 }
 
 .observation-status.aborted {
   color: var(--el-color-warning);
+}
+
+/* 工具调用摘要：名称 + 主要参数，表达「请求调用」而非已执行记录 */
+.observation-tools {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.observation-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.observation-tool-name {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--desk-selected-bg);
+  color: var(--desk-text-secondary);
+  font-family: var(--desk-font-mono, monospace);
+  font-size: var(--desk-font-xs);
+  line-height: 18px;
+}
+
+.observation-tool-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+}
+
+.observation-tool.error .observation-tool-name {
+  color: var(--el-color-danger);
 }
 </style>

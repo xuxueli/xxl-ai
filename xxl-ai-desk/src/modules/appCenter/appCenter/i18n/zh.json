@@ -38,7 +38,6 @@
     },
     "filter": {
       "all": "全部",
-      "installed": "已安装",
       "notInstalled": "未安装",
       "reset": "重置",
       "count": "共 {0} 个",

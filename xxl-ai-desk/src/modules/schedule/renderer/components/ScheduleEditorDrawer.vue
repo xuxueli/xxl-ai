@@ -110,6 +110,14 @@ const sessionModels = computed(
   () =>
     provider.sessionProviders.find((item) => item.id === form.value.handleProviderId)?.models ?? []
 )
+
+/* 供应商下拉值：0 视为未选择，展示占位符而不是数字 0 */
+const providerSelectValue = computed<number | ''>({
+  get: () => form.value.handleProviderId || '',
+  set: (value) => {
+    form.value.handleProviderId = typeof value === 'number' ? value : 0
+  }
+})
 const reasoningVisible = computed(() => {
   const model = sessionModels.value.find((item) => item.id === form.value.handleModelId)
   return model ? isReasoningModel(model) : false
@@ -135,20 +143,6 @@ function resetForm(): void {
     triggerExpiredPolicy: draft?.triggerExpiredPolicy ?? 'ignore',
     handleTimeoutMinutes: draft?.handleTimeoutMinutes ?? 0,
     triggerEnabled: draft?.triggerEnabled ?? true
-  }
-  normalizeProviderAndModel()
-}
-
-/* 供应商 / 模型失效时回退首个可对话模型，避免保存后运行必失败 */
-function normalizeProviderAndModel(): void {
-  let target = provider.sessionProviders.find((item) => item.id === form.value.handleProviderId)
-  if (!target) {
-    target = provider.sessionProviders[0]
-    form.value.handleProviderId = target?.id ?? 0
-  }
-  const models = target?.models ?? []
-  if (!models.some((item) => item.id === form.value.handleModelId)) {
-    form.value.handleModelId = models[0]?.id ?? ''
   }
 }
 
@@ -354,7 +348,7 @@ async function onSave(): Promise<void> {
               <div class="form-tip">{{ t('schedule.fields.humanModeFixedOff') }}</div>
             </el-form-item>
             <el-form-item :label="t('schedule.fields.provider')">
-              <el-select v-model="form.handleProviderId" style="width: 100%" @change="onProviderChange">
+              <el-select v-model="providerSelectValue" style="width: 100%" @change="onProviderChange">
                 <el-option
                   v-for="item in provider.sessionProviders"
                   :key="item.id"

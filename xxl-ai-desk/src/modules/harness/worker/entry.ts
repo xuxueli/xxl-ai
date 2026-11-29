@@ -184,7 +184,8 @@ async function handleRun(input: RunAgentInput): Promise<void> {
       createTraceTarget(input.sessionId),
       randomUUID(),
       input.provider.id,
-      input.modelId
+      input.modelId,
+      input.turnId
     )
     traceStarted = true
     const newMessages = await runPrompt(
@@ -219,7 +220,8 @@ async function handleRun(input: RunAgentInput): Promise<void> {
         createTraceTarget(input.sessionId),
         randomUUID(),
         input.provider.id,
-        input.modelId
+        input.modelId,
+        input.turnId
       )
     }
     endTraceRun(createTraceTarget(input.sessionId), (error as Error).message)

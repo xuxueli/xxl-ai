@@ -87,7 +87,7 @@ function formatInstalls(value: number): string {
       <div class="detail-section">
         <div class="section-title">{{ t('plugin.skillCenter.description') }}</div>
         <div class="detail-desc">
-          {{ description || t('plugin.skillCenter.noDescription') }}
+          {{ description || t('common.noDescription') }}
         </div>
       </div>
     </div>
