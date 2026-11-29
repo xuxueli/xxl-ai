@@ -278,6 +278,9 @@ cat .env
 # 第五步：启动/停止项目
 docker compose up -d
 docker compose down
+
+# 其他：指定 docker compose 文件启动（轻量版，省略 Milvus）
+#docker compose -f docker-compose-lite.yml up -d
 ```
 
 ### 2.2 本地版
