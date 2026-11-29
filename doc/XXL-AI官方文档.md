@@ -2029,11 +2029,6 @@ docker compose down
 - 1、【重构】UI项目重构：跟进XXL-BOOT升级项目SKILL，代码做针对性强化升级；
 - 2、【体验】菜单整合优化：整合功能菜单，提升操作效率、优化体验；
 
-**MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
-```
-sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
-```
-
 ### v1.8.0 Release Notes[2026-11-29]
 
 **【本地版（Desk 桌面端）】**
@@ -2065,6 +2060,10 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 - 5、【升级】云版会话交互升级：对齐Desk版本会话体验，支持工具调用时间线、思考折叠、工具调用状态与耗时展示等；
 - 6、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
+**MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
+```
+sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
+```
 
 ### v1.8.1 Release Notes[ING]
 - 1、【ING】应用中心：
