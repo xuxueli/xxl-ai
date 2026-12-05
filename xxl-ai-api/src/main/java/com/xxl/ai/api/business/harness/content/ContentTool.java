@@ -6,10 +6,10 @@ import com.xxl.ai.api.business.harness.rag.RagTool;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
-import com.xxl.ai.api.business.session.constant.SessionMsgStatusEnum;
-import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
+import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
+import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.session.model.entity.Session;
-import com.xxl.ai.api.business.session.model.entity.SessionMsg;
+import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
@@ -37,7 +37,7 @@ public class ContentTool {
     private static final Logger logger = LoggerFactory.getLogger(ContentTool.class);
 
     @Resource
-    private SessionMsgMapper sessionMsgMapper;
+    private SessionMessageMapper sessionMessageMapper;
     @Resource
     private MemoryTool memoryTool;
     @Resource
@@ -54,14 +54,14 @@ public class ContentTool {
      */
     public History loadHistory(long sessionId, long msgId) {
         // 查询按 id 倒序取最近 N 条，此处按 id 升序排列还原为对话时间顺序
-        List<SessionMsg> recentMsgs = sessionMsgMapper.listRecentBySessionId(sessionId, msgId, historyLimit);
-        recentMsgs.sort(Comparator.comparingLong(SessionMsg::getId));
+        List<SessionMessage> recentMsgs = sessionMessageMapper.listRecentBySessionId(sessionId, msgId, historyLimit);
+        recentMsgs.sort(Comparator.comparingLong(SessionMessage::getId));
         List<String> roleList = new ArrayList<>();
         List<String> contentList = new ArrayList<>();
-        for (SessionMsg historyMsg : recentMsgs) {
+        for (SessionMessage historyMsg : recentMsgs) {
             // 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
             if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
-                    && historyMsg.getStatus() == SessionMsgStatusEnum.GENERATING.getCode()) {
+                    && SessionMessageStatusEnum.RUNNING.getCode().equals(historyMsg.getStatus())) {
                 continue;
             }
             roleList.add(historyMsg.getRole());

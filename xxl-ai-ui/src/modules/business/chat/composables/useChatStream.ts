@@ -7,6 +7,7 @@
 import modal from '@/utils/modal'
 import { chatApi } from '../api'
 import { t } from '@/i18n'
+import type { SessionStatus } from '@/modules/business/session/types'
 
 /** 流式增量回调 */
 export type ChatStreamHandler = (text: string) => void
@@ -16,6 +17,18 @@ export type ToolStreamHandler = (payload: string) => void
 
 /** 流结束结果：正常结束 / 失败 / 续传耗尽 / 用户终止 */
 export type ChatStreamResult = 'done' | 'error' | 'timeout' | 'stopped'
+
+/** 会话状态事件负载 */
+export interface SessionStatusPayload {
+  sessionId: number
+  status: SessionStatus
+}
+
+/** 会话状态事件回调 */
+export type SessionStatusHandler = (payload: SessionStatusPayload) => void
+
+/** 助手消息流标识回调 */
+export type StreamIdHandler = (msgId: number) => void
 
 /** 流状态：msgId 由 stream 事件回填，lastEventId 为已处理的结果流条目 */
 interface ChatStreamState {
@@ -37,7 +50,9 @@ export function useChatStream() {
     onThinking: ChatStreamHandler,
     onContent: ChatStreamHandler,
     onTool: ToolStreamHandler | undefined,
-    onError?: (message: string) => void
+    onError?: (message: string) => void,
+    onSession?: SessionStatusHandler,
+    onStream?: StreamIdHandler
   ): Promise<ChatStreamResult> {
     stopped = false
     controller = new AbortController()
@@ -45,7 +60,7 @@ export function useChatStream() {
     if (!reader) {
       throw new Error('empty stream')
     }
-    return streamWithResume(reader, {}, onThinking, onContent, onTool, onError, () => stopped, controller.signal)
+    return streamWithResume(reader, {}, onThinking, onContent, onTool, onError, onSession, onStream, () => stopped, controller.signal)
   }
 
   /**
@@ -56,14 +71,16 @@ export function useChatStream() {
     onThinking: ChatStreamHandler,
     onContent: ChatStreamHandler,
     onTool: ToolStreamHandler | undefined,
-    onError?: (message: string) => void
+    onError?: (message: string) => void,
+    onSession?: SessionStatusHandler,
+    onStream?: StreamIdHandler
   ): Promise<ChatStreamResult> {
     if (!msgId) return 'timeout'
     stopped = false
     controller = new AbortController()
     const reader = await chatApi.resumeStream(msgId, undefined, controller.signal)
     if (!reader) return 'timeout'
-    return streamWithResume(reader, { msgId }, onThinking, onContent, onTool, onError, () => stopped, controller.signal)
+    return streamWithResume(reader, { msgId }, onThinking, onContent, onTool, onError, onSession, onStream, () => stopped, controller.signal)
   }
 
   /**
@@ -94,6 +111,8 @@ async function streamWithResume(
   onContent: ChatStreamHandler,
   onTool: ToolStreamHandler | undefined,
   onError: ((message: string) => void) | undefined,
+  onSession: SessionStatusHandler | undefined,
+  onStream: StreamIdHandler | undefined,
   isStopped: () => boolean,
   signal: AbortSignal
 ): Promise<ChatStreamResult> {
@@ -102,12 +121,16 @@ async function streamWithResume(
     if (isStopped()) return 'stopped'
     let terminal: ChatStreamResult | null = null
     try {
-      terminal = await readStream(reader, onThinking, onContent, onTool, onError, state)
+      terminal = await readStream(reader, onThinking, onContent, onTool, onError, onSession, onStream, state)
     } catch (e) {
       // 网络中断：进入续传分支
       terminal = null
     }
-    if (terminal) return terminal
+    if (terminal) {
+      // 正常终态：释放读锁，避免残留连接占用浏览器并发
+      void reader.cancel().catch(() => {})
+      return terminal
+    }
     if (isStopped()) return 'stopped'
     // 未正常结束且已获得 msgId：携带断点续传（最多 3 次）
     if (!state.msgId || attempts >= 3) return 'timeout'
@@ -140,6 +163,8 @@ async function readStream(
   onContent: ChatStreamHandler,
   onTool: ToolStreamHandler | undefined,
   onError: ((message: string) => void) | undefined,
+  onSession: SessionStatusHandler | undefined,
+  onStream: StreamIdHandler | undefined,
   state: ChatStreamState
 ): Promise<'done' | 'error' | null> {
   const decoder = new TextDecoder('utf-8')
@@ -175,9 +200,19 @@ async function readStream(
     if (!data) return null
     if (eventName === 'stream') {
       state.msgId = Number(data)
+      if (state.msgId) onStream?.(state.msgId)
       return null
     }
     if (eventName === 'ping') return null
+    if (eventName === 'session') {
+      try {
+        const payload = JSON.parse(data) as SessionStatusPayload
+        if (payload?.sessionId && payload.status) onSession?.(payload)
+      } catch {
+        // 忽略无法解析的会话状态
+      }
+      return null
+    }
     if (eventName === 'thinking') {
       onThinking(data)
     } else if (eventName === 'tool') {

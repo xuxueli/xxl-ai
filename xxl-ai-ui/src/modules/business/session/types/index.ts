@@ -1,10 +1,60 @@
 /**
  * @fileoverview Session 类型定义
- * @description 对话、消息与管理端列表类型，对应后端 Session / SessionMsg / SessionDTO
+ * @description 会话、消息、事件与管理端列表类型，对应后端 Session / SessionMessage / SessionEvent
  * @author xuxueli 2026-11-22
  */
 
-/** 对话（对应后端 Session 实体） */
+/** 会话状态：最近一轮的运行结果 */
+export type SessionStatus = 'idle' | 'running' | 'completed' | 'failed' | 'aborted'
+
+/** 消息状态：用户消息为 completed，助手消息从 running 收敛到终态 */
+export type SessionMessageStatus =
+  | 'completed'
+  | 'running'
+  | 'success'
+  | 'error'
+  | 'aborted'
+  | 'truncated'
+
+/** 事件类型：模型步骤 / 工具调用 / 运行提示 / 错误 */
+export type SessionEventType = 'model' | 'tool' | 'notice' | 'error'
+
+/** 事件状态 */
+export type SessionEventStatus = 'running' | 'success' | 'error' | 'aborted'
+
+/** 会话指标快照 */
+export interface SessionMetrics {
+  /** 用户轮次 */
+  turns: number
+  /** 真实模型响应步数 */
+  steps: number
+  /** 模型请求耗时合计（毫秒） */
+  modelMs: number
+  /** 工具执行耗时合计（毫秒） */
+  toolMs: number
+  /** 未缓存输入 token */
+  inputTokens: number
+  /** 缓存读取 token */
+  cacheReadTokens: number
+  /** 缓存写入 token */
+  cacheWriteTokens: number
+  /** 输出 token */
+  outputTokens: number
+  /** 累计 token */
+  totalTokens: number
+  /** 指标水位（最大事件 ID） */
+  lastEventId: number
+}
+
+/** 会话上下文快照 */
+export interface SessionContext {
+  /** 最近一次模型响应的输入 token */
+  used: number
+  /** 上下文窗口；0 表示未知 */
+  window: number
+}
+
+/** 会话（对应后端 Session 实体） */
 export interface Session {
   /** 主键 */
   id: number
@@ -12,45 +62,85 @@ export interface Session {
   agentId?: number
   /** 访客标识 */
   visitorId: string
-  /** 对话标题 */
+  /** 会话标题 */
   title: string
+  /** 会话状态 */
+  status?: SessionStatus
+  /** 指标快照（管理端） */
+  metrics?: SessionMetrics
+  /** 上下文快照（管理端） */
+  context?: SessionContext
   /** 添加时间 */
   addTime?: string
   /** 更新时间 */
   updateTime?: string
-  /** 会话状态：idle-空闲 / running-生成中（后端按消息状态派生） */
-  status?: string
   [key: string]: unknown
 }
 
-/** 对话消息（对应后端 SessionMsg 实体） */
-export interface SessionMsg {
+/** 会话事件（执行过程） */
+export interface SessionEvent {
+  /** 事件 ID */
+  id: number
+  /** 会话 ID */
+  sessionId?: number
+  /** 所属助手消息 ID */
+  messageId: number
+  /** 事件类型 */
+  eventType: SessionEventType
+  /** 事件状态 */
+  status: SessionEventStatus
+  /** 模型步骤号 */
+  stepNo: number
+  /** 思考 / 提示 / 错误文本 */
+  content?: string
+  /** 模型步骤数据（JSON） */
+  llmData?: string
+  /** 工具调用数据（JSON） */
+  toolData?: string
+  /** Token 数据（JSON） */
+  tokenData?: string
+  /** 耗时（毫秒） */
+  durationMs?: number
+  /** 事件开始时间 */
+  startedAt?: string
+  /** 事件结束时间 */
+  endedAt?: string
+  /** 添加时间 */
+  addTime?: string
+  /** 更新时间 */
+  updateTime?: string
+}
+
+/** 会话消息（只存用户输入与助手最终输出） */
+export interface SessionMessage {
   /** 主键 */
   id?: number
-  /** 对话 ID */
+  /** 会话 ID */
   sessionId?: number
+  /** 助手消息指向本轮用户消息；用户消息为 0 */
+  parentMessageId?: number
   /** 角色：user-用户、assistant-助手 */
-  role: string
-  /** 思考过程（推理模型 reasoning_content，可空） */
-  reasoning?: string
-  /** 消息内容 */
+  role: 'user' | 'assistant'
+  /** 消息状态 */
+  status?: SessionMessageStatus
+  /** 用户输入 / 助手最终输出 */
   content: string
-  /** 执行过程片段（JSON：思考/工具/正文，按发生顺序；助手消息） */
-  parts?: string
-  /** 本轮 Token 用量（JSON：input/output/totalTokens/cacheRead/cacheWrite） */
-  usage?: string
-  /** 本轮模型响应次数 */
-  steps?: number
-  /** 状态：0-生成中、1-完成、2-失败、3-中断、4-截断（生成中可据消息 ID 断点续传） */
-  status?: number
+  /** 失败原因 */
+  error?: string
+  /** 轮次开始时间 */
+  startedAt?: string
+  /** 轮次结束时间 */
+  endedAt?: string
   /** 添加时间 */
   addTime?: string
   /** 更新时间 */
   updateTime?: string
+  /** 执行事件（用户消息为空） */
+  events?: SessionEvent[]
   [key: string]: unknown
 }
 
-/** 管理端对话列表项（含所属 Agent 名称） */
+/** 管理端会话列表项（含所属 Agent 名称） */
 export interface SessionDTO {
   /** 主键 */
   id: number
@@ -60,8 +150,10 @@ export interface SessionDTO {
   agentName?: string
   /** 访客标识 */
   visitorId: string
-  /** 对话标题 */
+  /** 会话标题 */
   title: string
+  /** 会话状态 */
+  status?: SessionStatus
   /** 添加时间 */
   addTime?: string
   /** 更新时间 */
@@ -69,7 +161,7 @@ export interface SessionDTO {
   [key: string]: unknown
 }
 
-/** 管理端对话列表搜索栏参数（含分页） */
+/** 管理端会话列表搜索栏参数（含分页） */
 export interface SessionQuery {
   /** 当前页码 */
   pageNum: number
@@ -77,15 +169,15 @@ export interface SessionQuery {
   pageSize: number
   /** Agent 筛选，<=0 表示全部 */
   agentId?: number
-  /** 对话标题，模糊匹配 */
+  /** 会话标题，模糊匹配 */
   title?: string
   /** 访客标识，模糊匹配 */
   visitorId?: string
 }
 
-/** 对话消息分页查询参数（含分页） */
-export interface SessionMsgQuery {
-  /** 对话 ID */
+/** 会话消息分页查询参数（含分页） */
+export interface SessionMessageQuery {
+  /** 会话 ID */
   sessionId: number
   /** Agent ID（用于后端校验归属） */
   agentId?: number

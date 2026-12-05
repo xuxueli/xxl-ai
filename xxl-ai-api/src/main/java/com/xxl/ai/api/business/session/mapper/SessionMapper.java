@@ -8,7 +8,7 @@ import org.apache.ibatis.annotations.Param;
 import java.util.List;
 
 /**
- * 对话 Mapper
+ * 会话 Mapper
  *
  * @author xxl-ai 2026-09-05
  */
@@ -21,10 +21,21 @@ public interface SessionMapper {
 
     int updateTitle(@Param("id") long id, @Param("title") String title);
 
-    /** 刷新对话更新时间（收到新消息时调用，列表展示最近活跃时间） */
+    /** 写入会话状态 */
+    int updateStatus(@Param("id") long id, @Param("status") String status);
+
+    /** 写入指标与上下文快照 */
+    int updateMetrics(@Param("id") long id,
+                      @Param("metricsJson") String metricsJson,
+                      @Param("contextJson") String contextJson);
+
+    /** 启动结算：把仍处于 running 的会话收敛到终态 */
+    int finishRunning(@Param("status") String status);
+
+    /** 刷新会话更新时间（收到新消息 / 终态时调用） */
     int touch(@Param("id") long id);
 
-    /** 按 Agent ID 删除对话（Agent 删除时级联清理） */
+    /** 按 Agent ID 删除会话（Agent 删除时级联清理） */
     int deleteByAgentId(@Param("agentId") long agentId);
 
     Session load(@Param("id") long id);
@@ -34,7 +45,7 @@ public interface SessionMapper {
     /** 查询 Agent 下出现过的访客标识（记忆归档按 Agent×访客扫描） */
     List<String> listVisitorIds(@Param("agentId") long agentId);
 
-    /** 管理端：分页查询空间内对话（可按 Agent、标题、访客ID 过滤，含所属 Agent 名称） */
+    /** 管理端：分页查询空间内会话（可按 Agent、标题、访客ID 过滤，含所属 Agent 名称） */
     List<SessionDTO> pageList(@Param("spaceId") long spaceId,
                               @Param("agentId") long agentId,
                               @Param("title") String title,
@@ -42,7 +53,7 @@ public interface SessionMapper {
                               @Param("offset") int offset,
                               @Param("pagesize") int pagesize);
 
-    /** 管理端：统计空间内对话数量 */
+    /** 管理端：统计空间内会话数量 */
     int pageListCount(@Param("spaceId") long spaceId,
                       @Param("agentId") long agentId,
                       @Param("title") String title,

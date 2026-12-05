@@ -10,15 +10,29 @@
  * @param theme 主题色的十六进制值（如：#409EFF）
  */
 import { h } from 'vue'
+
+/**
+ * 应用主题模式：切换根节点 dark 类（Element Plus 深色变量依赖 html.dark）
+ *
+ * @param dark 是否深色模式
+ */
+export function applyThemeMode(dark: boolean): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.classList.toggle('dark', dark)
+}
+
 export function handleThemeStyle(theme: string): void {
   const isDark = typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
   const primary = isDark ? softenPrimaryForDark(theme) : theme
+  // 深色模式下 light 系列向深色背景过渡、dark 系列向白色提亮，与 Element Plus 深色语义保持一致
+  const lightBase = isDark ? '#141414' : '#ffffff'
   document.documentElement.style.setProperty('--el-color-primary', primary)
   for (let i = 1; i <= 9; i++) {
-    document.documentElement.style.setProperty(`--el-color-primary-light-${i}`, `${getLightColor(primary, i / 10)}`)
+    document.documentElement.style.setProperty(`--el-color-primary-light-${i}`, mixHexColors(primary, lightBase, i / 10))
   }
   for (let i = 1; i <= 9; i++) {
-    document.documentElement.style.setProperty(`--el-color-primary-dark-${i}`, `${getDarkColor(primary, i / 10)}`)
+    const darkColor = isDark ? mixHexColors(primary, '#ffffff', i / 10) : getDarkColor(primary, i / 10)
+    document.documentElement.style.setProperty(`--el-color-primary-dark-${i}`, darkColor)
   }
 }
 
@@ -77,22 +91,6 @@ function rgbToHex(r: number, g: number, b: number): string {
     }
   }
   return `#${hexs.join('')}`
-}
-
-/**
- * 计算颜色的浅色变体
- *      - 通过向白色方向插值来提亮颜色，用于生成 Element Plus 的 light 系列色阶
- *
- * @param color 原始颜色的十六进制值
- * @param level 提亮程度（0-1之间，值越大颜色越浅）
- * @returns 提亮后的十六进制颜色值
- */
-function getLightColor(color: string, level: number): string {
-  const rgb = hexToRgb(color)
-  for (let i = 0; i < 3; i++) {
-    rgb[i] = Math.floor((255 - rgb[i]) * level + rgb[i])
-  }
-  return rgbToHex(rgb[0], rgb[1], rgb[2])
 }
 
 /**

@@ -2,17 +2,28 @@ package com.xxl.ai.api.business.session.service.impl;
 
 import com.xxl.ai.api.business.agent.mapper.AgentMapper;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
+import com.xxl.ai.api.business.harness.session.SessionEventTool;
+import com.xxl.ai.api.business.harness.session.SessionStateTool;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.constant.SessionEventStatusEnum;
+import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
-import com.xxl.ai.api.business.session.constant.SessionMsgStatusEnum;
+import com.xxl.ai.api.business.session.mapper.SessionEventMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
-import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
+import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
+import com.xxl.ai.api.business.session.model.adaptor.SessionAdaptor;
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
-import com.xxl.ai.api.business.session.model.dto.SessionMsgDTO;
+import com.xxl.ai.api.business.session.model.dto.SessionEventDTO;
+import com.xxl.ai.api.business.session.model.dto.SessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
-import com.xxl.ai.api.business.session.model.entity.SessionMsg;
+import com.xxl.ai.api.business.session.model.entity.SessionEvent;
+import com.xxl.ai.api.business.session.model.entity.SessionMessage;
+import com.xxl.ai.api.business.session.model.vo.SessionContext;
+import com.xxl.ai.api.business.session.model.vo.SessionConversation;
+import com.xxl.ai.api.business.session.model.vo.SessionMetrics;
 import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.ai.api.business.session.service.VisitorService;
+import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.StringTool;
 import com.xxl.tool.response.PageModel;
@@ -23,14 +34,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
- * 对话 Service 实现
+ * 会话 Service 实现
  *
- * 公开访问按 uuid + visitorId 隔离；管理端按业务空间隔离；会话与消息写库集中于本实现。
+ * 公开访问按 uuid + visitorId 隔离；管理端按业务空间隔离；会话/消息/事件写库集中于本实现。
  *
  * @author xxl-ai 2026-09-05
  */
@@ -42,14 +56,20 @@ public class SessionServiceImpl implements SessionService {
     @Resource
     private SessionMapper sessionMapper;
     @Resource
-    private SessionMsgMapper sessionMsgMapper;
+    private SessionMessageMapper sessionMessageMapper;
+    @Resource
+    private SessionEventMapper sessionEventMapper;
     @Resource
     private VisitorService visitorService;
+    @Resource
+    private SessionEventTool sessionEventTool;
+    @Resource
+    private SessionStateTool sessionStateTool;
 
     // ==================== 公开访问 ====================
 
     /**
-     * 创建对话（先校验 Agent 可用）
+     * 创建会话（先校验 Agent 可用）
      */
     @Override
     public Response<Session> create(String uuid, String visitorId, String title) {
@@ -66,14 +86,18 @@ public class SessionServiceImpl implements SessionService {
         session.setAgentId(agent.getId());
         session.setVisitorId(visitorId);
         session.setTitle(StringTool.isBlank(title) ? "新对话" : title);
-        // 新建会话无消息，返回空闲态；列表接口按消息状态派生
         session.setStatus(SessionStatusEnum.IDLE.getCode());
+        session.setMetricsJson(SessionMetrics.empty().toJson());
+        session.setContextJson(SessionContext.empty().toJson());
+        Date now = new Date();
+        session.setAddTime(now);
+        session.setUpdateTime(now);
         sessionMapper.insert(session);
         return Response.ofSuccess(session);
     }
 
     /**
-     * 对话列表（按访客隔离）
+     * 会话列表（按访客隔离）
      */
     @Override
     public Response<List<Session>> list(String uuid, String visitorId) {
@@ -85,38 +109,43 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * 修改对话标题（最长50个字符）
+     * 修改会话标题（最长50个字符）
      */
     @Override
     public Response<String> rename(long sessionId, String title) {
         if (StringTool.isBlank(title)) {
-            return Response.ofFail("对话标题不能为空");
+            return Response.ofFail("会话标题不能为空");
         }
         if (title.trim().length() > 50) {
-            return Response.ofFail("对话标题最长50个字符");
+            return Response.ofFail("会话标题最长50个字符");
         }
         if (sessionMapper.load(sessionId) == null) {
-            return Response.ofFail("对话不存在");
+            return Response.ofFail("会话不存在");
         }
         sessionMapper.updateTitle(sessionId, title.trim());
         return Response.ofSuccess();
     }
 
     /**
-     * 删除对话（连带消息）
+     * 删除会话（连带消息与事件）
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public Response<String> delete(long sessionId) {
-        sessionMsgMapper.deleteBySessionId(sessionId);
+        sessionEventMapper.deleteBySessionId(sessionId);
+        sessionMessageMapper.deleteBySessionId(sessionId);
         return sessionMapper.delete(sessionId) > 0 ? Response.ofSuccess() : Response.ofFail();
     }
 
     /**
-     * 消息列表（公开访问，按对话ID）
+     * 会话消息与事件（公开访问，按会话ID）
      */
     @Override
-    public Response<List<SessionMsg>> msgList(long sessionId) {
-        return Response.ofSuccess(sessionMsgMapper.listBySessionId(sessionId));
+    public Response<SessionConversation> conversation(long sessionId) {
+        sessionStateTool.ensure(sessionId);
+        List<SessionMessage> messages = sessionMessageMapper.listBySessionId(sessionId);
+        List<SessionEvent> events = sessionEventMapper.listBySessionId(sessionId);
+        return Response.ofSuccess(new SessionConversation(messages, events));
     }
 
     /**
@@ -129,9 +158,9 @@ public class SessionServiceImpl implements SessionService {
             return Response.ofFail("参数无效");
         }
         if (sessionMapper.load(sessionId) == null) {
-            return Response.ofFail("对话不存在");
+            return Response.ofFail("会话不存在");
         }
-        List<SessionMsg> messages = sessionMsgMapper.listBySessionId(sessionId);
+        List<SessionMessage> messages = sessionMessageMapper.listBySessionId(sessionId);
         Set<Long> removeIds = new HashSet<>();
         for (Long id : ids) {
             if (id != null) {
@@ -141,30 +170,29 @@ public class SessionServiceImpl implements SessionService {
         if (removeIds.isEmpty()) {
             return Response.ofFail("参数无效");
         }
-        for (int index = 0; index < messages.size(); index++) {
-            SessionMsg msg = messages.get(index);
-            if (!removeIds.contains(msg.getId())) {
+        // 用户提问：连带删除 parent_message_id 指向它的助手回复
+        for (SessionMessage msg : messages) {
+            if (!removeIds.contains(msg.getId()) || !SessionConstant.ROLE_USER.equals(msg.getRole())) {
                 continue;
             }
-            // 用户提问：连带紧随其后的助手回复一起删除
-            if (SessionConstant.ROLE_USER.equals(msg.getRole()) && index + 1 < messages.size()) {
-                SessionMsg next = messages.get(index + 1);
-                if (SessionConstant.ROLE_ASSISTANT.equals(next.getRole())) {
-                    removeIds.add(next.getId());
+            for (SessionMessage child : messages) {
+                if (child.getParentMessageId() == msg.getId()) {
+                    removeIds.add(child.getId());
                 }
             }
         }
-        if (!removeIds.isEmpty()) {
-            sessionMsgMapper.deleteByIds(sessionId, new ArrayList<>(removeIds));
-            sessionMapper.touch(sessionId);
-        }
+        List<Long> removeList = new ArrayList<>(removeIds);
+        sessionEventMapper.deleteByMessageIds(removeList);
+        sessionMessageMapper.deleteByIds(sessionId, removeList);
+        sessionStateTool.rebuild(sessionId);
+        sessionMapper.touch(sessionId);
         return Response.ofSuccess();
     }
 
     // ==================== 管理端 ====================
 
     /**
-     * 分页查询空间内对话列表（可按 Agent、标题、访客ID 过滤）
+     * 分页查询空间内会话列表（可按 Agent、标题、访客ID 过滤）
      */
     @Override
     public PageModel<SessionDTO> pageList(long spaceId, long agentId, int offset, int pagesize, String title, String visitorId) {
@@ -177,92 +205,124 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * 分页查询对话消息明细（校验对话归属当前空间与 Agent）
+     * 分页查询会话消息明细（消息内嵌事件，校验会话归属当前空间与 Agent）
      */
     @Override
-    public Response<PageModel<SessionMsgDTO>> pageMsgList(long spaceId, long agentId, long sessionId, int offset, int pagesize) {
+    public Response<PageModel<SessionMessageDTO>> pageMsgList(long spaceId, long agentId, long sessionId,
+                                                             int offset, int pagesize) {
         Session session = sessionMapper.load(sessionId);
         if (session == null) {
-            return Response.ofFail("对话不存在");
+            return Response.ofFail("会话不存在");
         }
         Agent agent = agentMapper.load(session.getAgentId());
         if (agent == null || agent.getSpaceId() != spaceId || (agentId > 0 && agent.getId() != agentId)) {
-            return Response.ofFail("对话不存在");
+            return Response.ofFail("会话不存在");
         }
-        PageModel<SessionMsgDTO> pageModel = new PageModel<>();
-        List<SessionMsgDTO> pageList = sessionMsgMapper.pageBySessionId(sessionId, offset, pagesize);
+        PageModel<SessionMessageDTO> pageModel = new PageModel<>();
+        List<SessionMessageDTO> pageList = sessionMessageMapper.pageBySessionId(sessionId, offset, pagesize);
         // 查询按 id 倒序取页（最新在前），反转为时间正序，页面内按对话阅读顺序展示
         if (CollectionTool.isNotEmpty(pageList)) {
             Collections.reverse(pageList);
+            attachEvents(pageList);
         }
         pageModel.setData(pageList != null ? pageList : new ArrayList<>());
-        pageModel.setTotal(sessionMsgMapper.countBySessionId(sessionId));
+        pageModel.setTotal(sessionMessageMapper.countBySessionId(sessionId));
         return Response.ofSuccess(pageModel);
+    }
+
+    /**
+     * 为消息批量附加事件（按消息ID分组）
+     */
+    private void attachEvents(List<SessionMessageDTO> messages) {
+        List<Long> messageIds = new ArrayList<>();
+        for (SessionMessageDTO message : messages) {
+            messageIds.add(message.getId());
+        }
+        List<SessionEvent> events = sessionEventMapper.listByMessageIds(messageIds);
+        if (CollectionTool.isEmpty(events)) {
+            return;
+        }
+        Map<Long, List<SessionEventDTO>> grouped = new HashMap<>();
+        for (SessionEvent event : events) {
+            grouped.computeIfAbsent(event.getMessageId(), key -> new ArrayList<>()).add(SessionAdaptor.adapt(event));
+        }
+        for (SessionMessageDTO message : messages) {
+            message.setEvents(grouped.getOrDefault(message.getId(), new ArrayList<>()));
+        }
     }
 
     // ==================== 运行时支撑（chat 模块调用） ====================
 
     /**
-     * 校验并返回归属于该 Agent 的对话，不满足抛 IllegalArgumentException
+     * 校验并返回归属于该 Agent 的会话，不满足抛 IllegalArgumentException
      */
     @Override
     public Session require(long agentId, long sessionId) {
         Session session = sessionMapper.load(sessionId);
         if (session == null || session.getAgentId() != agentId) {
-            throw new IllegalArgumentException("对话不存在");
+            throw new IllegalArgumentException("会话不存在");
         }
         return session;
     }
 
     /**
-     * 开启一轮对话：首条消息自动生成标题 → 落库用户消息（status=1）与助手占位（status=0）→ 刷新对话活跃时间
-     *
-     * 两次落库纳入同一事务，避免中断留下半轮脏数据；助手占位主键即结果流标识，返回供投递生成任务。
-     *
-     * @param session 已校验归属的对话
-     * @param content 用户提问内容
-     * @return 助手消息 ID（结果流标识）
+     * 开启一轮对话：首条消息自动生成标题 → 落库用户消息与助手占位 → 会话置 running
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public long openRound(Session session, String content) {
         long sessionId = session.getId();
-        // 首条消息自动生成对话标题（首次提问内容，超50字截断后补"..."）
-        if (sessionMsgMapper.countBySessionId(sessionId) == 0
+        // 首条消息自动生成会话标题（首次提问内容，超50字截断后补"..."）
+        if (sessionMessageMapper.countBySessionId(sessionId) == 0
                 && (StringTool.isBlank(session.getTitle()) || "新对话".equals(session.getTitle()))) {
             String sessionTitle = content.trim();
             sessionMapper.updateTitle(sessionId, sessionTitle.length() > 50 ? sessionTitle.substring(0, 47) + "..." : sessionTitle);
         }
-        // 落库用户消息（status=1 已完成）
-        SessionMsg userMsg = new SessionMsg();
+        Date now = new Date();
+
+        // 用户消息：落库即完成
+        SessionMessage userMsg = new SessionMessage();
         userMsg.setSessionId(sessionId);
+        userMsg.setParentMessageId(0);
         userMsg.setRole(SessionConstant.ROLE_USER);
+        userMsg.setStatus(SessionMessageStatusEnum.COMPLETED.getCode());
         userMsg.setContent(content);
-        userMsg.setStatus(SessionMsgStatusEnum.DONE.getCode());
-        sessionMsgMapper.insert(userMsg);
-        // 落库助手消息占位（status=0 生成中），其ID即结果流标识，刷新页面后据此续传
-        SessionMsg assistantMsg = new SessionMsg();
+        userMsg.setStartedAt(now);
+        userMsg.setEndedAt(now);
+        sessionMessageMapper.insert(userMsg);
+
+        // 助手占位：running，其ID即结果流标识，刷新页面后据此续传
+        SessionMessage assistantMsg = new SessionMessage();
         assistantMsg.setSessionId(sessionId);
+        assistantMsg.setParentMessageId(userMsg.getId());
         assistantMsg.setRole(SessionConstant.ROLE_ASSISTANT);
+        assistantMsg.setStatus(SessionMessageStatusEnum.RUNNING.getCode());
         assistantMsg.setContent("");
-        assistantMsg.setStatus(SessionMsgStatusEnum.GENERATING.getCode());
-        sessionMsgMapper.insert(assistantMsg);
-        // 刷新对话更新时间
+        assistantMsg.setStartedAt(now);
+        sessionMessageMapper.insert(assistantMsg);
+
+        // 会话状态与轮次
+        sessionMapper.updateStatus(sessionId, SessionStatusEnum.RUNNING.getCode());
+        sessionStateTool.applyTurnCount(sessionId);
         sessionMapper.touch(sessionId);
         return assistantMsg.getId();
     }
 
     /**
-     * 回填助手消息为失败态（发起生成失败时兜底）
+     * 回填助手消息为失败态（发起生成失败时兜底，避免占位永远停留在生成中）
      */
     @Override
     public void fail(long msgId, long sessionId) {
-        sessionMsgMapper.updateAssistant(msgId, "", null, null, null, 0, SessionMsgStatusEnum.FAILED.getCode());
-        sessionMapper.touch(sessionId);
+        sessionEventTool.finishByMessageIds(List.of(msgId), SessionEventStatusEnum.ABORTED.getCode());
+        long eventId = sessionEventTool.appendError(sessionId, msgId, 0, I18nUtil.getString("chat_failed_notice"));
+        sessionStateTool.applyWatermark(sessionId, eventId);
+        sessionMessageMapper.updateAssistant(msgId, "", "生成失败",
+                SessionMessageStatusEnum.ERROR.getCode(), new Date());
+        sessionStateTool.settle(sessionId, SessionStatusEnum.FAILED);
     }
 
     /**
-     * 按 Agent ID 批量清理对话与消息（Agent 删除时同步级联）
+     * 按 Agent ID 批量清理会话、消息与事件（Agent 删除时同步级联）
      */
     @Override
     public void purgeByAgentIds(List<Long> agentIds) {
@@ -273,7 +333,8 @@ public class SessionServiceImpl implements SessionService {
             if (agentId == null || agentId <= 0) {
                 continue;
             }
-            sessionMsgMapper.deleteByAgentId(agentId);
+            sessionEventMapper.deleteByAgentId(agentId);
+            sessionMessageMapper.deleteByAgentId(agentId);
             sessionMapper.deleteByAgentId(agentId);
         }
     }

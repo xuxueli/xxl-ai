@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xxl.ai.api.business.session.mapper.SessionEventMapper">
+
+	<resultMap id="SessionEvent" type="com.xxl.ai.api.business.session.model.entity.SessionEvent" >
+		<result column="id" property="id" />
+		<result column="session_id" property="sessionId" />
+		<result column="message_id" property="messageId" />
+		<result column="event_type" property="eventType" />
+		<result column="status" property="status" />
+		<result column="step_no" property="stepNo" />
+		<result column="content" property="content" />
+		<result column="llm_data" property="llmData" />
+		<result column="tool_data" property="toolData" />
+		<result column="token_data" property="tokenData" />
+		<result column="duration_ms" property="durationMs" />
+		<result column="started_at" property="startedAt" />
+		<result column="ended_at" property="endedAt" />
+		<result column="add_time" property="addTime" />
+		<result column="update_time" property="updateTime" />
+	</resultMap>
+
+	<sql id="Base_Column_List">
+		t.id,
+		t.session_id,
+		t.message_id,
+		t.event_type,
+		t.status,
+		t.step_no,
+		t.content,
+		t.llm_data,
+		t.tool_data,
+		t.token_data,
+		t.duration_ms,
+		t.started_at,
+		t.ended_at,
+		t.add_time,
+		t.update_time
+	</sql>
+
+	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.SessionEvent" useGeneratedKeys="true" keyProperty="id" >
+		INSERT INTO xxl_ai_session_event (
+			session_id, message_id, event_type, status, step_no, content,
+			llm_data, tool_data, token_data, duration_ms, started_at, ended_at, add_time, update_time
+		) VALUES (
+			 #{sessionId}, #{messageId}, #{eventType}, #{status}, #{stepNo}, #{content},
+			 #{llmData}, #{toolData}, #{tokenData}, #{durationMs}, #{startedAt}, #{endedAt}, NOW(), NOW()
+		 );
+	</insert>
+
+	<update id="updateModel" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_event
+		SET content = #{content},
+			llm_data = #{llmData},
+			token_data = #{tokenData},
+			duration_ms = #{durationMs},
+			status = #{status},
+			ended_at = #{endedAt},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="updateSnapshot" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_event
+		SET content = #{content},
+			llm_data = #{llmData},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="updateTool" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_event
+		SET tool_data = #{toolData},
+			duration_ms = #{durationMs},
+			status = #{status},
+			ended_at = #{endedAt},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="finishBySession" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_event
+		SET status = #{status},
+			ended_at = #{endedAt},
+			update_time = NOW()
+		WHERE session_id = #{sessionId}
+		  AND status = 'running'
+	</update>
+
+	<update id="finishRunning" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_event
+		SET status = #{status},
+			ended_at = #{endedAt},
+			update_time = NOW()
+		WHERE status = 'running'
+	</update>
+
+	<update id="finishByMessageIds" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_event
+		SET status = #{status},
+			ended_at = #{endedAt},
+			update_time = NOW()
+		WHERE status = 'running'
+		  AND message_id IN
+		<foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
+			#{messageId}
+		</foreach>
+	</update>
+
+	<select id="load" parameterType="java.util.HashMap" resultMap="SessionEvent">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_session_event AS t
+		WHERE t.id = #{id}
+	</select>
+
+	<select id="listBySessionId" parameterType="java.util.HashMap" resultMap="SessionEvent">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_session_event AS t
+		WHERE t.session_id = #{sessionId}
+		ORDER BY t.id ASC
+	</select>
+
+	<select id="listByMessageIds" parameterType="java.util.HashMap" resultMap="SessionEvent">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_session_event AS t
+		WHERE t.message_id IN
+		<foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
+			#{messageId}
+		</foreach>
+		ORDER BY t.id ASC
+	</select>
+
+	<select id="maxIdBySessionId" parameterType="java.util.HashMap" resultType="java.lang.Long">
+		SELECT MAX(t.id)
+		FROM xxl_ai_session_event AS t
+		WHERE t.session_id = #{sessionId}
+	</select>
+
+	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
+		DELETE FROM xxl_ai_session_event WHERE session_id = #{sessionId}
+	</delete>
+
+	<delete id="deleteByMessageIds" parameterType="java.util.HashMap">
+		DELETE FROM xxl_ai_session_event
+		WHERE message_id IN
+		<foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
+			#{messageId}
+		</foreach>
+	</delete>
+
+	<delete id="deleteByAgentId" parameterType="java.util.HashMap">
+		DELETE t FROM xxl_ai_session_event AS t
+		JOIN xxl_ai_session AS c ON t.session_id = c.id
+		WHERE c.agent_id = #{agentId}
+	</delete>
+
+</mapper>

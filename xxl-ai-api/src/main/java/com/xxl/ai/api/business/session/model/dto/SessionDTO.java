@@ -1,17 +1,23 @@
 package com.xxl.ai.api.business.session.model.dto;
 
+import com.xxl.ai.api.business.session.model.vo.SessionContext;
+import com.xxl.ai.api.business.session.model.vo.SessionMetrics;
+
 /**
- * 对话 展示DTO（管理端列表，含所属 Agent 名称）
+ * 会话 展示DTO（管理端列表，含所属 Agent 名称与状态快照）
  *
  * @author xxl-ai 2026-09-19
  */
 public class SessionDTO {
 
-    private long id;                /* 对话ID */
+    private long id;                /* 会话ID */
     private long agentId;           /* AgentID */
     private String agentName;       /* Agent名称 */
     private String visitorId;       /* 访客标识 */
-    private String title;           /* 对话标题 */
+    private String title;           /* 会话标题 */
+    private String status;          /* 会话状态 */
+    private SessionMetrics metrics; /* 指标快照 */
+    private SessionContext context; /* 上下文快照 */
     private String addTime;         /* 新增时间（格式化字符串） */
     private String updateTime;      /* 更新时间（格式化字符串） */
 
@@ -53,6 +59,40 @@ public class SessionDTO {
 
     public void setTitle(String title) {
         this.title = title;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public SessionMetrics getMetrics() {
+        return metrics;
+    }
+
+    public void setMetrics(SessionMetrics metrics) {
+        this.metrics = metrics;
+    }
+
+    public SessionContext getContext() {
+        return context;
+    }
+
+    public void setContext(SessionContext context) {
+        this.context = context;
+    }
+
+    /** MyBatis 结果映射：metrics_json → 指标快照 */
+    public void setMetricsJson(String metricsJson) {
+        this.metrics = SessionMetrics.parse(metricsJson);
+    }
+
+    /** MyBatis 结果映射：context_json → 上下文快照 */
+    public void setContextJson(String contextJson) {
+        this.context = SessionContext.parse(contextJson);
     }
 
     public String getAddTime() {

@@ -395,6 +395,20 @@ onBeforeUnmount(() => {
   opacity: 0.9;
 }
 
+/* 深色：刻度整体提亮，保证在深色底上可见 */
+.theme-dark .rail-tick {
+  opacity: 0.55;
+}
+
+.theme-dark .rail-tick.hovered {
+  opacity: 0.8;
+}
+
+.theme-dark .rail-tick.active {
+  background: #e6edf3;
+  opacity: 1;
+}
+
 /* 悬停预览卡：显示在轨道左侧，不拦截鼠标 */
 .rail-preview {
   position: absolute;
@@ -403,7 +417,7 @@ onBeforeUnmount(() => {
   padding: 10px 12px;
   border: 1px solid var(--chat-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--ac-surface);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
   transform: translateY(-50%);
   pointer-events: none;

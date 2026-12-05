@@ -28,14 +28,18 @@ const elLocale = computed(() => elLocales[getLang()])
  * 组件挂载后的生命周期钩子
  *
  * 执行流程：
- * 1. 等待 DOM 更新完成（nextTick）
- * 2. 从 settings store 中获取当前主题配置，应用主题样式到全局
+ * 1. 公开对话页（/#/chat/…）主题独立，跳过管理端主题初始化，由页面自行应用
+ * 2. 管理端等待 DOM 更新完成后应用主题样式
  * 3. 加载系统基础配置（界面语言、验证码开关），使前端语言与后端保持一致
  */
 onMounted(() => {
-  nextTick(() => {
-    settingsStore.initSetting()
-  })
+  // Hash 路由：挂载时路由可能尚未解析完成，直接读取 hash 判断公开对话页
+  const isPublicChat = window.location.hash.startsWith('#/chat')
+  if (!isPublicChat) {
+    nextTick(() => {
+      settingsStore.initSetting()
+    })
+  }
   settingsStore.loadBaseConfig()
 })
 </script>

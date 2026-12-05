@@ -2,7 +2,7 @@ package com.xxl.ai.api.framework.controller.base;
 
 import com.xxl.ai.api.business.agent.mapper.AgentMapper;
 import com.xxl.ai.api.business.mcp.mapper.McpMapper;
-import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
+import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.skill.mapper.SkillMapper;
 import com.xxl.ai.api.business.space.model.SpaceContext;
 import com.xxl.ai.api.business.space.service.SpaceService;
@@ -40,7 +40,7 @@ public class DashboardController {
     @Resource
     private SupplierModelMapper supplierModelMapper;
     @Resource
-    private SessionMsgMapper sessionMsgMapper;
+    private SessionMessageMapper sessionMessageMapper;
 
     /**
      * 首页统计：Agent / Skill / MCP / 供应商模型 数量（按当前业务空间隔离）
@@ -77,7 +77,7 @@ public class DashboardController {
         }
         long currentSpaceId = spaceResp.getData().getSpaceId();
 
-        return Response.ofSuccess(sessionMsgMapper.trendListBySpace(currentSpaceId, normalizeDays(days)));
+        return Response.ofSuccess(sessionMessageMapper.trendListBySpace(currentSpaceId, normalizeDays(days)));
     }
 
     /**
@@ -94,7 +94,7 @@ public class DashboardController {
         }
         long currentSpaceId = spaceResp.getData().getSpaceId();
 
-        return Response.ofSuccess(sessionMsgMapper.agentShareBySpace(currentSpaceId, normalizeDays(days)));
+        return Response.ofSuccess(sessionMessageMapper.agentShareBySpace(currentSpaceId, normalizeDays(days)));
     }
 
     /**

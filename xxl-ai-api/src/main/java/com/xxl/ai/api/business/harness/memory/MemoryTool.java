@@ -5,7 +5,7 @@ import com.xxl.ai.api.business.harness.model.LlmChatTool;
 import com.xxl.ai.api.business.memory.mapper.MemoryMapper;
 import com.xxl.ai.api.business.memory.model.entity.Memory;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
-import com.xxl.ai.api.business.session.model.entity.SessionMsg;
+import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.service.SupplierService;
 import com.xxl.tool.core.CollectionTool;
@@ -102,7 +102,7 @@ public class MemoryTool {
      * @param maxLen    记忆内容长度上限（字符数）
      * @return 生成的最新记忆内容；生成失败抛异常由调用方降级
      */
-    public String generate(Agent agent, String oldMemory, List<SessionMsg> newMsgs, int maxLen) {
+    public String generate(Agent agent, String oldMemory, List<SessionMessage> newMsgs, int maxLen) {
 
         Response<SupplierRuntime> runtimeResp = supplierService.loadRuntime(agent.getSpaceId(),
                 agent.getModelSupplierId(), agent.getModelId());
@@ -120,7 +120,7 @@ public class MemoryTool {
 
         // 单轮流式对话聚合为完整文本（不注入工具/Advisor，不对外回调）
         LlmChatTool.ChatText chatText = llmChatTool.chat(runtime, systemPrompt, new ArrayList<>(), new ArrayList<>(),
-                userPrompt, null, null, "xxl-ai-session-memory-" + agent.getId(), null, null, null);
+                userPrompt, null, null, "xxl-ai-session-memory-" + agent.getId(), null, null, null, null);
         String content = chatText == null ? null : chatText.getContent();
         return limitLength(normalizeMarkdown(content), limit);
     }
@@ -157,13 +157,13 @@ public class MemoryTool {
     /**
      * 组装归档用户提示：历史记忆 + 最新对话
      */
-    private String buildUserPrompt(String oldMemory, List<SessionMsg> newMsgs) {
+    private String buildUserPrompt(String oldMemory, List<SessionMessage> newMsgs) {
         StringBuilder sb = new StringBuilder();
         sb.append("【历史记忆】\n");
         sb.append(StringTool.isBlank(oldMemory) ? "（暂无）" : oldMemory.trim()).append("\n\n");
         sb.append("【最新对话】\n");
         if (CollectionTool.isNotEmpty(newMsgs)) {
-            for (SessionMsg msg : newMsgs) {
+            for (SessionMessage msg : newMsgs) {
                 String role = SessionConstant.ROLE_ASSISTANT.equals(msg.getRole()) ? "助手" : "用户";
                 sb.append(role).append("：").append(msg.getContent() == null ? "" : msg.getContent()).append("\n");
             }

@@ -65,7 +65,7 @@ public class ToolTraceCallback implements ToolCallback {
         listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_RUNNING, label, clip(toolInput), null, null, 0));
         try {
             String result = toolContext == null ? delegate.call(toolInput) : delegate.call(toolInput, toolContext);
-            listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_DONE, label, null, clip(result),
+            listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_SUCCESS, label, null, clip(result),
                     clip(detailsOf(result)), System.currentTimeMillis() - startedAt));
             return result;
         } catch (RuntimeException | Error e) {

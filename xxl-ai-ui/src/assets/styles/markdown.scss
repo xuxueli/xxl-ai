@@ -113,3 +113,77 @@
   color: #cf222e;
   background: rgba(248, 81, 73, 0.15);
 }
+
+/* ==================== 深色容器代码高亮（GitHub Dark 配色） ==================== */
+
+/* 公开对话页等自带深色主题的容器：在 .theme-dark 内覆盖浅色高亮配色 */
+.theme-dark .hljs {
+  color: #c9d1d9;
+}
+
+.theme-dark .hljs-comment,
+.theme-dark .hljs-quote {
+  color: #8b949e;
+}
+
+.theme-dark .hljs-doctag,
+.theme-dark .hljs-keyword,
+.theme-dark .hljs-formula,
+.theme-dark .hljs-template-tag,
+.theme-dark .hljs-template-variable,
+.theme-dark .hljs-type,
+.theme-dark .hljs-variable.language_,
+.theme-dark .hljs-deletion {
+  color: #ff7b72;
+}
+
+.theme-dark .hljs-title,
+.theme-dark .hljs-title.class_,
+.theme-dark .hljs-title.class_.inherited__,
+.theme-dark .hljs-title.function_ {
+  color: #d2a8ff;
+}
+
+.theme-dark .hljs-attr,
+.theme-dark .hljs-attribute,
+.theme-dark .hljs-literal,
+.theme-dark .hljs-meta,
+.theme-dark .hljs-number,
+.theme-dark .hljs-operator,
+.theme-dark .hljs-selector-attr,
+.theme-dark .hljs-selector-class,
+.theme-dark .hljs-selector-id,
+.theme-dark .hljs-variable,
+.theme-dark .hljs-section,
+.theme-dark .hljs-property,
+.theme-dark .hljs-variable.constant_ {
+  color: #79c0ff;
+}
+
+.theme-dark .hljs-meta .hljs-string,
+.theme-dark .hljs-regexp,
+.theme-dark .hljs-string {
+  color: #a5d6ff;
+}
+
+.theme-dark .hljs-built_in,
+.theme-dark .hljs-symbol,
+.theme-dark .hljs-char.escape_,
+.theme-dark .hljs-bullet {
+  color: #ffa657;
+}
+
+.theme-dark .hljs-name,
+.theme-dark .hljs-selector-pseudo,
+.theme-dark .hljs-selector-tag,
+.theme-dark .hljs-tag,
+.theme-dark .hljs-addition {
+  color: #7ee787;
+}
+
+.theme-dark .hljs-code,
+.theme-dark .hljs-subst,
+.theme-dark .hljs-params,
+.theme-dark .hljs-punctuation {
+  color: #c9d1d9;
+}

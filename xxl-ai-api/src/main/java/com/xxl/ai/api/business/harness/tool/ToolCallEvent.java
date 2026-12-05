@@ -20,7 +20,7 @@ public record ToolCallEvent(String id,
     /** 调用状态：执行中 */
     public static final String STATUS_RUNNING = "running";
     /** 调用状态：成功 */
-    public static final String STATUS_DONE = "done";
+    public static final String STATUS_SUCCESS = "success";
     /** 调用状态：失败 */
     public static final String STATUS_ERROR = "error";
 

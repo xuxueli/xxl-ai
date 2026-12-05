@@ -202,13 +202,14 @@ onBeforeUnmount(() => {
   white-space: normal;
   word-break: break-word;
   overflow-wrap: anywhere;
+  /* 与 Desk 正文一致：系统字体优先，避免中英文混排时字号观感差异 */
   font-family:
-    'Helvetica Neue',
-    Helvetica,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
     'PingFang SC',
     'Hiragino Sans GB',
     'Microsoft YaHei',
-    Arial,
     sans-serif;
   font-size: var(--chat-font-base);
   line-height: 1.75;
@@ -443,8 +444,8 @@ onBeforeUnmount(() => {
   min-width: 100%;
   margin: 0;
   border-collapse: collapse;
-  /* 与正文同字号，避免表格内容看起来比正文更小 */
-  font-size: var(--chat-font-base);
+  /* 与 Desk 对齐：表格使用次级字号，避免表格内容看起来比正文更大 */
+  font-size: var(--chat-font-sm);
   line-height: 1.65;
 }
 

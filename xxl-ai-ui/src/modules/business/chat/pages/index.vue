@@ -3,7 +3,7 @@
   免登录访问：左侧维护多个对话，右侧对话正文（SSE 流式）
 -->
 <template>
-  <div class="agent-chat-page">
+  <div class="agent-chat-page" :class="{ 'theme-dark': chatThemeDark }">
     <!-- 移动端遮罩：会话面板展开时显示，点击关闭 -->
     <div v-if="isMobile && !collapsed" class="session-mask" @click="closeMobilePanel" />
     <!-- 左侧：会话列表（支持折叠/展开） -->
@@ -48,7 +48,7 @@
         </div>
         <el-empty v-if="!sessionLoading && sessionList.length === 0" :description="t('business.chat.noSession')" :image-size="60" />
       </div>
-      <!-- 底部：访客信息 + 全屏切换 -->
+      <!-- 底部：访客信息 + 主题切换 + 全屏切换 -->
       <div class="session-footer">
         <el-dropdown trigger="click" @command="handleVisitorCommand">
           <span class="visitor-trigger" :title="visitorId">
@@ -64,12 +64,21 @@
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <SvgIcon
-          class="footer-fullscreen"
-          :icon-class="isFullscreen ? 'exit-fullscreen' : 'fullscreen'"
-          :title="isFullscreen ? t('business.chat.exitFullscreen') : t('business.chat.fullscreen')"
-          @click="toggleFullscreen"
-        />
+        <div class="session-footer-actions">
+          <!-- 主题切换：公开页独立，不受管理端影响 -->
+          <SvgIcon
+            class="footer-theme"
+            :icon-class="chatThemeDark ? 'sunny' : 'moon'"
+            :title="t('business.chat.themeToggle')"
+            @click="toggleChatTheme"
+          />
+          <SvgIcon
+            class="footer-fullscreen"
+            :icon-class="isFullscreen ? 'exit-fullscreen' : 'fullscreen'"
+            :title="isFullscreen ? t('business.chat.exitFullscreen') : t('business.chat.fullscreen')"
+            @click="toggleFullscreen"
+          />
+        </div>
       </div>
     </aside>
 
@@ -201,10 +210,13 @@ import logo from '@/assets/images/logo.png'
 import { useRoute, useRouter } from 'vue-router'
 import { chatApi } from '../api'
 import { useChatStream } from '../composables/useChatStream'
+import { useChatTheme } from '../composables/useChatTheme'
 import MessageTimeline from '../components/MessageTimeline.vue'
 import ConversationRail from '../components/ConversationRail.vue'
-import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload, UsageLike } from '../types'
-import type { Session, SessionMsg } from '@/modules/business/session/types'
+import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload } from '../types'
+import type { Session, SessionMessage } from '@/modules/business/session/types'
+import { buildMessageParts } from '../utils/turnSteps'
+import type { SessionStatusPayload } from '../composables/useChatStream'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
 import { SvgIcon } from '@/components'
@@ -212,6 +224,9 @@ import { useFullscreen } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const { sendMessage, resumeMessage, stopMessage } = useChatStream()
+
+/** 公开页主题：与管理端隔离，页面内可切换深浅色 */
+const { dark: chatThemeDark, toggleMode: toggleChatTheme } = useChatTheme()
 
 const route = useRoute()
 const router = useRouter()
@@ -248,6 +263,11 @@ const chatBodyRef = ref<HTMLElement>()
 const generating = computed(() => messages.value.some((msg) => msg.pending))
 /** 输入区忙碌：建立流中或当前会话生成中 */
 const busy = computed(() => submitting.value || generating.value)
+
+/** 生成中兜底对账：sessionId → 定时器（防止 SSE 终态丢失导致一直等待） */
+const reconcileTimers = new Map<number, number>()
+/** 对账间隔（毫秒）：仅在会话存在生成中消息时轮询 */
+const RECONCILE_INTERVAL_MILLIS = 5000
 
 /** 是否贴近对话底部（控制「回到底部」按钮显隐与流式自动跟随） */
 const nearBottom = ref(true)
@@ -379,14 +399,84 @@ function detachStream() {
     if (session) session.status = generating.value ? 'running' : 'idle'
   }
   stopMessage()
+  stopReconcile()
   // 递增而非归零：旧流与后续新流的 token 永不复用
   activeToken++
   submitting.value = false
 }
 
-/** 会话是否运行中：当前会话按消息状态派生，其它会话用服务端下发状态 */
+/** 会话是否运行中：只读服务端下发的会话状态（SSE session 事件实时同步） */
 function isSessionRunning(session: Session) {
-  return session.id === currentSessionId.value ? generating.value : session.status === 'running'
+  return session.status === 'running'
+}
+
+/** 应用服务端会话状态快照：列表与当前会话共用同一数据源 */
+function applySessionStatus(payload: SessionStatusPayload) {
+  const session = sessionList.value.find((item) => item.id === payload.sessionId)
+  if (session) session.status = payload.status
+}
+
+/** 停止兜底对账：不传会话时清空全部 */
+function stopReconcile(sessionId?: number) {
+  if (sessionId == null) {
+    for (const timer of reconcileTimers.values()) window.clearInterval(timer)
+    reconcileTimers.clear()
+    return
+  }
+  const timer = reconcileTimers.get(sessionId)
+  if (timer) {
+    window.clearInterval(timer)
+    reconcileTimers.delete(sessionId)
+  }
+}
+
+/** 启动兜底对账：SSE 终态丢失时以数据库为准收敛 */
+function startReconcile(sessionId: number, token: number) {
+  stopReconcile(sessionId)
+  const timer = window.setInterval(() => {
+    void reconcileSession(sessionId, token)
+  }, RECONCILE_INTERVAL_MILLIS)
+  reconcileTimers.set(sessionId, timer)
+}
+
+/** 兜底对账：后端已无生成中消息时断开残留流并回读 */
+async function reconcileSession(sessionId: number, token: number) {
+  if (activeToken !== token) {
+    stopReconcile(sessionId)
+    return
+  }
+  try {
+    const res = await chatApi.listMsg(sessionId)
+    if (activeToken !== token) {
+      stopReconcile(sessionId)
+      return
+    }
+    const running = res.data.some((msg) => msg.role === 'assistant' && msg.status === 'running')
+    if (running) return
+    stopReconcile(sessionId)
+    // 终态已落库：使旧流回调失效，并断开前台读流
+    activeToken++
+    stopMessage()
+    if (currentSessionId.value === sessionId) {
+      messages.value = res.data.map(toChatMessage)
+      await followBottom()
+    }
+    const lastAssistant = [...res.data].reverse().find((msg) => msg.role === 'assistant')
+    const session = sessionList.value.find((item) => item.id === sessionId)
+    if (session) session.status = sessionStatusOf(lastAssistant?.status)
+    void drainQueue(sessionId)
+  } catch {
+    // 对账失败保留定时器，下一轮重试
+  }
+}
+
+/** 消息终态 → 会话状态（仅兜底对账使用） */
+function sessionStatusOf(status?: SessionMessage['status']): Session['status'] {
+  if (status === 'running') return 'running'
+  if (status === 'error') return 'failed'
+  if (status === 'aborted') return 'aborted'
+  if (status === 'completed' || status === 'success' || status === 'truncated') return 'completed'
+  return undefined
 }
 
 /** 同步 URL 中的 sessionId 查询参数（点击对话/新建对话/发送时体现当前会话） */
@@ -412,7 +502,7 @@ async function selectSession(sessionId: number) {
   await restoreScrollPosition(sessionId)
   pinBottomAfterAssets()
   // 存在生成中的助手消息（如刷新页面/切换对话后）：自动断点续传
-  const pending = messages.value.find((m) => m.role === 'assistant' && m.status === 0 && m.id != null)
+  const pending = messages.value.find((m) => m.role === 'assistant' && m.status === 'running' && m.id != null)
   if (pending) {
     void resumeGenerating(pending)
   } else {
@@ -427,45 +517,25 @@ async function loadMessages(sessionId: number) {
   messages.value = res.data.map(toChatMessage)
 }
 
-/** 会话消息 → 渲染消息：优先使用落库片段，历史数据回退为「思考 + 正文」 */
-function toChatMessage(msg: SessionMsg): ChatMessage {
+/** 会话消息 → 渲染消息：由事件按发生顺序重建执行过程 */
+function toChatMessage(msg: SessionMessage): ChatMessage {
+  const running = msg.status === 'running'
   return {
-    ...msg,
-    parts: parseParts(msg),
-    usage: parseUsage(msg),
-    steps: msg.steps,
-    pending: msg.status === 0,
-    error: msg.status === 2 || msg.status === 4,
-    startedAt: parseTimestamp(msg.addTime),
-    endedAt: msg.status === 0 ? undefined : parseTimestamp(msg.updateTime)
+    id: msg.id,
+    sessionId: msg.sessionId,
+    parentMessageId: msg.parentMessageId,
+    role: msg.role,
+    status: msg.status,
+    content: msg.content,
+    error: msg.error,
+    parts: buildMessageParts(msg.events),
+    addTime: msg.addTime,
+    updateTime: msg.updateTime,
+    pending: running,
+    failed: msg.status === 'error' || msg.status === 'truncated',
+    startedAt: parseTimestamp(msg.startedAt ?? msg.addTime),
+    endedAt: running ? undefined : parseTimestamp(msg.endedAt ?? msg.updateTime)
   }
-}
-
-/** 解析本轮 Token 用量 JSON（缺失或非法返回 undefined） */
-function parseUsage(msg: SessionMsg): UsageLike | undefined {
-  if (!msg.usage) return undefined
-  try {
-    const usage = JSON.parse(msg.usage)
-    return usage && typeof usage === 'object' ? (usage as UsageLike) : undefined
-  } catch {
-    return undefined
-  }
-}
-
-/** 解析执行过程片段 JSON（缺失或非法时按思考/正文回退） */
-function parseParts(msg: SessionMsg): MessagePart[] {
-  if (msg.parts) {
-    try {
-      const parts = JSON.parse(msg.parts)
-      if (Array.isArray(parts) && parts.length > 0) return parts as MessagePart[]
-    } catch {
-      // 片段损坏时回退到思考/正文
-    }
-  }
-  const parts: MessagePart[] = []
-  if (msg.reasoning) parts.push({ type: 'thinking', text: msg.reasoning })
-  if (msg.content) parts.push({ type: 'text', text: msg.content })
-  return parts
 }
 
 /** 解析时间文本为毫秒：兼容 yyyy-MM-dd HH:mm:ss 与 ISO（含毫秒 / 时区） */
@@ -491,13 +561,16 @@ async function reloadMessages() {
   await followBottom()
 }
 
-/** 终止后延迟回读：取消生成由 worker 异步收尾，立即回读可能仍读到 status=0 */
-function reloadAfterStop(sessionId: number) {
-  setTimeout(() => {
-    if (currentSessionId.value === sessionId) {
-      reloadMessages()
-    }
-  }, 500)
+/** 终止后延迟回读：取消生成由 worker 异步收尾，立即回读可能仍读到 running */
+function reloadAfterStop(sessionId: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(async () => {
+      if (currentSessionId.value === sessionId) {
+        await reloadMessages()
+      }
+      resolve()
+    }, 500)
+  })
 }
 
 /**
@@ -508,31 +581,35 @@ async function resumeGenerating(msg: ChatMessage) {
   const sessionId = msg.sessionId
   // 占位消息未落库思考/正文，先清空片段后按重放事件重建；最终状态统一以回读数据库为准
   msg.parts = []
-  msg.reasoning = ''
   msg.content = ''
   msg.pending = true
   const token = ++activeToken
+  if (sessionId != null) startReconcile(sessionId, token)
   try {
     const outcome = await resumeMessage(
       msg.id,
       (chunk) => {
-        msg.reasoning = (msg.reasoning || '') + chunk
         appendTextPart(msg, 'thinking', chunk)
         if (activeToken === token) followBottom()
       },
       (chunk) => {
         msg.content += chunk
-        appendTextPart(msg, 'text', chunk)
+        appendTextPart(msg, 'answer', chunk)
         if (activeToken === token) followBottom()
       },
-      (payload) => handleToolEvent(msg, payload)
+      (payload) => handleToolEvent(msg, payload),
+      undefined,
+      applySessionStatus,
+      (streamId) => {
+        msg.id = streamId
+      }
     )
     if (activeToken !== token) return
     if (outcome === 'timeout') {
       // 续传耗尽：让后端结算残留「生成中」消息，再延迟回读状态，避免永远运行中
       if (sessionId != null) {
         await chatApi.stopStream(sessionId).catch(() => {})
-        reloadAfterStop(sessionId)
+        await reloadAfterStop(sessionId)
       }
       return
     }
@@ -543,19 +620,20 @@ async function resumeGenerating(msg: ChatMessage) {
     // 续传异常：保留已重放内容
   } finally {
     if (activeToken === token) await followBottom()
+    if (sessionId != null) stopReconcile(sessionId)
     // 续传结束：若该会话存在排队消息，继续自动发送
     if (sessionId != null) void drainQueue(sessionId)
   }
 }
 
 /** 追加文本片段：与上一段同类型则合并，保持思考/工具/正文交替顺序 */
-function appendTextPart(msg: ChatMessage, type: 'thinking' | 'text', chunk: string) {
+function appendTextPart(msg: ChatMessage, type: 'thinking' | 'answer', chunk: string) {
   const last = msg.parts[msg.parts.length - 1]
   if (last && last.type === type) {
     last.text += chunk
     return
   }
-  msg.parts.push(type === 'thinking' ? { type: 'thinking', text: chunk } : { type: 'text', text: chunk })
+  msg.parts.push(type === 'thinking' ? { type: 'thinking', text: chunk } : { type: 'answer', text: chunk })
 }
 
 /** 处理工具调用事件（JSON）：开始事件新增片段，结束事件回填状态与耗时 */
@@ -765,23 +843,33 @@ async function dispatchRound(content: string): Promise<boolean> {
     return false
   }
 
-  // 本地追加用户消息与助手占位（status=0 即生成中，最终以回读数据库为准）
+  // 本地追加用户消息与助手占位（running 即生成中，最终以回读数据库为准）
   const now = new Date().toISOString()
-  const userMsg: ChatMessage = { sessionId, role: 'user', content, parts: [], addTime: now }
+  const userMsg: ChatMessage = {
+    sessionId,
+    role: 'user',
+    content,
+    parts: [],
+    status: 'completed',
+    addTime: now
+  }
   messages.value.push(userMsg)
   const assistantMsg: ChatMessage = {
     sessionId,
+    parentMessageId: userMsg.id,
     role: 'assistant',
     content: '',
-    reasoning: '',
     parts: [],
-    status: 0,
+    status: 'running',
     pending: true,
     startedAt: Date.now(),
     addTime: now
   }
   messages.value.push(assistantMsg)
+  const currentSession = sessionList.value.find((item) => item.id === sessionId)
+  if (currentSession) currentSession.status = 'running'
   submitting.value = false
+  startReconcile(sessionId, token)
   await jumpToBottom()
 
   let ok = true
@@ -790,23 +878,27 @@ async function dispatchRound(content: string): Promise<boolean> {
       { uuid: uuid.value, visitorId: visitorId.value, sessionId, content },
       (chunk) => {
         // 经响应式代理累加思考过程，触发视图逐段更新
-        assistantMsg.reasoning = (assistantMsg.reasoning || '') + chunk
         appendTextPart(assistantMsg, 'thinking', chunk)
         if (activeToken === token) followBottom()
       },
       (chunk) => {
         // 经响应式代理累加回复内容，触发视图逐段更新并按 Markdown 渲染
         assistantMsg.content += chunk
-        appendTextPart(assistantMsg, 'text', chunk)
+        appendTextPart(assistantMsg, 'answer', chunk)
         if (activeToken === token) followBottom()
       },
-      (payload) => handleToolEvent(assistantMsg, payload)
+      (payload) => handleToolEvent(assistantMsg, payload),
+      undefined,
+      applySessionStatus,
+      (streamId) => {
+        assistantMsg.id = streamId
+      }
     )
     if (activeToken !== token) return ok
     if (outcome === 'timeout') {
       // 前台续传耗尽：让后端结算并延迟回读，避免一直停留在运行中
       await chatApi.stopStream(sessionId).catch(() => {})
-      reloadAfterStop(sessionId)
+      await reloadAfterStop(sessionId)
     } else if (outcome === 'done' || outcome === 'error') {
       // 终态以数据库为准（含完成/失败/截断状态与用量）
       await reloadMessages()
@@ -821,6 +913,7 @@ async function dispatchRound(content: string): Promise<boolean> {
       await reloadMessages()
     }
   } finally {
+    stopReconcile(sessionId)
     // 首条消息后后端自动生成了对话标题（首次提问内容，超50字截断补"..."），本地同步刷新左侧标题
     const session = sessionList.value.find((c) => c.id === sessionId)
     if (session) {
@@ -843,6 +936,7 @@ async function handleStop() {
   if (!generating.value || !sessionId) return
   // 终止即停止：清空该会话发送队列，不再自动续跑
   clearQueue(sessionId)
+  stopReconcile(sessionId)
   // 先中断前端流（避免继续渲染、不再自动续传），后端终止为独立请求不影响此步
   stopMessage()
   activeToken++
@@ -850,16 +944,18 @@ async function handleStop() {
   const pendingMsg = [...messages.value].reverse().find((m) => m.role === 'assistant' && m.pending)
   if (pendingMsg) {
     pendingMsg.pending = false
-    pendingMsg.status = 3
+    pendingMsg.status = 'aborted'
     pendingMsg.endedAt = Date.now()
   }
+  const currentSession = sessionList.value.find((item) => item.id === sessionId)
+  if (currentSession) currentSession.status = 'aborted'
   // 通知后端终止（失败重试），成功后再回读落库内容
   const stopped = await requestStop(sessionId)
   if (!stopped) {
     modal.msgError(t('business.chat.stopFail'))
   }
-  // 稍候重新拉取消息：回显后端已落库的内容（status=3 中断），避免占位一直显示"思考中"
-  reloadAfterStop(sessionId)
+  // 稍候重新拉取消息：回显后端已落库的内容（aborted 中断），避免占位一直显示"思考中"
+  void reloadAfterStop(sessionId)
 }
 
 /**
@@ -1059,25 +1155,89 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   mobileMedia.removeEventListener('change', handleViewportChange)
+  stopReconcile()
+  stopMessage()
 })
 </script>
 
 <style scoped>
 .agent-chat-page {
+  /* 公开页主题令牌：与管理端隔离，由 useChatTheme 切换 .theme-dark */
+  --ac-bg: #f5f6fa;
+  --ac-surface: #fff;
+  --ac-border: #e4e7ed;
+  --ac-border-soft: #f0f0f0;
+  --ac-text: #303133;
+  --ac-text-regular: #606266;
+  --ac-text-secondary: #909399;
+  --ac-text-muted: #a8abb2;
+  --ac-hover-bg: #f5f7fa;
+  --ac-active-bg: var(--el-color-primary-light-9);
+  --ac-user-bubble: #e8f0fe;
+  --ac-input-bg: #f7f8fa;
+  --ac-input-border: #dcdfe6;
+  --ac-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  --ac-mask: rgba(0, 0, 0, 0.3);
+
+  /* 会话区语义令牌：公开页自带深/浅取值，覆盖全局浅色常量 */
+  --chat-text: #1f2328;
+  --chat-text-secondary: #5c6672;
+  --chat-text-tertiary: #7d8794;
+  --chat-text-quaternary: #a8b0ba;
+  --chat-border: #d3d9e0;
+  --chat-border-strong: #a1aab4;
+  --chat-panel-bg: #f0f3f6;
+  --chat-code-bg: #f6f8fa;
+  --chat-code-border: #d0d7de;
+  --chat-code-inline-bg: rgba(31, 35, 40, 0.07);
+
   display: flex;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   width: 100%;
-  background: #f5f6fa;
+  color: var(--ac-text);
+  color-scheme: light;
+  background: var(--ac-bg);
+}
+
+.agent-chat-page.theme-dark {
+  --ac-bg: #0f1115;
+  --ac-surface: #171a21;
+  --ac-border: #2a2f38;
+  --ac-border-soft: #232830;
+  --ac-text: #e5e7eb;
+  --ac-text-regular: #c0c4cc;
+  --ac-text-secondary: #8b929c;
+  --ac-text-muted: #6b7280;
+  --ac-hover-bg: #22262e;
+  --ac-active-bg: #232830;
+  --ac-user-bubble: #1e3a5f;
+  --ac-input-bg: #1b1f26;
+  --ac-input-border: #333a45;
+  --ac-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+  --ac-mask: rgba(0, 0, 0, 0.6);
+
+  --chat-text: #e6edf3;
+  --chat-text-secondary: #b3bcc8;
+  --chat-text-tertiary: #8b949e;
+  --chat-text-quaternary: #6b7280;
+  --chat-border: #30363d;
+  --chat-border-strong: #4b5563;
+  --chat-panel-bg: #1b1f26;
+  --chat-code-bg: #161b22;
+  --chat-code-border: #30363d;
+  --chat-code-inline-bg: rgba(240, 246, 252, 0.1);
+
+  color-scheme: dark;
 }
 
 .session-panel {
   width: 220px;
   flex-shrink: 0;
   height: 100%;
-  background: #fff;
-  border-right: 1px solid #e4e7ed;
+  background: var(--ac-surface);
+  border-right: 1px solid var(--ac-border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1094,7 +1254,7 @@ onBeforeUnmount(() => {
 
 .session-header {
   padding: 14px 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--ac-border-soft);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -1143,6 +1303,29 @@ onBeforeUnmount(() => {
   --el-button-active-text-color: var(--el-color-primary-light-3);
 }
 
+/* 深色：改为实底主色按钮 + 白字，避免浅色调在深色底上发灰 */
+.agent-chat-page.theme-dark .session-actions .new-chat-btn {
+  --el-button-bg-color: var(--el-color-primary);
+  --el-button-border-color: var(--el-color-primary);
+  --el-button-text-color: #fff;
+  --el-button-hover-bg-color: var(--el-color-primary-dark-2);
+  --el-button-hover-border-color: var(--el-color-primary-dark-2);
+  --el-button-hover-text-color: #fff;
+  --el-button-active-bg-color: var(--el-color-primary-dark-3);
+  --el-button-active-border-color: var(--el-color-primary-dark-3);
+  --el-button-active-text-color: #fff;
+}
+
+/* 深色：会话标题编辑输入框显式取页面令牌，避免继承到浅色输入框 */
+.agent-chat-page.theme-dark .session-title-input :deep(.el-input__wrapper) {
+  background-color: var(--ac-input-bg);
+  box-shadow: 0 0 0 1px var(--ac-input-border) inset;
+}
+
+.agent-chat-page.theme-dark .session-title-input :deep(.el-input__inner) {
+  color: var(--ac-text);
+}
+
 .session-list {
   flex: 1;
   min-height: 0;
@@ -1158,16 +1341,22 @@ onBeforeUnmount(() => {
   border-radius: 6px;
   cursor: pointer;
   margin-bottom: 4px;
-  color: #606266;
+  color: var(--ac-text-regular);
 
   &:hover {
-    background: #f5f7fa;
+    background: var(--ac-hover-bg);
   }
 
   &.active {
-    background: var(--el-color-primary-light-9);
+    background: var(--ac-active-bg);
     color: var(--el-color-primary);
   }
+}
+
+/* 深色：选中会话用中性高亮底 + 左侧主色描边，文字提亮，避免色块浑浊 */
+.agent-chat-page.theme-dark .session-item.active {
+  color: var(--ac-text);
+  box-shadow: inset 2px 0 0 var(--el-color-primary);
 }
 
 .session-edit {
@@ -1233,17 +1422,24 @@ onBeforeUnmount(() => {
 .session-footer {
   flex-shrink: 0;
   padding: 14px 16px;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--ac-border-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-/* 全屏切换图标（与访客图标保持同尺寸） */
+/* 底部操作区：主题切换 + 全屏切换，保持同尺寸与间距 */
+.session-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-theme,
 .footer-fullscreen {
   width: 14px;
   height: 14px;
-  color: #606266;
+  color: var(--ac-text-regular);
   cursor: pointer;
   transition: color 0.2s;
 
@@ -1262,19 +1458,19 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: #fff;
+  background: var(--ac-surface);
 }
 
 .chat-header {
   height: 50px;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  background: var(--ac-surface);
+  border-bottom: 1px solid var(--ac-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 0 20px;
-  color: #909399;
+  color: var(--ac-text-secondary);
   font-size: 13px;
   overflow: hidden;
 }
@@ -1283,7 +1479,7 @@ onBeforeUnmount(() => {
 .panel-toggle {
   flex-shrink: 0;
   font-size: 18px;
-  color: #606266;
+  color: var(--ac-text-regular);
   cursor: pointer;
   transition: color 0.2s;
 
@@ -1306,7 +1502,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   cursor: pointer;
-  color: #606266;
+  color: var(--ac-text-regular);
   font-size: 13px;
   outline: none;
 
@@ -1333,7 +1529,7 @@ onBeforeUnmount(() => {
   overflow-y: auto;
   overflow-x: hidden;
   padding: 24px;
-  background: #fff;
+  background: var(--ac-surface);
 }
 
 /* 底部输入框为浮层时，预留其高度避免遮挡最后一条消息 */
@@ -1351,7 +1547,7 @@ onBeforeUnmount(() => {
   height: 38px;
   border: 1px solid var(--el-border-color);
   border-radius: 50%;
-  background: #fff;
+  background: var(--ac-surface);
   color: var(--el-text-color-regular);
   font-size: 16px;
   display: flex;
@@ -1407,7 +1603,7 @@ onBeforeUnmount(() => {
   text-align: center;
   font-size: 26px;
   font-weight: 600;
-  color: #303133;
+  color: var(--ac-text);
   margin-bottom: 10px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1417,7 +1613,7 @@ onBeforeUnmount(() => {
 .chat-new-sub {
   text-align: center;
   font-size: 17px;
-  color: #909399;
+  color: var(--ac-text-secondary);
   margin-bottom: 24px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1445,7 +1641,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: center;
   padding: 12px 24px 20px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #fff 32%);
+  background: linear-gradient(180deg, transparent 0%, var(--ac-surface) 32%);
   pointer-events: none;
 }
 
@@ -1453,17 +1649,17 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: var(--chat-column-width);
   padding: 10px 12px 8px;
-  background: #f7f8fa;
-  border: 1px solid #dcdfe6;
+  background: var(--ac-input-bg);
+  border: 1px solid var(--ac-input-border);
   border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--ac-shadow);
   pointer-events: auto;
   transition:
     border-color 0.2s,
     background-color 0.2s;
 
   &:focus-within {
-    background: #fff;
+    background: var(--ac-surface);
     border-color: var(--el-color-primary);
   }
 }
@@ -1518,7 +1714,7 @@ onBeforeUnmount(() => {
 
   &.user .msg-bubble {
     padding: 10px 16px;
-    background: #e8f0fe;
+    background: var(--ac-user-bubble);
     color: var(--chat-text);
   }
 
@@ -1572,7 +1768,7 @@ onBeforeUnmount(() => {
 .chat-queue-header {
   padding: 0 2px;
   font-size: 12px;
-  color: #909399;
+  color: var(--ac-text-secondary);
 }
 
 .chat-queue-item {
@@ -1580,10 +1776,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   padding: 4px 6px 4px 8px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--ac-border);
   border-radius: 8px;
-  background: #fff;
-  color: #606266;
+  background: var(--ac-surface);
+  color: var(--ac-text-regular);
   font-size: 12px;
   line-height: 18px;
 }
@@ -1591,7 +1787,7 @@ onBeforeUnmount(() => {
 .chat-queue-index {
   flex-shrink: 0;
   min-width: 16px;
-  color: #a8abb2;
+  color: var(--ac-text-muted);
   text-align: center;
 }
 
@@ -1614,15 +1810,15 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 4px;
   background: transparent;
-  color: #a8abb2;
+  color: var(--ac-text-muted);
   cursor: pointer;
   transition:
     color 0.15s ease,
     background 0.15s ease;
 
   &:hover {
-    color: #606266;
-    background: #f5f7fa;
+    color: var(--ac-text-regular);
+    background: var(--ac-hover-bg);
   }
 }
 
@@ -1636,7 +1832,7 @@ onBeforeUnmount(() => {
     flex: 1;
     min-width: 0;
     font-size: 12px;
-    color: #909399;
+    color: var(--ac-text-secondary);
   }
 }
 
@@ -1651,8 +1847,7 @@ onBeforeUnmount(() => {
     position: absolute;
     inset: 0;
     z-index: 19;
-    background: #000;
-    opacity: 0.3;
+    background: var(--ac-mask);
   }
 
   .session-panel {

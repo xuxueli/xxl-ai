@@ -1,7 +1,7 @@
 package com.xxl.ai.api.business.chat.model.dto;
 
 /**
- * 公开会话 展示DTO（时间字段为格式化字符串，避免直接暴露实体 Date）
+ * 公开会话 展示DTO（时间字段为格式化字符串）
  *
  * @author xxl-ai 2026-12-06
  */
@@ -11,9 +11,9 @@ public class ChatSessionDTO {
     private long agentId;           /* AgentID */
     private String visitorId;       /* 访客标识 */
     private String title;           /* 会话标题 */
+    private String status;          /* 会话状态：idle/running/completed/failed/aborted */
     private String addTime;         /* 新增时间（格式化字符串） */
     private String updateTime;      /* 更新时间（格式化字符串） */
-    private String status;          /* 会话状态：idle-空闲 / running-生成中（列表派生，不落库） */
 
     public long getId() {
         return id;
@@ -47,6 +47,14 @@ public class ChatSessionDTO {
         this.title = title;
     }
 
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
     public String getAddTime() {
         return addTime;
     }
@@ -61,14 +69,6 @@ public class ChatSessionDTO {
 
     public void setUpdateTime(String updateTime) {
         this.updateTime = updateTime;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
     }
 
 }

@@ -962,7 +962,7 @@ MCP 负责把外部工具接进会话，支持远程（Streamable HTTP）与本�
 
 | 记忆类型 | 落点 | 说明 |
 |---|---|---|
-| 短期 / 工作记忆 | `xxl_ai_session_msg` + `ChatStreamTool` | 按会话装载的历史消息（含思考过程、状态机） |
+| 短期 / 工作记忆 | `xxl_ai_session_message` + `xxl_ai_session_event` + `ChatStreamTool` | 按会话装载的历史消息；思考/工具/提示落事件，消息只存最终输出 |
 | 情景记忆（画像 / 偏好） | `xxl_ai_memory` + `MemoryTool` + `MemoryArchiveTool` | 巩固式长期记忆，Agent × 访客 维度 |
 | 语义记忆（共享知识） | knowledge 模块 + `RagTool` + Milvus | 知识库分片向量化与检索注入 |
 | 程序记忆（技能） | skill 模块 + `SkillSyncTool` 物化 / `RuntimeToolFactory` 沙箱 | 可执行技能物化到终端 / 文件沙箱 |
@@ -1124,17 +1124,17 @@ POST /chat/send
 
 ```
 前端 sendStream → ChatController.send → ChatService.send
-  ├─ 校验 + 落用户消息(status=1) + 助手占位(status=0) → chatStreamTool.submit(任务)
+  ├─ 校验 + 落用户消息(completed) + 助手占位(running) + 会话 running → chatStreamTool.submit(任务)
   └─ chatStreamTool.open(msgId)：XREAD 结果流 → SSE
 worker（消费组）：XREADGROUP 任务 → ChatStreamTool.handleTask（校验 / 装配历史与工具 / 调 LlmChatTool）
-  ├─ 增量经回调 → appendResult(msgId, thinking/message/tool)（本地累积，供失败回填）
-  └─ 回填 updateAssistant(内容, 思考, 步骤 JSON, 用量, 步数, status)；写终态 done/error + ack
+  ├─ 增量经回调 → appendResult(msgId, thinking/message/tool)；模型步骤/工具落 session_event
+  └─ 回填消息终态 + 事件终态 + 会话状态/指标（SessionStateTool）；写 session/done/error + ack
 ```
 
 续传流转：
 
 ```
-前端发现助手消息 status=0（刷新/断线）→ resumeStream(msgId, lastEventId)
+前端发现助手消息 status=running（刷新/断线）→ resumeStream(msgId, lastEventId)
   └─ ChatService.resume → chatStreamTool.open → 从 lastEventId 之后 XREAD 重放，不重新生成
 ```
 
@@ -1145,7 +1145,8 @@ SSE 事件协议（`ChatStreamTool` 的 `EVENT_*` 常量）：
 | `stream` | `msgId` | 连接建立即下发，客户端据此断线续传 |
 | `thinking` | 思考过程增量 | 推理模型 `reasoning_content` |
 | `message` | 回复内容增量 | Markdown 文本增量 |
-| `tool` | 工具调用 JSON | 开始带 `label/args`，结束带 `result/details/durationMs` |
+| `tool` | 工具调用 JSON | 开始带 `label/args`，结束带 `result/details/durationMs`，状态 `running/success/error` |
+| `session` | `{sessionId,status}` | 会话运行态快照（连接建立与终态各下发一次） |
 | `ping` | `ping` | 空闲心跳保活 |
 | `done` | 空 | 生成结束（终态） |
 | `error` | 错误提示 | 生成失败（终态） |
@@ -1156,7 +1157,7 @@ SSE 事件协议（`ChatStreamTool` 的 `EVENT_*` 常量）：
 
 - `POST /chat/send`（body：`uuid / visitorId / sessionId / content`）：落库用户消息 + 助手占位后投递任务并转发；
 - `POST /chat/resume?msgId&lastEventId`：从结果流 `lastEventId` 之后继续转发，不重新生成；
-- `xxl_ai_session_msg.status`（0-生成中、1-完成、2-失败、3-中断、4-截断）：发送即落助手占位；刷新后前端发现 `status=0` 即按 msgId 自动续传，生成结果不丢失。
+- `xxl_ai_session_message.status`（`running/success/error/aborted/truncated`）：发送即落助手占位；刷新后前端发现 `status=running` 即按 msgId 自动续传，生成结果不丢失。会话状态 `xxl_ai_session.status` 实时落库（`idle/running/completed/failed/aborted`）。
 - `POST /chat/session/msgDelete?sessionId`：删除消息；用户提问连带删除其后的助手回复。
 
 集群与可靠性：
@@ -1212,7 +1213,7 @@ public Response<PageModel<MessageDTO>> pageList(...) { ... }
 | 知识库 | `xxl_ai_knowledge_base`、`xxl_ai_knowledge_doc` | 知识库、文档（向量化状态） |
 | MCP | `xxl_ai_mcp` | MCP 服务配置 |
 | SKILL | `xxl_ai_skill`、`xxl_ai_skill_file` | 技能、技能文件树 |
-| Agent | `xxl_ai_agent`、`xxl_ai_session`、`xxl_ai_session_msg`、`xxl_ai_memory` | Agent、对话、消息、长期记忆 |
+| Agent | `xxl_ai_agent`、`xxl_ai_session`、`xxl_ai_session_message`、`xxl_ai_session_event`、`xxl_ai_memory` | Agent、会话、消息、事件、长期记忆 |
 
 **空间隔离**：除平台表外，业务表均带 `space_id`；管理端当前空间由请求头 `xxl-space-id` 传入，后端按空间过滤；管理员可见全部空间，普通用户按 `xxl_ai_user_space` 授权。公开对话端以 Agent 的 `uuid` + 访客 `visitorId` 隔离会话。所有关联均为应用层维护（无数据库外键）。
 
@@ -1871,28 +1872,6 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 8、【开发】**前后端分离**：前后端分离模式，并采用流行技术栈；前端 Vue3 + Element Plus + TypeScript，后端 SpringBoot + Spring-AI + XXL-SSO；
 - 9、【部署】**Docker Compose 一键部署**：支持 Docker Compose 一键部署应用（mysql + redis + milvus + api/ui）。
 
-Docker Compose部署脚本：
-
-```
-# 第一步：代码clone本部 + 前往仓库目录
-git clone https://github.com/xuxueli/xxl-ai.git
-cd ./xxl-ai
-
-# 第二步：构建前端并同步产物（npm run build 构建 dist，npm run sync:dist 复制到 xxl-ai-api 静态资源目录）
-cd xxl-ai-ui && npm install && npm run build && npm run sync:dist && cd ..
-
-# 第三步：构建后端
-mvn clean package
-
-# 第四步：进入 docker 目录（支持自定义 .env 配置，如修改 MYSQL_PATH 配置设置 Mysql 数据持久化目录）
-cd ./docker/
-cat .env
-
-# 第五步：启动/停止项目
-docker compose up -d
-docker compose down
-```
-
 ### v1.1.0 Release Notes[2026-10-08]
 
 **【云版（Web 服务端）】** 
@@ -2098,26 +2077,24 @@ docker compose down
 
 - 1、【模型】会话模型重构：收敛为Session/Message/Event，提升会话模型扩展性；会话状态信息实时感知，持久化至会话Session；
 - 2、【优化】会话状态信息实时更新：会话统计、Token用量、上下文消耗等信息，用户轮次步骤操作时实时更新；
-- 3、【重构】任务设置属性重构：
+- 3、【新增】会话文件操作/渲染：
+  - 会话文件上传：会话时支持上传文件，默认上传位置为 项目区/tmp 下；  
+  - 会话文件渲染：支持展示工作区文件，如excel、txt文件卡片，可点击下载；
+- 4、【重构】任务设置属性重构：
   -资源权限/resourcePermission：仅可查看、工作区内修改、完全权限；
   -运行模式/runMode：对话、Goal；
   -人机协同/collaborationMode：询问用户、自主决策（越界写入/命令自动拒绝，风险问题默认拒绝）；
-- 4、【修复】定时任务：调度过期策略偶发失效问题修复，在电脑关机/软件停止等情况下，软件重启后主动进行任务触发过期检测，进行失败日志记录（忽略策略）或立即执行（立即执行策略）；
-- 5、【修复】定时任务：任务触发时若任务配置非法，如供应商不存在，仍然会主动记录失败运行日志；
-- 6、【强化】长期记忆：新增全局长期记忆开关控制记忆功能启用；新增长期记忆模块支持记忆内容管理，同时独立记忆数据存储；
-- 7、【交互】会话发送队列：针对进行中会话，新提交内容进度会进入发送队列，当前会话完成后自动发送触发下一轮会话，提升操作效率；
-- 8、【新增】笔记应用优化：笔记编辑器支持状态记录，支持前进/后退。
-- 9、【强化】笔记编辑器主题：丰富完善主题样式，提升笔记交互体验（参考MarkText）；
-- 10、【修复】会话耗时提示：初始提示“运行中，用时 0秒”改为“运行中，用时 1秒”，不要从0开始，避免误导用户；
-- 11、【修复】会话异常终止判定修复：现状为累积5次异常终止，修复为连续5次异常才判定为异常终止；
-- 12、【体验】UI体验优化：浮动提示框高度统一收紧；
-- 13、【体验】主题设置：极简灰配色优化，全部配色色值与名称一致性优化，提升用户体验；
-- 14、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
-
-- 15、【ING】会话文件操作/渲染：
-  - 会话文件上传：会话时支持上传文件，默认上传位置为 项目区/tmp 下；  
-  - 会话文件渲染：支持展示工作区文件，如excel、txt文件卡片，可点击下载；
-
+- 5、【修复】定时任务：调度过期策略偶发失效问题修复，在电脑关机/软件停止等情况下，软件重启后主动进行任务触发过期检测，进行失败日志记录（忽略策略）或立即执行（立即执行策略）；
+- 6、【修复】定时任务：任务触发时若任务配置非法，如供应商不存在，仍然会主动记录失败运行日志；
+- 7、【强化】长期记忆：新增全局长期记忆开关控制记忆功能启用；新增长期记忆模块支持记忆内容管理，同时独立记忆数据存储；
+- 8、【交互】会话发送队列：针对进行中会话，新提交内容进度会进入发送队列，当前会话完成后自动发送触发下一轮会话，提升操作效率；
+- 9、【新增】笔记应用优化：笔记编辑器支持状态记录，支持前进/后退。
+- 10、【强化】笔记编辑器主题：丰富完善主题样式，提升笔记交互体验（参考MarkText）；
+- 11、【修复】会话耗时提示：初始提示“运行中，用时 0秒”改为“运行中，用时 1秒”，不要从0开始，避免误导用户；
+- 12、【修复】会话异常终止判定修复：现状为累积5次异常终止，修复为连续5次异常才判定为异常终止；
+- 13、【体验】UI体验优化：浮动提示框高度统一收紧；
+- 14、【体验】主题设置：极简灰配色优化，全部配色色值与名称一致性优化，提升用户体验；
+- 15、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
 **【云版（Web 服务端）】**
 
@@ -2132,14 +2109,12 @@ docker compose down
 - 5、【新增】会话发送队列：针对进行中会话，新提交内容进度会进入发送队列，当前会话完成后自动发送触发下一轮会话，提升操作效率；
 - 6、【新增】会话导航轨：会话工作区支持会话导航轨，以刻度形式展示多轮会话，提升操作体验；
 - 7、【性能】首token耗时优化：优化Harness性能，禁用中间代理缓冲、保证首个事件立即下发，解决小概率下首token耗时长问题;
-
 - 8、【ING】会话模型重构：收敛为Session/Message/Event，提升会话模型扩展性；会话状态信息实时感知，持久化至会话Session；
 
 - 9、【ING】会话文件操作/渲染：
   - 会话文件上传：会话时支持上传文件，默认上传位置为 项目区/tmp 下；  
   - 会话文件渲染：支持展示工作区文件，如excel、txt文件卡片，可点击下载；
 
-- 10、【ING】Docker Compose发布规范：完善部署规范；
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```

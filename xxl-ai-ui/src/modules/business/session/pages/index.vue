@@ -102,20 +102,11 @@
         </div>
 
         <div class="session-detail-msgs">
-          <div v-for="(msg, index) in drawer.messages" :key="index" class="detail-msg" :class="msg.role">
+          <div v-for="msg in drawer.messages" :key="msg.id" class="detail-msg" :class="msg.role">
             <div class="detail-msg-role">{{ msg.role === 'user' ? t('business.chat.roleUser') : t('business.chat.roleAssistant') }}</div>
             <div class="detail-msg-bubble">
-              <!-- 思考过程：可折叠展示 -->
-              <div v-if="msg.reasoning" class="detail-msg-reasoning">
-                <div class="detail-msg-reasoning-toggle" @click="toggleThinking(index)">
-                  <el-icon class="reasoning-icon"><MagicStick /></el-icon>
-                  <span>{{ msg.showThinking ? t('business.chat.hideThinking') : t('business.chat.thinking') }}</span>
-                  <el-icon class="reasoning-arrow" :class="{ open: msg.showThinking }"><ArrowDown /></el-icon>
-                </div>
-                <div v-if="msg.showThinking" class="detail-msg-reasoning-body">{{ msg.reasoning }}</div>
-              </div>
-              <!-- 助手内容 Markdown 渲染（净化防XSS），用户内容保持纯文本 -->
-              <MarkdownView v-if="msg.role === 'assistant'" class="detail-msg-content" :content="msg.content" />
+              <!-- 助手：执行过程（思考 / 工具 / 正文 / 提示）；用户：纯文本 -->
+              <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" />
               <span v-else class="detail-msg-content">{{ msg.content }}</span>
               <div class="detail-msg-time">
                 <span>{{ msg.addTime }}</span>
@@ -147,16 +138,32 @@ import { t } from '@/i18n'
 import { Pagination } from '@/components'
 import { sessionApi } from '../api'
 import { useAgentOptions } from '@/modules/business/agent/composables/useAgentOptions'
-import MarkdownView from '@/modules/business/chat/components/MarkdownView.vue'
-import type { SessionDTO, SessionMsg, SessionQuery } from '../types'
+import MessageTimeline from '@/modules/business/chat/components/MessageTimeline.vue'
+import { buildMessageParts } from '@/modules/business/chat/utils/turnSteps'
+import type { SessionDTO, SessionMessage, SessionQuery } from '../types'
+import type { ChatMessage } from '@/modules/business/chat/types'
 import type { FormInstance } from 'element-plus'
 import type { TableState } from '@/types'
 
 const route = useRoute()
 
-/** 对话消息（含前端折叠状态 showThinking） */
-interface SessionMsgItem extends SessionMsg {
-  showThinking?: boolean
+/** 会话消息 → 渲染消息（事件按发生顺序重建执行过程） */
+function toChatMessage(msg: SessionMessage): ChatMessage {
+  const running = msg.status === 'running'
+  return {
+    id: msg.id,
+    sessionId: msg.sessionId,
+    parentMessageId: msg.parentMessageId,
+    role: msg.role,
+    status: msg.status,
+    content: msg.content,
+    error: msg.error,
+    parts: buildMessageParts(msg.events),
+    addTime: msg.addTime,
+    updateTime: msg.updateTime,
+    pending: running,
+    failed: msg.status === 'error' || msg.status === 'truncated'
+  }
 }
 
 // ---------------------- 响应式数据 ----------------------
@@ -183,7 +190,7 @@ const drawer = ref<{
   visible: boolean
   loading: boolean
   session: Partial<SessionDTO>
-  messages: SessionMsgItem[]
+  messages: ChatMessage[]
   total: number
   pageNum: number
   pageSize: number
@@ -242,18 +249,12 @@ function loadMessages() {
       pageSize: drawer.value.pageSize
     })
     .then((response) => {
-      drawer.value.messages = response.data.data.map((msg) => ({ ...msg, showThinking: false }))
+      drawer.value.messages = response.data.data.map(toChatMessage)
       drawer.value.total = response.data.total
     })
     .finally(() => {
       drawer.value.loading = false
     })
-}
-
-/** 展开/收起思考过程 */
-function toggleThinking(index: number) {
-  const msg = drawer.value.messages[index]
-  if (msg) msg.showThinking = !msg.showThinking
 }
 
 // ---------------------- 页面初始化 ----------------------
@@ -397,44 +398,4 @@ getList()
   margin-left: 10px;
 }
 
-/* 思考过程：可折叠 */
-.detail-msg-reasoning {
-  margin-bottom: 8px;
-  border: 1px dashed #dfcfa6;
-  background: #faf6ec;
-  border-radius: 6px;
-  overflow: hidden;
-}
-
-.detail-msg-reasoning-toggle {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #a0884f;
-  cursor: pointer;
-  user-select: none;
-}
-
-.reasoning-arrow {
-  font-size: 11px;
-  transition: transform 0.2s;
-}
-
-.reasoning-arrow.open {
-  transform: rotate(180deg);
-}
-
-.detail-msg-reasoning-body {
-  margin: 0 10px 8px;
-  padding-top: 6px;
-  border-top: 1px dashed #eadfcb;
-  font-size: 12.5px;
-  color: #8a8370;
-  line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
 </style>

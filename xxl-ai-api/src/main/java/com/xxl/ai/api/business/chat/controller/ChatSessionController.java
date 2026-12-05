@@ -2,9 +2,9 @@ package com.xxl.ai.api.business.chat.controller;
 
 import com.xxl.ai.api.business.chat.model.adaptor.ChatSessionAdaptor;
 import com.xxl.ai.api.business.chat.model.dto.ChatSessionDTO;
-import com.xxl.ai.api.business.chat.model.dto.ChatSessionMsgDTO;
+import com.xxl.ai.api.business.chat.model.dto.ChatSessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
-import com.xxl.ai.api.business.session.model.entity.SessionMsg;
+import com.xxl.ai.api.business.session.model.vo.SessionConversation;
 import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.sso.core.annotation.XxlSso;
 import com.xxl.tool.response.Response;
@@ -84,12 +84,12 @@ public class ChatSessionController {
      */
     @RequestMapping("/msgList")
     @XxlSso(login = false)
-    public Response<List<ChatSessionMsgDTO>> msgList(@RequestParam("sessionId") long sessionId) {
-        Response<List<SessionMsg>> response = sessionService.msgList(sessionId);
+    public Response<List<ChatSessionMessageDTO>> msgList(@RequestParam("sessionId") long sessionId) {
+        Response<SessionConversation> response = sessionService.conversation(sessionId);
         if (!response.isSuccess()) {
             return Response.ofFail(response.getMsg());
         }
-        return Response.ofSuccess(ChatSessionAdaptor.adaptMsgs(response.getData()));
+        return Response.ofSuccess(ChatSessionAdaptor.adaptConversation(response.getData()));
     }
 
     /**

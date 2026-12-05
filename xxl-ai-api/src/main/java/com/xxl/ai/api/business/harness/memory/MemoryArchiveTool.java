@@ -5,8 +5,8 @@ import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.memory.mapper.MemoryMapper;
 import com.xxl.ai.api.business.memory.model.entity.Memory;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
-import com.xxl.ai.api.business.session.mapper.SessionMsgMapper;
-import com.xxl.ai.api.business.session.model.entity.SessionMsg;
+import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
+import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.ai.api.framework.model.entity.Config;
 import com.xxl.ai.api.framework.service.ConfigService;
 import com.xxl.tool.concurrent.CyclicThread;
@@ -63,7 +63,7 @@ public class MemoryArchiveTool implements SmartLifecycle {
     @Resource
     private SessionMapper sessionMapper;
     @Resource
-    private SessionMsgMapper sessionMsgMapper;
+    private SessionMessageMapper sessionMsgMapper;
     @Resource
     private MemoryMapper memoryMapper;
     @Resource
@@ -184,7 +184,7 @@ public class MemoryArchiveTool implements SmartLifecycle {
         }
 
         // 新消息：取水位线之后的全部新消息（已完成），按时间正序
-        List<SessionMsg> newMsgs = sessionMsgMapper.listByAgentVisitorAfterId(agent.getId(), visitorId, lastMsgId);
+        List<SessionMessage> newMsgs = sessionMsgMapper.listByAgentVisitorAfterId(agent.getId(), visitorId, lastMsgId);
         if (CollectionTool.isEmpty(newMsgs)) {
             return;
         }

@@ -62,6 +62,7 @@ public class LlmChatTool {
      * @param onThinking   思考过程增量回调（可空）
      * @param onContent    回复内容增量回调（可空）
      * @param onToolCall   工具调用轨迹回调（可空，为空时不追踪）
+     * @param onModelStep  模型步骤回调（可空，仅用于执行过程观测）
      * @return 完整回复（内容 + 思考过程）
      */
     public ChatText chat(SupplierRuntime runtime,
@@ -74,7 +75,8 @@ public class LlmChatTool {
                          String sessionId,
                          Consumer<String> onThinking,
                          Consumer<String> onContent,
-                         ToolCallListener onToolCall) {
+                         ToolCallListener onToolCall,
+                         ModelStepListener onModelStep) {
 
         // 创建 ChatClient（spring-ai）
         ChatClient chatClient = llmModelFactory.chatClient(runtime, sessionId);
@@ -113,7 +115,7 @@ public class LlmChatTool {
         }
 
         // 流式对话并经回调输出：思考过程增量 / 回复内容增量
-        return stream(spec, onThinking, onContent);
+        return stream(spec, onThinking, onContent, onModelStep);
     }
 
     /**
@@ -166,7 +168,8 @@ public class LlmChatTool {
      */
     private ChatText stream(ChatClient.ChatClientRequestSpec spec,
                             Consumer<String> onThinking,
-                            Consumer<String> onContent) {
+                            Consumer<String> onContent,
+                            ModelStepListener onModelStep) {
 
         // 流式对话响应
         Flux<ChatResponse> chatResponses = spec.stream().chatResponse();
@@ -184,6 +187,7 @@ public class LlmChatTool {
         long cacheWriteTokens = 0;
         int steps = 0;
         boolean truncated = false;
+        StepState step = new StepState();
 
         // 逐条消费流式响应
         for (ChatResponse chatResponse : chatResponses.toIterable()) {
@@ -201,6 +205,7 @@ public class LlmChatTool {
                 // 无生成结果但已到一个响应边界：结算用量与步数
                 if (StringTool.isNotBlank(finishReason)) {
                     steps++;
+                    step.addUsage(pendingUsage);
                     if (pendingUsage != null) {
                         promptTokens += nullSafe(pendingUsage.getPromptTokens());
                         completionTokens += nullSafe(pendingUsage.getCompletionTokens());
@@ -208,6 +213,7 @@ public class LlmChatTool {
                         cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
                         pendingUsage = null;
                     }
+                    step.end(onModelStep);
                 }
                 continue;
             }
@@ -218,8 +224,10 @@ public class LlmChatTool {
             // 思考过程增量输出
             String delta = computeReasoningDelta(prevReasoning, reasoning);
             if (StringTool.isNotEmpty(delta)) {
+                step.start(onModelStep);
                 prevReasoning = reasoning;
                 thinkText.append(delta);
+                step.addThinking(delta);
                 if (onThinking != null) {
                     onThinking.accept(delta);
                 }
@@ -228,7 +236,9 @@ public class LlmChatTool {
             // 回复内容增量输出
             String chunk = output.getText();
             if (StringTool.isNotEmpty(chunk)) {
+                step.start(onModelStep);
                 fullText.append(chunk);
+                step.addContent(chunk);
                 if (onContent != null) {
                     onContent.accept(chunk);
                 }
@@ -240,6 +250,7 @@ public class LlmChatTool {
                 if (generation.getMetadata().getFinishReasonCategory() == FinishReasonCategory.TRUNCATED) {
                     truncated = true;
                 }
+                step.addUsage(pendingUsage);
                 if (pendingUsage != null) {
                     promptTokens += nullSafe(pendingUsage.getPromptTokens());
                     completionTokens += nullSafe(pendingUsage.getCompletionTokens());
@@ -247,11 +258,16 @@ public class LlmChatTool {
                     cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
                     pendingUsage = null;
                 }
+                step.end(onModelStep);
             }
 
         }
 
         // 兜底：未上报 finishReason 的供应商，按有内容记 1 步
+        if (step.active()) {
+            steps++;
+            step.end(onModelStep);
+        }
         if (steps == 0 && (fullText.length() > 0 || thinkText.length() > 0)) {
             steps = 1;
         }
@@ -264,6 +280,76 @@ public class LlmChatTool {
         }
         String usage = buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens);
         return new ChatText(fullText.toString(), thinkText.toString(), truncated, usage, steps);
+    }
+
+    /**
+     * 模型步骤累积器：把一次模型响应的思考、正文与用量归并后一次性回调
+     */
+    private static final class StepState {
+
+        private boolean active;
+        private long startedAt;
+        private final StringBuilder thinking = new StringBuilder();
+        private final StringBuilder content = new StringBuilder();
+        private int promptTokens;
+        private int completionTokens;
+        private long cacheReadTokens;
+        private long cacheWriteTokens;
+
+        private boolean active() {
+            return active;
+        }
+
+        private void start(ModelStepListener listener) {
+            if (active) {
+                return;
+            }
+            active = true;
+            startedAt = System.currentTimeMillis();
+            if (listener != null) {
+                listener.onStepStart();
+            }
+        }
+
+        private void addThinking(String delta) {
+            thinking.append(delta);
+        }
+
+        private void addContent(String delta) {
+            content.append(delta);
+        }
+
+        private void addUsage(Usage usage) {
+            if (usage == null) {
+                return;
+            }
+            promptTokens += nullSafe(usage.getPromptTokens());
+            completionTokens += nullSafe(usage.getCompletionTokens());
+            cacheReadTokens += nullSafe(usage.getCacheReadInputTokens());
+            cacheWriteTokens += nullSafe(usage.getCacheWriteInputTokens());
+        }
+
+        private void end(ModelStepListener listener) {
+            if (!active) {
+                start(listener);
+            }
+            if (listener != null) {
+                listener.onStepEnd(new ModelStepListener.ModelStep(
+                        thinking.toString(),
+                        content.toString(),
+                        buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens),
+                        Math.max(System.currentTimeMillis() - startedAt, 0)));
+            }
+            active = false;
+            startedAt = 0;
+            thinking.setLength(0);
+            content.setLength(0);
+            promptTokens = 0;
+            completionTokens = 0;
+            cacheReadTokens = 0;
+            cacheWriteTokens = 0;
+        }
+
     }
 
     /**

@@ -7,7 +7,7 @@
 import { request } from '@/utils/request'
 import type { Response } from '@/types'
 import type { AgentChatInfo } from '../types'
-import type { Session, SessionMsg } from '@/modules/business/session/types'
+import type { Session, SessionMessage } from '@/modules/business/session/types'
 
 const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
 
@@ -90,7 +90,7 @@ export const chatApi = {
    * @param sessionId 对话主键
    * @returns 消息列表
    */
-  listMsg(sessionId: number): Promise<Response<SessionMsg[]>> {
+  listMsg(sessionId: number): Promise<Response<SessionMessage[]>> {
     return request({
       url: '/chat/session/msgList',
       method: 'get',

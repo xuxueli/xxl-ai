@@ -9,19 +9,23 @@ import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import defaultSettings from '@/default-settings'
 import { t, setLang, getLang } from '@/i18n'
-import { useDark, useToggle } from '@vueuse/core'
-import { handleThemeStyle } from '@/utils/theme'
+import { applyThemeMode, handleThemeStyle } from '@/utils/theme'
 import { loadBaseConfig as fetchBaseConfig } from '@/modules/framework/auth/api'
 
-// 初始化暗黑模式：跟随系统
-const isDark = useDark({
-  storageKey: 'boot-layout-dark', 
-})
-// 切换暗黑模式：联动更新
-const toggleDark = useToggle(isDark)
+// 持久化存储Key：localStorage key constant （深色模式）
+const DARK_MODE_KEY = 'boot-layout-dark'
 
 // 持久化存储Key：localStorage key constant （部署设置）
 const LAYOUT_SETTING_KEY = 'boot-layout-setting'
+
+/**
+ * 读取管理端深色模式初始值：本地已保存优先，否则跟随系统
+ */
+function readDarkMode(): boolean {
+  const stored = localStorage.getItem(DARK_MODE_KEY)
+  if (stored != null) return stored === 'true'
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
 
 /** 系统设置状态 */
 interface SettingsState {
@@ -99,7 +103,7 @@ const useSettingsStore = defineStore('settings', {
     // 菜单标题
     menuTitle: '',
     // 暗黑模式-是否
-    isDark: isDark.value,
+    isDark: readDarkMode(),
     // 系统配置：用户已保存配置优先，否则使用默认配置
     ...pickConfigurable({ ...defaultSettings, ...storageSetting }),
     // 界面语言：默认 zh（i18n 兜底），启动后由后端基础配置同步
@@ -118,8 +122,15 @@ const useSettingsStore = defineStore('settings', {
      */
     initSetting() {
       nextTick(() => {
-        handleThemeStyle(this.theme)
+        this.applyTheme()
       })
+    },
+    /**
+     * 应用：按当前状态刷新深浅模式与主题色（管理端主题入口，公开页离开时也用它还原）
+     */
+    applyTheme() {
+      applyThemeMode(this.isDark)
+      handleThemeStyle(this.theme)
     },
     /**
      * 持久化：将当前可配置项持久化到 localStorage
@@ -142,12 +153,12 @@ const useSettingsStore = defineStore('settings', {
     toggleTheme() {
       // 状态切换
       this.isDark = !this.isDark
-      // 执行切换动作：包含修改DOM class操作
-      toggleDark()
+      // 持久化：记录管理端深浅模式偏好
+      localStorage.setItem(DARK_MODE_KEY, String(this.isDark))
       // 异步变更：等待 DOM 更新，重新应用主题样式
       nextTick(() => {
-        // 主题样式设置
-        handleThemeStyle(this.theme)
+        // 主题样式设置：切换 DOM class + 主题色
+        this.applyTheme()
       })
     },
     /**

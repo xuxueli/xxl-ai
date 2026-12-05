@@ -8,9 +8,11 @@
 		<result column="agent_id" property="agentId" />
 		<result column="visitor_id" property="visitorId" />
 		<result column="title" property="title" />
+		<result column="status" property="status" />
+		<result column="metrics_json" property="metricsJson" />
+		<result column="context_json" property="contextJson" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
-		<result column="status" property="status" />
 	</resultMap>
 
 	<resultMap id="SessionDTO" type="com.xxl.ai.api.business.session.model.dto.SessionDTO" >
@@ -19,6 +21,9 @@
 		<result column="agent_name" property="agentName" />
 		<result column="visitor_id" property="visitorId" />
 		<result column="title" property="title" />
+		<result column="status" property="status" />
+		<result column="metrics_json" property="metricsJson" />
+		<result column="context_json" property="contextJson" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
 	</resultMap>
@@ -28,15 +33,18 @@
 		t.agent_id,
 		t.visitor_id,
 		t.title,
+		t.status,
+		t.metrics_json,
+		t.context_json,
 		t.add_time,
 		t.update_time
 	</sql>
 
 	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.Session" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_session (
-			agent_id, visitor_id, title, add_time, update_time
+			agent_id, visitor_id, title, status, metrics_json, context_json, add_time, update_time
 		) VALUES (
-			 #{agentId}, #{visitorId}, #{title}, NOW(), NOW()
+			 #{agentId}, #{visitorId}, #{title}, #{status}, #{metricsJson}, #{contextJson}, NOW(), NOW()
 		 );
 	</insert>
 
@@ -49,6 +57,28 @@
 		SET title = #{title},
 			update_time = NOW()
 		WHERE id = #{id}
+	</update>
+
+	<update id="updateStatus" parameterType="java.util.HashMap">
+		UPDATE xxl_ai_session
+		SET status = #{status},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="updateMetrics" parameterType="java.util.HashMap">
+		UPDATE xxl_ai_session
+		SET metrics_json = #{metricsJson},
+			context_json = #{contextJson},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="finishRunning" parameterType="java.util.HashMap">
+		UPDATE xxl_ai_session
+		SET status = #{status},
+			update_time = NOW()
+		WHERE status = 'running'
 	</update>
 
 	<update id="touch" parameterType="java.util.HashMap">
@@ -68,10 +98,7 @@
 	</select>
 
 	<select id="listByVisitor" parameterType="java.util.HashMap" resultMap="Session">
-		SELECT <include refid="Base_Column_List" />,
-			CASE WHEN (SELECT COUNT(1) FROM xxl_ai_session_msg AS m
-				WHERE m.session_id = t.id AND m.status = 0) <![CDATA[ > ]]> 0
-				THEN 'running' ELSE 'idle' END AS `status`
+		SELECT <include refid="Base_Column_List" />
 		FROM xxl_ai_session AS t
 		WHERE t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
 		ORDER BY t.id DESC
@@ -84,7 +111,7 @@
 		WHERE t.agent_id = #{agentId}
 	</select>
 
-	<!-- 管理端：空间内对话分页（按 Agent、标题、访客ID 过滤，含所属 Agent 名称） -->
+	<!-- 管理端：空间内会话分页（按 Agent、标题、访客ID 过滤，含所属 Agent 名称） -->
 	<select id="pageList" parameterType="java.util.HashMap" resultMap="SessionDTO">
 		SELECT
 			t.id,
@@ -92,6 +119,9 @@
 			a.name AS agent_name,
 			t.visitor_id,
 			t.title,
+			t.status,
+			t.metrics_json,
+			t.context_json,
 			t.add_time,
 			t.update_time
 		FROM xxl_ai_session AS t
@@ -110,7 +140,7 @@
 		LIMIT #{offset}, #{pagesize}
 	</select>
 
-	<!-- 管理端：空间内对话数量统计 -->
+	<!-- 管理端：空间内会话数量统计 -->
 	<select id="pageListCount" parameterType="java.util.HashMap" resultType="int">
 		SELECT count(1)
 		FROM xxl_ai_session AS t

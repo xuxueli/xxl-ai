@@ -9,6 +9,7 @@ import MarkdownView from './MarkdownView.vue'
 import ThinkingTicker from './ThinkingTicker.vue'
 import { useNow } from '../composables/useNow'
 import { toolArgsText, toolView } from '../composables/useToolView'
+import { stepTitle } from '../config/stepView'
 import type { ChatMessage, ToolCallState } from '../types'
 
 const props = defineProps<{ message: ChatMessage }>()
@@ -28,7 +29,7 @@ function stepKey(kind: 'thinking' | 'tool', key: number | string): string {
 const lastProcessIndex = computed(() => {
   const parts = props.message.parts
   for (let index = parts.length - 1; index >= 0; index--) {
-    if (parts[index].type !== 'text') return index
+    if (parts[index].type !== 'answer') return index
   }
   return -1
 })
@@ -64,7 +65,7 @@ const turnDuration = computed(() => {
 })
 
 /** 是否存在执行过程片段（思考/工具）；仅正文的轮次无需折叠 */
-const hasProcess = computed(() => props.message.parts.some((part) => part.type !== 'text'))
+const hasProcess = computed(() => props.message.parts.some((part) => part.type !== 'answer'))
 
 /** 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
 const processOpen = ref(false)
@@ -76,13 +77,13 @@ const processVisible = computed(() => props.message.pending || !hasProcess.value
 const turnSummary = computed(() => {
   const duration = turnDuration.value
   const status = props.message.status
-  if (status === 3) {
+  if (status === 'aborted') {
     return duration ? t('business.chat.turnAborted', [duration]) : t('business.chat.turnAbortedNoTime')
   }
-  if (status === 4) {
+  if (status === 'truncated') {
     return duration ? t('business.chat.turnTruncated', [duration]) : t('business.chat.turnTruncatedNoTime')
   }
-  if (status === 2 || props.message.error) {
+  if (status === 'error' || props.message.failed) {
     return duration ? t('business.chat.turnFailed', [duration]) : t('business.chat.turnFailedNoTime')
   }
   return duration ? t('business.chat.turnDone', [duration]) : t('business.chat.turnDoneNoTime')
@@ -96,11 +97,6 @@ function toggleProcess() {
 /** 是否最后一段（用于流式尾段的活动标记） */
 function isLastPart(index: number): boolean {
   return index === lastIndex.value
-}
-
-/** 正文片段可见性：过程收起后只保留最后一段过程之后的答复，过程内的中间文本随步骤折叠 */
-function showTextPart(index: number): boolean {
-  return props.message.pending || !hasProcess.value || processOpen.value || index > lastProcessIndex.value
 }
 
 /** 思考区展开态：默认收起；同一轮仅允许展开一个步骤 */
@@ -193,12 +189,10 @@ function toolDuration(tool: ToolCallState): string {
             <Loading v-if="message.pending && isLastPart(index)" class="spin" />
             <Cpu v-else />
           </el-icon>
-          <span class="step-label">
-            {{ message.pending && isLastPart(index) ? t('business.chat.thinkingActive') : t('business.chat.thinkingDone') }}
-          </span>
+          <span class="step-label">{{ stepTitle('thinking') }}</span>
+          <el-icon class="step-chevron" :class="{ open: thinkingExpanded(index) }"><ArrowDown /></el-icon>
           <!-- 思考进行中：标题右侧单行跑马灯，滚动展示最近的思考内容 -->
           <ThinkingTicker v-if="message.pending && isLastPart(index) && part.text.trim()" :text="part.text" />
-          <el-icon class="step-chevron" :class="{ open: thinkingExpanded(index) }"><ArrowDown /></el-icon>
         </button>
         <div
           v-show="thinkingExpanded(index)"
@@ -238,11 +232,21 @@ function toolDuration(tool: ToolCallState): string {
         </div>
       </div>
 
-      <!-- 正文片段：过程收起后仅展示最终答复，过程内文本随步骤折叠 -->
+      <!-- 提示片段：运行提示 / 失败原因 -->
+      <div
+        v-else-if="part.type === 'notice' && (processVisible || message.failed)"
+        class="step step-notice"
+        :class="{ 'is-error': message.failed }"
+      >
+        <el-icon class="notice-icon"><Warning v-if="message.failed" /><InfoFilled v-else /></el-icon>
+        <span class="notice-text">{{ part.text }}</span>
+      </div>
+
+      <!-- 正文片段：答复正文始终展示，过程明细（思考/工具）才受折叠控制 -->
       <MarkdownView
-        v-else-if="part.type === 'text' && showTextPart(index)"
+        v-else-if="part.type === 'answer'"
         class="step step-text"
-        :class="{ 'is-error': message.error && isLastPart(index) }"
+        :class="{ 'is-error': message.failed && isLastPart(index) }"
         :content="part.text"
       />
 
@@ -366,12 +370,6 @@ function toolDuration(tool: ToolCallState): string {
   font-weight: 500;
 }
 
-/* 思考完成后弱化为次要文案 */
-.step-thinking:not(.active) .step-label {
-  color: var(--chat-text-tertiary);
-  font-weight: 400;
-}
-
 /* 工具参数摘要 */
 .step-tool .tool-detail {
   flex: 1;
@@ -393,7 +391,7 @@ function toolDuration(tool: ToolCallState): string {
   font-size: var(--chat-font-sm);
 }
 
-.step-tool.done .tool-state {
+.step-tool.success .tool-state {
   color: var(--el-color-success);
 }
 
@@ -458,7 +456,7 @@ function toolDuration(tool: ToolCallState): string {
   overflow: auto;
   background: var(--chat-code-bg);
   border: 1px solid var(--chat-code-border);
-  border-radius: 10px;
+  border-radius: 8px;
   font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
   font-size: var(--chat-font-sm);
   line-height: 1.65;
@@ -535,5 +533,32 @@ function toolDuration(tool: ToolCallState): string {
   to {
     transform: rotate(360deg);
   }
+}
+
+.step-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.step-notice.is-error {
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
+}
+
+.notice-icon {
+  margin-top: 2px;
+  flex: none;
+}
+
+.notice-text {
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 </style>

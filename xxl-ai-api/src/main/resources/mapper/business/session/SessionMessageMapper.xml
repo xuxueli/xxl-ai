@@ -1,29 +1,32 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="com.xxl.ai.api.business.session.mapper.SessionMsgMapper">
+<mapper namespace="com.xxl.ai.api.business.session.mapper.SessionMessageMapper">
 
-	<resultMap id="SessionMsg" type="com.xxl.ai.api.business.session.model.entity.SessionMsg" >
+	<resultMap id="SessionMessage" type="com.xxl.ai.api.business.session.model.entity.SessionMessage" >
 		<result column="id" property="id" />
 		<result column="session_id" property="sessionId" />
+		<result column="parent_message_id" property="parentMessageId" />
 		<result column="role" property="role" />
-		<result column="reasoning" property="reasoning" />
-		<result column="content" property="content" />
-		<result column="turn_parts" property="parts" />
-		<result column="turn_usage" property="usage" />
-		<result column="turn_steps" property="steps" />
 		<result column="status" property="status" />
+		<result column="content" property="content" />
+		<result column="error" property="error" />
+		<result column="started_at" property="startedAt" />
+		<result column="ended_at" property="endedAt" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
 	</resultMap>
 
-	<resultMap id="SessionMsgDTO" type="com.xxl.ai.api.business.session.model.dto.SessionMsgDTO" >
+	<resultMap id="SessionMessageDTO" type="com.xxl.ai.api.business.session.model.dto.SessionMessageDTO" >
 		<result column="id" property="id" />
 		<result column="session_id" property="sessionId" />
+		<result column="parent_message_id" property="parentMessageId" />
 		<result column="role" property="role" />
-		<result column="reasoning" property="reasoning" />
-		<result column="content" property="content" />
 		<result column="status" property="status" />
+		<result column="content" property="content" />
+		<result column="error" property="error" />
+		<result column="started_at" property="startedAt" />
+		<result column="ended_at" property="endedAt" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
 	</resultMap>
@@ -31,52 +34,56 @@
 	<sql id="Base_Column_List">
 		t.id,
 		t.session_id,
+		t.parent_message_id,
 		t.role,
-		t.reasoning,
-		t.content,
-		t.turn_parts,
-		t.turn_usage,
-		t.turn_steps,
 		t.status,
+		t.content,
+		t.error,
+		t.started_at,
+		t.ended_at,
 		t.add_time,
 		t.update_time
 	</sql>
 
-	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.SessionMsg" useGeneratedKeys="true" keyProperty="id" >
-		INSERT INTO xxl_ai_session_msg (
-			session_id, role, reasoning, content, status, add_time, update_time
+	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.SessionMessage" useGeneratedKeys="true" keyProperty="id" >
+		INSERT INTO xxl_ai_session_message (
+			session_id, parent_message_id, role, status, content, error, started_at, ended_at, add_time, update_time
 		) VALUES (
-			 #{sessionId}, #{role}, #{reasoning}, #{content}, #{status}, NOW(), NOW()
+			 #{sessionId}, #{parentMessageId}, #{role}, #{status}, #{content}, #{error}, #{startedAt}, #{endedAt}, NOW(), NOW()
 		 );
 	</insert>
 
 	<update id="updateAssistant" parameterType="java.util.HashMap" >
-		UPDATE xxl_ai_session_msg
+		UPDATE xxl_ai_session_message
 		SET content = #{content},
-			reasoning = #{reasoning},
-			turn_parts = #{parts},
-			turn_usage = #{usage},
-			turn_steps = #{steps},
+			error = #{error},
 			status = #{status},
+			ended_at = #{endedAt},
 			update_time = NOW()
 		WHERE id = #{id}
 	</update>
 
-	<update id="updateAssistantSnapshot" parameterType="java.util.HashMap" >
-		UPDATE xxl_ai_session_msg
+	<update id="updateSnapshot" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_message
 		SET content = #{content},
-			reasoning = #{reasoning},
-			turn_parts = #{parts},
 			update_time = NOW()
 		WHERE id = #{id}
+	</update>
+
+	<update id="finishRunning" parameterType="java.util.HashMap" >
+		UPDATE xxl_ai_session_message
+		SET status = #{status},
+			ended_at = #{endedAt},
+			update_time = NOW()
+		WHERE status = 'running'
 	</update>
 
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
-		DELETE FROM xxl_ai_session_msg WHERE session_id = #{sessionId}
+		DELETE FROM xxl_ai_session_message WHERE session_id = #{sessionId}
 	</delete>
 
 	<delete id="deleteByIds" parameterType="java.util.HashMap">
-		DELETE FROM xxl_ai_session_msg
+		DELETE FROM xxl_ai_session_message
 		WHERE session_id = #{sessionId}
 		  AND id IN
 		<foreach collection="ids" item="id" open="(" separator="," close=")">
@@ -84,70 +91,90 @@
 		</foreach>
 	</delete>
 
+	<delete id="deleteByParentMessageId" parameterType="java.util.HashMap">
+		DELETE FROM xxl_ai_session_message
+		WHERE session_id = #{sessionId}
+		  AND parent_message_id = #{parentMessageId}
+	</delete>
+
 	<delete id="deleteByAgentId" parameterType="java.util.HashMap">
-		DELETE t FROM xxl_ai_session_msg AS t
+		DELETE t FROM xxl_ai_session_message AS t
 		JOIN xxl_ai_session AS c ON t.session_id = c.id
 		WHERE c.agent_id = #{agentId}
 	</delete>
 
-	<select id="listBySessionId" parameterType="java.util.HashMap" resultMap="SessionMsg">
+	<select id="load" parameterType="java.util.HashMap" resultMap="SessionMessage">
 		SELECT <include refid="Base_Column_List" />
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
+		WHERE t.id = #{id}
+	</select>
+
+	<select id="countBySessionId" parameterType="java.util.HashMap" resultType="int">
+		SELECT count(1)
+		FROM xxl_ai_session_message AS t
+		WHERE t.session_id = #{sessionId}
+	</select>
+
+	<select id="countBySessionIdAndStatus" parameterType="java.util.HashMap" resultType="int">
+		SELECT count(1)
+		FROM xxl_ai_session_message AS t
+		WHERE t.session_id = #{sessionId} AND t.status = #{status}
+	</select>
+
+	<select id="countUserBySessionId" parameterType="java.util.HashMap" resultType="int">
+		SELECT count(1)
+		FROM xxl_ai_session_message AS t
+		WHERE t.session_id = #{sessionId} AND t.role = 'user'
+	</select>
+
+	<select id="listBySessionId" parameterType="java.util.HashMap" resultMap="SessionMessage">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_session_message AS t
 		WHERE t.session_id = #{sessionId}
 		ORDER BY t.id ASC
 	</select>
 
-	<select id="load" parameterType="java.util.HashMap" resultMap="SessionMsg">
+	<select id="pageBySessionId" parameterType="java.util.HashMap" resultMap="SessionMessageDTO">
 		SELECT <include refid="Base_Column_List" />
-		FROM xxl_ai_session_msg AS t
-		WHERE t.id = #{id}
-	</select>
-
-	<select id="pageBySessionId" parameterType="java.util.HashMap" resultMap="SessionMsgDTO">
-		SELECT <include refid="Base_Column_List" />
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		WHERE t.session_id = #{sessionId}
 		ORDER BY t.id DESC
 		LIMIT #{offset}, #{pagesize}
 	</select>
 
-	<select id="listRecentBySessionId" parameterType="java.util.HashMap" resultMap="SessionMsg">
+	<select id="listRecentBySessionId" parameterType="java.util.HashMap" resultMap="SessionMessage">
 		SELECT <include refid="Base_Column_List" />
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		WHERE t.session_id = #{sessionId} AND t.id <![CDATA[ < ]]> #{beforeId}
 		ORDER BY t.id DESC
 		LIMIT #{limit}
 	</select>
 
-	<select id="countBySessionId" parameterType="java.util.HashMap" resultType="int">
-		SELECT count(1)
-		FROM xxl_ai_session_msg AS t
-		WHERE t.session_id = #{sessionId}
-	</select>
-
-	<!-- 记忆归档：Agent×访客 最新消息ID -->
+	<!-- 记忆归档：Agent×访客 最新已完成消息ID（用户 completed / 助手 success） -->
 	<select id="maxIdByAgentVisitor" parameterType="java.util.HashMap" resultType="java.lang.Long">
 		SELECT MAX(t.id)
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		JOIN xxl_ai_session AS s ON t.session_id = s.id
 		WHERE s.agent_id = #{agentId} AND s.visitor_id = #{visitorId}
+		  AND t.status IN ('completed', 'success')
 	</select>
 
-	<!-- 记忆归档：Agent×访客 消息ID大于 afterId 的已完成消息（取最近 limit 条，按时间正序） -->
-	<select id="listByAgentVisitorAfterId" parameterType="java.util.HashMap" resultMap="SessionMsg">
-		SELECT t.id, t.session_id, t.role, t.reasoning, t.content, t.status, t.add_time, t.update_time
-		FROM xxl_ai_session_msg AS t
+	<!-- 记忆归档：Agent×访客 消息ID大于 afterId 的已完成消息（按时间正序） -->
+	<select id="listByAgentVisitorAfterId" parameterType="java.util.HashMap" resultMap="SessionMessage">
+		SELECT t.id, t.session_id, t.parent_message_id, t.role, t.status, t.content,
+		       t.error, t.started_at, t.ended_at, t.add_time, t.update_time
+		FROM xxl_ai_session_message AS t
 		JOIN xxl_ai_session AS s ON t.session_id = s.id
 		WHERE s.agent_id = #{agentId} AND s.visitor_id = #{visitorId}
 		  AND t.id <![CDATA[ > ]]> #{afterId}
-		  AND t.status = 1
+		  AND t.status IN ('completed', 'success')
 		ORDER BY t.id ASC
 	</select>
 
 	<!-- 首页：每日会话消息量趋势（近 days 天，按日聚合） -->
 	<select id="trendList" parameterType="java.util.HashMap" resultType="java.util.LinkedHashMap">
 		SELECT DATE_FORMAT(t.add_time, '%Y-%m-%d') AS `date`, COUNT(1) AS `count`
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		WHERE t.add_time >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
 		GROUP BY `date` ORDER BY `date` ASC
 	</select>
@@ -155,7 +182,7 @@
 	<!-- 首页：各 Agent 会话消息量占比（近 days 天，按 Agent 聚合，消息量倒序） -->
 	<select id="agentShare" parameterType="java.util.HashMap" resultType="java.util.LinkedHashMap">
 		SELECT IFNULL(a.name, CAST(c.agent_id AS CHAR)) AS `name`, COUNT(1) AS `value`
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		JOIN xxl_ai_session AS c ON t.session_id = c.id
 		LEFT JOIN xxl_ai_agent AS a ON a.id = c.agent_id
 		WHERE t.add_time >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
@@ -166,7 +193,7 @@
 	<!-- 首页：每日会话消息量趋势（近 days 天，按当前空间隔离） -->
 	<select id="trendListBySpace" parameterType="java.util.HashMap" resultType="java.util.LinkedHashMap">
 		SELECT DATE_FORMAT(t.add_time, '%Y-%m-%d') AS `date`, COUNT(1) AS `count`
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		INNER JOIN xxl_ai_session AS c ON t.session_id = c.id
 		INNER JOIN xxl_ai_agent AS a ON a.id = c.agent_id
 		WHERE a.space_id = #{spaceId}
@@ -177,7 +204,7 @@
 	<!-- 首页：各 Agent 会话消息量占比（近 days 天，按当前空间隔离） -->
 	<select id="agentShareBySpace" parameterType="java.util.HashMap" resultType="java.util.LinkedHashMap">
 		SELECT IFNULL(a.name, CAST(c.agent_id AS CHAR)) AS `name`, COUNT(1) AS `value`
-		FROM xxl_ai_session_msg AS t
+		FROM xxl_ai_session_message AS t
 		INNER JOIN xxl_ai_session AS c ON t.session_id = c.id
 		INNER JOIN xxl_ai_agent AS a ON a.id = c.agent_id
 		WHERE a.space_id = #{spaceId}

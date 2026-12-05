@@ -3,19 +3,21 @@ package com.xxl.ai.api.business.session.model.entity;
 import java.util.Date;
 
 /**
- * 对话 实体（公开访问，按 访客标识 隔离）
+ * 会话实体（归属某访客，持有实时状态与指标快照）
  *
  * @author xxl-ai 2026-09-05
  */
 public class Session {
 
-    private long id;            /* 对话ID */
+    private long id;            /* 会话ID */
     private long agentId;       /* AgentID */
     private String visitorId;   /* 访客标识 */
-    private String title;       /* 对话标题 */
+    private String title;       /* 会话标题 */
+    private String status;      /* 会话状态：idle/running/completed/failed/aborted */
+    private String metricsJson; /* 会话指标快照（JSON） */
+    private String contextJson; /* 最近上下文快照（JSON） */
     private Date addTime;       /* 新增时间 */
     private Date updateTime;    /* 更新时间 */
-    private String status;      /* 会话状态：idle-空闲 / running-生成中（列表派生，不落库） */
 
     public long getId() {
         return id;
@@ -49,6 +51,30 @@ public class Session {
         this.title = title;
     }
 
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getMetricsJson() {
+        return metricsJson;
+    }
+
+    public void setMetricsJson(String metricsJson) {
+        this.metricsJson = metricsJson;
+    }
+
+    public String getContextJson() {
+        return contextJson;
+    }
+
+    public void setContextJson(String contextJson) {
+        this.contextJson = contextJson;
+    }
+
     public Date getAddTime() {
         return addTime;
     }
@@ -63,14 +89,6 @@ public class Session {
 
     public void setUpdateTime(Date updateTime) {
         this.updateTime = updateTime;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
     }
 
 }

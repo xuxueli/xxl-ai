@@ -26,7 +26,8 @@ xxl-ai-api/src/main
 └── resources/mapper/business/{module}/    ← 业务 Mapper XML（按模块平铺，文件名标识业务）
 xxl-ai-ui/src
 ├── modules/framework/{domain}/{module}/   ← 平台内置模块（auth/system/dashboard/…，pages+api+types 同模块聚合）
-├── modules/business/{module}/             ← 业务模块（pages/ + api/ + types/；模块内共享件可加 components/、composables/）
+├── modules/business/{module}/             ← 业务模块（pages/ + api/ + types/；共享件可加 components/、composables/；
+│                                            互动模块可加 config/、utils/，如 chat 的步骤注册表与事件构建）
 └── types/index.ts                         ← 全局基础类型（Response/PageModel/PageQuery…）
 ```
 
@@ -65,7 +66,7 @@ cd docker && docker compose up -d --build              # 或起 docker 栈
 business/harness
 ├── loop      ChatStreamTool（任务队列 + 生成消费 + 结果流 + SSE 转发）
 ├── content   ContentTool（历史裁剪、系统指令 + 记忆、RAG Advisor 装配）
-├── session   SessionResultTool（助手消息回填与终态文案）
+├── session   SessionResultTool（消息回填）+ SessionEventTool（事件写入）+ SessionStateTool（状态/指标）
 ├── tool      ToolAssemblyTool（MCP + Skill + 运行时沙箱工具装配）
 ├── runtime   RuntimePathTool、RuntimeToolFactory、SkillShellTracker（工作区隔离与执行沙箱）
 ├── model     LlmModelFactory、LlmChatTool、SupplierApiTool（模型构建/调用、供应商探测）
@@ -101,13 +102,71 @@ business/harness
 
 ### 对话运行时约定（云版）
 
-- **状态单一数据源**：`xxl_ai_session_msg.status` 为唯一状态，编码由 `SessionMsgStatusEnum` 定义：`0 生成中 / 1 完成 / 2 失败 / 3 中断 / 4 截断`。前端 `pending = status === 0`、`generating = 当前会话存在 pending`、`busy = submitting || generating`；禁止再维护 `sending`、手工会话状态等并行状态；会话列表 `status`（`SessionStatusEnum`：`idle / running`）由后端按「是否存在 status=0 消息」派生，与消息状态是两个维度，禁止合并。
-- **执行过程片段**：`turn_parts` 存 JSON 数组（按发生顺序的 `thinking / tool / text`）；工具片段含 `id/name/label/status/args/result/details/durationMs`。Java 与前端字段仍为 `parts`，DB 列为 `turn_parts`。
-- **轮次统计**：`turn_usage` 存 `input/output/totalTokens/cacheRead/cacheWrite` JSON，`turn_steps` 存模型响应次数；`status/turn_*` 由 `SessionResultTool#save` 统一回填。
-- **SSE 事件**：`stream / thinking / message / tool / ping / done / error`；`tool` 的 data 为 JSON（开始带 `label/args`，结束带 `result/details/durationMs`）。
-- **快照与收敛**：工具结束立即回写快照，思考/正文按 3s 节流回写（`updateAssistantSnapshot`，不改 status）；生成中消息超过 30 分钟且再次打开/续传时结算为失败；`stop` 在本节点无运行上下文时把生成中消息结算为中断。
-- **前端终态收敛**：流结果 `done/error` 回读消息列表；`timeout` 先 `stopStream` 再延迟回读；`stopped` 本地置 `status=3` 后延迟回读。离开会话只断前台流并递增 token，后端继续生成。
-- **消息操作**：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除接口 `/chat/session/msgDelete`，删除用户提问时后端连带删除其后的助手回复。
+#### 1. 数据模型（三实体）
+
+| 表 | 职责 | 关键约束 |
+|---|---|---|
+| `xxl_ai_session` | 会话属性 + 状态 + `metrics_json/context_json` | `status` 实时落库，不由消息状态派生 |
+| `xxl_ai_session_message` | 用户输入 / 助手最终输出 | 用户 `parent_message_id=0`；助手指向本轮用户消息 |
+| `xxl_ai_session_event` | 模型步骤 / 工具 / 提示 / 错误 | 只挂助手消息；`model` 存思考与 `llm_data.response`，`tool` 存 `tool_data` |
+
+- 历史上下文只读 Message 正文；事件只服务展示、指标与后续观测，不作为历史重建源。
+- 删除用户消息时按 `parent_message_id` 连带删除助手回复与全部事件，并重建指标。
+
+#### 2. 状态机
+
+| 维度 | 枚举 | 落点/消费 |
+|---|---|---|
+| 会话 | `idle/running/completed/failed/aborted` | `xxl_ai_session.status`，列表与 SSE `session` 共用 |
+| 消息（用户） | `completed` | 用户消息落库即完成 |
+| 消息（助手） | `running/success/error/aborted/truncated` | 前端 `pending = status === 'running'` |
+| 事件 | `running/success/error/aborted` | 模型步骤/工具执行过程 |
+
+- 开轮置会话 `running`；终态按本轮结果落 `completed/failed/aborted`；仍存在 running 消息时保持 `running`。
+- 启动结算与超时兜底：遗留 running 消息 → `error`、running 事件 → `aborted`、running 会话 → `failed`。
+
+#### 3. 写入链路
+
+1. `openRound`：插入用户消息 + 助手占位，会话置 `running`，刷新 turns。
+2. 运行提示：RAG 降级等写 `notice` 事件，并实时下发思考流。
+3. 模型步骤：首次增量建 `model` 事件；思考写 `content`、正文写 `llm_data.response`；`finishReason` 结束该步并回填用量/耗时。
+4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。
+5. 终态：写消息终态 + `notice/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免“消息已落库但前端一直运行中”。
+
+#### 4. 指标与快照
+
+- `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window`。
+- 由 `SessionStateTool` 按事件增量投影；`lastEventId` 与事件最大 ID 不一致时按事件全量重建。
+- 模型步骤/工具结束回写事件；正文与步骤按 3s 节流回写快照。
+
+#### 5. SSE 协议
+
+| 事件 | 数据 | 说明 |
+|---|---|---|
+| `stream` | `msgId` | 助手消息 ID（结果流标识） |
+| `thinking` | 文本增量 | 思考过程 |
+| `message` | 文本增量 | 正文 |
+| `tool` | JSON | 开始带 `label/args`，结束带 `result/details/durationMs`，状态 `running/success/error` |
+| `session` | `{sessionId,status}` | 连接建立与终态各下发一次 |
+| `ping` | `ping` | 空闲心跳 |
+| `done/error` | 空 / 错误提示 | 终态 |
+
+> Redis 结果流只负责 SSE 增量与断线续传；DB 事件负责持久化与刷新后还原，两者不互相替代。
+
+#### 6. 前端步骤展示（对齐 Desk）
+
+- `chat/config/stepView.ts` 是唯一注册表：`STEP_KINDS / STEP_VIEWS / resolveToolStepKind / stepDetail`；标题、图标、参数摘要只在注册表维护。
+- `chat/composables/useToolView.ts` 只解析 args 并委托注册表；禁止在组件内散落工具文案。
+- `chat/utils/turnSteps.ts` 负责事件 → `MessagePart[]`（`thinking / answer / tool / notice`）：思考/工具按发生顺序，模型正文（`answer`）统一汇总到过程之后，正文始终展示；只有思考/工具过程受折叠控制。
+- 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
+- 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
+
+#### 7. 前端终态收敛
+
+- `stream` 事件回填助手消息 ID；`done/error` 回读消息（含事件）；`timeout` 先 `stopStream` 再等待回读；`stopped` 本地置 `aborted` 后延迟回读。
+- 终态后释放 reader；生成中每 5s 兜底对账，后端已无 running 消息时回读并断开残留流，防止页面一直等待。
+- 离开会话只断前台流并递增 token，后端继续生成；切换/卸载时清理对账定时器。
+- 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。
 
 ## 标准流程
 
@@ -237,6 +296,8 @@ SQL 脚本：`{business}-table.sql`
 - 所有 `.sql` 首行含 `SET NAMES utf8mb4;`。
 
 ## 前端落位清单（3 文件）
+
+> 标准 CRUD 固定 3 文件；互动型模块（如 chat）在同一模块内按需增加 `components/`、`composables/`、`config/`、`utils/`，不拆独立模块、不做 barrel 登记。
 
 | 文件 | 位置 | 说明 |
 |---|---|---|
@@ -488,6 +549,7 @@ if (role == ADMIN) {
 - [ ] types 三件齐（实体 / Query / Form `Pick`），同模块聚合、无 barrel 登记；api 以 `{business}Api` 导出并在 `pageList` 内转换 `offset/pagesize`。
 - [ ] 列表页模板五区 + script 四区齐全，`ref` 收敛为 `queryParams/table/formState`；`FORM_DEFAULTS` + `@closed` 重置；删除按名称/条数确认；枚举文案走 `enumTitle`。
 - [ ] 页面无硬编码中文（注释除外），`t('key')` 引用且 zh/en 文案已成对维护；通用词复用 `common.*`；语言配置取 `default-settings.ts` 的 `language`。
+- [ ] 互动模块步骤展示由 `chat/config/stepView.ts` 统一注册（`STEP_KINDS / STEP_VIEWS`），组件不散落标题、图标与参数摘要。
 
 ### 菜单与权限
 
@@ -497,8 +559,10 @@ if (role == ADMIN) {
 
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
-- [ ] 会话状态以 `xxl_ai_session_msg.status` 为唯一数据源；前端忙碌态由 `pending` 派生，无并行发送/运行标记；会话列表 `status` 为派生只读。
-- [ ] 助手消息落 `turn_parts / turn_usage / turn_steps`；工具结束与文本流式（3s 节流）回写快照，终态由 `save` 统一回填。
+- [ ] 会话状态实时落 `xxl_ai_session.status`；消息状态由 `xxl_ai_session_message.status` 表达；前端忙碌态由 `pending = status === 'running'` 派生，无并行发送/运行标记。
+- [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/error）；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
+- [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
+- [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
 
 ### 联调与交付
 
@@ -512,3 +576,4 @@ if (role == ADMIN) {
 - API / 类型样例：`xxl-ai-ui/src/modules/framework/system/config/{api,types}/index.ts`
 - 枚举与文案：`xxl-ai-ui/src/composables/useEnumOption.ts`、`xxl-ai-ui/src/i18n/locales/{zh,en}.json`
 - 菜单 / 权限注册模板：见上文「菜单 / 权限注册（枚举资源，替代原资源表）」，按 `res()/ResourceTypeEnum` 追加即注册，无需改数据库与路由。
+- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/config/stepView.ts`、`composables/useToolView.ts`、`utils/turnSteps.ts`、`components/MessageTimeline.vue`。

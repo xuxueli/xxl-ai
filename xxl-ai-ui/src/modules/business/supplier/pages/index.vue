@@ -80,7 +80,7 @@
         </el-table-column>
         <el-table-column :label="t('common.operation')" align="center" width="220" class-name="small-padding fixed-width">
           <template #default="scope">
-            <el-button link type="primary" icon="Cpu" @click="goModel(scope.row)">{{ t('business.supplier.model') }}</el-button>
+            <el-button link type="primary" icon="Cpu" @click="goModel(scope.row)">{{ t('business.supplier.modelList') }}</el-button>
             <el-button link type="primary" icon="Edit" @click="openEditForm(scope.row)" v-hasPermi="['supplier:default']">{{
               t('common.modify')
             }}</el-button>
