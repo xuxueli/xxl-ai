@@ -78,8 +78,7 @@ const hasProcess = computed(() => props.message.parts.some((part) => part.type !
 /** 是否存在正文 */
 const hasAnswer = computed(() => props.message.parts.some((part) => part.type === 'answer'))
 
-/** 正文是否展示：管理端默认折叠，生成中始终展示 */
-const showAnswer = computed(() => !props.collapsibleAnswer || answerOpen.value || props.message.pending)
+
 
 /** 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
 const processOpen = ref(false)
@@ -260,9 +259,9 @@ function toolDuration(tool: ToolCallState): string {
         <span class="notice-text">{{ part.text }}</span>
       </div>
 
-      <!-- 正文片段：管理端默认折叠，点击「查看正文」展开；过程明细（思考/工具）受折叠控制 -->
+      <!-- 正文片段：公开页直接展示；管理端在正文折叠区向下展开 -->
       <div
-        v-else-if="part.type === 'answer' && showAnswer"
+        v-else-if="part.type === 'answer' && !collapsibleAnswer"
         class="step step-text"
         :class="{ 'is-error': message.failed && isLastPart(index) }"
       >
@@ -276,16 +275,29 @@ function toolDuration(tool: ToolCallState): string {
       />
     </template>
 
-    <!-- 管理端正文折叠：默认隐藏助手正文 -->
-    <button
-      v-if="collapsibleAnswer && hasAnswer && !message.pending"
-      type="button"
-      class="answer-toggle"
-      @click="answerOpen = !answerOpen"
-    >
-      <el-icon class="answer-toggle-icon" :class="{ open: answerOpen }"><ArrowDown /></el-icon>
-      <span>{{ answerOpen ? t('business.session.hideContent') : t('business.session.viewContent') }}</span>
-    </button>
+    <!-- 管理端正文折叠：按钮在上，正文向下展开 -->
+    <template v-if="collapsibleAnswer && hasAnswer && !message.pending">
+      <button
+        type="button"
+        class="turn-summary answer-toggle"
+        @click="answerOpen = !answerOpen"
+      >
+        <span>{{ answerOpen ? t('business.session.hideContent') : t('business.session.viewContent') }}</span>
+        <el-icon class="step-chevron" :class="{ open: answerOpen }"><ArrowDown /></el-icon>
+      </button>
+
+      <div v-if="answerOpen" class="admin-answer">
+        <template v-for="(part, index) in message.parts" :key="`answer-${index}`">
+          <div
+            v-if="part.type === 'answer'"
+            class="step step-text"
+            :class="{ 'is-error': message.failed && isLastPart(index) }"
+          >
+            <MarkdownView :content="part.text" :file-link-base="fileLinkBase" />
+          </div>
+        </template>
+      </div>
+    </template>
 
     <!-- 生成中：尾部常驻活动指示，明确「仍在运行」 -->
     <div v-if="message.pending" class="generating">
@@ -322,31 +334,16 @@ function toolDuration(tool: ToolCallState): string {
   background: var(--chat-border);
 }
 
-/* 管理端：正文折叠入口 */
+/* 管理端：正文折叠入口，样式复用过程摘要行 */
 .answer-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   align-self: flex-start;
-  padding: 2px 4px 2px 0;
-  border: none;
-  background: transparent;
-  color: var(--chat-text-tertiary);
-  font-size: var(--chat-font-sm);
-  cursor: pointer;
 }
 
-.answer-toggle:hover {
-  color: var(--chat-text);
-}
-
-.answer-toggle-icon {
-  font-size: var(--chat-font-xs);
-  transition: transform 0.2s ease;
-}
-
-.answer-toggle-icon.open {
-  transform: rotate(180deg);
+/* 管理端：正文在按钮下方展开 */
+.admin-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .turn-summary {

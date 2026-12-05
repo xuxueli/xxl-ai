@@ -89,6 +89,7 @@ public class ChatSessionController {
         // 会话观测按 3s 轮询：禁用浏览器 / 代理缓存，保证每次读取最新快照
         response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
         response.setHeader("Pragma", "no-cache");
+        sessionService.ensureMetrics(sessionId);
         Session session = sessionService.load(sessionId);
         if (session == null) {
             return Response.ofFail("会话不存在");

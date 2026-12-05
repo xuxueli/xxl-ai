@@ -73,6 +73,11 @@ public interface SessionService {
     Session load(long sessionId);
 
     /**
+     * 校正会话指标水位；读取观测详情前调用，避免模型/工具事件乱序导致统计缺失
+     */
+    void ensureMetrics(long sessionId);
+
+    /**
      * 校验并返回归属于该 Agent 的会话，不满足抛 IllegalArgumentException
      */
     Session require(long agentId, long sessionId);

@@ -272,6 +272,11 @@ public class SessionServiceImpl implements SessionService {
         return sessionMapper.load(sessionId);
     }
 
+    @Override
+    public void ensureMetrics(long sessionId) {
+        sessionStateTool.ensure(sessionId);
+    }
+
     public Session require(long agentId, long sessionId) {
         Session session = sessionMapper.load(sessionId);
         if (session == null || session.getAgentId() != agentId) {

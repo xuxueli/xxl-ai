@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionEventStatusEnum;
+import com.xxl.ai.api.business.session.constant.SessionEventTypeEnum;
 import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
 import com.xxl.ai.api.business.session.mapper.SessionEventMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
@@ -103,10 +104,8 @@ public class SessionStateTool {
             return;
         }
         SessionMetrics metrics = SessionMetrics.parse(session.getMetricsJson());
-        // 幂等：事件已纳入指标（如重建后再收到回填）时不重复累计
-        if (eventId <= metrics.getLastEventId()) {
-            return;
-        }
+        // 模型事件在步骤开始时创建，ID 可能小于本轮工具事件；
+        // 工具先结束会推进 lastEventId，因此这里不能按水位跳过模型统计。
         SessionContext context = SessionContext.parse(session.getContextJson());
         long[] tokens = parseTokens(tokenData);
 
@@ -198,7 +197,10 @@ public class SessionStateTool {
         Long maxEventId = sessionEventMapper.maxIdBySessionId(sessionId);
         long watermark = maxEventId == null ? 0L : maxEventId;
         int turns = sessionMessageMapper.countUserBySessionId(sessionId);
-        if (metrics.getLastEventId() != watermark || metrics.getTurns() != turns) {
+        int modelEvents = sessionEventMapper.countBySessionIdAndType(sessionId,
+                SessionEventTypeEnum.MODEL.getCode());
+        if (metrics.getLastEventId() != watermark || metrics.getTurns() != turns
+                || metrics.getSteps() != modelEvents) {
             rebuild(sessionId);
         }
     }

@@ -137,6 +137,12 @@
 		WHERE t.session_id = #{sessionId}
 	</select>
 
+	<select id="countBySessionIdAndType" parameterType="java.util.HashMap" resultType="int">
+		SELECT count(1)
+		FROM xxl_ai_session_event AS t
+		WHERE t.session_id = #{sessionId} AND t.event_type = #{eventType}
+	</select>
+
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
 		DELETE FROM xxl_ai_session_event WHERE session_id = #{sessionId}
 	</delete>

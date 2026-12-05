@@ -61,6 +61,9 @@ public interface SessionEventMapper {
     /** 会话内最大事件 ID（指标水位） */
     Long maxIdBySessionId(@Param("sessionId") long sessionId);
 
+    /** 会话内指定类型事件数（指标重建校验） */
+    int countBySessionIdAndType(@Param("sessionId") long sessionId, @Param("eventType") String eventType);
+
     int deleteBySessionId(@Param("sessionId") long sessionId);
 
     int deleteByMessageIds(@Param("messageIds") List<Long> messageIds);
