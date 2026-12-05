@@ -149,6 +149,8 @@
 }
 
 :root {
+  /* 让 light-dark() 在浅色外观下取浅色值（编辑器 auto 主题依赖） */
+  color-scheme: light;
   @include desk-color-tokens;
 
   /* 代码块（GitHub Light） */
@@ -227,6 +229,8 @@
 }
 
 :root.dark {
+  /* 让 light-dark() 在深色外观下取深色值 */
+  color-scheme: dark;
   /* 代码块（GitHub Dark） */
   --desk-code-bg: #161b22;
   --desk-code-text: #e6edf3;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * 笔记工具栏：左侧格式化动作、右侧查找 / 目录 / 主题 / 帮助 / 视图切换与笔记目录开关。
+ * 笔记工具栏：左侧格式化动作（含查找 / 目录 / 主题 / 帮助），右侧视图切换与笔记目录开关。
  * @author xuxueli 2026-11-08
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -28,6 +28,8 @@ const props = defineProps<{
 const store = useNoteStore()
 const emit = defineEmits<{
   find: []
+  undo: []
+  redo: []
   'insert-image': []
   'theme-command': [theme: EditorThemeId]
   command: [action: MarkdownAction]
@@ -311,6 +313,63 @@ onBeforeUnmount(() => {
         </el-dropdown>
       </DeskTooltip>
 
+      <span class="desk-toolbar-divider"></span>
+
+      <!-- 查找 / 目录 / 主题 / 帮助：与图表分组，位于图表右侧 -->
+      <DeskTooltip :content="t('note.findReplace')">
+        <button class="desk-toolbar-btn" :disabled="!store.current" @click="emit('find')">
+          <NoteToolbarIcon name="search" />
+        </button>
+      </DeskTooltip>
+
+      <DeskTooltip :content="t('note.outline')">
+        <button
+          class="desk-toolbar-btn"
+          :class="{ active: outlineOpen }"
+          :disabled="!store.current"
+          @click="emit('toggle-outline')"
+        >
+          <NoteToolbarIcon name="outline" />
+        </button>
+      </DeskTooltip>
+
+      <EditorThemeMenu
+        :theme="editorTheme"
+        :title="t('note.theme')"
+        :disabled="!store.current"
+        @select="emit('theme-command', $event)"
+      />
+
+      <DeskTooltip :content="t('note.format.help')">
+        <button class="desk-toolbar-btn" @click="helpVisible = true">
+          <NoteToolbarIcon name="help" />
+        </button>
+      </DeskTooltip>
+
+      <span class="desk-toolbar-divider"></span>
+
+      <!-- 撤销 / 重做：编辑历史跨笔记与模块切换保留 -->
+      <DeskTooltip :content="t('note.undo')">
+        <button
+          class="desk-toolbar-btn"
+          :disabled="!store.current || !store.canUndo"
+          :aria-label="t('note.undo')"
+          @click="emit('undo')"
+        >
+          <NoteToolbarIcon name="undo" />
+        </button>
+      </DeskTooltip>
+      <DeskTooltip :content="t('note.redo')">
+        <button
+          class="desk-toolbar-btn"
+          :disabled="!store.current || !store.canRedo"
+          :aria-label="t('note.redo')"
+          @click="emit('redo')"
+        >
+          <NoteToolbarIcon name="redo" />
+        </button>
+      </DeskTooltip>
+
       <!-- 更多：仅工具栏宽度不足时出现 -->
       <el-dropdown v-if="compact" trigger="click" @command="(command: MarkdownAction) => run(command)">
         <button class="desk-toolbar-btn" :disabled="!store.current" :aria-label="t('note.format.more')">
@@ -327,43 +386,9 @@ onBeforeUnmount(() => {
       </el-dropdown>
     </div>
 
-    <!-- 右侧：查找 / 目录 / 主题 / 帮助 / 视图切换 / 笔记目录开关 -->
+    <!-- 右侧：视图切换 / 笔记目录开关 -->
     <div class="desk-toolbar-actions">
-      <DeskTooltip :content="t('note.findReplace')">
-        <button class="desk-toolbar-btn" :disabled="!store.current" @click="emit('find')">
-          <NoteToolbarIcon name="search" />
-        </button>
-      </DeskTooltip>
-
-      <!-- 文章目录：右侧模块，可在面板右上角关闭 -->
-      <DeskTooltip :content="t('note.outline')">
-        <button
-          class="desk-toolbar-btn"
-          :class="{ active: outlineOpen }"
-          :disabled="!store.current"
-          @click="emit('toggle-outline')"
-        >
-          <NoteToolbarIcon name="outline" />
-        </button>
-      </DeskTooltip>
-
-      <!-- 编辑器主题：与文件工具一致，选择后持久化 -->
-      <EditorThemeMenu
-        :theme="editorTheme"
-        :title="t('note.theme')"
-        :disabled="!store.current"
-        @select="emit('theme-command', $event)"
-      />
-
-      <!-- 帮助 -->
-      <DeskTooltip :content="t('note.format.help')">
-        <button class="desk-toolbar-btn" @click="helpVisible = true">
-          <NoteToolbarIcon name="help" />
-        </button>
-      </DeskTooltip>
-
       <!-- 视图切换：与左侧工具区分隔 -->
-      <span class="desk-toolbar-divider"></span>
       <div class="mode-switch">
         <DeskTooltip v-for="item in modes" :key="item.value" :content="t(item.labelKey)">
           <button

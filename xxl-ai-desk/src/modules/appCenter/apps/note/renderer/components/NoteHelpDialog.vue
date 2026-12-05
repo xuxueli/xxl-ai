@@ -47,6 +47,8 @@ const syntaxRows: SyntaxRow[] = [
 
 /* 已实现的快捷键 */
 const shortcutRows = computed<ShortcutRow[]>(() => [
+  { labelKey: 'note.undo', keys: [modKey, 'Z'] },
+  { labelKey: 'note.redo', keys: [modKey, 'Shift', 'Z'] },
   { labelKey: 'note.format.bold', keys: [modKey, 'B'] },
   { labelKey: 'note.format.italic', keys: [modKey, 'I'] },
   { labelKey: 'note.format.strike', keys: [modKey, 'Shift', 'X'] },

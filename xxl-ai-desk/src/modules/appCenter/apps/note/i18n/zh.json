@@ -39,6 +39,8 @@
     "selectionCount": "已选 {0} 字",
     "insertImage": "插入图片",
     "findReplace": "查找替换",
+    "undo": "撤销",
+    "redo": "重做",
     "theme": "编辑器主题",
     "untitled": "未命名笔记",
     "rename": "重命名",

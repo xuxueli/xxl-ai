@@ -38,7 +38,13 @@ const emit = defineEmits<{ select: [theme: EditorThemeId] }>()
           <el-dropdown-item v-for="option in EDITOR_THEMES" :key="option.id" :command="option.id">
             <div class="theme-option">
               <span :class="{ 'theme-active': option.id === theme }">{{ t(option.labelKey) }}</span>
-              <el-icon v-if="option.id === theme" class="theme-check"><Check /></el-icon>
+              <el-icon
+                class="theme-check"
+                :class="{ 'theme-check-hidden': option.id !== theme }"
+                aria-hidden="true"
+              >
+                <Check />
+              </el-icon>
             </div>
           </el-dropdown-item>
         </el-dropdown-menu>
@@ -54,22 +60,26 @@ const emit = defineEmits<{ select: [theme: EditorThemeId] }>()
   height: var(--desk-font-md);
 }
 
-/* 当前主题：主色 + 加粗 */
+/* 当前主题：主色标识，选中项文字不再加粗，避免菜单宽度随选择变化 */
 .theme-active {
   color: var(--desk-primary);
-  font-weight: 600;
 }
 
-/* 主题下拉项：名称居左，对勾居右 */
+/* 主题下拉项：名称居左、对勾占位常驻，宽度由最长名称统一决定 */
 .theme-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: var(--desk-font-xs);
   width: 100%;
 }
 
 .theme-check {
   color: var(--desk-primary);
+  flex-shrink: 0;
+}
+
+.theme-check-hidden {
+  visibility: hidden;
 }
 </style>

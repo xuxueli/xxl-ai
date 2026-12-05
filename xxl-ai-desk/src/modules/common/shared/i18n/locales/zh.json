@@ -49,14 +49,12 @@
   },
   "editorTheme": {
     "auto": "跟随外观",
-    "githubLight": "GitHub Light",
-    "oneLight": "One Light",
-    "solarizedLight": "Solarized Light",
-    "githubDarkDimmed": "GitHub Dark Dimmed",
+    "cadmiumLight": "Cadmium Light",
+    "graphiteLight": "Graphite Light",
+    "ulyssesLight": "Ulysses Light",
+    "dark": "Dark",
     "oneDark": "One Dark",
-    "solarizedDark": "Solarized Dark",
-    "nord": "Nord",
-    "dracula": "Dracula"
+    "materialDark": "Material Dark"
   },
   "runtime": {
     "startup": {

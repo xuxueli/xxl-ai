@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /*
- * 代码编辑器（CodeMirror 6）：文件面板文本编辑态。
+ * 代码编辑器（CodeMirror 6）：文件面板与笔记编辑共用。
  *   - 行号 / 当前行高亮 / 括号匹配 / 折叠 / 多选 / 撤销重做；
  *   - 文件内查找替换（⌘/Ctrl+F，由编辑器自己处理）；
  *   - ⌘/Ctrl+S 保存，语言按扩展名懒加载；
- *   - 配色沿用项目代码 token（GitHub Light / Dark），随外观自动切换。
+ *   - 配色沿用编辑器主题色板，随外观自动切换。
  *
  * @author xuxueli 2026-11-07
  */
@@ -24,7 +24,17 @@ import {
   type Panel,
   type ViewUpdate
 } from '@codemirror/view'
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
+import {
+  defaultKeymap,
+  history,
+  historyField,
+  historyKeymap,
+  indentWithTab,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth
+} from '@codemirror/commands'
 import {
   HighlightStyle,
   StreamLanguage,
@@ -43,6 +53,11 @@ import {
   type EditorThemeId,
   type EditorThemePalette
 } from '@modules/common/renderer/components/CodeEditor/editorThemes'
+/* 编辑状态缓存放在独立模块：script setup 顶层会在每个组件实例重建，无法跨卸载保留 */
+import {
+  readCachedState,
+  writeCachedState
+} from '@modules/common/renderer/components/CodeEditor/editorStateCache'
 import type { EditorSelection } from '@modules/common/renderer/components/CodeEditor/types'
 
 const props = withDefaults(
@@ -53,8 +68,10 @@ const props = withDefaults(
     theme?: EditorThemeId
     /* 是否自动换行（长文 Markdown 阅读更友好） */
     wrap?: boolean
+    /* 编辑状态缓存键：设置后按此键保留编辑历史与滚动位置，跨卸载恢复 */
+    historyKey?: string
   }>(),
-  { theme: 'auto', wrap: false }
+  { theme: 'auto', wrap: false, historyKey: '' }
 )
 const value = defineModel<string>({ required: true })
 const emit = defineEmits<{
@@ -62,6 +79,8 @@ const emit = defineEmits<{
   'selection-change': [selection: EditorSelection | null]
   /* 滚动位置：顶部可见行号（1 起）与垂直滚动比例 0~1，供宿主联动预览等区域 */
   scroll: [line: number, ratio: number]
+  /* 撤销 / 重做可用态：用于宿主工具栏按钮禁用 */
+  'history-change': [canUndo: boolean, canRedo: boolean]
 }>()
 
 /* 编辑器挂载点与实例 */
@@ -75,52 +94,115 @@ const themeCompartment = new Compartment()
 const wrapCompartment = new Compartment()
 /* 语言异步加载序号：快速切换文件时丢弃过期结果 */
 let languageToken = 0
+/* 撤销 / 重做可用态：仅在变化时向上通知，避免高频重渲染；null 表示尚未同步 */
+let lastCanUndo: boolean | null = null
+let lastCanRedo: boolean | null = null
+/* 本次挂载是否发生过编辑：用于「最近编辑的 10 篇」淘汰顺序，仅浏览不计入 */
+let editedSinceMount = false
+
+/* 通知宿主撤销 / 重做是否可用 */
+function emitHistoryChange(): void {
+  if (!view) {
+    return
+  }
+  const canUndo = undoDepth(view.state) > 0
+  const canRedo = redoDepth(view.state) > 0
+  if (canUndo === lastCanUndo && canRedo === lastCanRedo) {
+    return
+  }
+  lastCanUndo = canUndo
+  lastCanRedo = canRedo
+  emit('history-change', canUndo, canRedo)
+}
+
+/*
+ * 创建编辑器状态：有缓存且缓存文档与当前内容一致时恢复历史与滚动位置；
+ * 文档已被外部修改时丢弃缓存，避免撤销回退到旧版本。
+ */
+function createState(): { state: EditorState; scrollTop: number } {
+  const extensions = baseExtensions()
+  const cached = props.historyKey ? readCachedState(props.historyKey) : null
+  const json = cached?.json as { doc?: unknown } | undefined
+  if (json && json.doc === value.value) {
+    try {
+      return {
+        state: EditorState.fromJSON(json, { extensions }, { history: historyField }),
+        scrollTop: cached?.scrollTop ?? 0
+      }
+    } catch {
+      /* 缓存结构损坏：回落全新状态 */
+    }
+  }
+  return { state: EditorState.create({ doc: value.value, extensions }), scrollTop: 0 }
+}
 
 /* 根据主题配色构建语法高亮 */
 function buildHighlightStyle(palette: EditorThemePalette): HighlightStyle {
   return HighlightStyle.define([
     {
-      tag: [tags.keyword, tags.controlKeyword, tags.moduleKeyword, tags.operatorKeyword],
+      tag: [tags.keyword, tags.definitionKeyword],
       color: palette.keyword
     },
-    { tag: [tags.comment, tags.lineComment, tags.blockComment], color: palette.comment },
-    { tag: [tags.string, tags.special(tags.string), tags.regexp], color: palette.string },
-    { tag: [tags.number, tags.bool, tags.null, tags.atom], color: palette.number },
+    { tag: [tags.controlKeyword], color: palette.controlKeyword },
+    { tag: [tags.modifier], color: palette.modifier, fontStyle: 'italic' },
+    { tag: [tags.operator, tags.operatorKeyword], color: palette.operator },
     {
-      tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
-      color: palette.function
+      tag: [tags.punctuation, tags.brace],
+      color: palette.punctuation
     },
-    { tag: [tags.typeName, tags.className, tags.namespace], color: palette.type },
+    {
+      tag: [tags.bracket, tags.squareBracket, tags.angleBracket, tags.paren],
+      color: palette.bracket
+    },
+    { tag: [tags.comment, tags.lineComment, tags.blockComment], color: palette.comment, fontStyle: 'italic' },
+    { tag: [tags.docComment], color: palette.docComment, fontStyle: 'italic' },
+    { tag: [tags.string, tags.special(tags.string)], color: palette.string },
+    { tag: [tags.escape], color: palette.string },
+    { tag: [tags.regexp], color: palette.regexp },
+    { tag: [tags.number, tags.null], color: palette.number },
+    { tag: [tags.constant(tags.name), tags.standard(tags.name)], color: palette.constant },
+    { tag: [tags.atom, tags.bool, tags.self, tags.special(tags.variableName)], color: palette.atom },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: palette.function },
+    {
+      tag: [tags.definition(tags.function(tags.variableName))],
+      color: palette.functionDefinition
+    },
+    { tag: [tags.typeName], color: palette.type },
+    { tag: [tags.definition(tags.typeName)], color: palette.type, fontWeight: 'bold' },
+    { tag: [tags.className], color: palette.className },
+    { tag: [tags.namespace], color: palette.namespace },
     { tag: [tags.tagName], color: palette.tag },
     { tag: [tags.attributeName], color: palette.attribute },
     { tag: [tags.propertyName], color: palette.property },
     { tag: [tags.variableName, tags.definition(tags.variableName)], color: palette.variable },
-    { tag: [tags.meta, tags.processingInstruction], color: palette.meta },
-    { tag: [tags.link, tags.url], color: palette.link, textDecoration: 'underline' },
+    { tag: [tags.labelName], color: palette.label },
+    { tag: [tags.meta], color: palette.meta },
+    { tag: [tags.processingInstruction], color: palette.processingInstruction },
+    { tag: [tags.link], color: palette.link, textDecoration: 'underline' },
+    { tag: [tags.url], color: palette.url, textDecoration: 'underline' },
     /*
-     * 标题取链接色（蓝 / 青）：标题是文档锚点，作为强调色比代码里的「类型色」更符合语义，
-     * 也与 VS Code 等编辑器 Markdown 标题的常见配色一致，不再出现无来由的橙棕色。
+     * 标题使用主题的 heading 色：各主题按自身调色板取强调色，
+     * 不能一律沿用链接色，否则所有主题的标题都会是同一种颜色。
+     * MarkText 主题会为 H1~H6 指定不同颜色，这里按级别分别取色。
      */
-    {
-      tag: [
-        tags.heading,
-        tags.heading1,
-        tags.heading2,
-        tags.heading3,
-        tags.heading4,
-        tags.heading5,
-        tags.heading6
-      ],
-      color: palette.link,
-      fontWeight: '700'
-    },
-    { tag: [tags.quote], color: palette.comment, fontStyle: 'italic' },
-    { tag: [tags.monospace], color: palette.string },
-    { tag: [tags.labelName, tags.escape, tags.character], color: palette.number },
-    { tag: [tags.contentSeparator], color: palette.comment },
-    { tag: [tags.list], color: palette.variable },
-    { tag: [tags.strong], fontWeight: '600' },
-    { tag: [tags.emphasis], fontStyle: 'italic' },
+    { tag: [tags.heading], color: palette.heading, fontWeight: '600' },
+    { tag: [tags.heading1], color: palette.heading1, fontWeight: '600' },
+    { tag: [tags.heading2], color: palette.heading2, fontWeight: '600' },
+    { tag: [tags.heading3], color: palette.heading3, fontWeight: '600' },
+    { tag: [tags.heading4], color: palette.heading4, fontWeight: '600' },
+    { tag: [tags.heading5], color: palette.heading5, fontWeight: '600' },
+    { tag: [tags.heading6], color: palette.heading6, fontWeight: '600' },
+    /*
+     * Markdown 列表正文（BulletList/OrderedList）也带 tags.list，
+     * 主题若把 list 配成强调色，整块列表文字都会变色，需与列表符号区分开。
+     */
+    { tag: [tags.list], color: palette.list },
+    { tag: [tags.quote], color: palette.quote },
+    { tag: [tags.monospace], color: palette.monospace },
+    { tag: [tags.contentSeparator], color: palette.contentSeparator },
+    { tag: [tags.strong], color: palette.strong, fontWeight: 'bold' },
+    { tag: [tags.emphasis], color: palette.emphasis, fontStyle: 'italic' },
+    { tag: [tags.strikethrough], color: palette.invalid, textDecoration: 'line-through' },
     { tag: [tags.invalid], color: palette.invalid }
   ])
 }
@@ -140,7 +222,7 @@ function buildEditorTheme(palette: EditorThemePalette): Extension {
       fontSize: 'var(--desk-font-sm)',
       lineHeight: '22px'
     },
-    '.cm-content': { padding: '14px 16px 14px 10px', caretColor: palette.text },
+    '.cm-content': { padding: '14px 16px 14px 10px', caretColor: palette.cursor },
     '.cm-line': { padding: '0 2px' },
     '.cm-gutters': {
       backgroundColor: palette.gutterBg,
@@ -157,10 +239,11 @@ function buildEditorTheme(palette: EditorThemePalette): Extension {
     '.cm-activeLine': { backgroundColor: palette.activeLine },
     '.cm-activeLineGutter': {
       backgroundColor: palette.activeGutter,
-      color: palette.gutterText
+      color: palette.activeGutterText,
+      fontWeight: '500'
     },
     '.cm-cursor, .cm-dropCursor': {
-      borderLeftColor: palette.text,
+      borderLeftColor: palette.cursor,
       borderLeftWidth: '2px'
     },
     /*
@@ -453,10 +536,12 @@ function baseExtensions(): Extension[] {
     keymap.of([...defaultKeymap, ...historyKeymap, ...foldKeymap, ...searchKeymap]),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) {
+        editedSinceMount = true
         const text = update.state.doc.toString()
         if (text !== value.value) {
           value.value = text
         }
+        emitHistoryChange()
       }
       /* 光标 / 选区变化时通知宿主，用于工具栏激活态与链接预填 */
       if (update.docChanged || update.selectionSet) {
@@ -574,6 +659,24 @@ function focus(): void {
   view?.focus()
 }
 
+/* 撤销一组编辑：工具栏按钮与快捷键共用同一实现 */
+function undoChange(): void {
+  if (!view) {
+    return
+  }
+  undo(view)
+  view.focus()
+}
+
+/* 重做一组编辑 */
+function redoChange(): void {
+  if (!view) {
+    return
+  }
+  redo(view)
+  view.focus()
+}
+
 /* 滚动事件：按动画帧合并后向上通知滚动比例 */
 function onScrollerScroll(): void {
   if (scrollFrame) {
@@ -590,6 +693,8 @@ defineExpose({
   insertText,
   scrollToLine,
   focus,
+  undo: undoChange,
+  redo: redoChange,
   getSelection,
   replaceRange,
   getTopLine,
@@ -600,17 +705,19 @@ onMounted(() => {
   if (!hostRef.value) {
     return
   }
+  const initial = createState()
   view = new EditorView({
-    state: EditorState.create({
-      doc: value.value,
-      extensions: baseExtensions()
-    }),
+    state: initial.state,
     parent: hostRef.value
   })
   view.scrollDOM.addEventListener('scroll', onScrollerScroll, { passive: true })
+  if (initial.scrollTop > 0) {
+    view.scrollDOM.scrollTop = initial.scrollTop
+  }
   void applyLanguage(props.fileName)
   view.focus()
   emit('selection-change', currentSelection())
+  emitHistoryChange()
 })
 
 /* 外部内容变化（切换文件 / 回填草稿）时同步到编辑器 */
@@ -655,6 +762,12 @@ onBeforeUnmount(() => {
   if (scrollFrame) {
     cancelAnimationFrame(scrollFrame)
     scrollFrame = 0
+  }
+  if (view && props.historyKey && editedSinceMount) {
+    writeCachedState(props.historyKey, {
+      json: view.state.toJSON({ history: historyField }),
+      scrollTop: view.scrollDOM.scrollTop
+    })
   }
   view?.scrollDOM.removeEventListener('scroll', onScrollerScroll)
   view?.destroy()

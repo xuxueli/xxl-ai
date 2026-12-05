@@ -28,6 +28,8 @@ interface EditorExpose {
   toggleSearch: () => void
   insertText: (text: string) => void
   scrollToLine: (line: number) => void
+  undo: () => void
+  redo: () => void
   applyFormat: (action: MarkdownAction) => void
   insertTable: (rows: number, cols: number) => void
   insertDiagram: (kind: MermaidKind) => void
@@ -58,6 +60,15 @@ function onScrollPosition(line: number): void {
 /* 工具栏格式命令 */
 function applyFormat(action: MarkdownAction): void {
   editorRef.value?.applyFormat(action)
+}
+
+/* 工具栏撤销 / 重做：编辑历史由编辑器跨模块切换保留 */
+function undo(): void {
+  editorRef.value?.undo()
+}
+
+function redo(): void {
+  editorRef.value?.redo()
 }
 
 /* 工具栏表格 / 图表插入 */
@@ -231,6 +242,8 @@ onBeforeUnmount(() => {
         :active="activeFormats"
         :outline-open="outlineOpen"
         @find="find"
+        @undo="undo"
+        @redo="redo"
         @insert-image="insertImage"
         @theme-command="onThemeCommand"
         @command="applyFormat"

@@ -39,6 +39,8 @@
     "selectionCount": "{0} selected",
     "insertImage": "Insert image",
     "findReplace": "Find and replace",
+    "undo": "Undo",
+    "redo": "Redo",
     "theme": "Editor theme",
     "untitled": "Untitled note",
     "rename": "Rename",

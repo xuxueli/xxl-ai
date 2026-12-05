@@ -118,6 +118,9 @@ export const useNoteStore = defineStore('note', () => {
   const cursorColumn = ref(1)
   /* 选中字符数：状态栏展示选中文字长度，0 表示无选区 */
   const selectedLength = ref(0)
+  /* 撤销 / 重做可用态：由编辑器历史深度同步，供工具栏按钮禁用 */
+  const canUndo = ref(false)
+  const canRedo = ref(false)
 
   /* 界面偏好 */
   const mode = ref<NoteMode>(ui.mode)
@@ -161,11 +164,24 @@ export const useNoteStore = defineStore('note', () => {
     selectedLength.value = length > 0 ? length : 0
   }
 
-  /* 重置光标位置：切换 / 清空笔记时回到首行首列并清空选区 */
+  /* 重置光标与编辑器交互状态：切换 / 清空笔记时回到初始值 */
   function resetCursor(): void {
     cursorLine.value = 1
     cursorColumn.value = 1
     selectedLength.value = 0
+    resetHistory()
+  }
+
+  /* 同步撤销 / 重做可用态：编辑器历史深度变化时写入 */
+  function setHistoryAvailability(undo: boolean, redo: boolean): void {
+    canUndo.value = undo
+    canRedo.value = redo
+  }
+
+  /* 重置撤销 / 重做可用态：切换 / 清空笔记时回到不可用 */
+  function resetHistory(): void {
+    canUndo.value = false
+    canRedo.value = false
   }
 
   /* 自动保存定时器 */
@@ -671,6 +687,8 @@ export const useNoteStore = defineStore('note', () => {
     cursorLine,
     cursorColumn,
     selectedLength,
+    canUndo,
+    canRedo,
     mode,
     treeCollapsed,
     treeWidth,
@@ -693,6 +711,7 @@ export const useNoteStore = defineStore('note', () => {
     save,
     setCursor,
     setSelectionLength,
+    setHistoryAvailability,
     createNote,
     createFolder,
     renameEntry,

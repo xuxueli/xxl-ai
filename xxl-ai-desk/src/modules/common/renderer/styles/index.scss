@@ -449,6 +449,7 @@ body.resizing-vertical {
   margin: 1em 0 0.5em;
   line-height: 1.4;
   font-weight: 600;
+  color: var(--desk-heading, var(--desk-text));
 }
 
 .markdown-body h1 {
@@ -470,7 +471,39 @@ body.resizing-vertical {
 .markdown-body h5,
 .markdown-body h6 {
   font-size: 1em;
-  color: var(--desk-text-secondary);
+}
+
+/* 标题按级别取主题色：MarkText 等主题会为 H1~H6 指定不同颜色 */
+.markdown-body h1 {
+  color: var(--desk-heading-1, var(--desk-heading, var(--desk-text)));
+}
+
+.markdown-body h2 {
+  color: var(--desk-heading-2, var(--desk-heading, var(--desk-text)));
+}
+
+.markdown-body h3 {
+  color: var(--desk-heading-3, var(--desk-heading, var(--desk-text)));
+}
+
+.markdown-body h4 {
+  color: var(--desk-heading-4, var(--desk-heading, var(--desk-text)));
+}
+
+.markdown-body h5 {
+  color: var(--desk-heading-5, var(--desk-heading, var(--desk-text)));
+}
+
+.markdown-body h6 {
+  color: var(--desk-heading-6, var(--desk-heading, var(--desk-text)));
+}
+
+.markdown-body strong {
+  color: var(--desk-strong, inherit);
+}
+
+.markdown-body em {
+  color: var(--desk-em, inherit);
 }
 
 .markdown-body ul,
@@ -587,10 +620,10 @@ body.resizing-vertical {
 .markdown-body blockquote {
   margin: 0.8em 0;
   padding: 0.3em 1em;
-  border-left: 3px solid var(--desk-border-strong);
+  border-left: 3px solid var(--desk-quote-border, var(--desk-border-strong));
   border-radius: 0 var(--desk-radius-sm) var(--desk-radius-sm) 0;
   background: var(--desk-panel-bg);
-  color: var(--desk-text-secondary);
+  color: var(--desk-quote, var(--desk-text-secondary));
 }
 
 .markdown-body blockquote > :first-child {
@@ -605,7 +638,7 @@ body.resizing-vertical {
   height: 0;
   margin: 1.1em 0;
   border: none;
-  border-top: 1px solid var(--desk-border);
+  border-top: 1px solid var(--desk-hr, var(--desk-border));
 }
 
 /* 表格：外层横向滚动，宽表不撑破对话区；对齐由 markdown-it 行内样式决定 */

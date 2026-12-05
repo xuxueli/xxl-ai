@@ -27,6 +27,8 @@ interface EditorExpose {
   toggleSearch: () => void
   insertText: (text: string) => void
   scrollToLine: (line: number) => void
+  undo: () => void
+  redo: () => void
   getTopLine: () => number
   getScrollRatio: () => number
   getSelection: () => EditorSelection | null
@@ -164,6 +166,20 @@ function insertText(text: string): void {
   editorRef.value?.insertText(text)
 }
 
+/* 工具栏调用：撤销 / 重做 */
+function undo(): void {
+  editorRef.value?.undo()
+}
+
+function redo(): void {
+  editorRef.value?.redo()
+}
+
+/* 编辑器历史可用态：同步到笔记 store，供工具栏按钮禁用 */
+function onHistoryChange(canUndo: boolean, canRedo: boolean): void {
+  store.setHistoryAvailability(canUndo, canRedo)
+}
+
 /* 选区变化：向上同步激活格式，并记录光标行列与选中长度供状态栏展示 */
 function onSelectionChange(selection: EditorSelection | null): void {
   if (selection) {
@@ -261,7 +277,7 @@ async function onPaste(event: ClipboardEvent): Promise<void> {
   }
 }
 
-defineExpose({ toggleSearch, insertText, scrollToLine: jump, applyFormat, insertTable, insertDiagram })
+defineExpose({ toggleSearch, insertText, scrollToLine: jump, undo, redo, applyFormat, insertTable, insertDiagram })
 </script>
 
 <template>
@@ -275,10 +291,12 @@ defineExpose({ toggleSearch, insertText, scrollToLine: jump, applyFormat, insert
           v-model="store.draft"
           :file-name="store.currentName || 'note.md'"
           :theme="props.theme"
+          :history-key="store.current.path"
           wrap
           @save="store.save"
           @scroll="onEditorScroll"
           @selection-change="onSelectionChange"
+          @history-change="onHistoryChange"
         />
         <div
           v-show="store.mode !== 'edit'"

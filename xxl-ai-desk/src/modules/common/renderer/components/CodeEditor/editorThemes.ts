@@ -1,6 +1,6 @@
 /*
  * 文件编辑器主题：编辑器背景、行号、选区与语法 token 配色。
- *   - auto：跟随应用浅色 / 深色外观（GitHub Light / Dark 语义变量）；
+ *   - auto：跟随应用浅色 / 深色外观，分别使用 Cadmium Light / Dark；
  *   - 其它为固定配色，选择后不再随外观切换。
  *
  * @author xuxueli 2026-11-07
@@ -12,14 +12,12 @@ export const EDITOR_THEME_STORAGE_KEY = 'desk-editor-theme'
 /* 主题标识（设置项与下拉菜单共用） */
 export const EDITOR_THEME_IDS = [
   'auto',
-  'github-light',
-  'one-light',
-  'solarized-light',
-  'github-dark-dimmed',
+  'cadmium-light',
+  'graphite-light',
+  'ulysses-light',
+  'dark',
   'one-dark',
-  'solarized-dark',
-  'nord',
-  'dracula'
+  'material-dark'
 ] as const
 
 export type EditorThemeId = (typeof EDITOR_THEME_IDS)[number]
@@ -32,22 +30,22 @@ export interface EditorThemeOption {
 
 export const EDITOR_THEMES: EditorThemeOption[] = [
   { id: 'auto', labelKey: 'editorTheme.auto' },
-  { id: 'github-light', labelKey: 'editorTheme.githubLight' },
-  { id: 'one-light', labelKey: 'editorTheme.oneLight' },
-  { id: 'solarized-light', labelKey: 'editorTheme.solarizedLight' },
-  { id: 'github-dark-dimmed', labelKey: 'editorTheme.githubDarkDimmed' },
+  { id: 'cadmium-light', labelKey: 'editorTheme.cadmiumLight' },
+  { id: 'graphite-light', labelKey: 'editorTheme.graphiteLight' },
+  { id: 'ulysses-light', labelKey: 'editorTheme.ulyssesLight' },
+  { id: 'dark', labelKey: 'editorTheme.dark' },
   { id: 'one-dark', labelKey: 'editorTheme.oneDark' },
-  { id: 'solarized-dark', labelKey: 'editorTheme.solarizedDark' },
-  { id: 'nord', labelKey: 'editorTheme.nord' },
-  { id: 'dracula', labelKey: 'editorTheme.dracula' }
+  { id: 'material-dark', labelKey: 'editorTheme.materialDark' }
 ]
 
 /* 语法与表面配色 */
 export interface EditorThemePalette {
   background: string
   text: string
+  cursor: string
   gutterBg: string
   gutterText: string
+  activeGutterText: string
   border: string
   activeLine: string
   activeGutter: string
@@ -55,264 +53,435 @@ export interface EditorThemePalette {
   selectionMatch: string
   searchMatch: string
   searchMatchActive: string
+  operator: string
+  controlKeyword: string
+  modifier: string
+  punctuation: string
+  bracket: string
   keyword: string
+  atom: string
   comment: string
+  docComment: string
   string: string
+  regexp: string
   number: string
+  constant: string
   type: string
   function: string
+  functionDefinition: string
+  className: string
+  namespace: string
   tag: string
   attribute: string
   property: string
   variable: string
+  label: string
   meta: string
+  processingInstruction: string
   link: string
+  url: string
+  /* 标题：各主题单独取强调色，不能一律沿用链接色 */
+  heading: string
+  heading1: string
+  heading2: string
+  heading3: string
+  heading4: string
+  heading5: string
+  heading6: string
+  list: string
+  monospace: string
+  codeBg: string
+  codeBlockBg: string
+  contentSeparator: string
+  quote: string
+  quoteBorder: string
+  /* 粗体 / 斜体：颜色来自主题，字重 / 字形由高亮规则统一处理 */
+  strong: string
+  emphasis: string
   invalid: string
-}
-
-/* auto：沿用应用 token，跟随浅色 / 深色 */
-const AUTO_PALETTE: EditorThemePalette = {
-  background: 'var(--desk-surface-content)',
-  text: 'var(--desk-code-text)',
-  gutterBg: 'var(--desk-surface-panel)',
-  gutterText: 'var(--theme-text-tertiary)',
-  border: 'var(--desk-border-soft)',
-  activeLine: 'color-mix(in srgb, var(--desk-primary) 6%, transparent)',
-  activeGutter: 'color-mix(in srgb, var(--desk-primary) 8%, transparent)',
-  selection: 'var(--desk-selection)',
-  selectionMatch: 'var(--desk-selection-match)',
-  searchMatch: 'color-mix(in srgb, var(--desk-warning) 26%, transparent)',
-  searchMatchActive: 'color-mix(in srgb, var(--desk-warning) 62%, transparent)',
-  keyword: 'var(--code-red)',
-  comment: 'var(--code-comment)',
-  string: 'var(--code-string)',
-  number: 'var(--code-blue)',
-  type: 'var(--code-orange)',
-  function: 'var(--code-purple)',
-  tag: 'var(--code-green)',
-  attribute: 'var(--code-orange)',
-  property: 'var(--code-blue)',
-  variable: 'var(--desk-code-text)',
-  meta: 'var(--code-comment)',
-  link: 'var(--code-blue)',
-  invalid: 'var(--code-red)'
 }
 
 /*
  * 固定主题：只用于编辑器，不影响应用外壳。
+ *   - Cadmium / Material / Graphite / Ulysses / One Dark / Dark：还原 MarkText 内置主题配色。
+ * 仅在本文件内联色值，不引入外部依赖。
  * 注意：CodeMirror 的选区画在 .cm-selectionLayer（z-index: -1，位于正文背景之下），
  * 当前行高亮必须使用半透明色，否则不透明底色会把同一行的选区整块盖住（双击选词时最明显）。
  */
 const PALETTES: Record<Exclude<EditorThemeId, 'auto'>, EditorThemePalette> = {
-  'github-light': {
+  'cadmium-light': {
     background: '#ffffff',
-    text: '#1f2328',
-    gutterBg: '#f6f8fa',
-    gutterText: '#6e7781',
-    border: '#d0d7de',
-    activeLine: 'rgba(31, 35, 40, 0.045)',
-    activeGutter: '#eaeef2',
-    selection: '#7caff7',
-    selectionMatch: 'rgba(9, 105, 218, 0.14)',
-    searchMatch: 'rgba(255, 213, 0, 0.35)',
-    searchMatchActive: 'rgba(255, 176, 0, 0.65)',
-    keyword: '#cf222e',
-    comment: '#6e7781',
-    string: '#0a3069',
-    number: '#0550ae',
-    type: '#953800',
-    function: '#8250df',
-    tag: '#116329',
-    attribute: '#0550ae',
-    property: '#0550ae',
-    variable: '#1f2328',
-    meta: '#6e7781',
-    link: '#0969da',
-    invalid: '#cf222e'
+    text: '#4d4d4d',
+    cursor: '#4d4d4d',
+    gutterBg: '#f2f2f2',
+    gutterText: '#b3b3b3',
+    activeGutterText: '#333333',
+    border: '#e5e5e5',
+    activeLine: '#21b56f0f',
+    activeGutter: '#e6e6e6',
+    selection: '#0000001a',
+    selectionMatch: '#21b56f33',
+    searchMatch: '#21b56f26',
+    searchMatchActive: '#21b56f66',
+    operator: '#9a6e3a',
+    controlKeyword: '#0077aa',
+    modifier: '#0077aa',
+    punctuation: '#999999',
+    bracket: '#999999',
+    keyword: '#0077aa',
+    atom: '#990055',
+    comment: '#708090',
+    docComment: '#708090',
+    string: '#669900',
+    regexp: '#ee9900',
+    number: '#990055',
+    constant: '#990055',
+    type: '#dd4a68',
+    function: '#dd4a68',
+    functionDefinition: '#dd4a68',
+    className: '#dd4a68',
+    namespace: '#4d4d4d',
+    tag: '#990055',
+    attribute: '#669900',
+    property: '#990055',
+    variable: '#ee9900',
+    label: '#dd4a68',
+    meta: '#708090',
+    processingInstruction: '#999999',
+    link: '#21b56f',
+    url: '#21b56f',
+    heading: '#333333',
+    heading1: '#333333',
+    heading2: '#333333',
+    heading3: '#333333',
+    heading4: '#333333',
+    heading5: '#333333',
+    heading6: '#333333',
+    list: '#4d4d4d',
+    monospace: '#4d4d4d',
+    codeBg: '#d8d8d869',
+    codeBlockBg: 'rgba(0, 0, 0, 0.03)',
+    contentSeparator: '#e6e6e6',
+    quote: '#808080',
+    quoteBorder: '#21b56f',
+    strong: '#4d4d4d',
+    emphasis: '#4d4d4d',
+    invalid: '#ff6969'
+  },
+  'material-dark': {
+    background: '#34393f',
+    text: 'rgba(171, 178, 191, 0.8)',
+    cursor: '#abb2bf',
+    gutterBg: '#272d34',
+    gutterText: '#7f8790',
+    activeGutterText: '#abb2bf',
+    border: '#4f585e',
+    activeLine: '#f4823714',
+    activeGutter: '#3f454c',
+    selection: '#ffffff33',
+    selectionMatch: '#f4823733',
+    searchMatch: '#f4823740',
+    searchMatchActive: '#f48237aa',
+    operator: '#e67e65',
+    controlKeyword: '#66d9ef',
+    modifier: '#ae81ff',
+    punctuation: '#f8f8f2',
+    bracket: '#f8f8f2',
+    keyword: '#66d9ef',
+    atom: '#f92672',
+    comment: '#708090',
+    docComment: '#708090',
+    string: '#a6e22e',
+    regexp: '#fd971f',
+    number: '#ae81ff',
+    constant: '#ae81ff',
+    type: '#e6db74',
+    function: '#e6db74',
+    functionDefinition: '#e6db74',
+    className: '#e6db74',
+    namespace: '#f8f8f2',
+    tag: '#f92672',
+    attribute: '#a6e22e',
+    property: '#f92672',
+    variable: '#fd971f',
+    label: '#e6db74',
+    meta: '#708090',
+    processingInstruction: '#f8f8f2',
+    link: '#61afef',
+    url: '#61afef',
+    heading: '#f48237',
+    heading1: '#f48237',
+    heading2: '#56b6c2',
+    heading3: '#c678dd',
+    heading4: '#98c379',
+    heading5: '#e5c07b',
+    heading6: '#61afef',
+    list: 'rgba(171, 178, 191, 0.8)',
+    monospace: '#f8f8f2',
+    codeBg: '#d8d8d869',
+    codeBlockBg: '#3f454c',
+    contentSeparator: 'rgba(171, 178, 191, 0.3)',
+    quote: 'rgba(171, 178, 191, 0.7)',
+    quoteBorder: '#f48237',
+    strong: '#abb2bf',
+    emphasis: '#c678dd',
+    invalid: '#ff6969'
+  },
+  'graphite-light': {
+    background: '#f7f7f7',
+    text: 'rgba(43, 48, 50, 0.7)',
+    cursor: '#2b3032',
+    gutterBg: '#ececec',
+    gutterText: '#9a9a9a',
+    activeGutterText: '#2b3032',
+    border: '#e5e5e5',
+    activeLine: '#6886aa14',
+    activeGutter: '#e5e5e5',
+    selection: '#0000001a',
+    selectionMatch: '#6886aa33',
+    searchMatch: '#6886aa26',
+    searchMatchActive: '#6886aa66',
+    operator: '#708090',
+    controlKeyword: '#6886aa',
+    modifier: '#b8860b',
+    punctuation: '#505558',
+    bracket: '#505558',
+    keyword: '#6886aa',
+    atom: '#cd5c5c',
+    comment: '#969696',
+    docComment: '#969696',
+    string: '#5f9ea0',
+    regexp: '#cd5c5c',
+    number: '#7b68ee',
+    constant: '#cd5c5c',
+    type: '#b8860b',
+    function: '#b8860b',
+    functionDefinition: '#b8860b',
+    className: '#b8860b',
+    namespace: '#505558',
+    tag: '#cd5c5c',
+    attribute: '#5f9ea0',
+    property: '#cd5c5c',
+    variable: '#cd5c5c',
+    label: '#b8860b',
+    meta: '#969696',
+    processingInstruction: '#969696',
+    link: '#6886aa',
+    url: '#5f9ea0',
+    heading: '#6886aa',
+    heading1: '#6886aa',
+    heading2: '#5f9ea0',
+    heading3: '#b8860b',
+    heading4: '#7b68ee',
+    heading5: '#cd5c5c',
+    heading6: '#708090',
+    list: 'rgba(43, 48, 50, 0.7)',
+    monospace: '#505558',
+    codeBg: '#d8d8d869',
+    codeBlockBg: 'rgba(104, 134, 170, 0.05)',
+    contentSeparator: 'rgba(43, 48, 50, 0.1)',
+    quote: 'rgba(43, 48, 50, 0.5)',
+    quoteBorder: '#6886aa',
+    strong: 'rgba(43, 48, 50, 0.8)',
+    emphasis: '#5f9ea0',
+    invalid: '#ff6969'
+  },
+  'ulysses-light': {
+    background: '#f3f3f3',
+    text: 'rgba(101, 101, 101, 0.7)',
+    cursor: '#656565',
+    gutterBg: '#f5f5f5',
+    gutterText: 'rgba(101, 101, 101, 0.4)',
+    activeGutterText: '#656565',
+    border: '#e5e5e5',
+    activeLine: '#0c8bba0f',
+    activeGutter: '#e5e5e5',
+    selection: '#0000001a',
+    selectionMatch: '#0c8bba33',
+    searchMatch: '#0c8bba26',
+    searchMatchActive: '#0c8bba66',
+    operator: '#708090',
+    controlKeyword: '#0c8bba',
+    modifier: '#d16a3d',
+    punctuation: '#656565',
+    bracket: '#656565',
+    keyword: '#0c8bba',
+    atom: '#c75991',
+    comment: '#999999',
+    docComment: '#999999',
+    string: '#1a9f7f',
+    regexp: '#c75991',
+    number: '#7a70ba',
+    constant: '#c75991',
+    type: '#d16a3d',
+    function: '#d16a3d',
+    functionDefinition: '#d16a3d',
+    className: '#d16a3d',
+    namespace: '#656565',
+    tag: '#c75991',
+    attribute: '#1a9f7f',
+    property: '#c75991',
+    variable: '#c75991',
+    label: '#d16a3d',
+    meta: '#999999',
+    processingInstruction: '#999999',
+    link: '#0c8bba',
+    url: '#708090',
+    heading: '#0c8bba',
+    heading1: '#0c8bba',
+    heading2: '#1a9f7f',
+    heading3: '#d16a3d',
+    heading4: '#7a70ba',
+    heading5: '#c75991',
+    heading6: '#708090',
+    list: 'rgba(101, 101, 101, 0.7)',
+    monospace: '#656565',
+    codeBg: '#d8d8d869',
+    codeBlockBg: 'rgba(12, 139, 186, 0.05)',
+    contentSeparator: 'rgba(101, 101, 101, 0.1)',
+    quote: 'rgba(101, 101, 101, 0.5)',
+    quoteBorder: '#0c8bba',
+    strong: 'rgba(101, 101, 101, 0.8)',
+    emphasis: '#1a9f7f',
+    invalid: '#ff6969'
   },
   'one-dark': {
     background: '#282c34',
-    text: '#abb2bf',
-    gutterBg: '#21252b',
+    text: '#9da5b4',
+    cursor: '#9da5b4',
+    gutterBg: '#24282f',
     gutterText: '#5c6370',
-    border: '#3a3f4b',
-    activeLine: 'rgba(255, 255, 255, 0.025)',
-    activeGutter: '#323842',
-    selection: '#4173ad',
-    selectionMatch: 'rgba(97, 175, 239, 0.16)',
-    searchMatch: 'rgba(229, 192, 123, 0.35)',
-    searchMatchActive: 'rgba(229, 192, 123, 0.7)',
+    activeGutterText: '#abb2bf',
+    border: '#363839',
+    activeLine: '#ffffff10',
+    activeGutter: '#3a3f4b',
+    selection: '#67769660',
+    selectionMatch: '#e2c08d33',
+    searchMatch: '#e2c08d26',
+    searchMatchActive: '#e2c08d66',
+    operator: '#56b6c2',
+    controlKeyword: '#c678dd',
+    modifier: '#c678dd',
+    punctuation: '#abb2bf',
+    bracket: '#abb2bf',
     keyword: '#c678dd',
+    atom: '#d19a66',
     comment: '#5c6370',
+    docComment: '#5c6370',
     string: '#98c379',
+    regexp: '#c678dd',
     number: '#d19a66',
+    constant: '#d19a66',
     type: '#e5c07b',
     function: '#61afef',
+    functionDefinition: '#61afef',
+    className: '#e5c07b',
+    namespace: '#abb2bf',
     tag: '#e06c75',
     attribute: '#d19a66',
-    property: '#61afef',
-    variable: '#abb2bf',
-    meta: '#56b6c2',
+    property: '#d19a66',
+    variable: '#c678dd',
+    label: '#61afef',
+    meta: '#5c6370',
+    processingInstruction: '#5c6370',
     link: '#61afef',
-    invalid: '#e06c75'
+    url: '#56b6c2',
+    heading: '#e2c08d',
+    heading1: '#e06c75',
+    heading2: '#61afef',
+    heading3: '#98c379',
+    heading4: '#56b6c2',
+    heading5: '#c678dd',
+    heading6: '#e5c07b',
+    list: '#9da5b4',
+    monospace: '#abb2bf',
+    codeBg: '#3a3f4b',
+    codeBlockBg: '#3a3f4b',
+    contentSeparator: '#4b5362',
+    quote: 'rgba(157, 165, 180, 0.6)',
+    quoteBorder: '#e2c08d',
+    strong: '#e2c08d',
+    emphasis: '#c678dd',
+    invalid: '#ff6969'
   },
-  nord: {
-    background: '#2e3440',
-    text: '#d8dee9',
-    gutterBg: '#2b303b',
-    gutterText: '#616e88',
-    border: '#3b4252',
-    activeLine: 'rgba(136, 192, 208, 0.11)',
-    activeGutter: '#434c5e',
-    selection: '#4f78ad',
-    selectionMatch: 'rgba(136, 192, 208, 0.16)',
-    searchMatch: 'rgba(235, 203, 139, 0.35)',
-    searchMatchActive: 'rgba(235, 203, 139, 0.7)',
-    keyword: '#81a1c1',
-    comment: '#616e88',
-    string: '#a3be8c',
-    number: '#b48ead',
-    type: '#8fbcbb',
-    function: '#88c0d0',
-    tag: '#81a1c1',
-    attribute: '#8fbcbb',
-    property: '#88c0d0',
-    variable: '#d8dee9',
-    meta: '#5e81ac',
-    link: '#88c0d0',
-    invalid: '#bf616a'
-  },
-  dracula: {
-    background: '#282a36',
-    text: '#f8f8f2',
-    gutterBg: '#21222c',
-    gutterText: '#6272a4',
-    border: '#44475a',
-    activeLine: 'rgba(189, 147, 249, 0.10)',
-    activeGutter: '#4d5066',
-    selection: '#4173ad',
-    selectionMatch: 'rgba(189, 147, 249, 0.16)',
-    searchMatch: 'rgba(241, 250, 140, 0.3)',
-    searchMatchActive: 'rgba(241, 250, 140, 0.65)',
-    keyword: '#ff79c6',
-    comment: '#6272a4',
-    string: '#f1fa8c',
-    number: '#bd93f9',
-    type: '#8be9fd',
-    function: '#50fa7b',
-    tag: '#ff79c6',
-    attribute: '#50fa7b',
-    property: '#8be9fd',
-    variable: '#f8f8f2',
-    meta: '#ffb86c',
-    link: '#8be9fd',
-    invalid: '#ff5555'
-  },
-  'solarized-light': {
-    background: '#fdf6e3',
-    text: '#586e75',
-    gutterBg: '#eee8d5',
-    gutterText: '#93a1a1',
-    border: '#eee8d5',
-    activeLine: 'rgba(0, 0, 0, 0.06)',
-    activeGutter: '#e6dfc9',
-    selection: '#7fb2f7',
-    selectionMatch: 'rgba(38, 139, 210, 0.14)',
-    searchMatch: 'rgba(181, 137, 0, 0.3)',
-    searchMatchActive: 'rgba(181, 137, 0, 0.6)',
-    keyword: '#859900',
-    comment: '#93a1a1',
-    string: '#2aa198',
-    number: '#d33682',
-    type: '#b58900',
-    function: '#268bd2',
-    tag: '#268bd2',
-    attribute: '#b58900',
-    property: '#268bd2',
-    variable: '#586e75',
-    meta: '#cb4b16',
-    link: '#268bd2',
-    invalid: '#dc322f'
-  },
-  'one-light': {
-    background: '#fafafa',
-    text: '#383a42',
-    gutterBg: '#f0f0f0',
-    gutterText: '#9d9d9f',
-    border: '#e5e5e6',
-    activeLine: 'rgba(0, 0, 0, 0.04)',
-    activeGutter: '#e8e8e8',
-    selection: '#7caff7',
-    selectionMatch: 'rgba(64, 120, 242, 0.14)',
-    searchMatch: 'rgba(230, 180, 0, 0.3)',
-    searchMatchActive: 'rgba(230, 180, 0, 0.6)',
-    keyword: '#a626a4',
-    comment: '#a0a1a7',
-    string: '#50a14f',
-    number: '#986801',
-    type: '#c18401',
-    function: '#4078f2',
-    tag: '#e45649',
-    attribute: '#986801',
-    property: '#4078f2',
-    variable: '#383a42',
-    meta: '#986801',
-    link: '#4078f2',
-    invalid: '#e45649'
-  },
-  'solarized-dark': {
-    background: '#002b36',
-    text: '#839496',
-    gutterBg: '#073642',
-    gutterText: '#586e75',
-    border: '#073642',
-    activeLine: 'rgba(126, 200, 214, 0.055)',
-    activeGutter: '#0b3d4a',
-    selection: '#1f6a95',
-    selectionMatch: 'rgba(38, 139, 210, 0.18)',
-    searchMatch: 'rgba(181, 137, 0, 0.3)',
-    searchMatchActive: 'rgba(181, 137, 0, 0.6)',
-    keyword: '#859900',
-    comment: '#586e75',
-    string: '#2aa198',
-    number: '#d33682',
-    type: '#b58900',
-    function: '#268bd2',
-    tag: '#268bd2',
-    attribute: '#b58900',
-    property: '#268bd2',
-    variable: '#839496',
-    meta: '#cb4b16',
-    link: '#268bd2',
-    invalid: '#dc322f'
-  },
-  'github-dark-dimmed': {
-    background: '#22272e',
-    text: '#adbac7',
-    gutterBg: '#1c2128',
-    gutterText: '#768390',
-    border: '#444c56',
-    activeLine: 'rgba(255, 255, 255, 0.055)',
-    activeGutter: '#373e47',
-    selection: '#4173ad',
-    selectionMatch: 'rgba(83, 155, 245, 0.18)',
-    searchMatch: 'rgba(210, 153, 34, 0.3)',
-    searchMatchActive: 'rgba(210, 153, 34, 0.65)',
-    keyword: '#f47067',
-    comment: '#768390',
-    string: '#96d0ff',
-    number: '#6cb6ff',
-    type: '#f69d50',
-    function: '#dcbdfb',
-    tag: '#8ddb8c',
-    attribute: '#6cb6ff',
-    property: '#6cb6ff',
-    variable: '#adbac7',
-    meta: '#768390',
-    link: '#539bf5',
-    invalid: '#f47067'
-  },
+  'dark': {
+    background: '#282828',
+    text: 'rgba(255, 255, 255, 0.7)',
+    cursor: '#ffffff',
+    gutterBg: '#232323',
+    gutterText: 'rgba(255, 255, 255, 0.4)',
+    activeGutterText: 'rgba(255, 255, 255, 0.8)',
+    border: '#363839',
+    activeLine: '#ffffff0d',
+    activeGutter: '#3f3f3f',
+    selection: '#66b1ff4d',
+    selectionMatch: '#66b1ff33',
+    searchMatch: '#66b1ff26',
+    searchMatchActive: '#66b1ff66',
+    operator: '#e67e65',
+    controlKeyword: '#66d9ef',
+    modifier: '#ae81ff',
+    punctuation: '#f8f8f2',
+    bracket: '#f8f8f2',
+    keyword: '#66d9ef',
+    atom: '#f92672',
+    comment: '#708090',
+    docComment: '#708090',
+    string: '#a6e22e',
+    regexp: '#fd971f',
+    number: '#ae81ff',
+    constant: '#ae81ff',
+    type: '#e6db74',
+    function: '#e6db74',
+    functionDefinition: '#e6db74',
+    className: '#e6db74',
+    namespace: '#f8f8f2',
+    tag: '#f92672',
+    attribute: '#a6e22e',
+    property: '#f92672',
+    variable: '#fd971f',
+    label: '#e6db74',
+    meta: '#708090',
+    processingInstruction: '#708090',
+    link: '#409eff',
+    url: '#409eff',
+    heading: 'rgba(255, 255, 255, 0.8)',
+    heading1: 'rgba(255, 255, 255, 0.8)',
+    heading2: 'rgba(255, 255, 255, 0.8)',
+    heading3: 'rgba(255, 255, 255, 0.8)',
+    heading4: 'rgba(255, 255, 255, 0.8)',
+    heading5: 'rgba(255, 255, 255, 0.8)',
+    heading6: 'rgba(255, 255, 255, 0.8)',
+    list: 'rgba(255, 255, 255, 0.7)',
+    monospace: '#f8f8f2',
+    codeBg: '#424344',
+    codeBlockBg: '#424344',
+    contentSeparator: 'rgba(255, 255, 255, 0.1)',
+    quote: 'rgba(255, 255, 255, 0.5)',
+    quoteBorder: '#409eff',
+    strong: 'rgba(255, 255, 255, 0.8)',
+    emphasis: '#66b1ff',
+    invalid: '#409eff'
+  }
 }
+
+/*
+ * auto：跟随应用浅色 / 深色，分别复用 Cadmium Light / Dark 固定色板。
+ * 这里用 CSS light-dark() 把两套色板合成一份取值，随 html.dark 自动切换，
+ * 编辑器与预览都无需监听外观变化再重建。
+ */
+function buildAutoPalette(): EditorThemePalette {
+  const light = PALETTES['cadmium-light']
+  const dark = PALETTES['dark']
+  const palette = {} as EditorThemePalette
+  for (const key of Object.keys(light) as (keyof EditorThemePalette)[]) {
+    const value = `light-dark(${light[key] ?? light.text}, ${dark[key] ?? dark.text})`
+    ;(palette as unknown as Record<string, string>)[key] = value
+  }
+  return palette
+}
+
+const AUTO_PALETTE: EditorThemePalette = buildAutoPalette()
 
 /* 取主题配色：非法标识回落 auto */
 export function editorPalette(id: string | undefined): EditorThemePalette {
@@ -328,14 +497,6 @@ export function editorPalette(id: string | undefined): EditorThemePalette {
  */
 export function editorThemeVars(id: string | undefined): Record<string, string> {
   const palette = editorPalette(id)
-  /*
-   * auto：预览容器沿用应用皮肤自身的语义变量即可。
-   * 不能把 AUTO_PALETTE 的 var(...) 引用原样覆盖回去（如 --desk-code-text: var(--desk-code-text)），
-   * 否则会形成自引用循环，导致预览内的文字、边框、滚动条等变量全部失效。
-   */
-  if (!id || id === 'auto') {
-    return {}
-  }
   /* 在编辑器底色上叠一层文字色，得到与主题同色相的浅底 */
   const tint = (color: string, percent: number): string =>
     `color-mix(in srgb, ${color} ${percent}%, ${palette.background})`
@@ -345,7 +506,8 @@ export function editorThemeVars(id: string | undefined): Record<string, string> 
     '--desk-bg-elevated': tint(palette.text, 5),
     '--desk-panel-bg': tint(palette.text, 4),
     '--desk-text': palette.text,
-    '--desk-text-secondary': palette.comment,
+    /* 次级文本取 meta（中性灰）：comment 在部分主题里是彩色，不能复用到界面文字 */
+    '--desk-text-secondary': palette.meta,
     '--desk-text-tertiary': palette.gutterText,
     '--desk-border': palette.border,
     '--desk-border-strong': tint(palette.text, 16),
@@ -355,11 +517,25 @@ export function editorThemeVars(id: string | undefined): Record<string, string> 
     /* 强调色：链接 / 引用 / 表格等统一取编辑器主题的链接色 */
     '--desk-primary': palette.link,
     '--desk-primary-soft': tint(palette.link, 10),
-    /* 代码块与行内代码 */
-    '--desk-code-bg': tint(palette.text, 6),
-    '--desk-code-text': palette.text,
+    /* 标题色：与编辑器内 Markdown 标题保持一致 */
+    '--desk-heading': palette.heading,
+    '--desk-heading-1': palette.heading1,
+    '--desk-heading-2': palette.heading2,
+    '--desk-heading-3': palette.heading3,
+    '--desk-heading-4': palette.heading4,
+    '--desk-heading-5': palette.heading5,
+    '--desk-heading-6': palette.heading6,
+    /* 强调、引用与分隔线：与编辑器语法高亮同源 */
+    '--desk-strong': palette.strong,
+    '--desk-em': palette.emphasis,
+    '--desk-quote': palette.quote,
+    '--desk-quote-border': palette.quoteBorder,
+    '--desk-hr': palette.contentSeparator,
+    /* 代码块与行内代码：还原 MarkText 的 codeBlockBgColor / codeBgColor */
+    '--desk-code-bg': palette.codeBlockBg,
+    '--desk-code-text': palette.monospace,
     '--desk-code-border': palette.border,
-    '--desk-code-inline-bg': `color-mix(in srgb, ${palette.text} 8%, transparent)`,
+    '--desk-code-inline-bg': palette.codeBg,
     /* highlight.js 语法色与编辑器语法高亮同源 */
     '--code-red': palette.keyword,
     '--code-purple': palette.function,
