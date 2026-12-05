@@ -37,7 +37,13 @@ function onResume(): void {
   } catch (error) {
     log.error('[schedule] 唤醒重排失败', error)
   }
-  resyncWatchdog()
+  try {
+    resyncWatchdog()
+    startInspection()
+  } catch (error) {
+    /* 巡检异常不能阻断后续休眠策略恢复；看护会在下一轮继续尝试 */
+    log.error('[schedule] 唤醒巡检恢复失败', error)
+  }
   try {
     syncKeepAwake()
   } catch (error) {
@@ -82,7 +88,11 @@ export function startScheduleScheduler(): void {
     log.error('[schedule] 运行日志初始化失败', error)
   }
   rescheduleAll()
-  startInspection()
+  try {
+    startInspection()
+  } catch (error) {
+    log.error('[schedule] 巡检启动失败', error)
+  }
   try {
     syncKeepAwake()
   } catch (error) {

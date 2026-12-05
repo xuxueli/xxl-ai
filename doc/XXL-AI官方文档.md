@@ -256,9 +256,7 @@ java -jar xxl-ai-api/target/xxl-ai-api-*.jar
 - 访问地址：http://localhost:8080 （按实际部署配置调整）
 - 默认登录账号："admin/123456"
 
-#### 2.1.6 方式三：Docker Compose 部署（生产部署）
-
-##### A、Docker Compose一键安装方式
+#### 2.1.6 方式三：Docker Compose 一键部署（生产部署）
 
 支持 Docker Compose 一键部署（api 镜像直接打包"已内嵌前端"的 jar，页面与接口同在 8080）：
 
@@ -282,7 +280,7 @@ docker compose up -d
 docker compose down
 ```
 
-##### B、Docker镜像分步骤安装方式
+#### 2.1.7 方式四：Docker 镜像分步骤部署
 
 支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：
 
@@ -710,7 +708,7 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 
 ### 5.1、架构设计
 
-#### 5.1.1、架构图
+#### 5.1.1、架构图：前后端分离&分布式架构
 
 云版整体分为「入口 → 前端 → 应用 → 运行时 → 支撑 → 外部」六层（分层全景见 §4.5），开发期前后端分离、部署期前端产物内嵌进 API，单进程单端口对外：
 

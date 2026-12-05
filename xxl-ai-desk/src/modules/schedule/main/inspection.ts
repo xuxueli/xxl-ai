@@ -147,6 +147,14 @@ function scheduleWatchdog(delay: number): void {
   }, delay)
 }
 
+/* 确保看护 interval 存在：启动 / 唤醒 / 巡检链修复时调用 */
+function ensureGuardTimer(): void {
+  if (!running || guardTimer !== null) {
+    return
+  }
+  guardTimer = setInterval(guardWatchdog, WATCHDOG_GUARD_INTERVAL)
+}
+
 /* 重新拉起巡检链：间隔设置变化 / 系统唤醒 / 看护发现中断时调用 */
 export function resyncWatchdog(): void {
   watchdogGeneration += 1
@@ -159,6 +167,7 @@ export function resyncWatchdog(): void {
     return
   }
   scheduleWatchdog(readWatchdogDelay())
+  ensureGuardTimer()
 }
 
 /* 巡检运行状态：设置页展示上次 / 下次巡检时间与当前间隔 */
@@ -192,6 +201,11 @@ function guardWatchdog(): void {
 /* 启动巡检：先跑一轮再入链，随后启动看护 */
 export function startInspection(): void {
   if (running) {
+    /* 幂等修复：补齐可能丢失的巡检链 / 看护 */
+    ensureGuardTimer()
+    if (watchdogTimer === null) {
+      resyncWatchdog()
+    }
     return
   }
   running = true
@@ -201,8 +215,12 @@ export function startInspection(): void {
   } catch (error) {
     log.error('[schedule] 首次巡检失败', error)
   }
-  resyncWatchdog()
-  guardTimer = setInterval(guardWatchdog, WATCHDOG_GUARD_INTERVAL)
+  try {
+    resyncWatchdog()
+  } catch (error) {
+    log.error('[schedule] 巡检链启动失败', error)
+  }
+  ensureGuardTimer()
 }
 
 /* 停止巡检：清除链路与看护，复位状态 */
