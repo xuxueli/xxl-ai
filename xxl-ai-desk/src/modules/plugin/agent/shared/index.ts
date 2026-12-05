@@ -9,8 +9,6 @@ export type { AgentAvatarPreset } from './agentPresets'
 export {
   AGENT_DESCRIPTION_MAX_CHARS,
   AGENT_INSTRUCTION_MAX_CHARS,
-  AGENT_MEMORY_MAX_CHARS,
-  AGENT_MEMORY_REFRESH_MS,
   AGENT_NAME_MAX_CHARS,
   DEFAULT_AGENT_AVATAR,
   DEFAULT_AGENT_TOOLS,
@@ -18,8 +16,6 @@ export {
 } from './contracts'
 export type {
   AgentDTO,
-  AgentMemoryDTO,
-  AgentMemorySaveInput,
   AgentSaveInput,
   AgentToolSwitches
 } from './contracts'

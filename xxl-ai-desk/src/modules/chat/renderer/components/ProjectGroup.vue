@@ -155,7 +155,7 @@ async function onRenameSession(session: SessionDTO): Promise<void> {
 async function onDeleteSession(id: number): Promise<void> {
   try {
     await ElMessageBox.confirm(
-      chat.isStreaming(id) ? t('chat.deleteConfirmRunning') : t('chat.deleteConfirm'),
+      chat.isSessionBusy(id) ? t('chat.deleteConfirmRunning') : t('chat.deleteConfirm'),
       t('chat.deleteSession'),
       {
         type: 'warning',

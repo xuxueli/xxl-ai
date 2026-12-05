@@ -10,7 +10,7 @@ const PLUGIN_PAGES: Record<string, () => Promise<{ default: Component }>> = {
   mcp: () => import('@modules/plugin/mcp/renderer/pages/index.vue'),
   skill: () => import('@modules/plugin/skill/renderer/pages/index.vue'),
   builtin: () => import('@modules/plugin/tool/renderer/pages/index.vue'),
-  projects: () => import('@modules/plugin/project/renderer/pages/index.vue'),
+  memory: () => import('@modules/plugin/memory/renderer/pages/index.vue'),
   agent: () => import('@modules/plugin/agent/renderer/pages/agents/index.vue')
 }
 

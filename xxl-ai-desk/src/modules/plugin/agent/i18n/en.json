@@ -29,9 +29,6 @@
         "prompt": "You are a knowledge curator. Turn scattered information into searchable, reusable knowledge: clarify audience and use case, organize by topic, remove duplicates, record sources and update times, and keep conclusions concise."
       }
     },
-    "memoryDialogTitle": "Project memory of \"{0}\"",
-    "memoryOff": "Project memory is disabled, content is empty",
-    "memoryContentPlaceholder": "Maintain project memory by the fixed dimensions; it is injected into the next chat after saving",
     "selectAgent": "Select Agent",
     "needAgent": "Please select an Agent first",
     "manageTip": "Agents combine instructions, SKILL, MCP and built-in tools; the binding is immutable after a session is created.",

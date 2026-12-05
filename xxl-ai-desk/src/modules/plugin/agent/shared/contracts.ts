@@ -1,13 +1,7 @@
 /*
- * Agent 域跨进程契约：Agent 配置、预设标识与项目记忆（随项目行保存）。
+ * Agent 域跨进程契约：Agent 配置与预设标识。
  * @author xuxueli 2026-11-07
  */
-
-/* 记忆固定长度上限（字符） */
-export const AGENT_MEMORY_MAX_CHARS = 2000
-
-/* 项目记忆保鲜间隔：距上次生成超过该时长且有新消息时重新生成 */
-export const AGENT_MEMORY_REFRESH_MS = 5 * 60 * 1000
 
 /* Agent 指令长度上限（字符） */
 export const AGENT_INSTRUCTION_MAX_CHARS = 2000
@@ -97,26 +91,4 @@ export interface AgentSaveInput {
   mcpIds?: number[]
   /* 内置工具分类开关 */
   tools?: Partial<AgentToolSwitches>
-}
-
-/* 项目记忆：随项目行保存，无记忆时 content / lastMessageTime / updateTime 为空串 */
-export interface AgentMemoryDTO {
-  /* 项目主键（记忆唯一键） */
-  projectId: number
-  /* 项目名 */
-  projectName: string
-  /* 记忆正文（Markdown，固定四段） */
-  content: string
-  /* 上次生成纳入的最后一条消息时间（项目级游标，ISO） */
-  lastMessageTime: string
-  /* 记忆生成时间（ISO），未生成过为空串 */
-  updateTime: string
-}
-
-/* 保存记忆入参（手动编辑） */
-export interface AgentMemorySaveInput {
-  /* 项目主键 */
-  projectId: number
-  /* 记忆正文 */
-  content: string
 }

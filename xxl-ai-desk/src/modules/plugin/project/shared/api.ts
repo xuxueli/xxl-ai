@@ -11,5 +11,4 @@ export interface ProjectApi {
   rename(id: number, name: string): Promise<ProjectDTO>
   remove(id: number): Promise<void>
   reveal(id: number): Promise<void>
-  setMemoryEnabled(id: number, enabled: boolean): Promise<ProjectDTO>
 }

@@ -12,7 +12,5 @@ export const projectApi: ProjectApi = {
   create: (input) => ipcRenderer.invoke(PROJECT_IPC.create, input),
   rename: (id: number, name: string) => ipcRenderer.invoke(PROJECT_IPC.rename, id, name),
   remove: (id: number) => ipcRenderer.invoke(PROJECT_IPC.remove, id),
-  reveal: (id: number) => ipcRenderer.invoke(PROJECT_IPC.reveal, id),
-  setMemoryEnabled: (id: number, enabled: boolean) =>
-    ipcRenderer.invoke(PROJECT_IPC.setMemoryEnabled, id, enabled)
+  reveal: (id: number) => ipcRenderer.invoke(PROJECT_IPC.reveal, id)
 }

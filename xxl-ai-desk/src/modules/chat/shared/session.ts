@@ -102,7 +102,7 @@ export interface StoredMessage {
   addTime: string
 }
 
-/* 项目内按会话分组的增量消息（供 Agent 记忆生成） */
+/* 项目内按会话分组的增量消息（供长期记忆生成） */
 export interface ProjectMessageGroup {
   /* 会话 ID（记忆写入前校验来源会话是否仍存在） */
   sessionId: number

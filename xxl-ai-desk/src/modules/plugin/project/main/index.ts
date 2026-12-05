@@ -3,5 +3,4 @@
  * @author xuxueli 2026-11-07
  */
 
-export { getProject, getProjectMemory, listProjectMemories, listProjects, saveProjectMemory } from './projectService'
-export type { ProjectMemoryEntry, ProjectMemoryState } from './projectService'
+export { getProject, listProjects } from './projectService'

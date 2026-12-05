@@ -29,9 +29,6 @@
         "prompt": "你是知识整理编辑，负责把零散信息整理成可检索、可复用的知识。先确认使用场景与受众，按主题归档、去重、标注来源与更新时间；保留关键结论与待补充项，语言简洁。"
       }
     },
-    "memoryDialogTitle": "「{0}」的项目记忆",
-    "memoryOff": "项目记忆已关闭，内容为空",
-    "memoryContentPlaceholder": "按固定维度维护项目记忆，保存后在下次会话注入",
     "selectAgent": "选择 Agent",
     "needAgent": "请先选择 Agent",
     "manageTip": "Agent 用于编排指令、SKILL、MCP 与内置工具；会话绑定后不可修改。",

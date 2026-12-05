@@ -19,13 +19,7 @@
     "renamed": "Project renamed",
     "deleted": "Project deleted",
     "needProject": "Please select a project first",
-    "memoryIntro": "Project memory is long-term memory scoped per project. It accumulates your profile, preferences, facts, goals and project progress across sessions, and is injected into each turn for the current project so the Agent keeps context without repeated explanations.",
-    "memoryEnabled": "Project memory",
-    "memoryGenerateTime": "Memory generated at",
     "name": "Name",
-    "path": "Folder",
-    "filterPlaceholder": "Search by project name or folder",
-    "filterEmpty": "No matching projects",
-    "memoryAction": "View memory"
+    "path": "Folder"
   }
 }

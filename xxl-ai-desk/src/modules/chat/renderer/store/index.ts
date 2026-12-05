@@ -1,5 +1,5 @@
 /*
- * 对话状态：会话列表、当前会话消息、流式生成与事件订阅
+ * 对话状态：会话列表、当前会话消息、流式生成、发送队列与事件订阅
  */
 
 import { defineStore } from 'pinia'
@@ -16,6 +16,7 @@ import { DRAFT_SESSION_KEY, useToolPanelStore } from '@modules/toolPanel/toolPan
 import { clearLastSessionId, readLastSessionId, writeLastSessionId } from '@modules/chat/renderer/store/lastSession'
 import { mapStoredMessages, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
 import { createChatStream } from '@modules/chat/renderer/store/stream'
+import { createChatQueue } from '@modules/chat/renderer/store/queue'
 import { computeSessionMetrics, computeTokenUsage } from '@modules/chat/renderer/utils/sessionMetrics'
 import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
 import {
@@ -56,6 +57,16 @@ export const useChatStore = defineStore('chat', () => {
    */
   const interactions = ref<Record<number, ChatInteractionPrompt[]>>({})
 
+  /*
+   * 发送队列：会话生成中提交的内容先入队，当前轮正常结束后自动发送下一条。
+   * 队列按会话隔离且只驻留内存，重启即清空；停止 / 失败 / 删除时由所属流程清理。
+   */
+  const queue = createChatQueue({ currentId })
+  /* 正在派发一轮：覆盖 done 事件已到、send Promise 尚未 resolve 的窗口 */
+  const dispatching = new Set<number>()
+  /* 正在驱动发送队列：防止同一会话并发派发 */
+  const draining = new Set<number>()
+
   /* 当前会话是否正在生成（组件据此展示停止/禁用发送；其它会话不受影响） */
   const streaming = computed(() => Boolean(currentId.value && streamingIds.value[currentId.value]))
 
@@ -73,6 +84,41 @@ export const useChatStore = defineStore('chat', () => {
   const currentInteractionCount = computed(
     () => interactions.value[currentId.value]?.length ?? 0
   )
+
+  /* 会话是否被占用：生成、派发或队列驱动中任一成立 */
+  function isSessionBusy(sessionId: number): boolean {
+    return (
+      Boolean(streamingIds.value[sessionId]) ||
+      dispatching.has(sessionId) ||
+      draining.has(sessionId)
+    )
+  }
+
+  /*
+   * 驱动发送队列：该会话空闲时逐条取出并发送，
+   * 一条结束（dispatch 内部收尾）后继续下一条，直到队列为空。
+   */
+  async function drainQueue(sessionId: number): Promise<void> {
+    if (draining.has(sessionId)) {
+      return
+    }
+    draining.add(sessionId)
+    try {
+      while (!streamingIds.value[sessionId] && !dispatching.has(sessionId)) {
+        const next = queue.shift(sessionId)
+        if (!next) {
+          break
+        }
+        if (currentId.value === sessionId) {
+          await dispatchRound(sessionId, next.text)
+        } else {
+          await dispatchBackground(sessionId, next.text)
+        }
+      }
+    } finally {
+      draining.delete(sessionId)
+    }
+  }
 
   /* 当前会话的上下文占用：取最近一次带用量的助手消息；无用量时不展示 */
   const contextUsage = computed<{
@@ -142,6 +188,7 @@ export const useChatStore = defineStore('chat', () => {
   async function reloadSessions(): Promise<void> {
     await loadSessions()
     pruneInteractions(sessions.value.map((item) => item.id))
+    queue.prune(sessions.value.map((item) => item.id))
     if (currentId.value && !sessions.value.some((item) => item.id === currentId.value)) {
       currentId.value = 0
       messages.value = []
@@ -259,6 +306,7 @@ export const useChatStore = defineStore('chat', () => {
     externalStreams.delete(id)
     delete streamingIds.value[id]
     clearSessionInteractions(id)
+    queue.clear(id)
     sessions.value = sessions.value.filter((item) => item.id !== id)
     /* 该会话的工具面板 / 浏览器 / 对话 UI 资源由 useSessionLifecycle 统一回收 */
     /* 清除「最后会话」记录：避免下次启动定位到已删除的会话 */
@@ -328,9 +376,9 @@ export const useChatStore = defineStore('chat', () => {
   function dropInteraction(requestId: string): void {
     const next = { ...interactions.value }
     let changed = false
-    for (const [key, queue] of Object.entries(next)) {
-      const filtered = queue.filter((item) => item.requestId !== requestId)
-      if (filtered.length === queue.length) {
+    for (const [key, requests] of Object.entries(next)) {
+      const filtered = requests.filter((item) => item.requestId !== requestId)
+      if (filtered.length === requests.length) {
         continue
       }
       changed = true
@@ -351,13 +399,13 @@ export const useChatStore = defineStore('chat', () => {
     if (session) {
       session.status = 'waiting-confirm'
     }
-    const queue = interactions.value[prompt.sessionId] ?? []
-    if (queue.some((item) => item.requestId === prompt.requestId)) {
+    const requests = interactions.value[prompt.sessionId] ?? []
+    if (requests.some((item) => item.requestId === prompt.requestId)) {
       return
     }
     interactions.value = {
       ...interactions.value,
-      [prompt.sessionId]: [...queue, prompt]
+      [prompt.sessionId]: [...requests, prompt]
     }
   }
 
@@ -500,19 +548,20 @@ export const useChatStore = defineStore('chat', () => {
       return
     }
     const assistantId = stream.targetIdOf(sessionId)
-    if (!assistantId) {
-      return
+    if (assistantId) {
+      stream.flush(sessionId)
+      if (currentId.value === sessionId) {
+        await reloadStoredMessages(sessionId, assistantId)
+      }
+      stream.completeRound(sessionId, assistantId)
     }
-    stream.flush(sessionId)
-    if (currentId.value === sessionId) {
-      await reloadStoredMessages(sessionId, assistantId)
-    }
-    stream.completeRound(sessionId, assistantId)
     try {
       await loadSessions()
     } catch {
       /* 会话列表刷新失败不覆盖当前对话界面 */
     }
+    /* 外部轮次结束：若存在发送队列，继续自动出队 */
+    void drainQueue(sessionId)
   }
 
   /* 绑定事件监听（幂等） */
@@ -548,6 +597,10 @@ export const useChatStore = defineStore('chat', () => {
         }
       }
       stream.handleEvent(event)
+      /* 本轮失败：清空该会话发送队列，避免连续失败后自动续跑 */
+      if (event.type === 'error') {
+        queue.clear(event.sessionId)
+      }
       /* 轮次结束：外部轮次收尾，回读落库结果与真实消息 id */
       if (event.type === 'done' || event.type === 'error') {
         void finishExternalRound(event.sessionId)
@@ -585,77 +638,118 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /* 发送消息（新建会话时按传入权限创建，未传入沿用上次选择） */
-  async function send(text: string, permissionMode?: PermissionMode): Promise<void> {
+  /*
+   * 提交入口：空闲时直接发起新一轮；会话生成 / 派发中则加入发送队列，
+   * 等当前轮结束由 drainQueue 自动发送（不打断进行中的轮次）。
+   */
+  async function submit(text: string, permissionMode?: PermissionMode): Promise<void> {
     const content = text.trim()
-    if (!content || streaming.value) {
+    if (!content) {
       return
     }
+    /* 新建对话草稿态：首次发送时才创建会话 */
     if (!currentId.value) {
       /* 强要求：新建会话必须先选择项目与 Agent */
       if (!useProjectStore().currentId || !useAgentStore().currentId) {
         return
       }
       await createSession(undefined, permissionMode)
+      await dispatchRound(currentId.value, content)
+      return
     }
     const sessionId = currentId.value
-
-    /* 首条消息：本地立即把会话标题更新为提问摘要，侧栏无需等待生成完成（后端亦同步落库） */
-    const session = sessions.value.find((item) => item.id === sessionId)
-    if (session && !session.title.trim()) {
-      session.title = content.slice(0, 24)
+    /* 会话占用：入队，不打断当前轮 */
+    if (isSessionBusy(sessionId)) {
+      queue.enqueue(sessionId, content)
+      return
     }
+    await dispatchRound(sessionId, content)
+  }
 
-    const assistantMessage: UiMessage = {
-      id: nextLocalMessageId(),
-      role: 'assistant',
-      content: '',
-      parts: [],
-      addTime: new Date().toISOString(),
-      startedAt: Date.now(),
-      pending: true
+  /* 当前会话发起一轮：乐观追加用户 / 助手消息并驱动流式 */
+  async function dispatchRound(sessionId: number, content: string): Promise<void> {
+    dispatching.add(sessionId)
+    try {
+      /* 首条消息：本地立即把会话标题更新为提问摘要，侧栏无需等待生成完成（后端亦同步落库） */
+      const session = sessions.value.find((item) => item.id === sessionId)
+      if (session && !session.title.trim()) {
+        session.title = content.slice(0, 24)
+      }
+
+      const assistantMessage: UiMessage = {
+        id: nextLocalMessageId(),
+        role: 'assistant',
+        content: '',
+        parts: [],
+        addTime: new Date().toISOString(),
+        startedAt: Date.now(),
+        pending: true
+      }
+
+      messages.value.push({
+        id: nextLocalMessageId(),
+        role: 'user',
+        content,
+        parts: [],
+        addTime: new Date().toISOString()
+      })
+      messages.value.push(assistantMessage)
+      streamingIds.value[sessionId] = true
+      /* 开始本轮：登记流式目标并缓存消息数组（切走后仍持续累积） */
+      stream.beginRound(sessionId, assistantMessage.id)
+
+      let sendError = ''
+      try {
+        await api.chat.send({ sessionId, text: content })
+      } catch (error) {
+        sendError = (error as Error).message
+      } finally {
+        stream.flush(sessionId)
+        delete streamingIds.value[sessionId]
+        /* 本轮是否仍为该会话的当前流（避免被同一会话的新一轮取代） */
+        const active = stream.targetIdOf(sessionId) === assistantMessage.id
+        const assistant = stream.assistantOf(sessionId)
+        if (assistant) {
+          assistant.pending = false
+        }
+        if (sendError) {
+          /* 发送失败：清空该会话队列，不再自动续跑 */
+          queue.clear(sessionId)
+          reportSendError(sessionId, assistantMessage.id, sendError)
+        }
+        /* 失败轮次未落库，回读会覆盖错误气泡；仅成功时刷新持久化结果 */
+        if (active && currentId.value === sessionId && !sendError) {
+          await reloadStoredMessages(sessionId, assistantMessage.id)
+        }
+        /* 本轮结束：内存缓存让位于持久化结果，后续切换按库回读 */
+        stream.completeRound(sessionId, assistantMessage.id)
+        try {
+          await loadSessions()
+        } catch {
+          /* 会话列表刷新失败不覆盖当前对话界面 */
+        }
+      }
+    } finally {
+      dispatching.delete(sessionId)
+      /* 本轮结束：若存在发送队列，继续自动出队 */
+      void drainQueue(sessionId)
     }
+  }
 
-    messages.value.push({
-      id: nextLocalMessageId(),
-      role: 'user',
-      content,
-      parts: [],
-      addTime: new Date().toISOString()
-    })
-    messages.value.push(assistantMessage)
-    streamingIds.value[sessionId] = true
-    /* 开始本轮：登记流式目标并缓存消息数组（切走后仍持续累积） */
-    stream.beginRound(sessionId, assistantMessage.id)
-
-    let sendError = ''
+  /*
+   * 后台会话发起一轮：不构造本地消息，由主进程 turn-start 事件走外部轮次链路补建，
+   * 正常结束后由 finishExternalRound 触发下一次出队。
+   */
+  async function dispatchBackground(sessionId: number, content: string): Promise<void> {
+    dispatching.add(sessionId)
     try {
       await api.chat.send({ sessionId, text: content })
     } catch (error) {
-      sendError = (error as Error).message
+      /* 发送失败：清空该会话队列，不再自动续跑 */
+      queue.clear(sessionId)
+      ElMessage.error(t('chat.sendFailed', [(error as Error).message]))
     } finally {
-      stream.flush(sessionId)
-      delete streamingIds.value[sessionId]
-      /* 本轮是否仍为该会话的当前流（避免被同一会话的新一轮取代） */
-      const active = stream.targetIdOf(sessionId) === assistantMessage.id
-      const assistant = stream.assistantOf(sessionId)
-      if (assistant) {
-        assistant.pending = false
-      }
-      if (sendError) {
-        reportSendError(sessionId, assistantMessage.id, sendError)
-      }
-      /* 失败轮次未落库，回读会覆盖错误气泡；仅成功时刷新持久化结果 */
-      if (active && currentId.value === sessionId && !sendError) {
-        await reloadStoredMessages(sessionId, assistantMessage.id)
-      }
-      /* 本轮结束：内存缓存让位于持久化结果，后续切换按库回读 */
-      stream.completeRound(sessionId, assistantMessage.id)
-      try {
-        await loadSessions()
-      } catch {
-        /* 会话列表刷新失败不覆盖当前对话界面 */
-      }
+      dispatching.delete(sessionId)
     }
   }
 
@@ -680,16 +774,13 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /* 中断生成：主进程会同步取消该会话的人机交互与浏览器动作 */
+  /* 中断生成：清空当前会话发送队列并终止当前轮（停止即停止，不再自动续跑） */
   async function abort(): Promise<void> {
     if (currentId.value) {
-      await api.chat.abort(currentId.value)
+      const sessionId = currentId.value
+      queue.clear(sessionId)
+      await api.chat.abort(sessionId)
     }
-  }
-
-  /* 指定会话是否正在生成（用于删除前提示） */
-  function isStreaming(sessionId: number): boolean {
-    return Boolean(streamingIds.value[sessionId])
   }
 
   return {
@@ -697,7 +788,7 @@ export const useChatStore = defineStore('chat', () => {
     currentId,
     messages,
     streaming,
-    isStreaming,
+    isSessionBusy,
     loading,
     bootstrapping,
     currentSession,
@@ -706,6 +797,7 @@ export const useChatStore = defineStore('chat', () => {
     tokenUsage,
     currentInteraction,
     currentInteractionCount,
+    currentQueue: queue.currentQueue,
     respondInteraction,
     loadSessions,
     reloadSessions,
@@ -720,7 +812,8 @@ export const useChatStore = defineStore('chat', () => {
     updateSessionReasoningLevel,
     updateSessionPermissionMode,
     removeMessages,
-    send,
+    removeQueued: queue.remove,
+    submit,
     abort,
     bind
   }

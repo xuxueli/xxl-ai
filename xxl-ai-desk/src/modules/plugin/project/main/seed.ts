@@ -35,7 +35,7 @@ export function ensureDefaultProject(db: Database.Database): void {
   mkdirSync(defaultDir, { recursive: true, mode: 0o700 })
   db.prepare(`
     INSERT INTO desk_project
-      (name, path, memory_enabled, memory, memory_last_time, memory_update_time, add_time, update_time)
-    VALUES (?, ?, 0, '', '', '', ?, ?)
+      (name, path, add_time, update_time)
+    VALUES (?, ?, ?, ?)
   `).run(translate(readLanguage(db), 'project.defaultName'), defaultDir, now, now)
 }

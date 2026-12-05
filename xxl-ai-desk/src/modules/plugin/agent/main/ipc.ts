@@ -1,5 +1,5 @@
 /*
- * Agent 域 IPC 注册：Agent 配置 CRUD 与项目记忆。
+ * Agent 域 IPC 注册：Agent 配置 CRUD。
  *   - 保存后只落配置，运行时按装配指纹在下一轮自动重建；
  *   - 删除前校验默认 Agent 与会话占用；
  *   - 会话能力由组合根注入，避免 agent → chat 的模块反向依赖。
@@ -9,7 +9,6 @@
 import type { IpcContext } from '@modules/common/main/ipc'
 import { t } from '@modules/common/main/i18n'
 import { AGENT_IPC } from '../shared/ipc'
-import { listAgentMemories, saveAgentMemory } from './agentMemoryService'
 import { deleteAgent, getAgentById, listAgents, saveAgent } from './agentService'
 
 /* 会话域注入能力 */
@@ -42,7 +41,4 @@ export function registerAgentIpc(ipc: IpcContext, sessions: AgentSessionDeps): v
     }
     deleteAgent(id)
   })
-
-  ipc.handle(AGENT_IPC.memoryList, () => listAgentMemories())
-  ipc.handle(AGENT_IPC.memorySave, (_event, input) => saveAgentMemory(input))
 }

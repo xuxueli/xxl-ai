@@ -42,6 +42,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   runtimeNodePath: '',
   runtimePythonPath: '',
   updateAutoCheck: true,
+  memoryEnabled: false,
   developerMode: false,
   scheduleKeepAwake: false,
   scheduleMaxConcurrency: 10,

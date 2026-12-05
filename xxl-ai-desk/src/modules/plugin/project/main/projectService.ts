@@ -13,24 +13,6 @@ import type { ProjectCreateInput, ProjectDTO } from '@modules/plugin/project/sha
 
 type ProjectRow = typeof projectTable.$inferSelect
 
-/* 项目记忆快照（随项目行保存，未生成时为空） */
-export interface ProjectMemoryState {
-  /* 记忆正文 */
-  content: string
-  /* 上次生成纳入的最后一条消息时间（项目级游标，ISO） */
-  lastMessageTime: string
-  /* 记忆生成时间（ISO） */
-  updateTime: string
-}
-
-/* 项目记忆列表项：项目标识 + 记忆快照 */
-export interface ProjectMemoryEntry extends ProjectMemoryState {
-  /* 项目主键 */
-  projectId: number
-  /* 项目名 */
-  projectName: string
-}
-
 /* 默认项目空间目录 */
 function defaultProjectPath(): string {
   return join(getProjectsDir(), 'default')
@@ -49,8 +31,6 @@ function toDTO(row: ProjectRow): ProjectDTO {
     name: row.name,
     path: row.path,
     defaultWorkspace: normalizePath(row.path) === normalizePath(defaultProjectPath()),
-    memoryEnabled: row.memoryEnabled === 1,
-    memoryUpdateTime: row.memoryUpdateTime,
     addTime: row.addTime,
     updateTime: row.updateTime
   }
@@ -71,55 +51,6 @@ export function getProject(id: number): ProjectDTO | null {
   return row ? toDTO(row) : null
 }
 
-/* 读取项目记忆（未生成返回空字段） */
-export function getProjectMemory(projectId: number): ProjectMemoryState {
-  if (!projectId) {
-    return { content: '', lastMessageTime: '', updateTime: '' }
-  }
-  const row = getDb().select().from(projectTable).where(eq(projectTable.id, projectId)).get()
-  return {
-    content: row?.memory ?? '',
-    lastMessageTime: row?.memoryLastTime ?? '',
-    updateTime: row?.memoryUpdateTime ?? ''
-  }
-}
-
-/* 项目记忆列表：一次查询返回全部项目与记忆（含未生成的项目） */
-export function listProjectMemories(): ProjectMemoryEntry[] {
-  return getDb()
-    .select()
-    .from(projectTable)
-    .all()
-    .map((row) => ({
-      projectId: row.id,
-      projectName: row.name,
-      content: row.memory,
-      lastMessageTime: row.memoryLastTime,
-      updateTime: row.memoryUpdateTime
-    }))
-}
-
-/* 保存项目记忆：内容与游标由调用方决定，生成时间取当前时刻 */
-export function saveProjectMemory(
-  projectId: number,
-  content: string,
-  lastMessageTime: string
-): ProjectMemoryState {
-  const db = getDb()
-  const existing = projectId
-    ? db.select().from(projectTable).where(eq(projectTable.id, projectId)).get()
-    : undefined
-  if (!existing) {
-    throw new Error(t('runtime.error.projectMissing'))
-  }
-  const updateTime = new Date().toISOString()
-  db.update(projectTable)
-    .set({ memory: content, memoryLastTime: lastMessageTime, memoryUpdateTime: updateTime })
-    .where(eq(projectTable.id, projectId))
-    .run()
-  return { content, lastMessageTime, updateTime }
-}
-
 /* 创建项目：绑定一个本地目录，名称缺省取目录名 */
 export function createProject(input: ProjectCreateInput): ProjectDTO {
   const path = (input.path ?? '').trim()
@@ -135,10 +66,6 @@ export function createProject(input: ProjectCreateInput): ProjectDTO {
   const record = {
     name: (input.name ?? '').trim() || basename(path) || path,
     path,
-    memoryEnabled: 0,
-    memory: '',
-    memoryLastTime: '',
-    memoryUpdateTime: '',
     addTime: now,
     updateTime: now
   }
@@ -166,26 +93,10 @@ export function renameProject(id: number, name: string): ProjectDTO {
   return toDTO(record)
 }
 
-/* 删除项目：项目记忆随项目行一并删除；会话 / 消息 / 终端由项目 IPC 编排各域 service 清理 */
+/* 删除项目：会话 / 消息 / 终端 / 长期记忆由项目 IPC 编排各域 service 清理 */
 export function deleteProject(id: number): void {
   if (!id) {
     return
   }
   getDb().delete(projectTable).where(eq(projectTable.id, id)).run()
-}
-
-/* 切换项目记忆开关（内容保留；运行时由 IPC 层清理） */
-export function setProjectMemoryEnabled(id: number, enabled: boolean): ProjectDTO {
-  const db = getDb()
-  const existing = id ? db.select().from(projectTable).where(eq(projectTable.id, id)).get() : undefined
-  if (!existing) {
-    throw new Error(t('runtime.error.projectMissing'))
-  }
-  const record = {
-    ...existing,
-    memoryEnabled: enabled ? 1 : 0,
-    updateTime: new Date().toISOString()
-  }
-  db.update(projectTable).set(record).where(eq(projectTable.id, existing.id)).run()
-  return toDTO(record)
 }

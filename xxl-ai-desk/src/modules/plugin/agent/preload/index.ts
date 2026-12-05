@@ -1,5 +1,5 @@
 /*
- * Agent 域 preload API 片段：Agent 配置与项目记忆。
+ * Agent 域 preload API 片段：Agent 配置。
  * @author xuxueli 2026-11-07
  */
 
@@ -10,7 +10,5 @@ import { AGENT_IPC } from '../shared/ipc'
 export const agentApi: AgentApi = {
   list: () => ipcRenderer.invoke(AGENT_IPC.list),
   save: (input) => ipcRenderer.invoke(AGENT_IPC.save, input),
-  remove: (id: number) => ipcRenderer.invoke(AGENT_IPC.remove, id),
-  memoryList: () => ipcRenderer.invoke(AGENT_IPC.memoryList),
-  memorySave: (input) => ipcRenderer.invoke(AGENT_IPC.memorySave, input)
+  remove: (id: number) => ipcRenderer.invoke(AGENT_IPC.remove, id)
 }

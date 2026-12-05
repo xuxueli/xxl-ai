@@ -214,7 +214,7 @@ async function onSend(text: string, permissionMode?: PermissionMode): Promise<vo
     ElMessage.warning(t('agent.needAgent'))
     return
   }
-  await chat.send(text, permissionMode)
+  await chat.submit(text, permissionMode)
 }
 
 /* 编辑用户消息：回填输入框并聚焦 */

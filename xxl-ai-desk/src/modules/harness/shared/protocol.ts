@@ -90,7 +90,7 @@ export interface RunAgentInput {
   text: string
 }
 
-/* Agent 记忆生成入参（主进程组装提示词，运行时进程只调用模型） */
+/* 长期记忆生成入参（主进程组装提示词，运行时进程只调用模型） */
 export interface MemoryGenerateInput {
   /* 请求标识（结果回传关联） */
   requestId: string
@@ -136,7 +136,7 @@ export type WorkerRequest =
   | { type: 'interaction-response'; requestId: string; result: InteractionResult } /* 回传用户交互结果 */
   | { type: 'mcp-test'; requestId: string; server: McpRuntimeConfig; runtimePath: string; language: 'zh' | 'en' } /* 连通测试（临时连接） */
   | { type: 'mcp-tools'; requestId: string; server: McpRuntimeConfig; runtimePath: string; language: 'zh' | 'en' } /* 列举工具（复用连接缓存） */
-  | { type: 'memory-generate'; input: MemoryGenerateInput } /* 生成 Agent 记忆 */
+  | { type: 'memory-generate'; input: MemoryGenerateInput } /* 生成长期记忆 */
   | { type: 'summary-generate'; input: SessionSummaryGenerateInput } /* 生成会话压缩摘要 */
   | { type: 'browser-action-result'; requestId: string; result: BrowserActionResult } /* 页面动作结果回传 */
 

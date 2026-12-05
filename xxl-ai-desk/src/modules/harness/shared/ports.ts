@@ -14,6 +14,7 @@ import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import type { ChatInteractionPrompt } from './interaction'
 import type { MessageSource, SessionStatus } from './session'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
+import type { MemoryState } from '@modules/plugin/memory/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
 import type { HarnessEventPayload } from './protocol'
 
@@ -63,16 +64,16 @@ export interface HarnessAgentSnapshot {
   tools: AgentToolSwitches
 }
 
-/* 项目快照：沙箱根与记忆开关 */
+/* 项目快照：沙箱根 */
 export interface HarnessProjectSnapshot {
   id: number
   path: string
-  memoryEnabled: boolean
 }
 
 /* Harness 读取设置的子集 */
 export interface HarnessSettings {
   language: AppLanguage
+  memoryEnabled: boolean
   sessionDefaults: {
     providerId: number
     modelId: string
@@ -119,12 +120,7 @@ export interface HarnessDataSource {
   getAgent(agentId: number): HarnessAgentSnapshot | null
   getProject(projectId: number): HarnessProjectSnapshot | null
   getProvider(providerId: number): HarnessProviderConfig | null
-  getAgentMemory(projectId: number): string
-  getProjectMemoryState(projectId: number): {
-    content: string
-    lastMessageTime: string
-    updateTime: string
-  }
+  getMemoryState(projectId: number): MemoryState
   listSkills(): SkillRuntimeConfig[]
   listMcpServers(): McpRuntimeConfig[]
   getSettings(): HarnessSettings
@@ -147,7 +143,7 @@ export interface HarnessSessionStore {
   countTurnsAfter(sessionId: number, afterId: number): number
   saveSessionSummary(sessionId: number, summary: string, lastMessageId: number): void
   listNewProjectMessages(projectId: number, since: string): HarnessProjectMessages
-  saveAgentMemory(projectId: number, content: string, lastMessageTime: string): void
+  saveMemory(projectId: number, content: string, lastMessageTime: string): void
   isSessionActive(sessionId: number): boolean
 }
 

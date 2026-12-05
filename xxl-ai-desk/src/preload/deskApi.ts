@@ -14,6 +14,7 @@ import type { FileApi } from '@modules/toolPanel/file/shared'
 import type { GitApi } from '@modules/toolPanel/git/shared'
 import type { McpApi } from '@modules/plugin/mcp/shared'
 import type { ProjectApi } from '@modules/plugin/project/shared'
+import type { MemoryApi } from '@modules/plugin/memory/shared'
 import type { ProviderApi } from '@modules/settings/provider/shared'
 import type { ScheduleApi } from '@modules/schedule/shared'
 import type { SettingsApi } from '@modules/settings/settings/shared'
@@ -27,6 +28,7 @@ export interface DeskApi {
   agent: AgentApi
   provider: ProviderApi
   project: ProjectApi
+  memory: MemoryApi
   git: GitApi
   session: SessionApi
   chat: ChatApi

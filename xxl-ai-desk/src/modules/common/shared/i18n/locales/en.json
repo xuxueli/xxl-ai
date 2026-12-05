@@ -79,6 +79,7 @@
       "agentBuiltinUndeletable": "The default Agent cannot be deleted",
       "agentInUse": "This Agent is used by {0} session(s) and cannot be deleted",
       "memoryEmpty": "The model returned no memory content",
+      "memoryMissing": "Long-term memory not found or already deleted",
       "sessionProjectRequired": "A session must belong to a valid project; select a project first",
       "sessionAgentRequired": "Please select an Agent before creating a session",
       "projectFolderRequired": "No project folder selected",

@@ -21,7 +21,7 @@ import { resolveRuntimeTarget } from '../model/target'
 import { resolveSkills } from '../skill'
 import { setSessionStatus } from '../session/status'
 import { maybeCompressSession } from '../session/summary'
-import { maybeGenerateAgentMemory } from '../memory/trigger'
+import { maybeGenerateMemory } from '../memory/trigger'
 import {
   abortAgent,
   clearSessionPermissions,
@@ -342,9 +342,9 @@ export async function runTurn(
     /* 技能 / MCP 清单：只取当前 Agent 选中的资源，摘要随系统提示下发，正文由 read_skill 按需读取 */
     const skills = resolveSkills(data.listSkills(), agent.skillIds)
     const mcpServers = data.listMcpServers().filter((item) => agent.mcpIds.includes(item.id))
-    /* Agent 记忆：项目开启记忆时注入，作为可能过时的历史事实，冲突以当前指令为准 */
+    /* 长期记忆：全局开关开启时注入，作为可能过时的历史事实，冲突以当前指令为准 */
     /* 注意：系统提示词在会话 Agent 创建时固化，以下来源统一计入运行时指纹，变化后下一轮自动重建 */
-    const memory = project.memoryEnabled ? data.getAgentMemory(project.id) : ''
+    const memory = settings.memoryEnabled ? data.getMemoryState(project.id).content : ''
     /* 会话摘要：历史轮次压缩后的结论；已有摘要时只传摘要与上次摘要后的增量消息 */
     const summary = data.getSessionSummary(sessionId)
     const systemPrompt = buildSystemPrompt({
@@ -464,7 +464,7 @@ export async function runTurn(
       log.warn(`[chat] 会话摘要生成异常 session=${sessionId}`, error)
     })
     /* 记忆生成异步执行：失败只记日志（保留旧记忆） */
-    void maybeGenerateAgentMemory(session).catch((error) => {
+    void maybeGenerateMemory(session).catch((error) => {
       log.warn(`[chat] 记忆生成异常 session=${sessionId}`, error)
     })
   } catch (error) {

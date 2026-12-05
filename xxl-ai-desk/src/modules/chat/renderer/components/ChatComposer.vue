@@ -196,10 +196,10 @@ function removeAttachment(path: string): void {
   attachments.value = attachments.value.filter((file) => file.path !== path)
 }
 
-/* 发送消息：校验内容与运行状态、要求新建对话已选项目，随后交由父组件提交 */
+/* 发送消息：校验内容、要求新建对话已选项目，随后交由父组件提交（生成中则入队） */
 function onSend(): void {
   const value = draft.value.trim()
-  if (!canSend.value || props.streaming || props.disabled) {
+  if (!canSend.value || props.disabled) {
     return
   }
   /* 强要求：新建对话必须先选择项目与 Agent */
@@ -242,6 +242,29 @@ function onKeydown(event: KeyboardEvent): void {
 <template>
   <div class="composer">
     <div ref="boxRef" class="composer-box">
+      <!-- 发送队列：生成中提交的内容排在当前轮之后，轮次结束自动发送 -->
+      <div v-if="chat.currentQueue.length" class="composer-queue">
+        <div class="composer-queue-header">
+          {{ t('chat.queueTitle') }} · {{ chat.currentQueue.length }}
+        </div>
+        <div
+          v-for="(item, index) in chat.currentQueue"
+          :key="item.id"
+          class="composer-queue-item"
+        >
+          <span class="composer-queue-index">{{ index + 1 }}</span>
+          <span class="composer-queue-text" :title="item.text">{{ item.text }}</span>
+          <DeskTooltip :content="t('chat.queueRemove')" placement="top">
+            <button
+              type="button"
+              class="composer-queue-remove"
+              @click="chat.removeQueued(item.id)"
+            >
+              <el-icon><Close /></el-icon>
+            </button>
+          </DeskTooltip>
+        </div>
+      </div>
       <el-input
         ref="inputRef"
         v-model="draft"
@@ -399,10 +422,10 @@ function onKeydown(event: KeyboardEvent): void {
             <el-icon><VideoPause /></el-icon>
           </el-button>
           <el-button
-            v-else
             circle
             type="primary"
             :disabled="!canSend || disabled"
+            :title="streaming ? t('chat.queueHint') : undefined"
             @click="onSend"
           >
             <el-icon><Promotion /></el-icon>
@@ -477,6 +500,51 @@ function onKeydown(event: KeyboardEvent): void {
 .composer-box :deep(.el-textarea__inner)::-webkit-scrollbar {
   width: 0;
   height: 0;
+}
+
+/* 发送队列：文本域上方，条目单行省略，过多时内部滚动 */
+.composer-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 96px;
+  padding: 2px 0 4px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.composer-queue-header {
+  padding: 0 2px;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+}
+
+.composer-queue-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border: 1px solid var(--desk-border);
+  border-radius: 6px;
+  background: var(--desk-segment-bg);
+  color: var(--desk-text-secondary);
+  font-size: var(--desk-font-xs);
+  line-height: 18px;
+}
+
+.composer-queue-index {
+  flex-shrink: 0;
+  min-width: 16px;
+  color: var(--desk-text-tertiary);
+  text-align: center;
+}
+
+.composer-queue-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 底部操作行：左下选择项目/模型，右下发送/停止 */
@@ -565,7 +633,8 @@ function onKeydown(event: KeyboardEvent): void {
   white-space: nowrap;
 }
 
-.composer-file-remove {
+.composer-file-remove,
+.composer-queue-remove {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -584,7 +653,8 @@ function onKeydown(event: KeyboardEvent): void {
     background 0.15s ease;
 }
 
-.composer-file-remove:hover {
+.composer-file-remove:hover,
+.composer-queue-remove:hover {
   color: var(--desk-text);
   background: var(--desk-primary-soft);
 }

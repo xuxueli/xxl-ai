@@ -10,8 +10,9 @@ import type { BrowserWindow } from 'electron'
 import type { IpcContext } from '@modules/common/main/ipc'
 import { getSettings } from '@modules/settings/settings/main'
 import { getProvider } from '@modules/settings/provider/main'
-import { getProject, getProjectMemory, saveProjectMemory } from '@modules/plugin/project/main'
-import { getAgentById, getAgentMemory } from '@modules/plugin/agent/main'
+import { getProject } from '@modules/plugin/project/main'
+import { getMemoryState, saveMemory } from '@modules/plugin/memory/main'
+import { getAgentById } from '@modules/plugin/agent/main'
 import { listMcpRuntimeConfigs } from '@modules/plugin/mcp/main'
 import { listSkillsForRuntime } from '@modules/plugin/skill/main'
 import { buildMcpRuntimePath, buildRuntimePath } from '@modules/platform/main'
@@ -67,20 +68,10 @@ export function configureHarnessRuntime(
     getAgent: toAgentSnapshot,
     getProject: (projectId) => {
       const project = getProject(projectId)
-      return project
-        ? { id: project.id, path: project.path, memoryEnabled: project.memoryEnabled }
-        : null
+      return project ? { id: project.id, path: project.path } : null
     },
     getProvider: toProviderConfig,
-    getAgentMemory,
-    getProjectMemoryState: (projectId) => {
-      const memory = getProjectMemory(projectId)
-      return {
-        content: memory.content,
-        lastMessageTime: memory.lastMessageTime,
-        updateTime: memory.updateTime
-      }
-    },
+    getMemoryState,
     listSkills: listSkillsForRuntime,
     listMcpServers: listMcpRuntimeConfigs,
     getSettings,
@@ -106,9 +97,7 @@ export function configureHarnessRuntime(
       countTurnsAfter,
       saveSessionSummary,
       listNewProjectMessages,
-      saveAgentMemory: (projectId, content, lastMessageTime) => {
-        saveProjectMemory(projectId, content, lastMessageTime)
-      },
+      saveMemory,
       /* 进程内删除标记：事件高频路径只做内存判断，不查库 */
       isSessionActive: (sessionId) => !isSessionRemoved(sessionId)
     },

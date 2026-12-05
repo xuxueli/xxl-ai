@@ -22,6 +22,8 @@ import zhPlugin from '@modules/plugin/plugin/i18n/zh.json'
 import enPlugin from '@modules/plugin/plugin/i18n/en.json'
 import zhProject from '@modules/plugin/project/i18n/zh.json'
 import enProject from '@modules/plugin/project/i18n/en.json'
+import zhMemory from '@modules/plugin/memory/i18n/zh.json'
+import enMemory from '@modules/plugin/memory/i18n/en.json'
 import zhSchedule from '@modules/schedule/i18n/zh.json'
 import enSchedule from '@modules/schedule/i18n/en.json'
 import zhSettings from '@modules/settings/settings/i18n/zh.json'
@@ -43,6 +45,7 @@ registerMessages({
     ...zhGit,
     ...zhPlugin,
     ...zhProject,
+    ...zhMemory,
     ...zhSchedule,
     ...zhSettings,
     ...zhToolPanel
@@ -59,6 +62,7 @@ registerMessages({
     ...enGit,
     ...enPlugin,
     ...enProject,
+    ...enMemory,
     ...enSchedule,
     ...enSettings,
     ...enToolPanel

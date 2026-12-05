@@ -59,13 +59,13 @@ function formatTurnDuration(ms: number): string {
   return t('chat.turnDurationMinSec', [Math.floor(totalSeconds / 60), totalSeconds % 60])
 }
 
-/* 运行中文案：实时展示本轮已用耗时（尾部带跳动省略号） */
+/* 运行中文案：实时展示本轮已用耗时（尾部带跳动省略号）；不足 1 秒按 1 秒计，避免起始显示 0 秒误导用户 */
 const pendingLabel = computed(() => {
   const { startedAt } = props.message
   if (!startedAt) {
     return t('chat.turnRunningNoTime')
   }
-  return t('chat.turnRunning', [formatTurnDuration(now.value - startedAt)])
+  return t('chat.turnRunning', [formatTurnDuration(Math.max(1000, now.value - startedAt))])
 })
 
 /* 本轮总耗时（仅流式轮次有时间戳，重载后不展示） */

@@ -115,15 +115,6 @@ export const useProjectStore = defineStore('project', () => {
     await api.project.reveal(id)
   }
 
-  /* 切换项目记忆开关（保留已存记忆内容） */
-  async function setMemoryEnabled(id: number, value: boolean): Promise<void> {
-    const updated = await api.project.setMemoryEnabled(id, value)
-    const target = projects.value.find((item) => item.id === id)
-    if (target) {
-      target.memoryEnabled = updated.memoryEnabled
-    }
-  }
-
   return {
     projects,
     currentId,
@@ -139,7 +130,6 @@ export const useProjectStore = defineStore('project', () => {
     createProject,
     renameProject,
     removeProject,
-    revealProject,
-    setMemoryEnabled
+    revealProject
   }
 })

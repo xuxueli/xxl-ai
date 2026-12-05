@@ -1,0 +1,23 @@
+{
+  "memory": {
+    "intro": "Long-term memory is scoped per project and accumulates your profile/preferences, project facts/goals, key decisions with rationale, and progress/todos/risks across sessions. When enabled, all projects use it: each turn receives the memory automatically and updates it after the conversation.",
+    "enabled": "Long-term memory",
+    "filterPlaceholder": "Search by project name or memory content",
+    "search": "Search",
+    "total": "Total {0}",
+    "filterEmpty": "No matching long-term memory",
+    "empty": "No long-term memory yet. Enable the switch and chat in a project to generate it.",
+    "project": "Project",
+    "content": "Memory",
+    "updateTime": "Updated at",
+    "view": "View",
+    "edit": "Edit",
+    "viewTitle": "Long-term memory of \"{0}\"",
+    "editTitle": "Edit long-term memory of \"{0}\"",
+    "clearTitle": "Clear long-term memory",
+    "clearConfirm": "Clear the long-term memory of \"{0}\"? This cannot be undone.",
+    "clear": "Clear",
+    "cleared": "Long-term memory cleared",
+    "placeholder": "Maintain long-term memory by the fixed dimensions; it is injected into the next chat after saving"
+  }
+}

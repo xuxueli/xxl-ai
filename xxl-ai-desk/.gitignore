@@ -3,6 +3,7 @@ node_modules/
 out/
 dist/
 release/
+*.tsbuildinfo
 
 # 本地数据与日志
 *.log

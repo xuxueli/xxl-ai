@@ -183,6 +183,7 @@ export function getSettings(): AppSettings {
     runtimeNodePath: map.get('runtimeNodePath') ?? DEFAULT_APP_SETTINGS.runtimeNodePath,
     runtimePythonPath: map.get('runtimePythonPath') ?? DEFAULT_APP_SETTINGS.runtimePythonPath,
     updateAutoCheck: readBoolean(map, 'updateAutoCheck'),
+    memoryEnabled: readBoolean(map, 'memoryEnabled'),
     developerMode: readBoolean(map, 'developerMode'),
     scheduleKeepAwake: readBoolean(map, 'scheduleKeepAwake'),
     scheduleMaxConcurrency: normalizeScheduleNumber(

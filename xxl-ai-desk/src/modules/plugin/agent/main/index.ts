@@ -4,4 +4,3 @@
  */
 
 export { countAgentsByMcpId, countAgentsBySkillId, getAgentById, listAgents, saveAgent } from './agentService'
-export { getAgentMemory } from './agentMemoryService'

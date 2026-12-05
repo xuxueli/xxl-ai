@@ -1,11 +1,11 @@
 /*
- * Agent 记忆生成：调用一次无工具的模型补全，把旧记忆与最近对话压缩成固定四段。
+ * 长期记忆生成：调用一次无工具的模型补全，把旧记忆与最近对话压缩成固定四段。
  *   - 运行在运行时进程（不访问数据库），结果回传主进程落库。
  *
  * @author xuxueli 2026-11-29
  */
 
-import { AGENT_MEMORY_MAX_CHARS } from '@modules/plugin/agent/shared'
+import { MEMORY_MAX_CHARS } from '@modules/plugin/memory/shared'
 import { translate } from '@modules/common/shared/i18n'
 import type { MemoryGenerateInput } from '../../shared/protocol'
 import { completeText, textOf } from '../model/invoke'
@@ -39,5 +39,5 @@ export async function generateMemoryContent(input: MemoryGenerateInput): Promise
       source: 'memory'
     }
   })
-  return textOf(message).slice(0, AGENT_MEMORY_MAX_CHARS)
+  return textOf(message).slice(0, MEMORY_MAX_CHARS)
 }

@@ -19,7 +19,7 @@ export interface SystemPromptSources {
   language: AppLanguage
   /* Agent 系统指令 */
   agentInstruction: string
-  /* 项目记忆（未开启或为空时传空串） */
+  /* 长期记忆（未开启或为空时传空串） */
   memory: string
   /* 会话压缩摘要（无摘要时传空串） */
   summary: string
@@ -41,7 +41,7 @@ function instructionSection(sources: SystemPromptSources): string {
   return sources.agentInstruction.trim()
 }
 
-/* 项目记忆：未开启或为空时省略 */
+/* 长期记忆：未开启或为空时省略 */
 function memorySection(sources: SystemPromptSources): string {
   return sources.memory
     ? translate(sources.language, 'harness.memoryInject', [sources.memory])

@@ -9,7 +9,7 @@ import { getProjectsDir } from '@modules/common/main/config/paths'
 import type { IpcContext } from '@modules/common/main/ipc'
 import { t } from '@modules/common/main/i18n'
 import { PROJECT_IPC } from '../shared/ipc'
-import { createProject, deleteProject, getProject, listProjects, renameProject, setProjectMemoryEnabled } from './projectService'
+import { createProject, deleteProject, getProject, listProjects, renameProject } from './projectService'
 import { registerLocalFileRoot } from '@modules/common/main/utils/localFileRoots'
 import { deleteSession, listSessionIdsByProject } from '@modules/chat/main'
 import { onSessionRuntimeDiscard } from '@modules/harness'
@@ -53,7 +53,4 @@ export function registerProjectIpc(ipc: IpcContext): void {
       shell.showItemInFolder(project.path)
     }
   })
-  ipc.handle(PROJECT_IPC.setMemoryEnabled, (_event, id: number, enabled: boolean) =>
-    setProjectMemoryEnabled(id, enabled)
-  )
 }

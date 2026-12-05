@@ -59,12 +59,12 @@ export const NAV_SECTIONS: Record<Exclude<SectionKey, 'home'>, NavSection> = {
       { key: 'mcp', labelKey: 'plugin.mcp', icon: 'Connection', path: '/plugin/mcp' },
       { key: 'skill', labelKey: 'plugin.skill', icon: 'Notebook', path: '/plugin/skill' },
       { key: 'builtin', labelKey: 'plugin.builtin', icon: 'Operation', path: '/plugin/builtin' },
-      /* 项目记忆：按项目维度沉淀，与能力配置分组展示 */
+      /* 长期记忆：按项目沉淀，与能力配置分组展示 */
       {
-        key: 'projects',
+        key: 'memory',
         labelKey: 'plugin.memory',
-        icon: 'Folder',
-        path: '/plugin/projects',
+        icon: 'Collection',
+        path: '/plugin/memory',
         divider: true
       }
     ]

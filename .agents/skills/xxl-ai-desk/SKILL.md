@@ -45,7 +45,8 @@ src/
 │   │   ├── agent/                    # Agent 配置（desk_agent）
 │   │   ├── mcp/                      # MCP 数据与客户端（desk_mcp，含 worker）
 │   │   ├── skill/                    # SKILL 安装与数据（desk_skill）
-│   │   ├── project/                  # 项目记忆（desk_project）
+│   │   ├── project/                  # 项目（desk_project，1:1 绑定本地目录）
+│   │   ├── memory/                   # 长期记忆（desk_memory，独立记忆表与菜单）
 │   │   └── tool/                     # 内置工具能力目录（只读白名单，仅 renderer）
 │   ├── appCenter/                    # 应用中心分组
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
@@ -177,7 +178,8 @@ modules/{module}/
 | 内置工具产品目录 | `modules/plugin/tool/renderer/{pages,catalog}.ts`（实现仍在 `harness/worker/tool`） |
 | 内置应用 / 应用配置 | `modules/appCenter/apps/{appId}` / `modules/appCenter/appCenter`（`desk_app_setting`） |
 | 目录监听 / 本地文件协议 | `modules/common/main/utils/{directoryWatcher,localFileRoots}.ts`，域内只做校验与回调，禁止另写 `fs.watch` |
-| Agent 配置 / 项目记忆 | `modules/plugin/agent/main/{agentService,agentMemoryService,seed}.ts` |
+| Agent 配置 / 项目 | `modules/plugin/agent/main/{agentService,seed}.ts` / `modules/plugin/project/main` |
+| 长期记忆 | `modules/plugin/memory/main/{schema,ddl,memoryService}.ts`（独立表 `desk_memory`，全局开关存 `desk_setting.memoryEnabled`） |
 | Harness 能力 | `modules/harness/{main,worker}/{loop,content,session,tool,runtime,model,memory,mcp,skill}` |
 
 ## 2. 数据与契约
@@ -197,7 +199,7 @@ modules/{module}/
 - 结构变更两处同步：`main/schema.ts` 与 `main/ddl.ts`（只面向全新安装，不做旧库迁移），并由 `src/main/db.ts` 聚合。
 - **SQLite 无外键级联**：删除父记录（项目 / 会话 / 消息 / 终端）由所属 service 手动级联并清理运行时；删除消息按轮次收敛——用户提问删除整轮，助手 / 工具消息只删本轮非用户部分，渲染层删除后回读消息。
 - **会话双绑定**：`desk_session.project_id / agent_id` 创建后不可修改；能力配置只存 `desk_agent`，禁止冗余进会话。
-- **项目记忆按项目**：`desk_project.memory_enabled` 控制注入，正文与游标随项目行保存；禁止在会话表另存。
+- **长期记忆独立存储**：正文与游标存 `desk_memory`，列表按 `project_id` 从项目域实时取项目名，不落冗余快照；`desk_setting.memoryEnabled` 为全局开关，开启后全部项目启用，禁止把记忆字段冗余进项目表或会话表。
 - **上下文分项只存会话级**：`desk_session.context_breakdown` 是唯一来源；`desk_message.data` 只存 Pi 原始消息；估算值按 CJK 1 token/字、其余 4 字符/token；删除消息时清空分项。
 - **定时会话标记只由主进程写**：`trigger_type / schedule_task_id` 只在调度域创建实例会话时设置，渲染层新建固定 `manual`。
 - 跨模块禁止读 `main/schema`；跨域统计 / 级联调所属域 `main/index.ts` 导出的 service。
@@ -280,7 +282,7 @@ modules/{module}/
 - 权限来源唯一：`chat/main/sessionService.ts` 只从绑定 Agent 取能力，禁止读全局工具开关或复制到会话；Agent 缺失报 `runtime.agentMissing`。
 - Agent 保存 / 记忆变更后清理绑定会话运行时，下一轮按指纹重新装配。
 - 默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
-- 项目记忆手动入口在「扩展中心 → 项目记忆」，不在 Agent 页另建。
+- 长期记忆手动入口在「扩展中心 → 长期记忆」，只展示已有记忆记录，不在 Agent 页另建。
 - 「扩展中心 → 内置工具」是产品能力目录，不是注册表镜像：只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 页重复的能力；排除 MCP 工具、`read_skill` 等插件内部工具与单一业务辅助工具；分类按白名单维护。
 - 内置工具展示名跨端统一：`Glob` / `glob_files` 显示为「查找文件」，`Grep` / `search_files` 显示为「检索文件内容」；工具标识保持运行时真实名称，禁止为统一展示而重命名注册工具。
 
@@ -297,7 +299,7 @@ modules/{module}/
 
 | 需求 | 落位 |
 |---|---|
-| Agent 配置 / 记忆 | `modules/plugin/agent/main/{agentService,agentMemoryService}.ts` |
+| Agent 配置 / 项目 | `modules/plugin/agent/main/agentService.ts` / `modules/plugin/project/main` |
 | 会话压缩 | `modules/harness/main/session/summary.ts` + `modules/harness/worker/session/summary.ts`（摘要存 `desk_session.summary*`；无摘要 / 上下文 ≥80% / 摘要后 ≥20 轮时异步压缩） |
 | 上下文分项 | `modules/harness/worker/loop` + `modules/harness/worker/content/token.ts` + `modules/chat/main/sessionService.ts` |
 | 内置工具 | `modules/harness/worker/tool/*`（实现）+ `modules/plugin/tool/renderer`（目录） |

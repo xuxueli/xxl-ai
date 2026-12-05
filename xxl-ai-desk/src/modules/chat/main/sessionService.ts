@@ -394,7 +394,7 @@ export function countSessionsByAgents(): Record<number, number> {
   return Object.fromEntries(rows.map((row) => [row.agentId, row.value]))
 }
 
-/* 项目内晚于游标的消息：按会话分组，供 Agent 记忆生成 */
+/* 项目内晚于游标的消息：按会话分组，供长期记忆生成 */
 export function listNewProjectMessages(
   projectId: number,
   lastMessageTime: string

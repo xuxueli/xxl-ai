@@ -1,5 +1,5 @@
 /*
- * Agent 状态：多 Agent 列表 / 当前选择 / CRUD，以及按项目维护的项目记忆。
+ * Agent 状态：多 Agent 列表 / 当前选择 / CRUD。
  *   - 当前选择用于新建会话的默认 Agent（类似项目选择）；
  *   - 运行配置以主进程为准，这里只保留展示态与交互态。
  * @author xuxueli 2026-10-31
@@ -9,7 +9,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@modules/common/renderer/api'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
-import type { AgentDTO, AgentMemoryDTO, AgentSaveInput } from '@modules/plugin/agent/shared'
+import type { AgentDTO, AgentSaveInput } from '@modules/plugin/agent/shared'
 
 export const useAgentStore = defineStore('agent', () => {
   /* Agent 列表（按名称自然排序） */
@@ -18,9 +18,6 @@ export const useAgentStore = defineStore('agent', () => {
   const currentId = ref(0)
   /* Agent 列表是否已加载 */
   const loaded = ref(false)
-
-  /* 项目记忆列表（无记忆的项目 content 为空） */
-  const memories = ref<AgentMemoryDTO[]>([])
 
   /* 当前 Agent 对象（未选中为 null） */
   const currentAgent = computed(
@@ -74,35 +71,16 @@ export const useAgentStore = defineStore('agent', () => {
     }
   }
 
-  /* 加载全部项目记忆 */
-  async function loadMemories(): Promise<void> {
-    memories.value = await api.agent.memoryList()
-  }
-
-  /* 保存项目记忆并就地更新列表 */
-  async function saveMemory(projectId: number, content: string): Promise<void> {
-    const saved = await api.agent.memorySave({ projectId, content })
-    const index = memories.value.findIndex((item) => item.projectId === projectId)
-    if (index >= 0) {
-      memories.value[index] = saved
-    } else {
-      memories.value.push(saved)
-    }
-  }
-
   return {
     agents,
     currentId,
     loaded,
-    memories,
     currentAgent,
     defaultAgent,
     loadAgents,
     selectAgent,
     selectDefaultAgent,
     saveAgent,
-    removeAgent,
-    loadMemories,
-    saveMemory
+    removeAgent
   }
 })

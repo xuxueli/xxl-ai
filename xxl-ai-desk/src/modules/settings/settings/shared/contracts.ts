@@ -97,6 +97,8 @@ export interface AppSettings {
   runtimePythonPath: string
   /* 启动时自动检查客户端更新 */
   updateAutoCheck: boolean
+  /* 长期记忆：开启后全部项目启用记忆（生成与注入） */
+  memoryEnabled: boolean
   /* 开发者模式：控制工具面板是否展示「会话观测」入口（观测数据始终记录） */
   developerMode: boolean
   /* 定时任务：阻止系统睡眠（屏幕仍可关闭） */

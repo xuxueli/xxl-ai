@@ -12,10 +12,6 @@ export interface ProjectDTO {
   path: string
   /* 是否为默认项目空间（按 {数据目录}/projects/default 识别） */
   defaultWorkspace: boolean
-  /* 是否启用项目记忆 */
-  memoryEnabled: boolean
-  /* 记忆生成时间（ISO），未生成过为空串 */
-  memoryUpdateTime: string
   /* 创建时间（ISO） */
   addTime: string
   /* 更新时间（ISO） */
