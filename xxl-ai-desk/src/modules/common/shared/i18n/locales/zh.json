@@ -18,6 +18,8 @@
     "copy": "复制",
     "copied": "已复制",
     "copyFailed": "复制失败，请重试",
+    "download": "下载",
+    "upload": "上传",
     "duration": {
       "hour": "{0}小时{1}分",
       "minute": "{0}分{1}秒",
@@ -110,6 +112,9 @@
       "modelNotFound": "模型未找到：{0}/{1}",
       "fileTargetIsDirWrite": "目标是目录，无法写入",
       "fileTargetIsDirPreview": "目标是目录，无法预览",
+      "fileTargetIsDirSave": "目标是目录，无法保存",
+      "fileOutsideRoot": "仅可保存工作区内的文件",
+      "fileMissing": "文件不存在或已被删除",
       "gitNotInstalled": "未检测到 Git，请先安装并配置 Git",
       "gitNotRepo": "当前项目不是 Git 仓库",
       "gitCommitMessageRequired": "请输入提交说明",
@@ -233,7 +238,10 @@
       "selectSkillZip": "选择技能 Zip 文件",
       "selectNoteStorageDir": "选择笔记存储目录",
       "selectNoteImages": "选择要插入的图片",
-      "noteImageFilter": "图片"
+      "noteImageFilter": "图片",
+      "selectUploadFiles": "选择要上传的文件",
+      "uploadFilesFilter": "支持的文件",
+      "saveFileTitle": "保存文件"
     },
     "abortNote": "[异常] 用户主动终止任务。",
     "interruptedNote": "[异常] 应用已退出，本轮生成被中断。",
@@ -245,6 +253,7 @@
     "retry": "[异常] 第 {0} 次请求异常：{1}。已记录，继续重试。",
     "final": "[异常] 连续异常 {0} 次，已结束：{1}",
     "sessionBusy": "当前会话正在生成，请等待本轮结束或先停止生成",
+    "sessionMissing": "会话不存在或已被删除",
     "projectMissing": "会话未绑定项目或项目已被删除，请先选择项目后再发送",
     "providerMissing": "模型供应商不存在或已被删除，请在会话中重新选择模型",
     "providerDisabled": "供应商「{0}」已停用，请在会话中重新选择模型",

@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS desk_message (
   visible    INTEGER NOT NULL DEFAULT 1,
   status     TEXT NOT NULL DEFAULT '',
   content    TEXT NOT NULL DEFAULT '',
+  attachments_json TEXT NOT NULL DEFAULT '[]',
   error      TEXT NOT NULL DEFAULT '',
   started_at TEXT NOT NULL DEFAULT '',
   ended_at   TEXT NOT NULL DEFAULT '',

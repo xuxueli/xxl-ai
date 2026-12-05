@@ -8,11 +8,13 @@
 import type { Ref } from 'vue'
 import { computed, ref } from 'vue'
 import { uid } from '@modules/chat/renderer/store/messageMapping'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 
-/* 单条排队消息：id 用于移除，text 为完整正文（已含关联文件块） */
+/* 单条排队消息：id 用于移除，text 为用户输入，attachments 为本轮上传文件 */
 export interface QueuedMessage {
   id: string
   text: string
+  attachments: WorkspaceFile[]
 }
 
 /* 队列依赖的响应式上下文 */
@@ -43,8 +45,8 @@ export function createChatQueue(context: ChatQueueContext) {
   }
 
   /* 入队：追加到该会话队尾 */
-  function enqueue(sessionId: number, text: string): void {
-    const item: QueuedMessage = { id: uid(), text }
+  function enqueue(sessionId: number, text: string, attachments: WorkspaceFile[] = []): void {
+    const item: QueuedMessage = { id: uid(), text, attachments }
     write(sessionId, [...(queues.value[sessionId] ?? []), item])
   }
 

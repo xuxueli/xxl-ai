@@ -43,6 +43,7 @@ export const messageTable = sqliteTable('desk_message', {
   visible: integer('visible').notNull().default(1),
   status: text('status').notNull().default(''),
   content: text('content').notNull().default(''),
+  attachmentsJson: text('attachments_json').notNull().default('[]'),
   error: text('error').notNull().default(''),
   startedAt: text('started_at').notNull().default(''),
   endedAt: text('ended_at').notNull().default(''),

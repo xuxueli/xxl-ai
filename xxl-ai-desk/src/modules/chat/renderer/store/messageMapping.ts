@@ -102,6 +102,7 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
     role: 'assistant',
     content: '',
     parts: [],
+    attachments: [],
     addTime: record.addTime,
     startedAt: toTimestamp(record.addTime),
     endedAt: running ? undefined : toTimestamp(record.updateTime),
@@ -164,6 +165,7 @@ export function mapConversation(data: SessionConversation): UiMessage[] {
         role: 'user',
         content: record.content,
         parts: [],
+        attachments: record.attachments,
         addTime: record.addTime
       })
       continue

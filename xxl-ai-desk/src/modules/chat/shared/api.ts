@@ -5,7 +5,7 @@
 
 import type { ChatEvent, ChatInteractionCancel, ChatInteractionPrompt, InteractionResult } from './contracts'
 import type { SessionMetricsEvent } from './metrics'
-import type { SessionConversation, SessionDTO, SessionMessagePage, SessionMessagePageQuery } from './session'
+import type { SessionConversation, SessionDTO, SessionMessagePage, SessionMessagePageQuery, WorkspaceFile } from './session'
 
 export interface SessionApi {
   list(): Promise<SessionDTO[]>
@@ -23,7 +23,7 @@ export interface SessionApi {
 }
 
 export interface ChatApi {
-  send(input: { sessionId: number; text: string }): Promise<void>
+  send(input: { sessionId: number; text: string; attachments?: WorkspaceFile[] }): Promise<void>
   abort(sessionId: number): Promise<void>
   onEvent(cb: (event: ChatEvent) => void): () => void
   onInteraction(cb: (prompt: ChatInteractionPrompt) => void): () => void

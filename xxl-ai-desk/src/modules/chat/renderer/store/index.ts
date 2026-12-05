@@ -12,6 +12,7 @@ import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { useProviderStore } from '@modules/settings/provider/renderer'
 import type { ReasoningLevel } from '@modules/common/shared/model'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 import { DRAFT_SESSION_KEY, useToolPanelStore } from '@modules/toolPanel/toolPanel/renderer'
 import { clearLastSessionId, readLastSessionId, writeLastSessionId } from '@modules/chat/renderer/store/lastSession'
 import { mapConversation, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
@@ -109,9 +110,9 @@ export const useChatStore = defineStore('chat', () => {
           break
         }
         if (currentId.value === sessionId) {
-          await dispatchRound(sessionId, next.text)
+          await dispatchRound(sessionId, next.text, next.attachments)
         } else {
-          await dispatchBackground(sessionId, next.text)
+          await dispatchBackground(sessionId, next.text, next.attachments)
         }
       }
     } finally {
@@ -239,6 +240,7 @@ export const useChatStore = defineStore('chat', () => {
           role: 'assistant',
           content: '',
           parts: [],
+          attachments: [],
           addTime: new Date().toISOString(),
           startedAt: Date.now(),
           pending: true
@@ -491,6 +493,7 @@ export const useChatStore = defineStore('chat', () => {
       role: 'user',
       content: event.userText ?? '',
       parts: [],
+      attachments: [],
       addTime
     }
     const assistantMessage: UiMessage = {
@@ -498,6 +501,7 @@ export const useChatStore = defineStore('chat', () => {
       role: 'assistant',
       content: '',
       parts: [],
+      attachments: [],
       addTime,
       startedAt,
       pending: true
@@ -647,13 +651,27 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
+  /* 附件经 IPC 前转为纯对象：Vue 响应式代理不可被结构化克隆 */
+  function plainAttachments(files: WorkspaceFile[]): WorkspaceFile[] {
+    return files.map((file) => ({
+      name: file.name,
+      path: file.path,
+      size: file.size,
+      kind: file.kind
+    }))
+  }
+
   /*
    * 提交入口：空闲时直接发起新一轮；会话生成 / 派发中则加入发送队列，
    * 等当前轮结束由 drainQueue 自动发送（不打断进行中的轮次）。
    */
-  async function submit(text: string, resourcePermission?: ResourcePermission): Promise<void> {
+  async function submit(
+    text: string,
+    resourcePermission?: ResourcePermission,
+    attachments: WorkspaceFile[] = []
+  ): Promise<void> {
     const content = text.trim()
-    if (!content) {
+    if (!content && attachments.length === 0) {
       return
     }
     /* 新建对话草稿态：首次发送时才创建会话 */
@@ -663,26 +681,30 @@ export const useChatStore = defineStore('chat', () => {
         return
       }
       await createSession(undefined, resourcePermission)
-      await dispatchRound(currentId.value, content)
+      await dispatchRound(currentId.value, content, attachments)
       return
     }
     const sessionId = currentId.value
     /* 会话占用：入队，不打断当前轮 */
     if (isSessionBusy(sessionId)) {
-      queue.enqueue(sessionId, content)
+      queue.enqueue(sessionId, content, attachments)
       return
     }
-    await dispatchRound(sessionId, content)
+    await dispatchRound(sessionId, content, attachments)
   }
 
   /* 当前会话发起一轮：乐观追加用户 / 助手消息并驱动流式 */
-  async function dispatchRound(sessionId: number, content: string): Promise<void> {
+  async function dispatchRound(
+    sessionId: number,
+    content: string,
+    attachments: WorkspaceFile[] = []
+  ): Promise<void> {
     dispatching.add(sessionId)
     try {
       /* 首条消息：本地立即把会话标题更新为提问摘要，侧栏无需等待生成完成（后端亦同步落库） */
       const session = sessions.value.find((item) => item.id === sessionId)
       if (session && !session.title.trim()) {
-        session.title = content.slice(0, 24)
+        session.title = content.slice(0, 24) || attachments[0]?.name || ''
       }
 
       const assistantMessage: UiMessage = {
@@ -690,6 +712,7 @@ export const useChatStore = defineStore('chat', () => {
         role: 'assistant',
         content: '',
         parts: [],
+        attachments: [],
         addTime: new Date().toISOString(),
         startedAt: Date.now(),
         pending: true
@@ -700,6 +723,7 @@ export const useChatStore = defineStore('chat', () => {
         role: 'user',
         content,
         parts: [],
+        attachments,
         addTime: new Date().toISOString()
       })
       messages.value.push(assistantMessage)
@@ -709,7 +733,7 @@ export const useChatStore = defineStore('chat', () => {
 
       let sendError = ''
       try {
-        await api.chat.send({ sessionId, text: content })
+        await api.chat.send({ sessionId, text: content, attachments: plainAttachments(attachments) })
       } catch (error) {
         sendError = (error as Error).message
       } finally {
@@ -749,10 +773,14 @@ export const useChatStore = defineStore('chat', () => {
    * 后台会话发起一轮：不构造本地消息，由主进程 turn-start 事件走外部轮次链路补建，
    * 正常结束后由 finishExternalRound 触发下一次出队。
    */
-  async function dispatchBackground(sessionId: number, content: string): Promise<void> {
+  async function dispatchBackground(
+    sessionId: number,
+    content: string,
+    attachments: WorkspaceFile[] = []
+  ): Promise<void> {
     dispatching.add(sessionId)
     try {
-      await api.chat.send({ sessionId, text: content })
+      await api.chat.send({ sessionId, text: content, attachments: plainAttachments(attachments) })
     } catch (error) {
       /* 发送失败：清空该会话队列，不再自动续跑 */
       queue.clear(sessionId)

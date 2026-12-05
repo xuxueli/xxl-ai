@@ -1,6 +1,7 @@
 /* 渲染进程 UI 类型 */
 
 import type { MessageStatus, ToolSource } from '@modules/chat/shared'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 
 /* 工具调用状态（含入参、结果与耗时，供执行过程时间线渲染） */
 export interface ToolCallState {
@@ -45,6 +46,8 @@ export interface UiMessage {
   content: string
   /* 助手消息的有序片段（用户消息为空） */
   parts: MessagePart[]
+  /* 用户消息附件：上传到工作区的文件引用；助手消息为空数组 */
+  attachments: WorkspaceFile[]
   /* 消息落库时间（ISO 字符串） */
   addTime: string
   /* 助手消息是否仍在生成中（展示光标与禁用操作） */

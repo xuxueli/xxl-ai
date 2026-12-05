@@ -440,6 +440,62 @@ body.resizing-vertical {
   font-size: var(--desk-font-xs);
 }
 
+/* 工作区文件卡片：助手正文中的本地文件链接，点击另存为 */
+.markdown-body .md-file-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  margin: 0;
+  padding: 3px 7px 3px 3px;
+  border: 1px solid var(--desk-border);
+  border-radius: 6px;
+  background: var(--desk-segment-bg);
+  color: var(--desk-text-secondary);
+  font-size: var(--desk-font-xs);
+  line-height: 22px;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.markdown-body .md-file-card:hover {
+  border-color: var(--desk-border-strong);
+  background: var(--desk-primary-soft);
+}
+
+.markdown-body .md-file-card-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--desk-surface-elevated);
+  color: var(--desk-text-tertiary);
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.markdown-body .md-file-card-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--desk-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-body .md-file-card-action {
+  flex-shrink: 0;
+  color: var(--desk-text-tertiary);
+  font-size: 11px;
+}
+
+.markdown-body .md-file-card:hover .md-file-card-action {
+  color: var(--desk-text);
+}
+
 .markdown-body h1,
 .markdown-body h2,
 .markdown-body h3,

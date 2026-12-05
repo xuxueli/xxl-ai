@@ -18,6 +18,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "copyFailed": "Copy failed, please retry",
+    "download": "Download",
+    "upload": "Upload",
     "duration": {
       "hour": "{0}h {1}m",
       "minute": "{0}m {1}s",
@@ -110,6 +112,9 @@
       "modelNotFound": "Model not found: {0}/{1}",
       "fileTargetIsDirWrite": "The target is a directory and cannot be written",
       "fileTargetIsDirPreview": "The target is a directory and cannot be previewed",
+      "fileTargetIsDirSave": "The target is a directory and cannot be saved",
+      "fileOutsideRoot": "Only files inside the workspace can be saved",
+      "fileMissing": "The file does not exist or was deleted",
       "gitNotInstalled": "Git was not detected; install and configure Git first",
       "gitNotRepo": "The current project is not a Git repository",
       "gitCommitMessageRequired": "Please enter a commit message",
@@ -233,7 +238,10 @@
       "selectSkillZip": "Select skill Zip file",
       "selectNoteStorageDir": "Select note storage folder",
       "selectNoteImages": "Select images to insert",
-      "noteImageFilter": "Images"
+      "noteImageFilter": "Images",
+      "selectUploadFiles": "Select files to upload",
+      "uploadFilesFilter": "Supported files",
+      "saveFileTitle": "Save file"
     },
     "abortNote": "[Error] The user stopped the task.",
     "interruptedNote": "[Error] The app was closed, so this response was interrupted.",
@@ -245,6 +253,7 @@
     "retry": "[Error] Attempt {0} failed: {1}. Recorded; retrying.",
     "final": "[Error] Failed {0} consecutive times; stopped: {1}",
     "sessionBusy": "This session is still generating. Wait for the current turn to finish or stop it first.",
+    "sessionMissing": "This session does not exist or was deleted.",
     "projectMissing": "This session is not bound to a project or its project was deleted. Select a project before sending.",
     "providerMissing": "The model provider was deleted. Select another model in this session.",
     "providerDisabled": "Provider \"{0}\" is disabled. Select another model in this session.",

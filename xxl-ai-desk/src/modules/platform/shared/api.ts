@@ -27,6 +27,8 @@ export interface ShellApi {
   openExternal(url: string): Promise<void>
   openPath(path: string): Promise<void>
   reveal(path: string): Promise<void>
+  /* 另存工作区文件：取消返回空串 */
+  saveFile(path: string, suggestedName?: string): Promise<string>
   openWithApps(): Promise<OpenWithApp[]>
   openWith(appPath: string, file: string): Promise<void>
 }

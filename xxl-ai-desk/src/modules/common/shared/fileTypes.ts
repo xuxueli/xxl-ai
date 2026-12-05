@@ -1,10 +1,26 @@
 /*
- * 文件类型单一来源：图片 / 音视频 / 字幕的扩展名、MIME 与类别判定。
- * 供渲染层预览与主进程 `desk-file` 响应共用；只收录 Chromium 原生可处理的格式。
+ * 文件类型单一来源：图片 / 音视频 / 字幕的扩展名、MIME 与类别判定，
+ * 以及工作区文件引用（上传 / 消息附件 / 文件卡片）的分类与结构。
+ * 供渲染层预览、消息展示与主进程 `desk-file` 响应共用。
  */
 
 /* 媒体类别 */
 export type MediaKind = 'video' | 'audio'
+
+/* 工作区文件分类：用于文件卡片图标与展示 */
+export type FileKind = 'image' | 'text' | 'markdown' | 'pdf' | 'word' | 'excel' | 'ppt' | 'other'
+
+/* 工作区文件引用：上传结果、消息附件与 Markdown 文件卡片共用 */
+export interface WorkspaceFile {
+  /* 文件名（含扩展名） */
+  name: string
+  /* 工作区内绝对路径 */
+  path: string
+  /* 字节数 */
+  size: number
+  /* 分类 */
+  kind: FileKind
+}
 
 /* 扩展名 → 图片 MIME */
 const IMAGE_TYPES: Record<string, string> = {
@@ -52,6 +68,76 @@ function extensionOf(value: string): string {
   const clean = value.split(/[?#]/)[0] ?? ''
   const dot = clean.lastIndexOf('.')
   return dot >= 0 ? clean.slice(dot).toLowerCase() : ''
+}
+
+/* 文本 / 代码类扩展名：按纯文本卡片展示 */
+const TEXT_EXTENSIONS = new Set([
+  '.txt',
+  '.log',
+  '.csv',
+  '.json',
+  '.xml',
+  '.yaml',
+  '.yml',
+  '.html',
+  '.htm',
+  '.css',
+  '.scss',
+  '.less',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.ts',
+  '.tsx',
+  '.jsx',
+  '.vue',
+  '.py',
+  '.java',
+  '.go',
+  '.rs',
+  '.sql',
+  '.sh',
+  '.bat',
+  '.ps1',
+  '.ini',
+  '.toml',
+  '.conf',
+  '.properties'
+])
+
+/* Markdown 扩展名 */
+const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown'])
+
+/* 办公文档扩展名 */
+const WORD_EXTENSIONS = new Set(['.doc', '.docx', '.rtf', '.odt'])
+const EXCEL_EXTENSIONS = new Set(['.xls', '.xlsx', '.ods'])
+const PPT_EXTENSIONS = new Set(['.ppt', '.pptx', '.odp'])
+
+/* 文件名 → 工作区文件分类：未知类型统一归入 other */
+export function fileKindOf(value: string): FileKind {
+  const extension = extensionOf(value)
+  if (IMAGE_TYPES[extension]) {
+    return 'image'
+  }
+  if (MARKDOWN_EXTENSIONS.has(extension)) {
+    return 'markdown'
+  }
+  if (TEXT_EXTENSIONS.has(extension)) {
+    return 'text'
+  }
+  if (extension === '.pdf') {
+    return 'pdf'
+  }
+  if (WORD_EXTENSIONS.has(extension)) {
+    return 'word'
+  }
+  if (EXCEL_EXTENSIONS.has(extension)) {
+    return 'excel'
+  }
+  if (PPT_EXTENSIONS.has(extension)) {
+    return 'ppt'
+  }
+  return 'other'
 }
 
 /* 图片 MIME（非图片返回空串） */

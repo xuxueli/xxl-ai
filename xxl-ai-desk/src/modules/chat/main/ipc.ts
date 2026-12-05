@@ -7,8 +7,9 @@
  */
 
 import type { IpcContext } from '@modules/common/main/ipc'
+import type { WorkspaceFile } from '@modules/chat/shared'
 import { CHAT_IPC, SESSION_IPC } from '../shared/ipc'
-import { createSession, deleteMessages, deleteSession, getConversation, getConversationMessages, listSessions, settleInterruptedSessions, updateSession } from './sessionService'
+import { createSession, deleteMessages, deleteSession, getConversation, getConversationMessages, listSessions, settleInterruptedSessions, updateSession, validateSessionAttachments } from './sessionService'
 import { setSessionMetricsSink } from './metricsService'
 import { abortTurn, onSessionRuntimeDiscard, resolveInteraction, runTurn } from '@modules/harness'
 
@@ -39,7 +40,10 @@ export function registerChatIpc(ipc: IpcContext): void {
     deleteMessages(sessionId, ids)
   })
 
-  ipc.handle(CHAT_IPC.send, (_event, input: { sessionId: number; text: string }) => runTurn(input))
+  ipc.handle(CHAT_IPC.send, async (_event, input: { sessionId: number; text: string; attachments?: WorkspaceFile[] }) => {
+    const attachments = await validateSessionAttachments(input.sessionId, input.attachments)
+    return runTurn({ ...input, attachments })
+  })
   ipc.handle(CHAT_IPC.abort, (_event, sessionId: number) => abortTurn(sessionId))
   ipc.handle(CHAT_IPC.interactionRespond, (_event, requestId: string, result) =>
     resolveInteraction(requestId, result)

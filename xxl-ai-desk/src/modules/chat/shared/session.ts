@@ -8,6 +8,7 @@
 
 import type { ReasoningLevel } from '@modules/common/shared/model'
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 import type { SessionContext, SessionMetrics } from './metrics'
 import type {
   MessageSource,
@@ -48,6 +49,9 @@ export type {
   SessionStatus,
   SessionTriggerType
 } from '@modules/harness/shared'
+
+/* 用户消息附件由 common/shared 统一提供，这里保持本域出口 */
+export type { FileKind, WorkspaceFile } from '@modules/common/shared/fileTypes'
 
 /* 会话（归属某项目，并绑定一个 Agent） */
 export interface SessionDTO {
@@ -105,6 +109,8 @@ export interface StoredMessage {
   status: MessageStatus | 'running' | 'completed' | ''
   /* 文本内容 */
   content: string
+  /* 用户消息附件：上传到工作区的文件引用；助手消息为空数组 */
+  attachments: WorkspaceFile[]
   /* 错误信息 */
   error: string
   /* 创建时间（ISO） */

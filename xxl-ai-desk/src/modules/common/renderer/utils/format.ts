@@ -70,6 +70,22 @@ export function formatLargeTokens(value: number): string {
   return compact.replace(/\.0([KM])$/, '$1')
 }
 
+/* 文件体积展示：B / KB / MB / GB，保留 1 位小数（整数去掉 .0） */
+export function formatFileSize(bytes: number): string {
+  const size = Math.max(0, bytes)
+  if (size < 1024) {
+    return `${Math.round(size)} B`
+  }
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = size / 1024
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  return `${value.toFixed(1).replace(/\.0$/, '')} ${units[unitIndex]}`
+}
+
 /* 长耗时展示：小时 / 分钟 / 秒，高位为 0 时省略 */
 export function formatLongDuration(ms: number): string {
   const totalSeconds = Math.max(0, Math.round(ms / 1000))

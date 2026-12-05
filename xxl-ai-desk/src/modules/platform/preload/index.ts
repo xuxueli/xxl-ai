@@ -28,6 +28,8 @@ export const shellApi: ShellApi = {
   openExternal: (url: string) => ipcRenderer.invoke(SHELL_IPC.openExternal, url),
   openPath: (path: string) => ipcRenderer.invoke(SHELL_IPC.openPath, path),
   reveal: (path: string) => ipcRenderer.invoke(SHELL_IPC.reveal, path),
+  saveFile: (path: string, suggestedName?: string) =>
+    ipcRenderer.invoke(SHELL_IPC.saveFile, path, suggestedName),
   openWithApps: () => ipcRenderer.invoke(SHELL_IPC.openWithApps),
   openWith: (appPath: string, file: string) => ipcRenderer.invoke(SHELL_IPC.openWith, appPath, file)
 }

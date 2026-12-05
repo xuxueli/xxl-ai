@@ -5,7 +5,7 @@
 
 import type { IpcContext } from '@modules/common/main/ipc'
 import { FILE_IPC } from '../shared/ipc'
-import { assertProjectDir, listDir, readFile, trashFile, writeFile } from './fsService'
+import { assertProjectDir, listDir, readFile, trashFile, uploadToProject, writeFile } from './fsService'
 import { initFsWatch, unwatchDir, watchDir } from './fsWatchService'
 
 export function registerFileIpc(ipc: IpcContext): void {
@@ -15,6 +15,7 @@ export function registerFileIpc(ipc: IpcContext): void {
     writeFile(projectId, path, content)
   )
   ipc.handle(FILE_IPC.trash, (_event, projectId: number, path: string) => trashFile(projectId, path))
+  ipc.handle(FILE_IPC.upload, (_event, projectId: number) => uploadToProject(projectId))
   initFsWatch((dir) => ipc.send(FILE_IPC.change, dir))
   ipc.handle(FILE_IPC.watch, (_event, projectId: number, dir: string) =>
     watchDir(assertProjectDir(projectId, dir))

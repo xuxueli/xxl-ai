@@ -13,6 +13,7 @@ export const fileApi: FileApi = {
   write: (projectId: number, path: string, content: string) =>
     ipcRenderer.invoke(FILE_IPC.write, projectId, path, content),
   trash: (projectId: number, path: string) => ipcRenderer.invoke(FILE_IPC.trash, projectId, path),
+  upload: (projectId: number) => ipcRenderer.invoke(FILE_IPC.upload, projectId),
   watch: (projectId: number, dir: string) =>
     ipcRenderer.invoke(FILE_IPC.watch, projectId, dir),
   unwatch: (projectId: number, dir: string) =>

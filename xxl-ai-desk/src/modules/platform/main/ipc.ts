@@ -13,6 +13,7 @@ import { getDataDir, getDbFile, getDefaultDataDir, setDataDir } from '@modules/c
 import { applyAppIconDataUrl } from './appIconService'
 import { detectExecutable } from './envService'
 import { checkForUpdate, openDownload } from './updateService'
+import { saveFileToUser } from './saveFileService'
 import { listOpenWithApps, openWith } from './openWithService'
 import { disposeRuntime } from '@modules/harness'
 import { disposeAllTerminals } from '@modules/toolPanel/terminal/main'
@@ -72,6 +73,9 @@ export function registerPlatformIpc(ipc: IpcContext): void {
   ipc.handle(SHELL_IPC.reveal, (_event, path: string) => {
     shell.showItemInFolder(path)
   })
+  ipc.handle(SHELL_IPC.saveFile, (_event, path: string, suggestedName?: string) =>
+    saveFileToUser(path, suggestedName)
+  )
   ipc.handle(SHELL_IPC.openWithApps, () => listOpenWithApps())
   ipc.handle(SHELL_IPC.openWith, (_event, appPath: string, file: string) => openWith(appPath, file))
 }

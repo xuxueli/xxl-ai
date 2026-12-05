@@ -10,6 +10,7 @@
 import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
 import type { AppLanguage } from '@modules/common/shared/i18n'
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import type { ChatInteractionPrompt } from './interaction'
 import type { MessageSource, SessionStatus } from './session'
@@ -126,7 +127,12 @@ export interface HarnessDataSource {
 
 /* 写入侧会话存储 */
 export interface HarnessSessionStore {
-  beginTurn(sessionId: number, text: string, startedAt: number): number
+  beginTurn(
+    sessionId: number,
+    text: string,
+    attachments: WorkspaceFile[],
+    startedAt: number
+  ): number
   replaceTurnMessages(sessionId: number, turnId: number, messages: HarnessTurnMessage[]): void
   appendTurnMessages(sessionId: number, turnId: number, messages: HarnessTurnMessage[]): void
   appendTurnNotice(sessionId: number, turnId: number, text: string): void

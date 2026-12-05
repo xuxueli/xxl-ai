@@ -51,6 +51,7 @@ export type {
   StoredMessage,
   StoredMessageEvent
 } from './session'
+export type { FileKind, WorkspaceFile } from './session'
 export type { Step, StepItem, StepKind, StepStatus, StepTelemetry } from './step'
 export { STEP_KINDS, resolveToolStepKind } from './step'
 export type { ToolSource } from '@modules/harness/shared'

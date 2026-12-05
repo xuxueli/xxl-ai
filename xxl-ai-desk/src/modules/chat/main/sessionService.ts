@@ -7,8 +7,11 @@
  */
 
 import { and, asc, count, desc, eq, gt, inArray } from 'drizzle-orm'
+import { stat } from 'fs/promises'
+import { basename, relative, resolve } from 'path'
 import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
+import { assertInside } from '@modules/common/main/utils/pathGuard'
 import { messageEventTable, messageTable, sessionTable } from '@modules/chat/main/schema'
 import { disposeTerminalsBySession } from '@modules/toolPanel/terminal/main'
 import { getProject } from '@modules/plugin/project/main'
@@ -49,7 +52,8 @@ import type {
   SessionStatus,
   StoredMessage,
   StoredMessageEvent,
-  ToolSource
+  ToolSource,
+  WorkspaceFile
 } from '@modules/chat/shared'
 import {
   aggregateMessageEvents,
@@ -93,6 +97,25 @@ function toSessionDTO(row: SessionRow): SessionDTO {
   }
 }
 
+/* 解析消息附件 JSON：非法行级数据回落为空数组，避免整条消息读取失败 */
+function parseAttachments(raw: string): WorkspaceFile[] {
+  try {
+    const value = JSON.parse(raw || '[]') as unknown
+    if (!Array.isArray(value)) {
+      return []
+    }
+    return value.filter((item): item is WorkspaceFile => {
+      if (!item || typeof item !== 'object') {
+        return false
+      }
+      const file = item as WorkspaceFile
+      return typeof file.name === 'string' && typeof file.path === 'string'
+    })
+  } catch {
+    return []
+  }
+}
+
 /* 行 → 消息 DTO */
 function toMessageDTO(row: MessageRow): StoredMessage {
   const status =
@@ -108,6 +131,7 @@ function toMessageDTO(row: MessageRow): StoredMessage {
     visible: row.visible === 1,
     status,
     content: row.content,
+    attachments: parseAttachments(row.attachmentsJson),
     error: row.error,
     addTime: row.addTime,
     updateTime: row.updateTime
@@ -436,6 +460,22 @@ function historyOfEvent(event: EventRow, messageId: number): HistoryMessage | nu
   return null
 }
 
+/* 用户消息附件 → 模型可读的路径块（相对项目根目录，不写回消息正文） */
+function withAttachmentPaths(sessionId: number, content: string, attachments: WorkspaceFile[]): string {
+  if (attachments.length === 0) {
+    return content
+  }
+  const session = getSession(sessionId)
+  const project = session ? getProject(session.projectId) : null
+  const root = project?.path ?? ''
+  const lines = attachments.map((item) => {
+    const path = root ? relative(root, item.path) : item.path
+    return `- \`${path.replace(/\\/g, '/')}\``
+  })
+  const block = t('chat.attachBlock', [lines.join('\n')])
+  return content ? `${content}\n\n${block}` : block
+}
+
 /* 构建运行时历史（不含助手最终输出回退） */
 function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage[] {
   if (!sessionId) {
@@ -455,16 +495,21 @@ function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage
   const result: HistoryMessage[] = []
   for (const message of messages) {
     if (message.role === 'user') {
+      const content = withAttachmentPaths(
+        message.sessionId,
+        message.content,
+        parseAttachments(message.attachmentsJson)
+      )
       result.push({
         id: message.id,
         sessionId: message.sessionId,
         messageId: message.id,
         role: 'user',
         source: message.source,
-        content: message.content,
+        content,
         data: JSON.stringify({
           role: 'user',
-          content: [{ type: 'text', text: message.content }],
+          content: [{ type: 'text', text: content }],
           source: message.source ?? undefined
         }),
         addTime: message.addTime
@@ -991,8 +1036,47 @@ function syncTurnSnapshot(
     .run()
 }
 
+/* 校验并归一上传附件：只接受当前会话项目目录内的真实文件 */
+export async function validateSessionAttachments(
+  sessionId: number,
+  attachments: WorkspaceFile[] | undefined
+): Promise<WorkspaceFile[]> {
+  if (!attachments || attachments.length === 0) {
+    return []
+  }
+  const session = getSession(sessionId)
+  if (!session) {
+    throw new Error(t('runtime.sessionMissing'))
+  }
+  const project = getProject(session.projectId)
+  if (!project) {
+    throw new Error(t('runtime.error.projectMissing'))
+  }
+  const result: WorkspaceFile[] = []
+  for (const item of attachments) {
+    const target = resolve(item.path)
+    assertInside(project.path, target)
+    const info = await stat(target)
+    if (!info.isFile()) {
+      continue
+    }
+    result.push({
+      name: item.name || basename(target),
+      path: target,
+      size: info.size,
+      kind: item.kind
+    })
+  }
+  return result
+}
+
 /* 立即落库用户提问与助手占位，返回轮次 ID（用户消息 ID） */
-export function startTurn(sessionId: number, text: string, timestamp: number): number {
+export function startTurn(
+  sessionId: number,
+  text: string,
+  attachments: WorkspaceFile[],
+  timestamp: number
+): number {
   const db = getDb()
   const now = new Date().toISOString()
   const addTime = addTimeOf(timestamp, now)
@@ -1007,6 +1091,7 @@ export function startTurn(sessionId: number, text: string, timestamp: number): n
         visible: 1,
         status: 'completed',
         content: text,
+        attachmentsJson: JSON.stringify(attachments),
         startedAt: addTime,
         addTime,
         updateTime: now

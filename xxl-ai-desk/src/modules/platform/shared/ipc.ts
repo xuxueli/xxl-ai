@@ -24,6 +24,7 @@ export const SHELL_IPC = {
   openExternal: 'desk:shell:open-external',
   openPath: 'desk:shell:open-path',
   reveal: 'desk:shell:reveal',
+  saveFile: 'desk:shell:save-file',
   openWithApps: 'desk:shell:open-with-apps',
   openWith: 'desk:shell:open-with'
 } as const

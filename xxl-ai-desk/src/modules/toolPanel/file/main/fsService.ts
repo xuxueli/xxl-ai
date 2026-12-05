@@ -4,13 +4,16 @@
  *   - 目录懒加载；文本文件按体积截断；图片由渲染层经本地协议流式加载。
  */
 
-import { open, readdir, stat, writeFile as writeFileFs } from 'fs/promises'
-import { resolve } from 'path'
-import { shell } from 'electron'
+import { existsSync } from 'fs'
+import { copyFile, mkdir, open, readdir, stat, writeFile as writeFileFs } from 'fs/promises'
+import { basename, extname, join, resolve } from 'path'
+import { dialog, shell } from 'electron'
 import { assertInside } from '@modules/common/main/utils/pathGuard'
 import { t } from '@modules/common/main/i18n'
+import { fileKindOf } from '@modules/common/shared/fileTypes'
 import { getProject } from '@modules/plugin/project/main'
-import type { FileContent, FsEntry } from '@modules/toolPanel/file/shared'
+import type { FileContent, FsEntry, WorkspaceFile } from '@modules/toolPanel/file/shared'
+import { isUploadExtension, UPLOAD_EXTENSIONS } from '@modules/toolPanel/file/shared/upload'
 
 /* 文本预览体积上限（超过 10MB 仅截断展示，编辑器自动进入只读） */
 const MAX_TEXT_BYTES = 10 * 1024 * 1024
@@ -108,4 +111,51 @@ export async function readFile(projectId: number, file: string): Promise<FileCon
   } finally {
     await handle.close()
   }
+}
+
+/* 生成不冲突的目标路径：同名文件追加 (1) / (2) …，不覆盖工作区已有文件 */
+function uniqueTarget(dir: string, name: string): string {
+  const extension = extname(name)
+  const base = basename(name, extension)
+  let target = join(dir, name)
+  let index = 1
+  while (existsSync(target)) {
+    target = join(dir, `${base} (${index})${extension}`)
+    index += 1
+  }
+  return target
+}
+
+/*
+ * 会话上传文件：系统对话框选择后复制到项目 tmp 目录。
+ * 源路径只由主进程对话框产生，渲染层无法传入任意路径。
+ */
+export async function uploadToProject(projectId: number): Promise<WorkspaceFile[]> {
+  const root = rootOf(projectId)
+  const result = await dialog.showOpenDialog({
+    title: t('runtime.dialog.selectUploadFiles'),
+    properties: ['openFile', 'multiSelections'],
+    filters: [{ name: t('runtime.dialog.uploadFilesFilter'), extensions: UPLOAD_EXTENSIONS }]
+  })
+  if (result.canceled || result.filePaths.length === 0) {
+    return []
+  }
+  const tmpDir = join(root, 'tmp')
+  await mkdir(tmpDir, { recursive: true })
+  const files: WorkspaceFile[] = []
+  for (const source of result.filePaths) {
+    if (!isUploadExtension(source)) {
+      continue
+    }
+    const target = uniqueTarget(tmpDir, basename(source))
+    await copyFile(source, target)
+    const info = await stat(target)
+    files.push({
+      name: basename(target),
+      path: target,
+      size: info.size,
+      kind: fileKindOf(target)
+    })
+  }
+  return files
 }

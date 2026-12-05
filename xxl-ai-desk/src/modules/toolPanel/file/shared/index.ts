@@ -4,4 +4,4 @@
  */
 
 export type { FileApi } from './api'
-export type { FileContent, FsEntry } from './contracts'
+export type { FileContent, FsEntry, WorkspaceFile } from './contracts'

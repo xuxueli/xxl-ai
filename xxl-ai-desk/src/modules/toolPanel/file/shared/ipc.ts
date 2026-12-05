@@ -8,6 +8,7 @@ export const FILE_IPC = {
   read: 'desk:fs:read',
   write: 'desk:fs:write',
   trash: 'desk:fs:trash',
+  upload: 'desk:fs:upload',
   watch: 'desk:fs:watch',
   unwatch: 'desk:fs:unwatch',
   change: 'desk:fs:change'

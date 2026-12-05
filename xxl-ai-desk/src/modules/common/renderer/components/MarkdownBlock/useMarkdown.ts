@@ -8,7 +8,7 @@ import { katex } from '@mdit/plugin-katex'
 import taskLists from 'markdown-it-task-lists'
 import footnote from 'markdown-it-footnote'
 import { t } from '@modules/common/renderer/i18n'
-import { mediaKindOf } from '@modules/common/shared/fileTypes'
+import { fileKindOf, mediaKindOf } from '@modules/common/shared/fileTypes'
 import { toLocalFileUrl } from '@modules/common/renderer/utils/localFileUrl'
 import { sanitizeMarkdown } from '@modules/common/renderer/components/MarkdownBlock/sanitize'
 import {
@@ -224,6 +224,65 @@ md.core.ruler.push('media_link_player', (state) => {
     inline.children = [playerToken]
   }
 })
+
+/*
+ * 工作区文件链接 → 文件卡片：
+ *   助手输出 `[报表.xlsx](tmp/报表.xlsx)` 时直接渲染为可下载卡片；
+ *   扩展名未知的本地链接与普通外链保持不变。
+ */
+md.core.ruler.push('workspace_file_card', (state) => {
+  const baseDir = String((state.env as { baseDir?: string } | undefined)?.baseDir ?? '')
+  for (const token of state.tokens) {
+    if (token.type !== 'inline' || !token.children) {
+      continue
+    }
+    const children = token.children
+    for (let index = 0; index < children.length - 2; index += 1) {
+      const open = children[index]
+      const text = children[index + 1]
+      const end = children[index + 2]
+      if (open.type !== 'link_open' || text.type !== 'text' || end.type !== 'link_close') {
+        continue
+      }
+      const href = String(open.attrGet('href') ?? '').trim()
+      if (!href || /^(?:https?:|mailto:|tel:|data:|blob:|#)/i.test(href)) {
+        continue
+      }
+      const path = resolveLocalPath(href, baseDir)
+      if (!path || fileKindOf(path) === 'other') {
+        continue
+      }
+      const label = text.content || href
+      const name = path.split(/[\\/]/).pop() || label
+      const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : ''
+      const badge = escapeHtml((extension || 'FILE').toUpperCase().slice(0, 4))
+      const card =
+        `<span class="md-file-card" data-file-path="${escapeHtml(path)}" data-file-name="${escapeHtml(name)}">` +
+        `<span class="md-file-card-badge">${badge}</span>` +
+        `<span class="md-file-card-name">${escapeHtml(label)}</span>` +
+        `<span class="md-file-card-action">${escapeHtml(t('common.download'))}</span>` +
+        '</span>'
+      const cardToken = new state.Token('html_inline', '', 0)
+      cardToken.content = card
+      children.splice(index, 3, cardToken)
+    }
+  }
+})
+
+/* 本地文件链接归一为绝对路径：相对路径按基准目录解析；无法解析返回空串 */
+function resolveLocalPath(href: string, baseDir: string): string {
+  let value = safeDecode(href)
+  if (/^file:\/\//i.test(value)) {
+    value = safeDecode(value.replace(/^file:\/\//i, ''))
+  }
+  if (/^[a-zA-Z]:[\\/]/.test(value) || value.startsWith('/') || value.startsWith('\\\\')) {
+    return value
+  }
+  if (!baseDir) {
+    return ''
+  }
+  return `${baseDir.replace(/[\\/]+$/, '')}/${value}`
+}
 
 /*
  * 原始 HTML 的媒体地址归一：`<video>/<audio>/<source>` 的相对路径按基准目录转 desk-file；

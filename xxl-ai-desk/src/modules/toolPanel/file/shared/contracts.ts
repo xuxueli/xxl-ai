@@ -2,6 +2,8 @@
  * 文件域跨进程契约：目录项与文件读取结果。
  */
 
+export type { WorkspaceFile } from '@modules/common/shared/fileTypes'
+
 /* 文件树节点（目录懒加载，children 由前端按需请求） */
 export interface FsEntry {
   /* 名称 */

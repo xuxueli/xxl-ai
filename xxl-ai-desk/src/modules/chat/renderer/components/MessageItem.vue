@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
+import { FileCard } from '@modules/common/renderer/components'
 import { formatTime } from '@modules/chat/renderer/utils/format'
 import MessageTimeline from '@modules/chat/renderer/components/MessageTimeline.vue'
 import type { UiMessage } from '@modules/chat/renderer/types'
@@ -37,8 +38,17 @@ function removeMessage(): void {
 <template>
   <div class="message" :class="message.role">
     <div class="message-body">
-      <!-- 用户消息：气泡 -->
-      <div v-if="message.role === 'user'" class="user-bubble">{{ message.content }}</div>
+      <!-- 用户消息：文本气泡 + 上传文件卡片 -->
+      <template v-if="message.role === 'user'">
+        <div v-if="message.content" class="user-bubble">{{ message.content }}</div>
+        <div v-if="message.attachments.length" class="message-files">
+          <FileCard
+            v-for="file in message.attachments"
+            :key="file.path"
+            :file="file"
+          />
+        </div>
+      </template>
 
       <!-- 助手消息：执行过程时间线 + 最终答复 -->
       <MessageTimeline v-else :message="message" />
@@ -99,6 +109,15 @@ function removeMessage(): void {
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 用户附件：气泡下方右对齐，与气泡间距 6px */
+.message-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
 }
 
 .message-actions {

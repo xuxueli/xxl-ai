@@ -11,6 +11,7 @@ import { createHash } from 'crypto'
 import log from 'electron-log/main'
 import { translate } from '@modules/common/shared/i18n'
 import type { ContextBreakdown } from '@modules/common/shared/model'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 import type { SessionStatus } from '../../shared/session'
 import type { HarnessEventPayload, HostEvent, RunAgentInput } from '../../shared/protocol'
 import type { HarnessProviderConfig } from '../../shared/ports'
@@ -136,10 +137,11 @@ function sessionAlive(sessionId: number): boolean {
  * 成功后以完整上下文覆盖落库；失败则落库可读提示并下发。
  */
 export async function runTurn(
-  input: { sessionId: number; text: string },
+  input: { sessionId: number; text: string; attachments?: WorkspaceFile[] },
   observer?: (payload: HarnessEventPayload) => void
 ): Promise<void> {
   const { sessionId, text } = input
+  const attachments = input.attachments ?? []
   const { data, store } = harnessDeps()
   /* 事件出口：渲染层统一由组合根下发；调用方（如定时任务）可额外观察本轮事件 */
   const push = (payload: HarnessEventPayload): void => {
@@ -301,13 +303,16 @@ export async function runTurn(
     }
     /* 首次对话立即以提问作为会话标题并落库：不等到生成结束，避免侧栏长时间停留在「新对话」 */
     if (!session.title.trim()) {
-      store.updateSessionTitle(sessionId, text.slice(0, 24))
+      const title = text.trim() ? text.slice(0, 24) : attachments[0]?.name ?? ''
+      if (title) {
+        store.updateSessionTitle(sessionId, title)
+      }
     }
     /*
      * 提问先落库，再进入模型执行：长轮次或进程异常退出时，
      * 用户已发送的内容与后续消息快照都能在重载后恢复。
      */
-    turnId = store.beginTurn(sessionId, text, startedAt)
+    turnId = store.beginTurn(sessionId, text, attachments, startedAt)
     /*
      * 轮次开始：手动发送与定时任务统一走此事件。
      * 渲染层发起的轮次已本地占位（streamingIds 去重）；主进程发起的轮次据此补建消息并接入流式。
