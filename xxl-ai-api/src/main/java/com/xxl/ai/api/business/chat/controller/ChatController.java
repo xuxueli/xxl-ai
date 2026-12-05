@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.chat.service.ChatService;
 import com.xxl.sso.core.annotation.XxlSso;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -41,7 +42,8 @@ public class ChatController {
      */
     @RequestMapping("/send")
     @XxlSso(login = false)
-    public SseEmitter send(@RequestBody ChatSendDTO dto) {
+    public SseEmitter send(@RequestBody ChatSendDTO dto, HttpServletResponse response) {
+        prepareSse(response);
         return chatService.send(dto.getUuid(), dto.getVisitorId(), dto.getSessionId(), dto.getContent());
     }
 
@@ -53,8 +55,18 @@ public class ChatController {
     @RequestMapping("/resume")
     @XxlSso(login = false)
     public SseEmitter resume(@RequestParam("msgId") long msgId,
-                             @RequestParam(value = "lastEventId", required = false) String lastEventId) {
+                             @RequestParam(value = "lastEventId", required = false) String lastEventId,
+                             HttpServletResponse response) {
+        prepareSse(response);
         return chatService.resume(msgId, lastEventId);
+    }
+
+    /**
+     * SSE 响应头：禁用中间代理（Nginx / Aliyun 网关）缓冲，保证首个事件立即下发
+     */
+    private void prepareSse(HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-cache");
+        response.setHeader("X-Accel-Buffering", "no");
     }
 
     /**

@@ -280,7 +280,7 @@ docker compose up -d
 docker compose down
 ```
 
-#### 2.1.7 方式四：Docker 镜像分步骤部署
+#### 2.1.7 方式四：Docker 镜像分步骤部署（生产部署）
 
 支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：
 
@@ -2092,7 +2092,7 @@ docker compose down
 - 6、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
 
-### v1.9.0 Release Notes[ING]
+### v1.9.0 Release Notes[2026-12-06]
 
 **【本地版（Desk 桌面端）】**
 
@@ -2131,8 +2131,8 @@ docker compose down
 - 4、【调整】Agent内置工具：调整为选填；
 - 5、【新增】会话发送队列：针对进行中会话，新提交内容进度会进入发送队列，当前会话完成后自动发送触发下一轮会话，提升操作效率；
 - 6、【新增】会话导航轨：会话工作区支持会话导航轨，以刻度形式展示多轮会话，提升操作体验；
+- 7、【性能】首token耗时优化：优化Harness性能，禁用中间代理缓冲、保证首个事件立即下发，解决小概率下首token耗时长问题;
 
-- 7、【ING】首token耗时优化：优化Harness性能，解决小概率下首token耗时长问题（极端18s）;
 - 8、【ING】会话模型重构：收敛为Session/Message/Event，提升会话模型扩展性；会话状态信息实时感知，持久化至会话Session；
 
 - 9、【ING】会话文件操作/渲染：
