@@ -81,12 +81,12 @@ body.resizing-vertical {
 
 /* 图标悬浮提示（左侧图标栏 / 顶栏）：白底圆角卡片 + 细边框 + 柔和外阴影 */
 .desk-tooltip.el-popper {
-  padding: 8px 14px;
+  padding: 5px 12px;
   border: 1px solid var(--desk-border);
   border-radius: 6px;
   background: var(--desk-surface-elevated);
   font-size: var(--desk-font-sm);
-  line-height: 20px;
+  line-height: 18px;
   color: var(--desk-text);
   white-space: nowrap;
   box-shadow:

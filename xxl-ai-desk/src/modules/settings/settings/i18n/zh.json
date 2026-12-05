@@ -16,7 +16,7 @@
     "theme": "主题",
     "themeHint": "主题只改变配色，浅色 / 深色由「外观」独立控制。",
     "themePreset": {
-      "github": "极简灰",
+      "minimal": "极简灰",
       "classic": "石墨灰",
       "nord": "冰蓝",
       "onedark": "湖蓝",

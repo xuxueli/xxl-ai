@@ -16,7 +16,7 @@
     "theme": "Theme",
     "themeHint": "The theme only changes colors; light/dark is controlled separately by Appearance.",
     "themePreset": {
-      "github": "Minimal Grey",
+      "minimal": "Minimal Grey",
       "classic": "Graphite",
       "nord": "Ice Blue",
       "onedark": "Lake Blue",

@@ -291,7 +291,15 @@ export async function runPrompt(
         return takeNew()
       }
 
-      /* 所有异常统一按 error 处理：正文备注原因 + 重试 5 次 */
+      /*
+       * 连续异常计数：模型请求正常返回（如 length 截断续写）时打断此前的累计链，
+       * 从本次重新计数；只有连续异常才累计到阈值。
+       */
+      if (!thrown && reason !== 'error') {
+        failures = 0
+      }
+
+      /* 所有异常统一按 error 处理：正文备注原因 + 连续重试 5 次 */
       const detail = thrown
         ? (thrown as Error)?.message || String(thrown)
         : reason === 'length'

@@ -14,7 +14,7 @@ export type Appearance = (typeof APPEARANCES)[number]
 /* 主题配色预设（顺序即设置页展示顺序：中性 → 冷蓝 → 青绿 → 暖色 → 紫粉，第一套为安装默认） */
 export const THEME_PRESETS = [
   /* 中性（极简灰为安装默认） */
-  'github',
+  'minimal',
   'classic',
   /* 冷蓝色系 */
   'nord',

@@ -20,52 +20,52 @@
 /* ============ 浅色 ============ */
 
 /* ============================================================
- * 极简灰（Minimal Grey）· GitHub 冷中性灰，三档表面同色温，适合长时间阅读
+ * 极简灰（Minimal Grey）· 参考 Bing 首页的中性白灰，主色保持灰阶
  * ============================================================ */
 :root,
-[data-palette='github'] {
-  --theme-brand: #57606a;
-  --theme-brand-strong: #24292f;
+[data-palette='minimal'] {
+  --theme-brand: #666666;
+  --theme-brand-strong: #444444;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #dfe4ea;
-  --theme-sidebar: #f0f3f6;
+  --theme-chrome: #efefef;
+  --theme-sidebar: #f7f7f7;
   --theme-content: #ffffff;
-  --theme-elevated: #f4f6f9;
-  --theme-border: #d3d9e0;
-  --theme-text: #1f2328;
-  --theme-text-secondary: #5c6672;
-  --theme-text-tertiary: #7d8794;
-  --theme-success: #1a7f37;
+  --theme-elevated: #fafafa;
+  --theme-border: #d9d9d9;
+  --theme-text: #444444;
+  --theme-text-secondary: #666666;
+  --theme-text-tertiary: #8a8a8a;
+  --theme-success: #107c10;
   --theme-warning: #9a6700;
-  --theme-danger: #cf222e;
-  --theme-info: #57606a;
+  --theme-danger: #d13438;
+  --theme-info: #666666;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
-  --theme-shadow: #1f2328;
+  --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 石墨灰（Graphite）· 中性略偏暖，接近纸张质感
+ * 石墨灰（Graphite）· 冷中性石墨灰，三档表面同为中性色温
  * ============================================================ */
 [data-palette='classic'] {
-  --theme-brand: #4d4842;
-  --theme-brand-strong: #322e29;
+  --theme-brand: #3f3f46;
+  --theme-brand-strong: #2a2a30;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e5e0dc;
-  --theme-sidebar: #f2eeeb;
-  --theme-content: #fffefd;
-  --theme-elevated: #f6f3f1;
-  --theme-border: #d7d0ca;
-  --theme-text: #26241f;
-  --theme-text-secondary: #5f5a54;
-  --theme-text-tertiary: #857f78;
+  --theme-chrome: #e2e4e7;
+  --theme-sidebar: #f1f3f5;
+  --theme-content: #fbfcfd;
+  --theme-elevated: #f4f6f8;
+  --theme-border: #d5d8dc;
+  --theme-text: #1f2328;
+  --theme-text-secondary: #4b5563;
+  --theme-text-tertiary: #6b7280;
   --theme-success: #1f7a4d;
   --theme-warning: #8a6a16;
   --theme-danger: #d93025;
   --theme-info: #3f5f8a;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
-  --theme-shadow: #26241f;
+  --theme-shadow: #1f2328;
 }
 
 /* ============================================================
@@ -213,11 +213,11 @@
 }
 
 /* ============================================================
- * 和纸黄（Washi Yellow）· 浮世绘和纸米黄表面 + 靛蓝点缀
+ * 和纸黄（Washi Yellow）· 浮世绘和纸米黄表面 + 茶金主色
  * ============================================================ */
 [data-palette='kanagawa'] {
-  --theme-brand: #35558c;
-  --theme-brand-strong: #28436f;
+  --theme-brand: #7c6b12;
+  --theme-brand-strong: #5f5108;
   --theme-brand-contrast: #ffffff;
   --theme-chrome: #e9e1ba;
   --theme-sidebar: #f5f0d8;
@@ -288,8 +288,8 @@
  * 薰衣草紫（Lavender）· Catppuccin 拿铁冷灰底 + 薰衣草紫
  * ============================================================ */
 [data-palette='catppuccin'] {
-  --theme-brand: #8839ef;
-  --theme-brand-strong: #7227d6;
+  --theme-brand: #6d5bd0;
+  --theme-brand-strong: #5847b0;
   --theme-brand-contrast: #ffffff;
   --theme-chrome: #dfe3ef;
   --theme-sidebar: #eceff7;
@@ -312,8 +312,8 @@
  * 葡萄紫（Grape）· 淡紫白底 + 葡萄紫主色
  * ============================================================ */
 [data-palette='dracula'] {
-  --theme-brand: #b01fc9;
-  --theme-brand-strong: #9317a8;
+  --theme-brand: #9b2fa8;
+  --theme-brand-strong: #7d2289;
   --theme-brand-contrast: #ffffff;
   --theme-chrome: #e7e2f6;
   --theme-sidebar: #f2effb;
@@ -362,22 +362,22 @@
  * 极简灰（Minimal Grey）· 深色
  * ============================================================ */
 :root.dark,
-.dark[data-palette='github'] {
-  --theme-brand: #9aa4ad;
-  --theme-brand-strong: #bcc6cf;
-  --theme-brand-contrast: #0d1117;
-  --theme-chrome: #07090c;
-  --theme-sidebar: #11151b;
-  --theme-content: #191f27;
-  --theme-elevated: #202730;
-  --theme-border: #30363d;
-  --theme-text: #e6edf3;
-  --theme-text-secondary: #98a2ac;
-  --theme-text-tertiary: #7b8590;
-  --theme-success: #3fb950;
-  --theme-warning: #d29922;
-  --theme-danger: #f85149;
-  --theme-info: #9aa4ad;
+.dark[data-palette='minimal'] {
+  --theme-brand: #bdbdbd;
+  --theme-brand-strong: #d9d9d9;
+  --theme-brand-contrast: #1f1f1f;
+  --theme-chrome: #161616;
+  --theme-sidebar: #1f1f1f;
+  --theme-content: #292929;
+  --theme-elevated: #323232;
+  --theme-border: #3d3d3d;
+  --theme-text: #f2f2f2;
+  --theme-text-secondary: #bdbdbd;
+  --theme-text-tertiary: #8a8a8a;
+  --theme-success: #6ccb5f;
+  --theme-warning: #fce100;
+  --theme-danger: #ff99a4;
+  --theme-info: #bdbdbd;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
@@ -387,17 +387,17 @@
  * 石墨灰（Graphite）· 深色
  * ============================================================ */
 .dark[data-palette='classic'] {
-  --theme-brand: #c9c9d1;
-  --theme-brand-strong: #e2e2e8;
-  --theme-brand-contrast: #1c1c1f;
-  --theme-chrome: #09090b;
-  --theme-sidebar: #17171a;
-  --theme-content: #202025;
-  --theme-elevated: #2a2a32;
-  --theme-border: #333338;
-  --theme-text: #e8e8ec;
-  --theme-text-secondary: #b2b2ba;
-  --theme-text-tertiary: #8c8c95;
+  --theme-brand: #a1a1aa;
+  --theme-brand-strong: #c4c4cc;
+  --theme-brand-contrast: #18181b;
+  --theme-chrome: #0a0b0d;
+  --theme-sidebar: #15171a;
+  --theme-content: #1d2024;
+  --theme-elevated: #272a2f;
+  --theme-border: #34383e;
+  --theme-text: #e6e8eb;
+  --theme-text-secondary: #a8adb5;
+  --theme-text-tertiary: #7c828b;
   --theme-success: #4cc38a;
   --theme-warning: #e5a54a;
   --theme-danger: #f2555a;
@@ -459,8 +459,8 @@
  * 东京靛蓝（Tokyo Indigo）· 深色
  * ============================================================ */
 .dark[data-palette='tokyo-night'] {
-  --theme-brand: #7aa2f7;
-  --theme-brand-strong: #9ab8ff;
+  --theme-brand: #a9a1f5;
+  --theme-brand-strong: #c4bdff;
   --theme-brand-contrast: #1a1b26;
   --theme-chrome: #12121a;
   --theme-sidebar: #1a1b27;
@@ -555,8 +555,8 @@
  * 和纸黄（Washi Yellow）· 深色
  * ============================================================ */
 .dark[data-palette='kanagawa'] {
-  --theme-brand: #a8c0e8;
-  --theme-brand-strong: #c0d2f0;
+  --theme-brand: #e0cc6e;
+  --theme-brand-strong: #f0dfa0;
   --theme-brand-contrast: #1f1f28;
   --theme-chrome: #15151c;
   --theme-sidebar: #1f1f28;
@@ -627,8 +627,8 @@
  * 薰衣草紫（Lavender）· 深色
  * ============================================================ */
 .dark[data-palette='catppuccin'] {
-  --theme-brand: #cba6f7;
-  --theme-brand-strong: #dcc0ff;
+  --theme-brand: #c4b5fd;
+  --theme-brand-strong: #dcd0ff;
   --theme-brand-contrast: #1e1e2e;
   --theme-chrome: #101019;
   --theme-sidebar: #181825;
@@ -651,8 +651,8 @@
  * 葡萄紫（Grape）· 深色
  * ============================================================ */
 .dark[data-palette='dracula'] {
-  --theme-brand: #e57ff5;
-  --theme-brand-strong: #f0a8fa;
+  --theme-brand: #e6a3f5;
+  --theme-brand-strong: #f2c4fa;
   --theme-brand-contrast: #282a36;
   --theme-chrome: #16171f;
   --theme-sidebar: #20222c;
