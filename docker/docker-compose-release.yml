@@ -55,7 +55,7 @@ services:
 
   xxl-ai-api:
     # 6、本地Build设置
-    image: xuxueli/xxl-ai-api:1.8.0
+    image: xuxueli/xxl-ai-api:1.9.0
     container_name: xxl-ai-api
     environment:
       # 7、数据库密码设置，需要与上文Mysql中保持一致：
