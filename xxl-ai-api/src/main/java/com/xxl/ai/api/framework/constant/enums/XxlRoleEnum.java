@@ -86,9 +86,9 @@ public enum XxlRoleEnum {
         // Agent智能体（一级菜单）
         resources.add(res(2, 0, "Agent智能体", ResourceTypeEnum.MENU, "agent:default", "/agent/index", "monitor", 200));
 
-        // 对话和记忆（目录：对话管理 + 长期记忆）
-        resources.add(res(3, 0, "对话和记忆", ResourceTypeEnum.CATALOG, "dialog", "/dialog", "message", 300));
-        resources.add(res(31, 3, "对话管理", ResourceTypeEnum.MENU, "session:default", "/session", "message", 301));
+        // 会话和记忆（目录：会话管理 + 长期记忆）
+        resources.add(res(3, 0, "会话和记忆", ResourceTypeEnum.CATALOG, "dialog", "/dialog", "message", 300));
+        resources.add(res(31, 3, "会话管理", ResourceTypeEnum.MENU, "session:default", "/session", "message", 301));
         resources.add(res(32, 3, "长期记忆", ResourceTypeEnum.MENU, "memory:default", "/memory", "star", 302));
 
         // 扩展中心（目录：SKILL技能 + MCP工具 + 内置工具）

@@ -121,15 +121,15 @@
                   ref="newChatInputRef"
                   v-model="inputText"
                   type="textarea"
-                  :autosize="{ minRows: 2, maxRows: 10 }"
+                  :autosize="{ minRows: 2, maxRows: 5 }"
                   resize="none"
                   :placeholder="t('business.chat.inputPlaceholder')"
                   @keydown.enter.exact.prevent="handleSend"
                 />
                 <div class="input-footer">
                   <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-                  <el-button type="primary" :loading="submitting" :disabled="busy" @click="handleSend">
-                    {{ t('business.chat.send') }}
+                  <el-button circle type="primary" :disabled="busy" :title="t('business.chat.send')" @click="handleSend">
+                    <el-icon><Promotion /></el-icon>
                   </el-button>
                 </div>
               </div>
@@ -153,7 +153,7 @@
             ref="chatInputRef"
             v-model="inputText"
             type="textarea"
-            :autosize="{ minRows: 2, maxRows: 10 }"
+            :autosize="{ minRows: 1, maxRows: 5 }"
             resize="none"
             :placeholder="t('business.chat.inputPlaceholder')"
             :disabled="busy"
@@ -161,11 +161,11 @@
           />
           <div class="input-footer">
             <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-            <el-button v-if="generating" type="danger" plain @click="handleStop">
-              {{ t('business.chat.stop') }}
+            <el-button v-if="generating" circle type="danger" :title="t('business.chat.stop')" @click="handleStop">
+              <el-icon><VideoPause /></el-icon>
             </el-button>
-            <el-button v-else type="primary" :loading="submitting" :disabled="submitting" @click="handleSend">
-              {{ t('business.chat.send') }}
+            <el-button v-else circle type="primary" :disabled="submitting" :title="t('business.chat.send')" @click="handleSend">
+              <el-icon><Promotion /></el-icon>
             </el-button>
           </div>
         </div>
@@ -995,23 +995,31 @@ onMounted(() => {
   font-size: 13px;
 }
 
-/* 会话运行中：标题前呼吸圆点 */
+/* 会话运行中：标题前呼吸圆点（与本地版保持一致：5px、警告色、1s 闪烁） */
 .session-running {
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
-  background: var(--el-color-primary);
-  animation: session-running-pulse 1.2s infinite ease-in-out;
+  background: var(--el-color-warning);
+  animation: session-running-pulse 1s ease-in-out infinite;
 }
 
 @keyframes session-running-pulse {
   0%,
   100% {
-    opacity: 0.35;
+    opacity: 0.2;
   }
   50% {
-    opacity: 1;
+    opacity: 0.9;
+  }
+}
+
+/* 减少动效偏好下保持静态可见，不做呼吸动画 */
+@media (prefers-reduced-motion: reduce) {
+  .session-running {
+    opacity: 0.55;
+    animation: none;
   }
 }
 
