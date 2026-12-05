@@ -422,10 +422,10 @@ function onKeydown(event: KeyboardEvent): void {
             <el-icon><VideoPause /></el-icon>
           </el-button>
           <el-button
+            v-if="!streaming"
             circle
             type="primary"
             :disabled="!canSend || disabled"
-            :title="streaming ? t('chat.queueHint') : undefined"
             @click="onSend"
           >
             <el-icon><Promotion /></el-icon>
