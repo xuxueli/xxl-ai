@@ -13,7 +13,8 @@ public class SupplierModel {
     private long supplierId;    /* 供应商ID */
     private String name;        /* 模型展示名称 */
     private String model;       /* 模型标识 */
-    private int type;           /* 类型：0-对话、1-嵌入 */
+    private int type;           /* 类型：0-对话、1-嵌入、2-通用、3-文生图 */
+    private int contextWindow;  /* 上下文窗口（Token），空值保存时回退默认值 */
     private int status;         /* 状态：0-正常、1-停用 */
     private Date addTime;       /* 新增时间 */
     private Date updateTime;    /* 更新时间 */
@@ -56,6 +57,14 @@ public class SupplierModel {
 
     public void setType(int type) {
         this.type = type;
+    }
+
+    public int getContextWindow() {
+        return contextWindow;
+    }
+
+    public void setContextWindow(int contextWindow) {
+        this.contextWindow = contextWindow;
     }
 
     public int getStatus() {

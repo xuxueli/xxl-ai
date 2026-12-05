@@ -8,6 +8,8 @@ import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
 import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
 import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
+import com.xxl.ai.api.business.session.model.adaptor.SessionAttachmentAdaptor;
+import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.tool.core.StringTool;
@@ -49,6 +51,9 @@ public class ContentTool {
     @Value("${xxl-ai.chat.history.limit}")
     private int historyLimit;
 
+    /** 工作区文件交付约束：让助手输出可被前端渲染为文件卡片的 Markdown 链接 */
+    private static final String WORKSPACE_FILE_PROMPT = "\n\n引用或交付工作区文件时，请使用 Markdown 链接 [文件名](工作区相对路径)，例如 [报表.xlsx](tmp/报表.xlsx)，不要输出裸路径。";
+
     /**
      * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条
      */
@@ -65,7 +70,8 @@ public class ContentTool {
                 continue;
             }
             roleList.add(historyMsg.getRole());
-            contentList.add(historyMsg.getContent());
+            contentList.add(buildUserContent(historyMsg.getContent(),
+                    SessionAttachmentAdaptor.parse(historyMsg.getAttachmentsJson())));
         }
         // 末尾为本次刚落库的当前提问，移除避免重复注入
         if (!roleList.isEmpty() && SessionConstant.ROLE_USER.equals(roleList.get(roleList.size() - 1))) {
@@ -85,19 +91,46 @@ public class ContentTool {
                 ? agent.getSystemPrompt().trim()
                 : "";
         if (agent.getMemoryStatus() != 1) {
-            return systemPrompt;
+            return appendFilePrompt(systemPrompt);
         }
         try {
             if (session == null || StringTool.isBlank(session.getVisitorId())) {
-                return systemPrompt;
+                return appendFilePrompt(systemPrompt);
             }
             String memory = memoryTool.loadMemory(agent.getId(), session.getVisitorId());
-            return memoryTool.mergePrompt(systemPrompt, memory);
+            return appendFilePrompt(memoryTool.mergePrompt(systemPrompt, memory));
         } catch (Exception e) {
             logger.warn("长期记忆注入失败，已降级跳过, agentId={}, sessionId={}, err={}",
                     agent.getId(), session == null ? null : session.getId(), e.getMessage());
-            return systemPrompt;
+            return appendFilePrompt(systemPrompt);
         }
+    }
+
+    /**
+     * 构建用户消息的模型内容：原始输入 + 附件路径块（仅用于模型上下文，不写回消息正文）
+     */
+    public String buildUserContent(String content, List<SessionAttachmentDTO> attachments) {
+        String text = content == null ? "" : content;
+        if (attachments == null || attachments.isEmpty()) {
+            return text;
+        }
+        StringBuilder builder = new StringBuilder(text);
+        if (!text.isEmpty()) {
+            builder.append("\n\n");
+        }
+        builder.append("用户上传了以下工作区文件（相对工作区根目录）：\n");
+        for (SessionAttachmentDTO attachment : attachments) {
+            builder.append("- ").append(attachment.getPath()).append("\n");
+        }
+        builder.append("请按需使用文件工具读取，不要假设文件内容。");
+        return builder.toString();
+    }
+
+    /**
+     * 追加工作区文件交付约束
+     */
+    private String appendFilePrompt(String systemPrompt) {
+        return (systemPrompt == null ? "" : systemPrompt) + WORKSPACE_FILE_PROMPT;
     }
 
     /**

@@ -10,6 +10,7 @@
 		<result column="role" property="role" />
 		<result column="status" property="status" />
 		<result column="content" property="content" />
+		<result column="attachments_json" property="attachmentsJson" />
 		<result column="error" property="error" />
 		<result column="started_at" property="startedAt" />
 		<result column="ended_at" property="endedAt" />
@@ -38,6 +39,7 @@
 		t.role,
 		t.status,
 		t.content,
+		t.attachments_json,
 		t.error,
 		t.started_at,
 		t.ended_at,
@@ -47,9 +49,9 @@
 
 	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.SessionMessage" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_session_message (
-			session_id, parent_message_id, role, status, content, error, started_at, ended_at, add_time, update_time
+			session_id, parent_message_id, role, status, content, attachments_json, error, started_at, ended_at, add_time, update_time
 		) VALUES (
-			 #{sessionId}, #{parentMessageId}, #{role}, #{status}, #{content}, #{error}, #{startedAt}, #{endedAt}, NOW(), NOW()
+			 #{sessionId}, #{parentMessageId}, #{role}, #{status}, #{content}, #{attachmentsJson}, #{error}, #{startedAt}, #{endedAt}, NOW(), NOW()
 		 );
 	</insert>
 

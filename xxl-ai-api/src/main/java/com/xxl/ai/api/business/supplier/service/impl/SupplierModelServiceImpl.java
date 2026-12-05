@@ -1,6 +1,8 @@
 package com.xxl.ai.api.business.supplier.service.impl;
 
 import com.xxl.ai.api.business.agent.mapper.AgentMapper;
+import com.xxl.ai.api.business.supplier.constant.SupplierModelConstant;
+import com.xxl.ai.api.business.supplier.enums.ModelTypeEnum;
 import com.xxl.ai.api.business.supplier.mapper.SupplierModelMapper;
 import com.xxl.ai.api.business.supplier.model.adaptor.SupplierModelAdaptor;
 import com.xxl.ai.api.business.supplier.model.dto.SupplierModelDTO;
@@ -64,6 +66,7 @@ public class SupplierModelServiceImpl implements SupplierModelService {
             return Response.ofFail("模型名称/模型标识不能为空");
         }
         supplierModel.setSupplierId(supplierId);
+        supplierModel.setContextWindow(SupplierModelConstant.contextWindowOrDefault(dto.getContextWindow()));
         List<SupplierModel> existList = supplierModelMapper.listBySupplier(supplierId);
         if (CollectionTool.isNotEmpty(existList)) {
             for (SupplierModel item : existList) {
@@ -107,6 +110,7 @@ public class SupplierModelServiceImpl implements SupplierModelService {
                 || StringTool.isBlank(supplierModel.getModel())) {
             return Response.ofFail("模型名称/模型标识不能为空");
         }
+        supplierModel.setContextWindow(SupplierModelConstant.contextWindowOrDefault(dto.getContextWindow()));
         List<SupplierModel> existList = supplierModelMapper.listBySupplier(supplierModel.getSupplierId());
         if (CollectionTool.isNotEmpty(existList)) {
             for (SupplierModel item : existList) {
@@ -149,7 +153,8 @@ public class SupplierModelServiceImpl implements SupplierModelService {
             supplierModel.setSupplierId(supplierId);
             supplierModel.setName(modelId.trim());
             supplierModel.setModel(modelId.trim());
-            supplierModel.setType(0);
+            supplierModel.setType(ModelTypeEnum.CHAT.getCode());
+            supplierModel.setContextWindow(SupplierModelConstant.CONTEXT_WINDOW_DEFAULT);
             supplierModel.setStatus(0);
             supplierModelMapper.insert(supplierModel);
             count++;

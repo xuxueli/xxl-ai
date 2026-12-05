@@ -11,7 +11,8 @@ public class SupplierModelDTO {
     private long supplierId;    /* 供应商ID */
     private String name;        /* 模型展示名称 */
     private String model;       /* 模型标识 */
-    private int type;           /* 类型：0-对话、1-嵌入 */
+    private int type;           /* 类型：0-对话、1-嵌入、2-通用、3-文生图 */
+    private Integer contextWindow; /* 上下文窗口（Token），空值保存时回退默认值 */
     private int status;         /* 状态：0-正常、1-停用 */
 
     public long getId() {
@@ -52,6 +53,14 @@ public class SupplierModelDTO {
 
     public void setType(int type) {
         this.type = type;
+    }
+
+    public Integer getContextWindow() {
+        return contextWindow;
+    }
+
+    public void setContextWindow(Integer contextWindow) {
+        this.contextWindow = contextWindow;
     }
 
     public int getStatus() {

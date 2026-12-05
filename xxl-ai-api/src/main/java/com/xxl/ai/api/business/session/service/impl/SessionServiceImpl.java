@@ -12,6 +12,8 @@ import com.xxl.ai.api.business.session.mapper.SessionEventMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.session.model.adaptor.SessionAdaptor;
+import com.xxl.ai.api.business.session.model.adaptor.SessionAttachmentAdaptor;
+import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionEventDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionMessageDTO;
@@ -23,6 +25,9 @@ import com.xxl.ai.api.business.session.model.vo.SessionConversation;
 import com.xxl.ai.api.business.session.model.vo.SessionMetrics;
 import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.ai.api.business.session.service.VisitorService;
+import com.xxl.ai.api.business.supplier.constant.SupplierModelConstant;
+import com.xxl.ai.api.business.supplier.mapper.SupplierModelMapper;
+import com.xxl.ai.api.business.supplier.model.entity.SupplierModel;
 import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.StringTool;
@@ -33,7 +38,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,6 +57,8 @@ public class SessionServiceImpl implements SessionService {
 
     @Resource
     private AgentMapper agentMapper;
+    @Resource
+    private SupplierModelMapper supplierModelMapper;
     @Resource
     private SessionMapper sessionMapper;
     @Resource
@@ -88,7 +94,13 @@ public class SessionServiceImpl implements SessionService {
         session.setTitle(StringTool.isBlank(title) ? "新对话" : title);
         session.setStatus(SessionStatusEnum.IDLE.getCode());
         session.setMetricsJson(SessionMetrics.empty().toJson());
-        session.setContextJson(SessionContext.empty().toJson());
+        // 上下文窗口取 Agent 绑定模型配置，缺失时回退默认值
+        SessionContext context = SessionContext.empty();
+        SupplierModel model = supplierModelMapper.load(agent.getModelId());
+        context.setWindow(model == null
+                ? SupplierModelConstant.CONTEXT_WINDOW_DEFAULT
+                : SupplierModelConstant.contextWindowOrDefault(model.getContextWindow()));
+        session.setContextJson(context.toJson());
         Date now = new Date();
         session.setAddTime(now);
         session.setUpdateTime(now);
@@ -220,9 +232,8 @@ public class SessionServiceImpl implements SessionService {
         }
         PageModel<SessionMessageDTO> pageModel = new PageModel<>();
         List<SessionMessageDTO> pageList = sessionMessageMapper.pageBySessionId(sessionId, offset, pagesize);
-        // 查询按 id 倒序取页（最新在前），反转为时间正序，页面内按对话阅读顺序展示
+        // 时间倒序分页：查询与页面展示均按 id 倒序（最新在前）
         if (CollectionTool.isNotEmpty(pageList)) {
-            Collections.reverse(pageList);
             attachEvents(pageList);
         }
         pageModel.setData(pageList != null ? pageList : new ArrayList<>());
@@ -257,6 +268,10 @@ public class SessionServiceImpl implements SessionService {
      * 校验并返回归属于该 Agent 的会话，不满足抛 IllegalArgumentException
      */
     @Override
+    public Session load(long sessionId) {
+        return sessionMapper.load(sessionId);
+    }
+
     public Session require(long agentId, long sessionId) {
         Session session = sessionMapper.load(sessionId);
         if (session == null || session.getAgentId() != agentId) {
@@ -270,13 +285,15 @@ public class SessionServiceImpl implements SessionService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public long openRound(Session session, String content) {
+    public long openRound(Session session, String content, List<SessionAttachmentDTO> attachments) {
         long sessionId = session.getId();
-        // 首条消息自动生成会话标题（首次提问内容，超50字截断后补"..."）
+        // 首条消息自动生成会话标题：正文优先，仅有附件时取首个文件名
         if (sessionMessageMapper.countBySessionId(sessionId) == 0
                 && (StringTool.isBlank(session.getTitle()) || "新对话".equals(session.getTitle()))) {
-            String sessionTitle = content.trim();
-            sessionMapper.updateTitle(sessionId, sessionTitle.length() > 50 ? sessionTitle.substring(0, 47) + "..." : sessionTitle);
+            String titleSource = StringTool.isNotBlank(content)
+                    ? content.trim()
+                    : (CollectionTool.isNotEmpty(attachments) ? attachments.get(0).getName() : "新对话");
+            sessionMapper.updateTitle(sessionId, titleSource.length() > 50 ? titleSource.substring(0, 47) + "..." : titleSource);
         }
         Date now = new Date();
 
@@ -286,7 +303,8 @@ public class SessionServiceImpl implements SessionService {
         userMsg.setParentMessageId(0);
         userMsg.setRole(SessionConstant.ROLE_USER);
         userMsg.setStatus(SessionMessageStatusEnum.COMPLETED.getCode());
-        userMsg.setContent(content);
+        userMsg.setContent(content == null ? "" : content);
+        userMsg.setAttachmentsJson(SessionAttachmentAdaptor.format(attachments));
         userMsg.setStartedAt(now);
         userMsg.setEndedAt(now);
         sessionMessageMapper.insert(userMsg);

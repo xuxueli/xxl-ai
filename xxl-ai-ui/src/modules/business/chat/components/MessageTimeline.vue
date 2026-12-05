@@ -12,7 +12,15 @@ import { toolArgsText, toolView } from '../composables/useToolView'
 import { stepTitle } from '../config/stepView'
 import type { ChatMessage, ToolCallState } from '../types'
 
-const props = defineProps<{ message: ChatMessage }>()
+const props = defineProps<{
+  message: ChatMessage
+  fileLinkBase?: string
+  /** 管理端明细：助手正文默认折叠，点击「查看正文」展开 */
+  collapsibleAnswer?: boolean
+}>()
+
+/** 管理端正文展开态 */
+const answerOpen = ref(false)
 
 /** 生成中：共享秒级时钟，实时刷新耗时展示 */
 const now = useNow(() => Boolean(props.message.pending))
@@ -67,26 +75,36 @@ const turnDuration = computed(() => {
 /** 是否存在执行过程片段（思考/工具）；仅正文的轮次无需折叠 */
 const hasProcess = computed(() => props.message.parts.some((part) => part.type !== 'answer'))
 
+/** 是否存在正文 */
+const hasAnswer = computed(() => props.message.parts.some((part) => part.type === 'answer'))
+
+/** 正文是否展示：管理端默认折叠，生成中始终展示 */
+const showAnswer = computed(() => !props.collapsibleAnswer || answerOpen.value || props.message.pending)
+
 /** 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
 const processOpen = ref(false)
 
 /** 过程明细可见性：生成中始终平铺，完成后按展开态决定 */
 const processVisible = computed(() => props.message.pending || !hasProcess.value || processOpen.value)
 
+/** 轮次摘要文案前缀：管理端使用「耗时」文案 */
+const turnSummaryScope = computed(() => (props.collapsibleAnswer ? 'business.session' : 'business.chat'))
+
 /** 轮次完成摘要：按落库状态区分已完成 / 已中断 / 已失败 / 已截断，并带本轮耗时 */
 const turnSummary = computed(() => {
   const duration = turnDuration.value
   const status = props.message.status
+  const scope = turnSummaryScope.value
   if (status === 'aborted') {
-    return duration ? t('business.chat.turnAborted', [duration]) : t('business.chat.turnAbortedNoTime')
+    return duration ? t(`${scope}.turnAborted`, [duration]) : t(`${scope}.turnAbortedNoTime`)
   }
   if (status === 'truncated') {
-    return duration ? t('business.chat.turnTruncated', [duration]) : t('business.chat.turnTruncatedNoTime')
+    return duration ? t(`${scope}.turnTruncated`, [duration]) : t(`${scope}.turnTruncatedNoTime`)
   }
   if (status === 'error' || props.message.failed) {
-    return duration ? t('business.chat.turnFailed', [duration]) : t('business.chat.turnFailedNoTime')
+    return duration ? t(`${scope}.turnFailed`, [duration]) : t(`${scope}.turnFailedNoTime`)
   }
-  return duration ? t('business.chat.turnDone', [duration]) : t('business.chat.turnDoneNoTime')
+  return duration ? t(`${scope}.turnDone`, [duration]) : t(`${scope}.turnDoneNoTime`)
 })
 
 /** 切换过程明细的展开/收起 */
@@ -242,13 +260,14 @@ function toolDuration(tool: ToolCallState): string {
         <span class="notice-text">{{ part.text }}</span>
       </div>
 
-      <!-- 正文片段：答复正文始终展示，过程明细（思考/工具）才受折叠控制 -->
-      <MarkdownView
-        v-else-if="part.type === 'answer'"
+      <!-- 正文片段：管理端默认折叠，点击「查看正文」展开；过程明细（思考/工具）受折叠控制 -->
+      <div
+        v-else-if="part.type === 'answer' && showAnswer"
         class="step step-text"
         :class="{ 'is-error': message.failed && isLastPart(index) }"
-        :content="part.text"
-      />
+      >
+        <MarkdownView :content="part.text" :file-link-base="fileLinkBase" />
+      </div>
 
       <!-- 分隔线：过程展开时放在最后一段过程明细之后、答复正文之前 -->
       <div
@@ -256,6 +275,17 @@ function toolDuration(tool: ToolCallState): string {
         class="process-divider"
       />
     </template>
+
+    <!-- 管理端正文折叠：默认隐藏助手正文 -->
+    <button
+      v-if="collapsibleAnswer && hasAnswer && !message.pending"
+      type="button"
+      class="answer-toggle"
+      @click="answerOpen = !answerOpen"
+    >
+      <el-icon class="answer-toggle-icon" :class="{ open: answerOpen }"><ArrowDown /></el-icon>
+      <span>{{ answerOpen ? t('business.session.hideContent') : t('business.session.viewContent') }}</span>
+    </button>
 
     <!-- 生成中：尾部常驻活动指示，明确「仍在运行」 -->
     <div v-if="message.pending" class="generating">
@@ -290,6 +320,33 @@ function toolDuration(tool: ToolCallState): string {
   height: 1px;
   margin: 2px 0;
   background: var(--chat-border);
+}
+
+/* 管理端：正文折叠入口 */
+.answer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 2px 4px 2px 0;
+  border: none;
+  background: transparent;
+  color: var(--chat-text-tertiary);
+  font-size: var(--chat-font-sm);
+  cursor: pointer;
+}
+
+.answer-toggle:hover {
+  color: var(--chat-text);
+}
+
+.answer-toggle-icon {
+  font-size: var(--chat-font-xs);
+  transition: transform 0.2s ease;
+}
+
+.answer-toggle-icon.open {
+  transform: rotate(180deg);
 }
 
 .turn-summary {

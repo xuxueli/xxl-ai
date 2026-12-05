@@ -61,6 +61,9 @@
             <el-tag>{{ enumTitle(modelTypeOptions, scope.row.type) }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column :label="t('business.supplier.contextWindow')" align="center" width="140">
+          <template #default="scope">{{ formatContextWindow(scope.row.contextWindow) }}</template>
+        </el-table-column>
         <el-table-column :label="t('common.status')" align="center" width="110">
           <template #default="scope">
             <el-tag :type="scope.row.status === 0 ? 'success' : 'danger'">
@@ -103,6 +106,18 @@
           <el-select v-model="formState.form.type" style="width: 100%">
             <el-option v-for="item in modelTypeOptions" :key="item.code" :label="item.title" :value="item.code" />
           </el-select>
+        </el-form-item>
+        <el-form-item :label="t('business.supplier.contextWindow')" prop="contextWindow">
+          <el-input-number
+            v-model="formState.form.contextWindow"
+            :min="0"
+            :step="1000"
+            :controls="false"
+            :value-on-clear="undefined"
+            :placeholder="t('business.supplier.contextWindowPlaceholder')"
+            style="width: 100%"
+          />
+          <div class="form-tip">{{ t('business.supplier.contextWindowHint', [CONTEXT_WINDOW_DEFAULT.toLocaleString('en-US')]) }}</div>
         </el-form-item>
         <el-form-item :label="t('common.status')">
           <el-radio-group v-model="formState.form.status">
@@ -176,6 +191,7 @@ import { Pagination, RightToolbar } from '@/components'
 import { enumTitle, useEnumOption } from '@/composables/useEnumOption'
 import modal from '@/utils/modal'
 import { supplierModelApi } from '../api'
+import { CONTEXT_WINDOW_DEFAULT } from '../types'
 import type { RemoteModel, SupplierModel, SupplierModelForm, SupplierModelQuery } from '../types'
 import type { FormInstance, TableInstance } from 'element-plus'
 import type { FormState, TableState } from '@/types'
@@ -197,8 +213,14 @@ const queryParams = ref<SupplierModelQuery>({ pageNum: 1, pageSize: 10, supplier
 
 const table = ref<TableState<SupplierModel>>({ list: [], total: 0, loading: true, showSearch: true, ids: [], single: true, multiple: true })
 
-// 编辑表单默认值：新增初始值与每次重置共用
-const FORM_DEFAULTS: Readonly<SupplierModelForm> = { supplierId, type: 0, status: 0 }
+// 编辑表单默认值：新增初始值与每次重置共用；上下文窗口留空由后端回退默认值
+const FORM_DEFAULTS: Readonly<SupplierModelForm> = { supplierId, type: 0, contextWindow: undefined, status: 0 }
+
+/** 上下文窗口展示：空值按默认值展示 */
+function formatContextWindow(value?: number): string {
+  const window = Number(value)
+  return (window > 0 ? window : CONTEXT_WINDOW_DEFAULT).toLocaleString('en-US')
+}
 
 const formState = ref<FormState<SupplierModelForm>>({
   visible: false,
@@ -285,6 +307,7 @@ function openEditForm(row?: SupplierModel) {
     name: current.name,
     model: current.model,
     type: current.type ?? 0,
+    contextWindow: current.contextWindow,
     status: current.status ?? 0
   }
   formState.value.visible = true
@@ -387,5 +410,13 @@ getList()
 /* 导入弹框：模型标识列左对齐时增加左侧留白，避免贴边且右侧过空 */
 :deep(.import-model-id .cell) {
   padding-left: 40px;
+}
+
+/* 上下文窗口输入提示：默认值说明 */
+.form-tip {
+  margin-top: 4px;
+  color: var(--el-text-color-placeholder);
+  font-size: 12px;
+  line-height: 18px;
 }
 </style>

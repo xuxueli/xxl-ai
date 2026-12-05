@@ -106,7 +106,7 @@
             <div class="detail-msg-role">{{ msg.role === 'user' ? t('business.chat.roleUser') : t('business.chat.roleAssistant') }}</div>
             <div class="detail-msg-bubble">
               <!-- 助手：执行过程（思考 / 工具 / 正文 / 提示）；用户：纯文本 -->
-              <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" />
+              <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" collapsible-answer />
               <span v-else class="detail-msg-content">{{ msg.content }}</span>
               <div class="detail-msg-time">
                 <span>{{ msg.addTime }}</span>
@@ -147,6 +147,15 @@ import type { TableState } from '@/types'
 
 const route = useRoute()
 
+/** 解析时间文本为毫秒：兼容 yyyy-MM-dd HH:mm:ss 与 ISO */
+function parseTimestamp(value?: string): number | undefined {
+  if (!value) return undefined
+  const direct = new Date(value).getTime()
+  if (!Number.isNaN(direct)) return direct
+  const fallback = new Date(value.replace(/-/g, '/').replace('T', ' ').replace(/\.\d+/, '')).getTime()
+  return Number.isNaN(fallback) ? undefined : fallback
+}
+
 /** 会话消息 → 渲染消息（事件按发生顺序重建执行过程） */
 function toChatMessage(msg: SessionMessage): ChatMessage {
   const running = msg.status === 'running'
@@ -164,7 +173,9 @@ function toChatMessage(msg: SessionMessage): ChatMessage {
     addTime: msg.addTime,
     updateTime: msg.updateTime,
     pending: running,
-    failed: msg.status === 'error' || msg.status === 'truncated'
+    failed: msg.status === 'error' || msg.status === 'truncated',
+    startedAt: parseTimestamp(msg.startedAt ?? msg.addTime),
+    endedAt: running ? undefined : parseTimestamp(msg.endedAt ?? msg.updateTime)
   }
 }
 

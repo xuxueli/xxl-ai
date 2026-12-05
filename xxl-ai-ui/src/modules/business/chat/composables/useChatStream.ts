@@ -7,7 +7,7 @@
 import modal from '@/utils/modal'
 import { chatApi } from '../api'
 import { t } from '@/i18n'
-import type { SessionStatus } from '@/modules/business/session/types'
+import type { SessionAttachment, SessionStatus } from '@/modules/business/session/types'
 
 /** 流式增量回调 */
 export type ChatStreamHandler = (text: string) => void
@@ -46,7 +46,13 @@ export function useChatStream() {
    * 发送消息并流式接收：打开流 → 解析并自动续传
    */
   async function sendMessage(
-    payload: { uuid: string; visitorId: string; sessionId: number; content: string },
+    payload: {
+      uuid: string
+      visitorId: string
+      sessionId: number
+      content: string
+      attachments: SessionAttachment[]
+    },
     onThinking: ChatStreamHandler,
     onContent: ChatStreamHandler,
     onTool: ToolStreamHandler | undefined,
@@ -56,7 +62,8 @@ export function useChatStream() {
   ): Promise<ChatStreamResult> {
     stopped = false
     controller = new AbortController()
-    const reader = await chatApi.sendStream(payload.uuid, payload.visitorId, payload.sessionId, payload.content, controller.signal)
+    const reader = await chatApi.sendStream(payload.uuid, payload.visitorId, payload.sessionId,
+      payload.content, payload.attachments, controller.signal)
     if (!reader) {
       throw new Error('empty stream')
     }

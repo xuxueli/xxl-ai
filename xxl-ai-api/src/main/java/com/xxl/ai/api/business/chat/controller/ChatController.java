@@ -44,7 +44,8 @@ public class ChatController {
     @XxlSso(login = false)
     public SseEmitter send(@RequestBody ChatSendDTO dto, HttpServletResponse response) {
         prepareSse(response);
-        return chatService.send(dto.getUuid(), dto.getVisitorId(), dto.getSessionId(), dto.getContent());
+        return chatService.send(dto.getUuid(), dto.getVisitorId(), dto.getSessionId(),
+                dto.getContent(), dto.getAttachments());
     }
 
     /**

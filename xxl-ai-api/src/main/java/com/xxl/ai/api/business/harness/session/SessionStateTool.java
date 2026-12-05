@@ -57,6 +57,44 @@ public class SessionStateTool {
     }
 
     /**
+     * 写入当前模型上下文窗口：供会话观测的「上下文已用」计算占比
+     */
+    public void applyContextWindow(long sessionId, int window) {
+        if (sessionId <= 0 || window <= 0) {
+            return;
+        }
+        Session session = sessionMapper.load(sessionId);
+        if (session == null) {
+            return;
+        }
+        SessionContext context = SessionContext.parse(session.getContextJson());
+        if (context.getWindow() == window) {
+            return;
+        }
+        context.setWindow(window);
+        SessionMetrics metrics = SessionMetrics.parse(session.getMetricsJson());
+        sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
+    }
+
+    /**
+     * 写入上下文分项估算：系统提示词 / 工具定义，剩余归入对话消息
+     */
+    public void applyContextBreakdown(long sessionId, int systemTokens, int toolTokens) {
+        Session session = sessionMapper.load(sessionId);
+        if (session == null) {
+            return;
+        }
+        SessionContext context = SessionContext.parse(session.getContextJson());
+        SessionContext.Breakdown breakdown = new SessionContext.Breakdown();
+        breakdown.setSystemTokens(Math.max(systemTokens, 0));
+        breakdown.setToolTokens(Math.max(toolTokens, 0));
+        context.setBreakdown(breakdown);
+        refreshBreakdown(context);
+        SessionMetrics metrics = SessionMetrics.parse(session.getMetricsJson());
+        sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
+    }
+
+    /**
      * 模型步骤结束：步数 / 耗时 / Token / 上下文 / 事件水位
      */
     public void applyModel(long sessionId, long eventId, String tokenData, long durationMs) {
@@ -81,6 +119,7 @@ public class SessionStateTool {
         metrics.setTotalTokens(metrics.getTotalTokens() + tokens[4]);
         metrics.setLastEventId(Math.max(metrics.getLastEventId(), eventId));
         context.setUsed((int) tokens[0]);
+        refreshBreakdown(context);
 
         sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
     }
@@ -174,6 +213,10 @@ public class SessionStateTool {
         }
         SessionMetrics metrics = SessionMetrics.empty();
         SessionContext context = SessionContext.empty();
+        // 重建只重算 Token 用量，保留模型上下文窗口与分项配置
+        SessionContext previousContext = SessionContext.parse(session.getContextJson());
+        context.setWindow(previousContext.getWindow());
+        context.setBreakdown(previousContext.getBreakdown());
         List<SessionEvent> events = sessionEventMapper.listBySessionId(sessionId);
         for (SessionEvent event : events) {
             if (event.getEventType().equals("model")) {
@@ -192,7 +235,20 @@ public class SessionStateTool {
             metrics.setLastEventId(Math.max(metrics.getLastEventId(), event.getId()));
         }
         metrics.setTurns(sessionMessageMapper.countUserBySessionId(sessionId));
+        refreshBreakdown(context);
         sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
+    }
+
+    /**
+     * 按最新已用 Token 刷新对话消息分项
+     */
+    private static void refreshBreakdown(SessionContext context) {
+        SessionContext.Breakdown breakdown = context.getBreakdown();
+        if (breakdown == null) {
+            return;
+        }
+        breakdown.setMessageTokens(Math.max(0,
+                context.getUsed() - breakdown.getSystemTokens() - breakdown.getToolTokens()));
     }
 
     /**

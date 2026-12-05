@@ -136,7 +136,7 @@ business/harness
 
 #### 4. 指标与快照
 
-- `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window`。
+- `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown`（分项估算：系统提示词 / 工具定义 / 会话与输出）。
 - 由 `SessionStateTool` 按事件增量投影；`lastEventId` 与事件最大 ID 不一致时按事件全量重建。
 - 模型步骤/工具结束回写事件；正文与步骤按 3s 节流回写快照。
 
@@ -169,6 +169,32 @@ business/harness
 - 终态后释放 reader；生成中每 5s 兜底对账，后端已无 running 消息时回读并断开残留流，防止页面一直等待。
 - 离开会话只断前台流并递增 token，后端继续生成；切换/卸载时清理对账定时器。
 - 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。
+- 管理端会话明细特殊态：`MessageTimeline` 传 `collapsible-answer`，助手正文默认折叠为「查看正文」；摘要统一使用 `business.session.turn*`（「已完成 / 已中断，耗时 X」），执行步骤仍默认折叠。管理端消息分页按时间倒序（最新在前），后端不得再对页内结果做 reverse。
+
+### 会话文件与工具面板（云版）
+
+- 工作区：`{xxl-ai.runtime.root}/space_{spaceId}/projects/agent_{agentId}/user_{visitorId}/`；会话上传固定落 `<workspace>/tmp`。
+- 消息附件：`xxl_ai_session_message.attachments_json` 只存 `name/path/size/kind`，`path` 为工作区相对路径（如 `tmp/报表.xlsx`），禁止存服务器绝对路径；模型上下文路径块由 `ContentTool#buildUserContent` 统一生成，不写回消息正文。
+- 文件接口统一在 `business/chat` 的 `ChatFileController`：`/chat/file/upload|list|content|preview|media|view|download|delete`；上传、发送前、下载前均需重新校验工作区边界与真实文件。
+- 文件类型白名单 / MIME / 默认文件分类以 `ChatFileKindEnum` 与前端 `src/utils/fileTypes.ts` 为单一来源；音视频走 `/chat/file/media` 并支持 HTTP Range。
+- 工具面板位于会话页右侧：顶部栏横跨对话区与工具面板，左侧会话列表保持整页 100% 高度；面板默认 50% 宽，支持拖拽、双击间隔栏还原、放大 / 还原；文件树与右侧预览的间隔条双击还原默认 240px。
+- 文件 Tab 顶部工具栏占据整行：文件树展开 / 折叠（方框 + 分隔线 + 左右箭头）、相对路径面包屑、文件体积、新页面打开、下载；文件树默认展开，折叠时开关图标保留浅色背景。
+- 文件 Tab 激活时每 3s 静默刷新根目录、已展开目录与当前文件内容；切到其它 Tab / 关闭面板 / 组件卸载立即停止；音视频播放不得被轮询强制重置。
+
+### 会话观测（云版）
+
+- 数据接口：`GET /chat/session/detail?sessionId=...`，返回 `ChatSessionDTO.metrics` 与 `.context`；公开访问与其它 `/chat/session/*` 一致。
+- `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown{systemTokens,toolTokens,messageTokens}`。
+- 面板展示三组：会话统计（轮次 / 步数 / 模型用时 / 工具调用用时 / TPS）、Token 用量（总量 / 未缓存输入 / 缓存读取 / 输出 / 缓存命中）、上下文已用（已用 / 窗口 / 系统提示词 / 工具定义 / 会话与输出）。
+- TPS = `outputTokens / (modelMs / 1000)`；缓存命中 = `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)`。
+- 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionStateTool#applyContextBreakdown` 与 `applyModel` 维护，估算值归入「会话与输出」。
+- 观测 Tab 激活时 3s 轮询，切换 Tab / 关闭面板停止；无会话时显示「请选择会话」。
+
+### 供应商模型上下文窗口（云版）
+
+- `xxl_ai_supplier_model.context_window` 默认 `1000000`；空值 / 非法值保存时回退默认值，后端以 `SupplierModelConstant` 为单一来源。
+- 模型类型编码保持历史兼容：`0-对话、1-嵌入`，扩展 `2-通用、3-文生图`；会话 / Agent 可选类型为 `0/2`，由 `ModelTypeEnum#isChat` 判断。
+- 前端 `SupplierModel` 维护 `contextWindow`；表格展示上下文窗口，编辑表单留空即使用默认值并展示默认值提示。
 
 ## 标准流程
 
@@ -567,6 +593,11 @@ if (role == ADMIN) {
 - [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/error）；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
+- [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
+- [ ] 工具面板顶部栏横跨对话区，左侧会话列表整页高度；文件树默认展开、3s 刷新仅在文件 Tab 激活时运行。
+- [ ] 会话观测读取 `metrics/context`，展示 TPS、缓存命中与上下文分项；轮询仅观测 Tab 激活时运行。
+- [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型 `0/2` 可用于会话，嵌入仍为 `1`。
+- [ ] 管理端会话明细按时间倒序分页，助手正文默认折叠为「查看正文」，摘要耗时来自消息 startedAt/endedAt。
 
 ### 联调与交付
 
@@ -581,3 +612,5 @@ if (role == ADMIN) {
 - 枚举与文案：`xxl-ai-ui/src/composables/useEnumOption.ts`、`xxl-ai-ui/src/i18n/locales/{zh,en}.json`
 - 菜单 / 权限注册模板：见上文「菜单 / 权限注册（枚举资源，替代原资源表）」，按 `res()/ResourceTypeEnum` 追加即注册，无需改数据库与路由。
 - 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/types/step.ts`、`config/stepView.ts`、`composables/useToolView.ts`、`utils/turnSteps.ts`、`components/MessageTimeline.vue`。
+- 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`src/utils/fileTypes.ts`。
+- 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionStateTool.java`、`business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum}.java`。

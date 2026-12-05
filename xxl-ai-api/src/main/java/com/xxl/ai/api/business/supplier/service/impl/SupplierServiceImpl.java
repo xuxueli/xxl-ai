@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.xxl.ai.api.business.harness.model.SupplierApiTool;
 import com.xxl.ai.api.business.supplier.mapper.SupplierMapper;
 import com.xxl.ai.api.business.supplier.mapper.SupplierModelMapper;
+import com.xxl.ai.api.business.supplier.constant.SupplierModelConstant;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.model.adaptor.SupplierAdaptor;
 import com.xxl.ai.api.business.supplier.model.dto.RemoteModelDTO;
@@ -157,6 +158,9 @@ public class SupplierServiceImpl implements SupplierService {
         runtime.setBaseUrl(supplier.getBaseUrl());
         runtime.setApiKey(supplier.getApiKey());
         runtime.setModelType(supplierModel.getType());
+        runtime.setContextWindow(supplierModel.getContextWindow() > 0
+                ? supplierModel.getContextWindow()
+                : SupplierModelConstant.CONTEXT_WINDOW_DEFAULT);
         runtime.setHeaders(parseHeaders(supplier.getHeaders()));
         return Response.ofSuccess(runtime);
     }

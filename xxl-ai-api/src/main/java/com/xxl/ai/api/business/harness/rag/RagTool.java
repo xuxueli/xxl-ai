@@ -5,6 +5,7 @@ import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeDocMapper;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeDoc;
+import com.xxl.ai.api.business.supplier.enums.ModelTypeEnum;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.service.SupplierService;
 import com.xxl.tool.cache.CacheTool;
@@ -310,7 +311,7 @@ public class RagTool {
                 return null;
             }
             SupplierRuntime runtime = runtimeResp.getData();
-            if (runtime.getModelType() != 1) {
+            if (!ModelTypeEnum.isEmbedding(runtime.getModelType())) {
                 logger.warn("知识库嵌入模型配置错误（非嵌入模型）, baseId={}", kb.getId());
                 return null;
             }

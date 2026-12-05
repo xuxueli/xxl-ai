@@ -11,6 +11,7 @@ import markedKatex from 'marked-katex-extension'
 import hljs from 'highlight.js/lib/common'
 import DOMPurify from 'dompurify'
 import { t } from '@/i18n'
+import { extensionOf, fileKindOf } from '@/utils/fileTypes'
 
 /* 单块代码高亮长度上限：超过则跳过着色，避免超大代码块卡顿 */
 const MAX_HIGHLIGHT_LENGTH = 20000
@@ -331,8 +332,43 @@ function embedPlayer(embedSrc: string, label: string): string {
   )
 }
 
-/* 渲染增强：代码块高亮/复制、表格横向滚动、远程媒体播放器 */
+/* 工作区文件链接 → 文件卡片：仅处理相对路径且扩展名属于工作区文件类型 */
+function workspaceFileCard(token: Tokens.Link, base: string): string {
+  if (!base) {
+    return ''
+  }
+  const href = (token.href ?? '').trim()
+  if (!href || href.startsWith('#') || href.startsWith('/') || href.startsWith('//')
+    || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
+    return ''
+  }
+  const text = (token.text ?? '').trim()
+  const name = text && fileKindOf(text) !== 'other' ? text : (href.split('/').pop() || text)
+  if (!name || fileKindOf(name) === 'other') {
+    return ''
+  }
+  const badge = extensionOf(name).replace(/^\./, '').toUpperCase().slice(0, 4) || 'FILE'
+  const url = `${base}${encodeURIComponent(href)}`
+  return (
+    `<a class="md-file-card" href="${escapeHtml(url)}" title="${escapeHtml(href)}" data-file-path="${escapeHtml(href)}">` +
+    `<span class="md-file-badge">${escapeHtml(badge)}</span>` +
+    `<span class="md-file-name">${escapeHtml(name)}</span>` +
+    '<span class="md-file-action">↓</span>' +
+    '</a>'
+  )
+}
+
+/* 渲染增强：代码块高亮/复制、表格横向滚动、远程媒体播放器、工作区文件卡片 */
 class MarkdownRenderer extends Renderer {
+
+  /* 文件卡片下载地址前缀：为空时不转换相对文件链接 */
+  private readonly fileLinkBase: string
+
+  constructor(fileLinkBase = '') {
+    super()
+    this.fileLinkBase = fileLinkBase
+  }
+
   /* 代码块：语言标签 + 复制按钮头部 + 高亮正文 */
   code({ text, lang }: Tokens.Code): string {
     const info = (lang ?? '').trim()
@@ -397,6 +433,10 @@ class MarkdownRenderer extends Renderer {
     if (info) {
       return mediaPlayer(info, token.href, token.text ?? '', token.title ?? '')
     }
+    const fileCard = workspaceFileCard(token, this.fileLinkBase)
+    if (fileCard) {
+      return fileCard
+    }
     const html = super.link(token)
     if (/^https?:/i.test(token.href)) {
       return html.replace('<a ', '<a target="_blank" rel="noopener noreferrer" class="md-link-external" ')
@@ -405,11 +445,17 @@ class MarkdownRenderer extends Renderer {
   }
 }
 
-/* 全局解析器：GFM + 公式（$...$ / $$...$$，非标准写法也兼容） */
-const marked = new Marked({ gfm: true, breaks: true })
-/* 渲染增强实例需经 setOptions 注入：构造函数会按自有属性拷贝，类方法无法被覆盖 */
-marked.setOptions({ renderer: new MarkdownRenderer() })
-marked.use(markedKatex({ throwOnError: false, strict: 'ignore', nonStandard: true }))
+/* 解析器工厂：GFM + 公式（$...$ / $$...$$，非标准写法也兼容）；文件卡片模式按下载地址前缀缓存 */
+function createMarked(fileLinkBase = ''): Marked {
+  const parser = new Marked({ gfm: true, breaks: true })
+  /* 渲染增强实例需经 setOptions 注入：构造函数会按自有属性拷贝，类方法无法被覆盖 */
+  parser.setOptions({ renderer: new MarkdownRenderer(fileLinkBase) })
+  parser.use(markedKatex({ throwOnError: false, strict: 'ignore', nonStandard: true }))
+  return parser
+}
+
+const marked = createMarked()
+const fileCardMarkedCache = new Map<string, Marked>()
 
 /* KaTeX 的 MathML 标注（公式原文，供读屏使用）默认会被剔除，显式放行 */
 const PURIFY_OPTIONS = {
@@ -461,27 +507,34 @@ DOMPurify.addHook('afterSanitizeElements', (node) => {
  * @param text Markdown 文本
  * @returns 经 DOMPurify 净化后的 HTML
  */
-export function renderMarkdown(text: string): string {
+export function renderMarkdown(text: string, options?: { fileLinkBase?: string }): string {
   const source = text ?? ''
   if (!source) {
     return ''
   }
-  const cached = RENDER_CACHE.get(source)
+  const fileLinkBase = options?.fileLinkBase ?? ''
+  const cacheKey = fileLinkBase ? `${fileLinkBase}\u0000${source}` : source
+  const cached = RENDER_CACHE.get(cacheKey)
   if (cached !== undefined) {
     /* 命中后刷新顺序，保持 LRU 语义 */
-    RENDER_CACHE.delete(source)
-    RENDER_CACHE.set(source, cached)
+    RENDER_CACHE.delete(cacheKey)
+    RENDER_CACHE.set(cacheKey, cached)
     return cached
+  }
+  let parser = marked
+  if (fileLinkBase) {
+    parser = fileCardMarkedCache.get(fileLinkBase) ?? createMarked(fileLinkBase)
+    fileCardMarkedCache.set(fileLinkBase, parser)
   }
   let html: string
   try {
-    html = DOMPurify.sanitize(marked.parse(source) as string, PURIFY_OPTIONS)
+    html = DOMPurify.sanitize(parser.parse(source) as string, PURIFY_OPTIONS)
   } catch {
     /* 解析/消毒异常时退化为纯文本，避免整块渲染失败导致界面空白 */
     html = `<pre class="md-render-fallback">${escapeHtml(source.slice(0, RENDER_CACHE_MAX_LENGTH))}</pre>`
   }
   if (source.length <= RENDER_CACHE_MAX_LENGTH) {
-    cachePut(RENDER_CACHE, source, html, RENDER_CACHE_MAX)
+    cachePut(RENDER_CACHE, cacheKey, html, RENDER_CACHE_MAX)
   }
   return html
 }

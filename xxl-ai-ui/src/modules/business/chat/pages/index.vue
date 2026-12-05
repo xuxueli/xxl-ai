@@ -6,7 +6,9 @@
   <div class="agent-chat-page" :class="{ 'theme-dark': chatThemeDark }">
     <!-- 移动端遮罩：会话面板展开时显示，点击关闭 -->
     <div v-if="isMobile && !collapsed" class="session-mask" @click="closeMobilePanel" />
-    <!-- 左侧：会话列表（支持折叠/展开） -->
+    <!-- 移动端遮罩：工具面板展开时显示，点击关闭 -->
+    <div v-if="isMobile && toolPanelVisible" class="tool-panel-mask" @click="toolPanelVisible = false" />
+    <!-- 左侧：会话列表（100% 高度） -->
     <aside class="session-panel" :class="{ collapsed }">
       <div class="session-header">
         <div class="agent-title" @click="handleRefresh" :title="t('business.chat.refresh')">
@@ -82,8 +84,9 @@
       </div>
     </aside>
 
-    <!-- 右侧：对话正文 -->
-    <main class="chat-panel">
+    <!-- 右侧：顶部栏 + 对话正文 / 工具面板 -->
+    <div class="chat-workspace">
+      <!-- 顶部栏：横跨对话区与工具面板 -->
       <div class="chat-header">
         <el-icon
           class="panel-toggle"
@@ -94,17 +97,42 @@
           <Fold v-else />
         </el-icon>
         <span class="chat-intro">{{ agent?.intro || '' }}</span>
+        <button
+          class="tool-toggle"
+          :class="{ active: toolPanelVisible }"
+          :title="t('business.chat.toolPanel.title')"
+          @click="toggleToolPanel"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="15" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" />
+            <path d="M7 7.2 9.6 10 7 12.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M12.8 4.2v11.6" fill="none" stroke="currentColor" stroke-width="1.5" />
+          </svg>
+        </button>
       </div>
-      <div class="chat-main">
+
+      <div class="chat-workspace-body">
+        <main class="chat-panel">
+          <div class="chat-main">
         <div class="chat-body" :class="{ 'has-floating-input': !!currentSessionId }" ref="chatBodyRef" @scroll="handleScroll">
           <template v-if="currentSessionId">
             <div v-for="(msg, index) in messages" :key="index" class="msg-row" :class="msg.role" :data-message-id="msg.id">
               <div class="msg-body">
                 <div class="msg-bubble">
                   <!-- 助手消息：执行过程时间线（思考/工具/正文 + 轮次状态） -->
-                  <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" />
-                  <!-- 访客输入：纯文本 -->
-                  <span v-else>{{ msg.content }}</span>
+                  <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" :file-link-base="fileLinkBase" />
+                  <!-- 访客输入：文本 + 附件卡片 -->
+                  <div v-else class="user-message">
+                    <span v-if="msg.content" class="user-text">{{ msg.content }}</span>
+                    <div v-if="msg.attachments?.length" class="message-files">
+                      <ChatFileCard
+                        v-for="file in msg.attachments"
+                        :key="file.path"
+                        :file="file"
+                        :download-url="fileDownloadUrl(file)"
+                      />
+                    </div>
+                  </div>
                 </div>
                 <!-- 底部操作：发送时间 + 复制 / 删除 /（用户消息）编辑 -->
                 <div v-if="!msg.pending" class="message-actions">
@@ -128,6 +156,16 @@
               <div class="chat-new-title">{{ agent?.name || 'Agent' }}</div>
               <div v-if="agent?.intro" class="chat-new-sub">{{ agent.intro }}</div>
               <div class="chat-input-inner">
+                <div v-if="attachments.length" class="composer-files">
+                  <ChatFileCard
+                    v-for="file in attachments"
+                    :key="file.path"
+                    :file="file"
+                    removable
+                    :download-url="fileDownloadUrl(file)"
+                    @remove="removeAttachment(file)"
+                  />
+                </div>
                 <el-input
                   ref="newChatInputRef"
                   v-model="inputText"
@@ -139,7 +177,16 @@
                 />
                 <div class="input-footer">
                   <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-                  <el-button circle type="primary" :disabled="busy" :title="t('business.chat.send')" @click="handleSend">
+                  <el-button text circle :loading="uploading" :title="t('business.chat.uploadFile')" @click="triggerFileUpload">
+                    <el-icon><Paperclip /></el-icon>
+                  </el-button>
+                  <el-button
+                    circle
+                    type="primary"
+                    :disabled="busy || uploading || (!inputText.trim() && attachments.length === 0)"
+                    :title="t('business.chat.send')"
+                    @click="handleSend"
+                  >
                     <el-icon><Promotion /></el-icon>
                   </el-button>
                 </div>
@@ -167,11 +214,21 @@
             <div class="chat-queue-header">{{ t('business.chat.queueTitle') }} · {{ currentQueue.length }}</div>
             <div v-for="(item, index) in currentQueue" :key="item.id" class="chat-queue-item">
               <span class="chat-queue-index">{{ index + 1 }}</span>
-              <span class="chat-queue-text" :title="item.text">{{ item.text }}</span>
+              <span class="chat-queue-text" :title="queueLabel(item)">{{ queueLabel(item) }}</span>
               <button type="button" class="chat-queue-remove" :title="t('business.chat.queueRemove')" @click="removeQueuedMessage(item.id)">
                 <el-icon><Close /></el-icon>
               </button>
             </div>
+          </div>
+          <div v-if="attachments.length" class="composer-files">
+            <ChatFileCard
+              v-for="file in attachments"
+              :key="file.path"
+              :file="file"
+              removable
+              :download-url="fileDownloadUrl(file)"
+              @remove="removeAttachment(file)"
+            />
           </div>
           <el-input
             ref="chatInputRef"
@@ -184,6 +241,9 @@
           />
           <div class="input-footer">
             <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
+            <el-button text circle :loading="uploading" :title="t('business.chat.uploadFile')" @click="triggerFileUpload">
+              <el-icon><Paperclip /></el-icon>
+            </el-button>
             <el-button v-if="generating" circle type="danger" :title="t('business.chat.stop')" @click="handleStop">
               <el-icon><VideoPause /></el-icon>
             </el-button>
@@ -191,16 +251,37 @@
               v-else
               circle
               type="primary"
-              :disabled="!inputText.trim() || submitting"
+              :disabled="(!inputText.trim() && attachments.length === 0) || submitting || uploading"
               :title="t('business.chat.send')"
               @click="handleSend"
             >
               <el-icon><Promotion /></el-icon>
             </el-button>
           </div>
+          </div>
         </div>
+        </main>
+
+        <!-- 工具面板：文件 / 会话观测 -->
+        <ChatToolPanel
+          v-if="toolPanelVisible"
+          :uuid="uuid"
+          :visitor-id="visitorId"
+          :session-id="currentSessionId"
+          :refresh-token="fileRefreshToken"
+        />
       </div>
-    </main>
+    </div>
+
+    <!-- 会话附件选择：支持多选，选择后立即上传到工作区 tmp -->
+    <input
+      ref="fileInputRef"
+      class="file-input"
+      type="file"
+      multiple
+      :accept="UPLOAD_ACCEPT"
+      @change="handleFileChange"
+    />
   </div>
 </template>
 
@@ -211,10 +292,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { chatApi } from '../api'
 import { useChatStream } from '../composables/useChatStream'
 import { useChatTheme } from '../composables/useChatTheme'
+import { useChatAttachments } from '../composables/useChatAttachments'
+import { UPLOAD_ACCEPT } from '@/utils/fileTypes'
 import MessageTimeline from '../components/MessageTimeline.vue'
 import ConversationRail from '../components/ConversationRail.vue'
+import ChatFileCard from '../components/ChatFileCard.vue'
+import ChatToolPanel from '../components/toolPanel/ChatToolPanel.vue'
 import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload } from '../types'
-import type { Session, SessionMessage } from '@/modules/business/session/types'
+import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
 import { buildMessageView } from '../utils/turnSteps'
 import type { SessionStatusPayload } from '../composables/useChatStream'
 import modal from '@/utils/modal'
@@ -244,16 +329,39 @@ const currentSessionId = ref<number | undefined>(undefined)
 /** 对话消息（执行过程片段 + 轮次时间，供时间线渲染） */
 const messages = ref<ChatMessage[]>([])
 const inputText = ref('')
+/** 待发送附件（上传到当前 Agent×访客工作区 tmp） */
+const fileInputRef = ref<HTMLInputElement>()
+const { attachments, uploading, addFiles, removeAttachment, clearAttachments } = useChatAttachments(
+  () => uuid.value,
+  () => visitorId.value
+)
+/** 右侧工具面板 */
+const toolPanelVisible = ref(false)
+/** 上传 / 工作区变化后递增，通知文件树刷新 */
+const fileRefreshToken = ref(0)
 /** 输入草稿按会话隔离：会话 key（s{id} / 新建会话 new）→ 草稿内容 */
 const draftCache = new Map<string, string>()
 /** 当前草稿归属：已有会话按 id，新建会话统一为 new */
 const draftKey = computed(() => (currentSessionId.value ? `s${currentSessionId.value}` : 'new'))
 
-/** 切换会话：保存旧会话草稿并载入目标会话草稿 */
+/** 切换会话：保存旧会话草稿并载入目标会话草稿；附件不跨会话保留 */
 watch(draftKey, (key, previous) => {
   if (previous) draftCache.set(previous, inputText.value)
   inputText.value = draftCache.get(key) ?? ''
+  clearAttachments()
 })
+
+/** 文件下载地址前缀：用于把助手 Markdown 中的工作区相对路径渲染为文件卡片 */
+const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
+const fileLinkBase = computed(() => {
+  if (!uuid.value || !visitorId.value) return ''
+  return `${BASE}/chat/file/download?uuid=${encodeURIComponent(uuid.value)}&visitorId=${encodeURIComponent(visitorId.value)}&path=`
+})
+
+/** 单个附件下载地址 */
+function fileDownloadUrl(file: SessionAttachment): string {
+  return chatApi.downloadWorkspaceFileUrl(uuid.value, visitorId.value, file.path)
+}
 /** 仅在「创建会话 / 建立流」的短暂窗口置位，之后由消息状态派生忙碌态 */
 const submitting = ref(false)
 /** 当前前台流标识：离开会话时失效，避免旧流回调影响新视图 */
@@ -273,10 +381,11 @@ const RECONCILE_INTERVAL_MILLIS = 5000
 const nearBottom = ref(true)
 /** 会话滚动位置：会话 id → scrollTop（切换会话后恢复阅读位置） */
 const scrollCache = new Map<number, number>()
-/** 单条待发送消息：id 用于移除，text 为完整正文 */
+/** 单条待发送消息：id 用于移除，text 为正文，attachments 为本轮附件 */
 interface QueuedMessage {
   id: string
   text: string
+  attachments: SessionAttachment[]
 }
 /** 发送队列：会话 id → 待发送消息（仅内存驻留，不落库） */
 const sendQueues = ref<Record<number, QueuedMessage[]>>({})
@@ -387,6 +496,30 @@ function togglePanel() {
 /** 移动端关闭会话面板：遮罩点击 / 选中会话后调用 */
 function closeMobilePanel() {
   if (isMobile.value) collapsed.value = true
+}
+
+/** 切换右侧工具面板 */
+function toggleToolPanel() {
+  toolPanelVisible.value = !toolPanelVisible.value
+}
+
+/** 打开文件选择框 */
+function triggerFileUpload() {
+  if (!visitorId.value) {
+    modal.msgWarning(t('business.chat.toolPanel.needVisitor'))
+    return
+  }
+  fileInputRef.value?.click()
+}
+
+/** 选择文件后上传，并通知文件树刷新 */
+async function handleFileChange(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files ?? [])
+  input.value = ''
+  if (files.length === 0) return
+  await addFiles(files)
+  fileRefreshToken.value++
 }
 
 /** 断开当前前台流：后端生成不受影响，返回会话时按消息状态续传 */
@@ -528,6 +661,7 @@ function toChatMessage(msg: SessionMessage): ChatMessage {
     role: msg.role,
     status: msg.status,
     content: msg.content,
+    attachments: msg.attachments ?? [],
     error: msg.error,
     parts: view.parts,
     steps: view.steps,
@@ -735,8 +869,13 @@ function writeQueue(sessionId: number, items: QueuedMessage[]) {
 }
 
 /** 入队：追加到该会话队尾 */
-function enqueueMessage(sessionId: number, text: string) {
-  writeQueue(sessionId, [...(sendQueues.value[sessionId] ?? []), { id: `q-${++queueSeq}`, text }])
+function enqueueMessage(sessionId: number, text: string, attachments: SessionAttachment[]) {
+  writeQueue(sessionId, [...(sendQueues.value[sessionId] ?? []), { id: `q-${++queueSeq}`, text, attachments }])
+}
+
+/** 队列预览文案：正文优先，仅有附件时取首个文件名 */
+function queueLabel(item: QueuedMessage): string {
+  return item.text || item.attachments[0]?.name || ''
 }
 
 /** 出队：取走队首 */
@@ -775,7 +914,7 @@ async function drainQueue(sessionId: number) {
     while (currentSessionId.value === sessionId && !busy.value) {
       const next = shiftQueuedMessage(sessionId)
       if (!next) break
-      const ok = await dispatchRound(next.text)
+      const ok = await dispatchRound(next.text, next.attachments)
       if (!ok) {
         clearQueue(sessionId)
         break
@@ -813,7 +952,8 @@ async function ensureSession(token: number): Promise<number | null> {
 /** 发送消息：空闲直接发送；生成中入队，当前轮结束后自动发送 */
 async function handleSend() {
   const content = inputText.value.trim()
-  if (!content) {
+  const files = [...attachments.value]
+  if (!content && files.length === 0) {
     modal.msgWarning(t('business.chat.questionRequired'))
     return
   }
@@ -821,22 +961,25 @@ async function handleSend() {
   if (!currentSessionId.value) {
     if (busy.value) return
     inputText.value = ''
-    await dispatchRound(content)
+    clearAttachments()
+    await dispatchRound(content, files)
     return
   }
   const sessionId = currentSessionId.value
   // 生成中：进入发送队列，不打断当前轮
   if (busy.value) {
-    enqueueMessage(sessionId, content)
+    enqueueMessage(sessionId, content, files)
     inputText.value = ''
+    clearAttachments()
     return
   }
   inputText.value = ''
-  await dispatchRound(content)
+  clearAttachments()
+  await dispatchRound(content, files)
 }
 
 /** 发起一轮发送：建会话（如需）→ 乐观消息 → 流式接收 → 回读终态 */
-async function dispatchRound(content: string): Promise<boolean> {
+async function dispatchRound(content: string, files: SessionAttachment[] = []): Promise<boolean> {
   if (busy.value) return false
   submitting.value = true
   const token = ++activeToken
@@ -853,6 +996,7 @@ async function dispatchRound(content: string): Promise<boolean> {
     sessionId,
     role: 'user',
     content,
+    attachments: files,
     parts: [],
     status: 'completed',
     addTime: now
@@ -879,7 +1023,7 @@ async function dispatchRound(content: string): Promise<boolean> {
   let ok = true
   try {
     const outcome = await sendMessage(
-      { uuid: uuid.value, visitorId: visitorId.value, sessionId, content },
+      { uuid: uuid.value, visitorId: visitorId.value, sessionId, content, attachments: files },
       (chunk) => {
         // 经响应式代理累加思考过程，触发视图逐段更新
         appendTextPart(assistantMsg, 'thinking', chunk)
@@ -921,8 +1065,10 @@ async function dispatchRound(content: string): Promise<boolean> {
     // 首条消息后后端自动生成了对话标题（首次提问内容，超50字截断补"..."），本地同步刷新左侧标题
     const session = sessionList.value.find((c) => c.id === sessionId)
     if (session) {
-      const title = content.trim()
-      session.title = title.length > 50 ? title.slice(0, 47) + '...' : title
+      const title = content.trim() || files[0]?.name || ''
+      if (title) {
+        session.title = title.length > 50 ? title.slice(0, 47) + '...' : title
+      }
     }
     // 本轮结束：成功则继续消费队列，失败则清空，避免自动续跑
     if (ok) void drainQueue(sessionId)
@@ -1452,6 +1598,23 @@ onBeforeUnmount(() => {
   }
 }
 
+/* 右侧工作区：顶部栏 + 对话正文 / 工具面板 */
+.chat-workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-workspace-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
 .chat-panel {
   /* 对话内容列宽：页面变宽时保持最大宽度，页面变窄时随容器收缩 */
   --chat-column-width: 860px;
@@ -1467,6 +1630,7 @@ onBeforeUnmount(() => {
 
 .chat-header {
   height: 50px;
+  flex-shrink: 0;
   background: var(--ac-surface);
   border-bottom: 1px solid var(--ac-border);
   display: flex;
@@ -1499,6 +1663,53 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   margin-right: 16px;
+}
+
+/* 右上角工具面板开关 */
+.tool-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ac-text-regular);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.tool-toggle svg {
+  width: 16px;
+  height: 16px;
+}
+
+.tool-toggle:hover {
+  background: var(--ac-hover-bg);
+  color: var(--ac-text);
+}
+
+.tool-toggle.active {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+/* 工具面板移动端遮罩 */
+.tool-panel-mask {
+  position: absolute;
+  inset: 50px 0 0;
+  z-index: 20;
+  background: var(--ac-mask);
+}
+
+/* 会话附件选择：隐藏原生控件，由底部回形针按钮触发 */
+.file-input {
+  display: none;
 }
 
 .visitor-trigger {
@@ -1838,6 +2049,34 @@ onBeforeUnmount(() => {
     font-size: 12px;
     color: var(--ac-text-secondary);
   }
+}
+
+/* 输入框待发送附件：轻量换行排列 */
+.composer-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+/* 用户消息：正文 + 附件卡片 */
+.user-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.user-text {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.message-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 /* --- 移动端自适应（与管理端布局一致）：会话面板浮层 + 遮罩，跨断点自动收展 --- */

@@ -5,8 +5,11 @@ import com.xxl.ai.api.business.chat.model.dto.ChatSessionEventDTO;
 import com.xxl.ai.api.business.chat.model.dto.ChatSessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionEvent;
+import com.xxl.ai.api.business.session.model.adaptor.SessionAttachmentAdaptor;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
+import com.xxl.ai.api.business.session.model.vo.SessionContext;
 import com.xxl.ai.api.business.session.model.vo.SessionConversation;
+import com.xxl.ai.api.business.session.model.vo.SessionMetrics;
 import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.DateTool;
 
@@ -35,6 +38,8 @@ public class ChatSessionAdaptor {
         dto.setVisitorId(session.getVisitorId());
         dto.setTitle(session.getTitle());
         dto.setStatus(session.getStatus());
+        dto.setMetrics(SessionMetrics.parse(session.getMetricsJson()));
+        dto.setContext(SessionContext.parse(session.getContextJson()));
         dto.setAddTime(format(session.getAddTime()));
         dto.setUpdateTime(format(session.getUpdateTime()));
         return dto;
@@ -89,6 +94,7 @@ public class ChatSessionAdaptor {
         dto.setRole(message.getRole());
         dto.setStatus(message.getStatus());
         dto.setContent(message.getContent());
+        dto.setAttachments(SessionAttachmentAdaptor.parse(message.getAttachmentsJson()));
         dto.setError(message.getError());
         dto.setStartedAt(format(message.getStartedAt()));
         dto.setEndedAt(format(message.getEndedAt()));

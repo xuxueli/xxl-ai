@@ -7,6 +7,7 @@ import com.xxl.ai.api.business.agent.model.dto.AgentDTO;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.agent.service.AgentService;
 import com.xxl.ai.api.business.harness.runtime.RuntimeToolFactory;
+import com.xxl.ai.api.business.supplier.enums.ModelTypeEnum;
 import com.xxl.ai.api.business.supplier.mapper.SupplierMapper;
 import com.xxl.ai.api.business.supplier.mapper.SupplierModelMapper;
 import com.xxl.ai.api.business.supplier.model.entity.Supplier;
@@ -201,7 +202,7 @@ public class AgentServiceImpl implements AgentService {
         if (model == null || model.getSupplierId() != modelSupplierId) {
             return Response.ofFail("对话模型不存在或不属于所选供应商");
         }
-        if (model.getType() != 0) {
+        if (!ModelTypeEnum.isChat(model.getType())) {
             return Response.ofFail("所选模型不是对话模型");
         }
         if (model.getStatus() != 0) {

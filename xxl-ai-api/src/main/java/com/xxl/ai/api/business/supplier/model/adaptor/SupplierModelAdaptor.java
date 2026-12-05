@@ -1,5 +1,6 @@
 package com.xxl.ai.api.business.supplier.model.adaptor;
 
+import com.xxl.ai.api.business.supplier.constant.SupplierModelConstant;
 import com.xxl.ai.api.business.supplier.model.dto.SupplierModelDTO;
 import com.xxl.ai.api.business.supplier.model.entity.SupplierModel;
 
@@ -26,6 +27,7 @@ public class SupplierModelAdaptor {
         supplierModel.setName(dto.getName());
         supplierModel.setModel(dto.getModel());
         supplierModel.setType(dto.getType());
+        supplierModel.setContextWindow(dto.getContextWindow() == null ? 0 : dto.getContextWindow());
         supplierModel.setStatus(dto.getStatus());
         return supplierModel;
     }
@@ -43,6 +45,7 @@ public class SupplierModelAdaptor {
         dto.setName(supplierModel.getName());
         dto.setModel(supplierModel.getModel());
         dto.setType(supplierModel.getType());
+        dto.setContextWindow(SupplierModelConstant.contextWindowOrDefault(supplierModel.getContextWindow()));
         dto.setStatus(supplierModel.getStatus());
         return dto;
     }

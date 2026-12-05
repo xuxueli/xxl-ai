@@ -333,18 +333,6 @@ function onKeydown(event: KeyboardEvent): void {
       </div>
       <div class="composer-bar">
         <div class="composer-left">
-          <!-- 上传文件：主进程选择并复制到项目 tmp，随下一条消息发送 -->
-          <DeskTooltip :content="t('chat.uploadFile')" placement="top">
-            <button
-              type="button"
-              class="attach-trigger"
-              :disabled="disabled"
-              @click="openFilePicker"
-            >
-              <el-icon><Plus /></el-icon>
-            </button>
-          </DeskTooltip>
-
           <!-- 权限选择器：仅可查看 / 工作区内修改 / 完全权限，默认工作区内修改 -->
           <el-dropdown
             trigger="click"
@@ -450,6 +438,17 @@ function onKeydown(event: KeyboardEvent): void {
         </div>
 
         <div class="composer-actions">
+          <!-- 上传文件：主进程选择并复制到项目 tmp，随下一条消息发送 -->
+          <DeskTooltip :content="t('chat.uploadFile')" placement="top">
+            <button
+              type="button"
+              class="attach-trigger"
+              :disabled="disabled"
+              @click="openFilePicker"
+            >
+              <el-icon><Paperclip /></el-icon>
+            </button>
+          </DeskTooltip>
           <el-button v-if="streaming" circle type="danger" @click="emit('stop')">
             <el-icon><VideoPause /></el-icon>
           </el-button>
@@ -593,7 +592,7 @@ function onKeydown(event: KeyboardEvent): void {
   overflow: hidden;
 }
 
-/* 「+」关联文件按钮：与选择器触发器保持同一视觉密度 */
+/* 附件按钮：与发送按钮同一视觉密度 */
 .attach-trigger {
   display: inline-flex;
   align-items: center;
@@ -725,6 +724,9 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 </style>

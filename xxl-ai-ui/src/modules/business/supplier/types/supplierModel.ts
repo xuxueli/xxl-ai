@@ -4,6 +4,14 @@
  * @author xuxueli 2026-11-22
  */
 
+/** 上下文窗口默认值（100 万 Token），与 Desk 保持一致 */
+export const CONTEXT_WINDOW_DEFAULT = 1_000_000
+
+/** 可用于对话的模型类型：0-对话、2-通用 */
+export function isChatModelType(type?: number): boolean {
+  return type === 0 || type === 2
+}
+
 /** 供应商模型实体（对应后端 SupplierModel） */
 export interface SupplierModel {
   /** 主键 */
@@ -14,8 +22,10 @@ export interface SupplierModel {
   name?: string
   /** 模型标识 */
   model?: string
-  /** 类型：0-对话、1-嵌入 */
+  /** 类型：0-对话、1-嵌入、2-通用、3-文生图 */
   type?: number
+  /** 上下文窗口（Token） */
+  contextWindow?: number
   /** 状态：0-正常、1-停用 */
   status?: number
   [key: string]: unknown
@@ -36,7 +46,7 @@ export interface SupplierModelQuery {
 }
 
 /** 新增/修改表单：复用实体中的可编辑字段 */
-export type SupplierModelForm = Pick<SupplierModel, 'id' | 'supplierId' | 'name' | 'model' | 'type' | 'status'>
+export type SupplierModelForm = Pick<SupplierModel, 'id' | 'supplierId' | 'name' | 'model' | 'type' | 'contextWindow' | 'status'>
 
 /** 远程模型（自动导入） */
 export interface RemoteModel {

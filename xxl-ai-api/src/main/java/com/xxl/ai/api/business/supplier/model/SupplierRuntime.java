@@ -17,7 +17,8 @@ public class SupplierRuntime {
     private String modelName;   /* 模型标识 */
     private String baseUrl;     /* 接口地址 */
     private String apiKey;      /* API密钥 */
-    private int modelType;      /* 模型类型：0-对话、1-嵌入 */
+    private int modelType;      /* 模型类型：0-对话、1-嵌入、2-通用、3-文生图 */
+    private int contextWindow;  /* 上下文窗口（Token） */
     private Map<String, String> headers;        /* 请求Header（key/value 映射，value可含{session}占位符） */
 
     public long getSupplierId() {
@@ -74,6 +75,14 @@ public class SupplierRuntime {
 
     public void setModelType(int modelType) {
         this.modelType = modelType;
+    }
+
+    public int getContextWindow() {
+        return contextWindow;
+    }
+
+    public void setContextWindow(int contextWindow) {
+        this.contextWindow = contextWindow;
     }
 
     public Map<String, String> getHeaders() {

@@ -14,6 +14,7 @@ public class SessionContext {
 
     private int used;       /* 最近一次模型响应的输入 token */
     private int window;     /* 上下文窗口；0 表示未知 */
+    private Breakdown breakdown; /* 上下文分项估算：系统提示词 / 工具定义 / 对话消息 */
 
     /**
      * 空上下文
@@ -36,6 +37,11 @@ public class SessionContext {
             }
             parsed.used = Math.max(parsed.used, 0);
             parsed.window = Math.max(parsed.window, 0);
+            if (parsed.breakdown != null) {
+                parsed.breakdown.systemTokens = Math.max(parsed.breakdown.systemTokens, 0);
+                parsed.breakdown.toolTokens = Math.max(parsed.breakdown.toolTokens, 0);
+                parsed.breakdown.messageTokens = Math.max(parsed.breakdown.messageTokens, 0);
+            }
             return parsed;
         } catch (Exception e) {
             return empty();
@@ -63,6 +69,49 @@ public class SessionContext {
 
     public void setWindow(int window) {
         this.window = window;
+    }
+
+    public Breakdown getBreakdown() {
+        return breakdown;
+    }
+
+    public void setBreakdown(Breakdown breakdown) {
+        this.breakdown = breakdown;
+    }
+
+    /**
+     * 上下文分项估算值
+     */
+    public static class Breakdown {
+
+        private int systemTokens;   /* 系统提示词估算 token */
+        private int toolTokens;     /* 工具定义估算 token */
+        private int messageTokens;  /* 对话消息估算 token */
+
+        public int getSystemTokens() {
+            return systemTokens;
+        }
+
+        public void setSystemTokens(int systemTokens) {
+            this.systemTokens = systemTokens;
+        }
+
+        public int getToolTokens() {
+            return toolTokens;
+        }
+
+        public void setToolTokens(int toolTokens) {
+            this.toolTokens = toolTokens;
+        }
+
+        public int getMessageTokens() {
+            return messageTokens;
+        }
+
+        public void setMessageTokens(int messageTokens) {
+            this.messageTokens = messageTokens;
+        }
+
     }
 
 }

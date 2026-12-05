@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.memory.mapper.MemoryMapper;
 import com.xxl.ai.api.business.memory.model.entity.Memory;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
+import com.xxl.ai.api.business.supplier.enums.ModelTypeEnum;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.service.SupplierService;
 import com.xxl.tool.core.CollectionTool;
@@ -110,7 +111,7 @@ public class MemoryTool {
             throw new IllegalStateException(runtimeResp.getMsg());
         }
         SupplierRuntime runtime = runtimeResp.getData();
-        if (runtime.getModelType() != 0) {
+        if (!ModelTypeEnum.isChat(runtime.getModelType())) {
             throw new IllegalStateException("所选模型不是对话模型");
         }
 

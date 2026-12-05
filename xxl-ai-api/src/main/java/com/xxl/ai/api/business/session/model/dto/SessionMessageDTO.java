@@ -16,6 +16,7 @@ public class SessionMessageDTO {
     private String role;            /* 角色：user-用户、assistant-助手 */
     private String status;          /* 消息状态 */
     private String content;         /* 消息内容 */
+    private List<SessionAttachmentDTO> attachments = new ArrayList<>(); /* 用户消息附件 */
     private String error;           /* 失败原因 */
     private String startedAt;       /* 轮次开始（格式化字符串） */
     private String endedAt;         /* 轮次结束（格式化字符串） */
@@ -69,6 +70,14 @@ public class SessionMessageDTO {
 
     public void setContent(String content) {
         this.content = content;
+    }
+
+    public List<SessionAttachmentDTO> getAttachments() {
+        return attachments;
+    }
+
+    public void setAttachments(List<SessionAttachmentDTO> attachments) {
+        this.attachments = attachments;
     }
 
     public String getError() {

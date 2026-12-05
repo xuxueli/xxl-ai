@@ -32,10 +32,10 @@ import { onCodeBlockClick, restoreCodeBlockState } from '@/utils/codeBlock'
 import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref, watch } from 'vue'
 import type Hls from 'hls.js'
 
-const props = defineProps<{ content: string }>()
+const props = defineProps<{ content: string; fileLinkBase?: string }>()
 
-/** 渲染结果（按内容缓存，流式刷新不重复解析） */
-const html = computed(() => renderMarkdown(props.content))
+/** 渲染结果（按内容缓存，流式刷新不重复解析）；fileLinkBase 存在时把工作区文件链接渲染为卡片 */
+const html = computed(() => renderMarkdown(props.content, { fileLinkBase: props.fileLinkBase }))
 
 /** 渲染容器：HLS 挂载与错误兜底的根节点 */
 const root = ref<HTMLElement | null>(null)
@@ -572,6 +572,56 @@ onBeforeUnmount(() => {
 .markdown-view :deep(.md-media-hint) {
   font-size: var(--chat-font-xs);
   color: var(--chat-text-tertiary);
+}
+
+/* 工作区文件卡片：类型徽标 + 文件名 + 下载标识 */
+.markdown-view :deep(.md-file-card) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  margin: 2px 0;
+  padding: 3px 7px 3px 3px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 7px;
+  background: var(--el-fill-color-lighter);
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+  line-height: 16px;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.markdown-view :deep(.md-file-card:hover) {
+  border-color: var(--el-color-primary-light-5);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.markdown-view :deep(.md-file-badge) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border-radius: 5px;
+  background: var(--el-bg-color);
+  color: var(--el-text-color-secondary);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.markdown-view :deep(.md-file-name) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-view :deep(.md-file-action) {
+  flex-shrink: 0;
+  color: var(--el-text-color-placeholder);
 }
 
 /* 任务列表复选框与文字对齐 */

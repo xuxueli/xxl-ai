@@ -9,6 +9,7 @@
 		<result column="name" property="name" />
 		<result column="model" property="model" />
 		<result column="type" property="type" />
+		<result column="context_window" property="contextWindow" />
 		<result column="status" property="status" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
@@ -20,6 +21,7 @@
 		t.name,
 		t.model,
 		t.type,
+		t.context_window,
 		t.status,
 		t.add_time,
 		t.update_time
@@ -27,9 +29,9 @@
 
 	<insert id="insert" parameterType="com.xxl.ai.api.business.supplier.model.entity.SupplierModel" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_supplier_model (
-			supplier_id, name, model, type, status, add_time, update_time
+			supplier_id, name, model, type, context_window, status, add_time, update_time
 		) VALUES (
-			 #{supplierId}, #{name}, #{model}, #{type}, #{status}, NOW(), NOW()
+			 #{supplierId}, #{name}, #{model}, #{type}, #{contextWindow}, #{status}, NOW(), NOW()
 		 );
 	</insert>
 
@@ -50,6 +52,7 @@
 		SET name = #{name},
 			model = #{model},
 			type = #{type},
+			context_window = #{contextWindow},
 			status = #{status},
 			update_time = NOW()
 		WHERE id = #{id}

@@ -80,6 +80,23 @@ public class ChatSessionController {
     }
 
     /**
+     * 会话详情（公开观测）：返回指标与上下文快照
+     */
+    @RequestMapping("/detail")
+    @XxlSso(login = false)
+    public Response<ChatSessionDTO> detail(@RequestParam("sessionId") long sessionId,
+                                           jakarta.servlet.http.HttpServletResponse response) {
+        // 会话观测按 3s 轮询：禁用浏览器 / 代理缓存，保证每次读取最新快照
+        response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        response.setHeader("Pragma", "no-cache");
+        Session session = sessionService.load(sessionId);
+        if (session == null) {
+            return Response.ofFail("会话不存在");
+        }
+        return Response.ofSuccess(ChatSessionAdaptor.adapt(session));
+    }
+
+    /**
      * 消息列表（公开）
      */
     @RequestMapping("/msgList")

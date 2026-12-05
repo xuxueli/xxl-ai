@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.chat.service;
 
 import com.xxl.ai.api.business.agent.model.entity.Agent;
+import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.tool.response.Response;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -36,7 +37,8 @@ public interface ChatService {
     /**
      * 发起流式对话：校验会话 → 落库用户消息与助手占位 → 投递任务 → 打开 SSE 连接
      */
-    SseEmitter send(String uuid, String visitorId, long sessionId, String content);
+    SseEmitter send(String uuid, String visitorId, long sessionId, String content,
+                    java.util.List<SessionAttachmentDTO> attachments);
 
     /**
      * 断线/刷新续传：从结果流 {@code lastEventId} 之后继续转发，不重新生成

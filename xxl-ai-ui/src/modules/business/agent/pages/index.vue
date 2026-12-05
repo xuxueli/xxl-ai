@@ -177,6 +177,7 @@ import { mcpApi } from '@/modules/business/mcp/api'
 import { skillApi } from '@/modules/business/skill/api'
 import { knowledgeBaseApi } from '@/modules/business/knowledge/base/api'
 import type { Agent, AgentForm, AgentQuery } from '../types'
+import { isChatModelType } from '@/modules/business/supplier/types'
 import type { Supplier, SupplierModel } from '@/modules/business/supplier/types'
 import type { Mcp } from '@/modules/business/mcp/types'
 import type { Skill } from '@/modules/business/skill/types'
@@ -312,7 +313,7 @@ async function loadChatModels(supplierId?: number, currentModelId?: number) {
   chatModelOptions.value = []
   if (!supplierId) return
   const response = await supplierModelApi.listBySupplier(supplierId).catch(() => null)
-  const models = (response?.data || []).filter((item) => item.type === 0)
+  const models = (response?.data || []).filter((item) => isChatModelType(item.type))
   chatModelOptions.value = models.filter((item) => item.status === 0 || item.id === currentModelId)
   if (currentModelId && !chatModelOptions.value.some((item) => item.id === currentModelId)) {
     chatModelOptions.value.unshift({

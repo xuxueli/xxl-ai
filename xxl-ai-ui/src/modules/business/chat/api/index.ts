@@ -6,8 +6,8 @@
  */
 import { request } from '@/utils/request'
 import type { Response } from '@/types'
-import type { AgentChatInfo } from '../types'
-import type { Session, SessionMessage } from '@/modules/business/session/types'
+import type { AgentChatInfo, WorkspaceFileContent, WorkspaceFileEntry } from '../types'
+import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
 
 const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
 
@@ -52,6 +52,18 @@ export const chatApi = {
       url: '/chat/session/list',
       method: 'get',
       params: { uuid, visitorId }
+    })
+  },
+
+  /**
+   * 查询会话详情（公开观测：指标与上下文快照）
+   */
+  loadSessionDetail(sessionId: number): Promise<Response<Session>> {
+    return request({
+      url: '/chat/session/detail',
+      method: 'get',
+      // 加时间戳避免浏览器 / 代理缓存轮询结果
+      params: { sessionId, _t: Date.now() }
     })
   },
 
@@ -129,6 +141,83 @@ export const chatApi = {
   },
 
   /**
+   * 上传会话文件：落到当前 Agent×访客工作区 tmp 目录
+   */
+  uploadFile(uuid: string, visitorId: string, file: File): Promise<Response<SessionAttachment>> {
+    const formData = new FormData()
+    formData.append('file', file)
+    return request({
+      url: '/chat/file/upload',
+      method: 'post',
+      params: { uuid, visitorId },
+      data: formData,
+      timeout: 60000,
+      headers: { repeatSubmit: false }
+    })
+  },
+
+  /**
+   * 删除待发送附件：仅允许工作区 tmp 目录
+   */
+  deleteFile(uuid: string, visitorId: string, path: string): Promise<Response<string>> {
+    return request({
+      url: '/chat/file/delete',
+      method: 'post',
+      params: { uuid, visitorId, path }
+    })
+  },
+
+  /**
+   * 工作区文件树：列出目录直接子项
+   */
+  listWorkspaceFiles(uuid: string, visitorId: string, path = ''): Promise<Response<WorkspaceFileEntry[]>> {
+    return request({
+      url: '/chat/file/list',
+      method: 'get',
+      params: { uuid, visitorId, path }
+    })
+  },
+
+  /**
+   * 工作区文本文件内容（只读预览）
+   */
+  readWorkspaceFile(uuid: string, visitorId: string, path: string): Promise<Response<WorkspaceFileContent>> {
+    return request({
+      url: '/chat/file/content',
+      method: 'get',
+      params: { uuid, visitorId, path }
+    })
+  },
+
+  /**
+   * 图片内联预览地址
+   */
+  previewWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
+    return `${BASE}/chat/file/preview?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
+  },
+
+  /**
+   * 音频 / 视频流式播放地址（支持 Range）
+   */
+  mediaWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
+    return `${BASE}/chat/file/media?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
+  },
+
+  /**
+   * 浏览器新页面打开地址
+   */
+  viewWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
+    return `${BASE}/chat/file/view?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
+  },
+
+  /**
+   * 文件下载地址
+   */
+  downloadWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
+    return `${BASE}/chat/file/download?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
+  },
+
+  /**
    * 发送消息（SSE 流式）
    *
    * 经原生 fetch 拉取流，返回可读流 reader 由调用方逐行解析。
@@ -137,6 +226,7 @@ export const chatApi = {
    * @param visitorId 访客标识
    * @param sessionId 对话主键
    * @param content 消息内容
+   * @param attachments 用户附件（path 由服务端重新校验）
    * @param signal 中断信号
    * @returns 可读流 reader
    */
@@ -145,12 +235,13 @@ export const chatApi = {
     visitorId: string,
     sessionId: number,
     content: string,
+    attachments: SessionAttachment[],
     signal?: AbortSignal
   ): Promise<ReadableStreamDefaultReader<Uint8Array> | null> {
     const response = await fetch(`${BASE}/chat/send`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ uuid, visitorId, sessionId, content }),
+      body: JSON.stringify({ uuid, visitorId, sessionId, content, attachments }),
       signal
     })
     if (!response.ok || !response.body) {

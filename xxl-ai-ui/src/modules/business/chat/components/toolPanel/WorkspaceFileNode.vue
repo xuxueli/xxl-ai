@@ -1,0 +1,151 @@
+<!--
+  工作区文件树节点：目录点击展开 / 收起，文件点击选中。
+-->
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { WorkspaceFileEntry } from '../../types'
+
+defineOptions({ name: 'WorkspaceFileNode' })
+
+const props = defineProps<{
+  entry: WorkspaceFileEntry
+  depth: number
+  childrenMap: Record<string, WorkspaceFileEntry[]>
+  expandedMap: Record<string, boolean>
+  loadingMap: Record<string, boolean>
+  selectedPath: string
+}>()
+const emit = defineEmits<{
+  select: [entry: WorkspaceFileEntry]
+  toggle: [entry: WorkspaceFileEntry]
+}>()
+
+/** 已加载子项 */
+const children = computed(() => props.childrenMap[props.entry.path] ?? [])
+/** 是否展开 */
+const expanded = computed(() => Boolean(props.expandedMap[props.entry.path]))
+
+/** 点击行：目录切换展开，文件触发选中 */
+function onClick(): void {
+  if (props.entry.isDir) {
+    emit('toggle', props.entry)
+  } else {
+    emit('select', props.entry)
+  }
+}
+</script>
+
+<template>
+  <div class="tree-node">
+    <button
+      class="tree-row"
+      :class="{ selected: entry.path === selectedPath }"
+      :style="{ paddingLeft: `${8 + depth * 13}px` }"
+      :title="entry.path"
+      @click="onClick"
+    >
+      <el-icon v-if="entry.isDir" class="tree-caret" :class="{ open: expanded }">
+        <CaretRight />
+      </el-icon>
+      <span v-else class="tree-caret is-placeholder"></span>
+      <el-icon class="tree-icon">
+        <FolderOpened v-if="entry.isDir && expanded" />
+        <Folder v-else-if="entry.isDir" />
+        <Document v-else />
+      </el-icon>
+      <span class="tree-name">{{ entry.name }}</span>
+      <el-icon v-if="loadingMap[entry.path]" class="tree-loading spin"><Loading /></el-icon>
+    </button>
+
+    <div v-if="entry.isDir && expanded && children.length" class="tree-children">
+      <WorkspaceFileNode
+        v-for="child in children"
+        :key="child.path"
+        :entry="child"
+        :depth="depth + 1"
+        :children-map="childrenMap"
+        :expanded-map="expandedMap"
+        :loading-map="loadingMap"
+        :selected-path="selectedPath"
+        @select="emit('select', $event)"
+        @toggle="emit('toggle', $event)"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 4px 8px 4px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.tree-row:hover {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+}
+
+.tree-row.selected {
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.tree-caret {
+  flex-shrink: 0;
+  width: 14px;
+  font-size: 14px;
+  color: var(--el-text-color-placeholder);
+  transition: transform 0.15s ease;
+}
+
+.tree-caret.open {
+  transform: rotate(90deg);
+}
+
+.tree-caret.is-placeholder {
+  display: inline-block;
+}
+
+.tree-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--el-text-color-secondary);
+}
+
+.tree-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tree-loading {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.spin {
+  animation: tree-spin 1s linear infinite;
+}
+
+@keyframes tree-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+</style>

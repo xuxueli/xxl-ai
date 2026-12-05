@@ -1,7 +1,39 @@
 /**
  * 对话模块 类型定义（公开对话页）
- * 会话/消息/事件数据模型见 session 模块类型；此处补充执行过程（思考/工具/正文/提示）渲染类型。
+ * 会话/消息/事件数据模型见 session 模块类型；此处补充执行过程（思考/工具/正文/提示）渲染类型与工作区文件类型。
  */
+
+import type { SessionAttachment } from '@/modules/business/session/types'
+
+/** 工作区文件树节点 */
+export interface WorkspaceFileEntry {
+  /** 名称 */
+  name: string
+  /** 工作区相对路径 */
+  path: string
+  /** 是否目录 */
+  isDir: boolean
+  /** 字节数（目录为 0） */
+  size: number
+  /** 分类 */
+  kind: string
+}
+
+/** 工作区文本文件内容 */
+export interface WorkspaceFileContent {
+  /** 文件名 */
+  name: string
+  /** 工作区相对路径 */
+  path: string
+  /** 字节数 */
+  size: number
+  /** 文本内容（二进制为空） */
+  content: string
+  /** 是否超限截断 */
+  truncated: boolean
+  /** 是否二进制 */
+  binary: boolean
+}
 
 import type { Step, ToolSource } from './step'
 
@@ -76,6 +108,8 @@ export interface ChatMessage {
   status?: 'completed' | 'running' | 'success' | 'error' | 'aborted' | 'truncated'
   /** 用户输入 / 助手最终输出 */
   content: string
+  /** 用户消息附件（助手消息为空） */
+  attachments?: SessionAttachment[]
   /** 失败原因 */
   error?: string
   /** 执行过程片段（助手消息；用户消息为空） */

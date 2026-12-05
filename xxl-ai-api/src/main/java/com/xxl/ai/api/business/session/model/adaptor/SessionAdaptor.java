@@ -31,6 +31,7 @@ public class SessionAdaptor {
         dto.setRole(message.getRole());
         dto.setStatus(message.getStatus());
         dto.setContent(message.getContent());
+        dto.setAttachments(SessionAttachmentAdaptor.parse(message.getAttachmentsJson()));
         dto.setError(message.getError());
         dto.setStartedAt(format(message.getStartedAt()));
         dto.setEndedAt(format(message.getEndedAt()));

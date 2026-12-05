@@ -52,6 +52,15 @@ export interface SessionContext {
   used: number
   /** 上下文窗口；0 表示未知 */
   window: number
+  /** 上下文分项估算 */
+  breakdown?: {
+    /** 系统提示词估算 token */
+    systemTokens: number
+    /** 工具定义估算 token */
+    toolTokens: number
+    /** 对话消息估算 token */
+    messageTokens: number
+  }
 }
 
 /** 会话（对应后端 Session 实体） */
@@ -111,6 +120,18 @@ export interface SessionEvent {
   updateTime?: string
 }
 
+/** 会话附件（用户上传文件：名称 / 工作区相对路径 / 体积 / 分类） */
+export interface SessionAttachment {
+  /** 文件名（含扩展名） */
+  name: string
+  /** 工作区相对路径，如 tmp/报表.xlsx */
+  path: string
+  /** 字节数 */
+  size: number
+  /** 分类：image/text/markdown/pdf/word/excel/ppt/other */
+  kind: string
+}
+
 /** 会话消息（只存用户输入与助手最终输出） */
 export interface SessionMessage {
   /** 主键 */
@@ -125,6 +146,8 @@ export interface SessionMessage {
   status?: SessionMessageStatus
   /** 用户输入 / 助手最终输出 */
   content: string
+  /** 用户消息附件（助手消息为空） */
+  attachments?: SessionAttachment[]
   /** 失败原因 */
   error?: string
   /** 轮次开始时间 */

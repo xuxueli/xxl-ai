@@ -1,5 +1,6 @@
 package com.xxl.ai.api.business.session.service;
 
+import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
@@ -67,6 +68,11 @@ public interface SessionService {
     // ==================== 运行时支撑（chat 模块调用） ====================
 
     /**
+     * 按主键加载会话（公开观测使用，含指标与上下文快照）
+     */
+    Session load(long sessionId);
+
+    /**
      * 校验并返回归属于该 Agent 的会话，不满足抛 IllegalArgumentException
      */
     Session require(long agentId, long sessionId);
@@ -75,10 +81,11 @@ public interface SessionService {
      * 开启一轮对话：首条消息自动生成标题 → 落库用户消息与助手占位 → 会话置 running
      *
      * @param session 已校验归属的会话
-     * @param content 用户提问内容
+     * @param content 用户提问内容（可为空，仅发送附件时）
+     * @param attachments 已校验的用户附件
      * @return 助手消息 ID（结果流标识）
      */
-    long openRound(Session session, String content);
+    long openRound(Session session, String content, List<SessionAttachmentDTO> attachments);
 
     /**
      * 回填助手消息为失败态（发起生成失败时兜底，避免占位永远停留在生成中）

@@ -22,6 +22,7 @@ import com.xxl.ai.api.business.session.mapper.SessionMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
+import com.xxl.ai.api.business.supplier.enums.ModelTypeEnum;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.service.SupplierService;
 import com.xxl.tool.id.UUIDTool;
@@ -109,6 +110,9 @@ public class ChatStreamTool implements SmartLifecycle {
     private static final long READ_BLOCK_MILLIS = 5000;
     /** 单次批量读取条数 */
     private static final long READ_BATCH_SIZE = 50;
+
+    /** 单个工具定义 token 的粗略估算值（仅用于会话观测分项展示） */
+    private static final int TOOL_DEFINITION_TOKENS_ESTIMATE = 300;
     /** 超时任务认领间隔（毫秒） */
     private static final long RECLAIM_INTERVAL_MILLIS = 60_000;
 
@@ -934,9 +938,11 @@ public class ChatStreamTool implements SmartLifecycle {
             throw new IllegalStateException(runtimeResp.getMsg());
         }
         SupplierRuntime runtime = runtimeResp.getData();
-        if (runtime.getModelType() != 0) {
+        if (!ModelTypeEnum.isChat(runtime.getModelType())) {
             throw new IllegalStateException("所选模型不是对话模型");
         }
+        // 上下文窗口来自供应商模型配置：写入会话快照，供会话观测计算占用比例
+        sessionStateTool.applyContextWindow(sessionId, runtime.getContextWindow());
 
         // 2、装配生成上下文：
 
@@ -956,6 +962,9 @@ public class ChatStreamTool implements SmartLifecycle {
             shellTracker.cancel();
         }
         List<ToolBinding> tools = toolAssemblyTool.build(agent, shellTracker, visitorId);
+        // 上下文分项估算：系统提示词按字符估算，工具按数量粗估，剩余归入对话消息
+        sessionStateTool.applyContextBreakdown(sessionId, estimateTokens(systemPrompt),
+                tools.size() * TOOL_DEFINITION_TOKENS_ESTIMATE);
 
         // 2.4、RAG Advisor 装配：降级提示先写入思考流，并并入最终思考文本，保证刷新后一致
         ContentTool.Advisors contentAdvisors = contentTool.buildAdvisors(agent);
@@ -988,6 +997,23 @@ public class ChatStreamTool implements SmartLifecycle {
         if (step != null) {
             sessionEventTool.snapshotModel(step.eventId, step.thinking.toString(), step.content.toString());
         }
+    }
+
+    /**
+     * Token 粗略估算：CJK 约 1 token/字，其余约 4 字符/token
+     */
+    private static int estimateTokens(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        int cjk = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char value = text.charAt(i);
+            if ((value >= '\u3400' && value <= '\u9fff') || (value >= '\uF900' && value <= '\uFAFF')) {
+                cjk++;
+            }
+        }
+        return (int) Math.ceil(cjk + (text.length() - cjk) / 4.0);
     }
 
     /**

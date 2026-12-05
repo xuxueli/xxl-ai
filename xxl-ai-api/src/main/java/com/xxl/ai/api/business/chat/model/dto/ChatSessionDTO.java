@@ -1,5 +1,8 @@
 package com.xxl.ai.api.business.chat.model.dto;
 
+import com.xxl.ai.api.business.session.model.vo.SessionContext;
+import com.xxl.ai.api.business.session.model.vo.SessionMetrics;
+
 /**
  * 公开会话 展示DTO（时间字段为格式化字符串）
  *
@@ -12,6 +15,8 @@ public class ChatSessionDTO {
     private String visitorId;       /* 访客标识 */
     private String title;           /* 会话标题 */
     private String status;          /* 会话状态：idle/running/completed/failed/aborted */
+    private SessionMetrics metrics; /* 会话指标快照 */
+    private SessionContext context; /* 上下文快照 */
     private String addTime;         /* 新增时间（格式化字符串） */
     private String updateTime;      /* 更新时间（格式化字符串） */
 
@@ -53,6 +58,22 @@ public class ChatSessionDTO {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public SessionMetrics getMetrics() {
+        return metrics;
+    }
+
+    public void setMetrics(SessionMetrics metrics) {
+        this.metrics = metrics;
+    }
+
+    public SessionContext getContext() {
+        return context;
+    }
+
+    public void setContext(SessionContext context) {
+        this.context = context;
     }
 
     public String getAddTime() {

@@ -15,6 +15,7 @@ public class SessionMessage {
     private String role;            /* 角色：user-用户、assistant-助手 */
     private String status;          /* 状态：completed/running/success/error/aborted/truncated */
     private String content;         /* 用户输入 / 助手最终输出 */
+    private String attachmentsJson; /* 用户消息附件 JSON（名称 / 相对路径 / 体积 / 分类） */
     private String error;           /* 失败原因（可空） */
     private Date startedAt;         /* 轮次开始时间 */
     private Date endedAt;           /* 轮次结束时间 */
@@ -67,6 +68,14 @@ public class SessionMessage {
 
     public void setContent(String content) {
         this.content = content;
+    }
+
+    public String getAttachmentsJson() {
+        return attachmentsJson;
+    }
+
+    public void setAttachmentsJson(String attachmentsJson) {
+        this.attachmentsJson = attachmentsJson;
     }
 
     public String getError() {
