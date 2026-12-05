@@ -30,17 +30,21 @@ public class ToolAssemblyTool {
     private RuntimeToolFactory runtimeToolFactory;
 
     /**
-     * 装配 Agent 本轮可用工具
+     * 装配 Agent 本轮可用工具（带来源，供执行追踪与事件落库）
      */
-    public Object[] build(Agent agent, SkillShellTracker tracker, String visitorId) {
-        List<Object> tools = new ArrayList<>();
-        tools.addAll(mcpToolFactory.buildTools(agent));
+    public List<ToolBinding> build(Agent agent, SkillShellTracker tracker, String visitorId) {
+        List<ToolBinding> tools = new ArrayList<>();
+        for (Object tool : mcpToolFactory.buildTools(agent)) {
+            tools.add(new ToolBinding(tool, ToolCallEvent.SOURCE_MCP));
+        }
         SkillToolFactory.SkillToolSet skillToolSet = skillToolFactory.build(agent);
         if (skillToolSet.tool() != null) {
-            tools.add(skillToolSet.tool());
+            tools.add(new ToolBinding(skillToolSet.tool(), ToolCallEvent.SOURCE_BUILTIN));
         }
-        tools.addAll(runtimeToolFactory.buildExecutorTools(agent, visitorId, tracker, skillToolSet.directories()));
-        return tools.toArray();
+        for (Object tool : runtimeToolFactory.buildExecutorTools(agent, visitorId, tracker, skillToolSet.directories())) {
+            tools.add(new ToolBinding(tool, ToolCallEvent.SOURCE_BUILTIN));
+        }
+        return tools;
     }
 
 }

@@ -12,6 +12,7 @@ import com.xxl.ai.api.business.harness.session.SessionEventTool;
 import com.xxl.ai.api.business.harness.session.SessionResultTool;
 import com.xxl.ai.api.business.harness.session.SessionStateTool;
 import com.xxl.ai.api.business.harness.tool.ToolAssemblyTool;
+import com.xxl.ai.api.business.harness.tool.ToolBinding;
 import com.xxl.ai.api.business.harness.tool.ToolCallEvent;
 import com.xxl.ai.api.business.harness.tool.ToolCallListener;
 import com.xxl.ai.api.business.session.constant.SessionEventStatusEnum;
@@ -954,7 +955,7 @@ public class ChatStreamTool implements SmartLifecycle {
         if (context.cancelled().get()) {
             shellTracker.cancel();
         }
-        Object[] tools = toolAssemblyTool.build(agent, shellTracker, visitorId);
+        List<ToolBinding> tools = toolAssemblyTool.build(agent, shellTracker, visitorId);
 
         // 2.4、RAG Advisor 装配：降级提示先写入思考流，并并入最终思考文本，保证刷新后一致
         ContentTool.Advisors contentAdvisors = contentTool.buildAdvisors(agent);

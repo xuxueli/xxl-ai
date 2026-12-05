@@ -31,7 +31,7 @@ function parseArgs(args: string | undefined): ToolArgs {
 
 /** 生成工具调用的展示视图 */
 export function toolView(tool: ToolCallState): ToolView {
-  const kind = resolveToolStepKind(tool.name)
+  const kind = resolveToolStepKind(tool.source, tool.name)
   const args = parseArgs(tool.args)
   return {
     icon: stepIcon(kind),

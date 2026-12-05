@@ -3,6 +3,10 @@
  * 会话/消息/事件数据模型见 session 模块类型；此处补充执行过程（思考/工具/正文/提示）渲染类型。
  */
 
+import type { Step, ToolSource } from './step'
+
+export type { Step, StepItem, StepKind, StepStatus, ToolSource, ToolStepKind } from './step'
+
 /** Agent 基础信息（公开，免登录对话页展示） */
 export interface AgentChatInfo {
   id: number
@@ -22,6 +26,8 @@ export interface ToolCallState {
   id: string
   /** 工具名称（MCP 工具为「服务名__工具名」） */
   name: string
+  /** 工具来源：内置工具（含技能）/ MCP 工具 */
+  source?: ToolSource
   /** 工具展示名（MCP 为「服务名 · 工具名」，可空） */
   label?: string
   /** 调用状态 */
@@ -41,12 +47,13 @@ export type MessagePart =
   | { type: 'thinking'; text: string }
   | { type: 'answer'; text: string }
   | { type: 'tool'; tool: ToolCallState }
-  | { type: 'notice'; text: string }
+  | { type: 'notice'; text: string; error?: boolean }
 
 /** 工具调用 SSE 事件负载（后端 tool 事件） */
 export interface ToolCallPayload {
   id: string
   name: string
+  source?: ToolSource
   status: ToolCallStatus
   label?: string
   args?: string
@@ -73,6 +80,8 @@ export interface ChatMessage {
   error?: string
   /** 执行过程片段（助手消息；用户消息为空） */
   parts: MessagePart[]
+  /** 步骤模型（助手消息；由事件构建，供折叠/观测扩展） */
+  steps?: Step[]
   /** 添加时间 */
   addTime?: string
   /** 更新时间（成功后作为轮次结束时间） */

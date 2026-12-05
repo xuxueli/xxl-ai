@@ -215,7 +215,7 @@ import MessageTimeline from '../components/MessageTimeline.vue'
 import ConversationRail from '../components/ConversationRail.vue'
 import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload } from '../types'
 import type { Session, SessionMessage } from '@/modules/business/session/types'
-import { buildMessageParts } from '../utils/turnSteps'
+import { buildMessageView } from '../utils/turnSteps'
 import type { SessionStatusPayload } from '../composables/useChatStream'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
@@ -520,6 +520,7 @@ async function loadMessages(sessionId: number) {
 /** 会话消息 → 渲染消息：由事件按发生顺序重建执行过程 */
 function toChatMessage(msg: SessionMessage): ChatMessage {
   const running = msg.status === 'running'
+  const view = buildMessageView(msg, msg.events)
   return {
     id: msg.id,
     sessionId: msg.sessionId,
@@ -528,7 +529,8 @@ function toChatMessage(msg: SessionMessage): ChatMessage {
     status: msg.status,
     content: msg.content,
     error: msg.error,
-    parts: buildMessageParts(msg.events),
+    parts: view.parts,
+    steps: view.steps,
     addTime: msg.addTime,
     updateTime: msg.updateTime,
     pending: running,
@@ -654,6 +656,7 @@ function applyToolPart(msg: ChatMessage, payload: ToolCallPayload) {
       tool: {
         id: payload.id,
         name: payload.name,
+        source: payload.source,
         label: payload.label,
         status: payload.status,
         args: payload.args,
@@ -665,6 +668,7 @@ function applyToolPart(msg: ChatMessage, payload: ToolCallPayload) {
     return
   }
   if (part.type !== 'tool') return
+  if (payload.source !== undefined) part.tool.source = payload.source
   part.tool.status = payload.status
   if (payload.label !== undefined) part.tool.label = payload.label
   if (payload.result !== undefined) part.tool.result = payload.result

@@ -27,10 +27,12 @@ public class ToolTraceCallback implements ToolCallback {
     private static final Gson GSON = new Gson();
 
     private final ToolCallback delegate;        /* 真实工具回调 */
+    private final String source;                /* 工具来源：内置 / MCP */
     private final ToolCallListener listener;    /* 执行轨迹监听器 */
 
-    public ToolTraceCallback(ToolCallback delegate, ToolCallListener listener) {
+    public ToolTraceCallback(ToolCallback delegate, String source, ToolCallListener listener) {
         this.delegate = delegate;
+        this.source = source;
         this.listener = listener;
     }
 
@@ -62,14 +64,14 @@ public class ToolTraceCallback implements ToolCallback {
         String name = delegate.getToolDefinition().name();
         String label = toolLabel(name);
         long startedAt = System.currentTimeMillis();
-        listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_RUNNING, label, clip(toolInput), null, null, 0));
+        listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_RUNNING, source, label, clip(toolInput), null, null, 0));
         try {
             String result = toolContext == null ? delegate.call(toolInput) : delegate.call(toolInput, toolContext);
-            listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_SUCCESS, label, null, clip(result),
+            listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_SUCCESS, source, label, null, clip(result),
                     clip(detailsOf(result)), System.currentTimeMillis() - startedAt));
             return result;
         } catch (RuntimeException | Error e) {
-            listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_ERROR, label, null, clip(e.getMessage()),
+            listener.onToolCall(new ToolCallEvent(id, name, ToolCallEvent.STATUS_ERROR, source, label, null, clip(e.getMessage()),
                     null, System.currentTimeMillis() - startedAt));
             throw e;
         }

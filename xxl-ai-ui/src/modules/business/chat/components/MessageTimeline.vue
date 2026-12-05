@@ -234,11 +234,11 @@ function toolDuration(tool: ToolCallState): string {
 
       <!-- 提示片段：运行提示 / 失败原因 -->
       <div
-        v-else-if="part.type === 'notice' && (processVisible || message.failed)"
+        v-else-if="part.type === 'notice' && (processVisible || part.error || message.failed)"
         class="step step-notice"
-        :class="{ 'is-error': message.failed }"
+        :class="{ 'is-error': part.error || message.failed }"
       >
-        <el-icon class="notice-icon"><Warning v-if="message.failed" /><InfoFilled v-else /></el-icon>
+        <el-icon class="notice-icon"><Warning v-if="part.error || message.failed" /><InfoFilled v-else /></el-icon>
         <span class="notice-text">{{ part.text }}</span>
       </div>
 

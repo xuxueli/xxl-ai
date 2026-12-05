@@ -160,6 +160,9 @@ public class SessionEventTool {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("id", startEvent.id());
         data.put("name", startEvent.name());
+        if (startEvent.source() != null) {
+            data.put("source", startEvent.source());
+        }
         if (startEvent.label() != null) {
             data.put("label", startEvent.label());
         }

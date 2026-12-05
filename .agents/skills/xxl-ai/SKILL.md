@@ -111,6 +111,7 @@ business/harness
 | `xxl_ai_session_event` | 模型步骤 / 工具 / 提示 / 错误 | 只挂助手消息；`model` 存思考与 `llm_data.response`，`tool` 存 `tool_data` |
 
 - 历史上下文只读 Message 正文；事件只服务展示、指标与后续观测，不作为历史重建源。
+- `tool_data` 显式携带 `source`（`builtin/mcp`），由工具装配方写入，渲染层不再按工具名推断来源。
 - 删除用户消息时按 `parent_message_id` 连带删除助手回复与全部事件，并重建指标。
 
 #### 2. 状态机
@@ -155,9 +156,10 @@ business/harness
 
 #### 6. 前端步骤展示（对齐 Desk）
 
-- `chat/config/stepView.ts` 是唯一注册表：`STEP_KINDS / STEP_VIEWS / resolveToolStepKind / stepDetail`；标题、图标、参数摘要只在注册表维护。
-- `chat/composables/useToolView.ts` 只解析 args 并委托注册表；禁止在组件内散落工具文案。
-- `chat/utils/turnSteps.ts` 负责事件 → `MessagePart[]`（`thinking / answer / tool / notice`）：思考/工具按发生顺序，模型正文（`answer`）统一汇总到过程之后，正文始终展示；只有思考/工具过程受折叠控制。
+- **两层模型**：`chat/types/step.ts` 定义 `Step / StepItem / StepKind / StepStatus / ToolSource`；`chat/utils/turnSteps.ts#buildMessageSteps` 把消息 + 事件构建为 `Step[]`（步骤 = 一次模型请求 + 其工具），再经 `partsOfSteps` 适配为 `MessagePart[]` 供时间线渲染。
+- **注册表**：`chat/config/stepView.ts` 是唯一定义处（`STEP_VIEWS`、`resolveToolStepKind(source,name)`、`stepDetail`、`stepChatVisible`）；标题、图标、参数摘要、聊天可见性只在注册表维护。
+- **来源**：`ToolCallState.source` 来自后端 `tool_data.source`（`builtin/mcp`）；旧数据缺失时才按工具名兜底推断。
+- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考/工具按步骤顺序，`answer` 统一在过程之后且始终展示；`notice/error` 由 `STEP_VIEWS.chatVisible` 控制（默认隐藏）。
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
@@ -549,7 +551,9 @@ if (role == ADMIN) {
 - [ ] types 三件齐（实体 / Query / Form `Pick`），同模块聚合、无 barrel 登记；api 以 `{business}Api` 导出并在 `pageList` 内转换 `offset/pagesize`。
 - [ ] 列表页模板五区 + script 四区齐全，`ref` 收敛为 `queryParams/table/formState`；`FORM_DEFAULTS` + `@closed` 重置；删除按名称/条数确认；枚举文案走 `enumTitle`。
 - [ ] 页面无硬编码中文（注释除外），`t('key')` 引用且 zh/en 文案已成对维护；通用词复用 `common.*`；语言配置取 `default-settings.ts` 的 `language`。
-- [ ] 互动模块步骤展示由 `chat/config/stepView.ts` 统一注册（`STEP_KINDS / STEP_VIEWS`），组件不散落标题、图标与参数摘要。
+- [ ] 互动模块步骤展示由 `chat/types/step.ts` 定义模型、`chat/config/stepView.ts` 统一注册，组件不散落标题、图标与参数摘要。
+- [ ] 工具来源由后端 `tool_data.source` 显式提供（`builtin/mcp`），前端仅在旧数据缺失时兜底推断。
+- [ ] `notice/error` 通过 `STEP_VIEWS.chatVisible` 控制聊天时间线可见性。
 
 ### 菜单与权限
 
@@ -576,4 +580,4 @@ if (role == ADMIN) {
 - API / 类型样例：`xxl-ai-ui/src/modules/framework/system/config/{api,types}/index.ts`
 - 枚举与文案：`xxl-ai-ui/src/composables/useEnumOption.ts`、`xxl-ai-ui/src/i18n/locales/{zh,en}.json`
 - 菜单 / 权限注册模板：见上文「菜单 / 权限注册（枚举资源，替代原资源表）」，按 `res()/ResourceTypeEnum` 追加即注册，无需改数据库与路由。
-- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/config/stepView.ts`、`composables/useToolView.ts`、`utils/turnSteps.ts`、`components/MessageTimeline.vue`。
+- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/types/step.ts`、`config/stepView.ts`、`composables/useToolView.ts`、`utils/turnSteps.ts`、`components/MessageTimeline.vue`。

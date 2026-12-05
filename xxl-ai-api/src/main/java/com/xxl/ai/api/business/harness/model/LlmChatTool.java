@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.harness.model;
 
 import com.google.gson.Gson;
+import com.xxl.ai.api.business.harness.tool.ToolBinding;
 import com.xxl.ai.api.business.harness.tool.ToolCallListener;
 import com.xxl.ai.api.business.harness.tool.ToolTraceCallback;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
@@ -70,7 +71,7 @@ public class LlmChatTool {
                          List<String> roleList,
                          List<String> contentList,
                          String content,
-                         Object[] tools,
+                         List<ToolBinding> tools,
                          List<Object> advisorObjects,
                          String sessionId,
                          Consumer<String> onThinking,
@@ -87,17 +88,17 @@ public class LlmChatTool {
 
         // 附加工具（ToolCallback / ToolCallbackProvider / @Tool 对象）：
         // 需要轨迹时逐个归一为 ToolCallback 并包装，旁路回传执行事件；否则沿用 ChatClient 原生装配
-        if (tools != null && tools.length > 0) {
+        if (tools != null && !tools.isEmpty()) {
             if (onToolCall != null) {
                 List<ToolCallback> traced = new ArrayList<>();
-                for (Object tool : tools) {
-                    addTracedCallbacks(traced, tool, onToolCall);
+                for (ToolBinding binding : tools) {
+                    addTracedCallbacks(traced, binding.tool(), binding.source(), onToolCall);
                 }
                 if (!traced.isEmpty()) {
                     spec = spec.toolCallbacks(traced);
                 }
             } else {
-                spec = spec.tools(tools);
+                spec = spec.tools(tools.stream().map(ToolBinding::tool).toArray());
             }
         }
 
@@ -121,16 +122,17 @@ public class LlmChatTool {
     /**
      * 工具归一化：ToolCallback 直接包装、ToolCallbackProvider 展开、@Tool 对象转为方法回调，统一加入追踪
      */
-    private static void addTracedCallbacks(List<ToolCallback> traced, Object tool, ToolCallListener listener) {
+    private static void addTracedCallbacks(List<ToolCallback> traced, Object tool, String source,
+                                          ToolCallListener listener) {
         if (tool instanceof ToolCallback callback) {
-            traced.add(new ToolTraceCallback(callback, listener));
+            traced.add(new ToolTraceCallback(callback, source, listener));
         } else if (tool instanceof ToolCallbackProvider provider) {
             for (ToolCallback callback : provider.getToolCallbacks()) {
-                traced.add(new ToolTraceCallback(callback, listener));
+                traced.add(new ToolTraceCallback(callback, source, listener));
             }
         } else {
             for (ToolCallback callback : ToolCallbacks.from(tool)) {
-                traced.add(new ToolTraceCallback(callback, listener));
+                traced.add(new ToolTraceCallback(callback, source, listener));
             }
         }
     }
