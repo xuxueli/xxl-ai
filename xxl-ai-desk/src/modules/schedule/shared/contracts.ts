@@ -58,7 +58,7 @@ export interface ScheduledTaskDTO {
   handleTimeoutMinutes: number
   /* 触发属性：是否参与调度 */
   triggerEnabled: boolean
-  /* 触发属性：最后调度事件时刻（ISO，取计划时刻；运行 / 跳过 / 错过都写，手动运行不写） */
+  /* 触发属性：调度水位（ISO）：最近一次已处理计划时刻；新建 / 规则 / 启停变化时写当前时刻作为基线 */
   triggerLastAt: string
   /* 执行属性：上次触发结果 */
   handleLastStatus: ScheduleRunStatus

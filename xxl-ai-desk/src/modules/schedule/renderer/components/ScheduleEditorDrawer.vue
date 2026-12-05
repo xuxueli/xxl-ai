@@ -1,12 +1,12 @@
 /*
- * 定时任务编辑抽屉：任务名称 → 任务指令 → 触发规则 → 会话设置方式 / 阻塞策略 / 超时 / 过期策略 → 会话属性 → 启用开关。
+ * 定时任务编辑抽屉：任务名称 → 任务指令 → 触发规则 → 会话属性 → 高级设置（会话设置方式 / 阻塞策略 / 超时 / 过期策略）。
  *   - 触发规则以只读表达式展示，点击展开配置面板；
  *   - 会话属性与新建对话同源，默认取应用设置中的新建会话默认值。
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
@@ -17,7 +17,9 @@ import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import ScheduleRuleEditor from '@modules/schedule/renderer/components/ScheduleRuleEditor.vue'
 import {
   SCHEDULE_DEFAULT_EXPRESSION,
-  validateScheduleFields
+  SCHEDULE_MIN_GAP_SECONDS,
+  minimumScheduleGapSeconds,
+  normalizeScheduleExpression
 } from '@modules/schedule/shared'
 import {
   DEFAULT_REASONING_LEVEL,
@@ -86,6 +88,63 @@ const form = ref<FormState>({
 })
 
 const saving = ref(false)
+const formRef = ref<FormInstance>()
+
+/* 下拉必填校验：0 视为未选择，错误提示展示在控件下方 */
+function requiredSelect(message: string) {
+  return {
+    validator: (_rule: unknown, value: number, callback: (error?: string | Error) => void) => {
+      if (value) {
+        callback()
+        return
+      }
+      callback(new Error(message))
+    },
+    trigger: 'change'
+  }
+}
+
+/* 表单校验：必填项统一走 el-form 规则，与其他表单保持一致的行内红色提示 */
+const rules = computed<FormRules>(() => ({
+  name: [
+    {
+      required: true,
+      whitespace: true,
+      message: t('runtime.error.scheduleNameRequired'),
+      trigger: 'blur'
+    }
+  ],
+  handlePrompt: [
+    {
+      required: true,
+      whitespace: true,
+      message: t('runtime.error.schedulePromptRequired'),
+      trigger: 'blur'
+    }
+  ],
+  triggerExpression: [
+    {
+      validator: (_rule: unknown, value: string, callback: (error?: string | Error) => void) => {
+        const expression = normalizeScheduleExpression(value)
+        if (!expression) {
+          callback(new Error(t('runtime.error.scheduleRuleInvalid')))
+          return
+        }
+        if (minimumScheduleGapSeconds(expression) < SCHEDULE_MIN_GAP_SECONDS) {
+          callback(new Error(t('runtime.error.scheduleIntervalTooShort')))
+          return
+        }
+        callback()
+      },
+      trigger: 'change'
+    }
+  ],
+  handleProjectId: [requiredSelect(t('schedule.projectRequired'))],
+  handleAgentId: [requiredSelect(t('schedule.agentRequired'))],
+  handleModelId: [
+    { required: true, message: t('schedule.modelRequired'), trigger: 'change' }
+  ]
+}))
 
 /* 任务超时模式：不限时 / 自定义分钟数（切换自定义时给一个可用默认值） */
 const timeoutMode = computed<'none' | 'custom'>({
@@ -161,26 +220,9 @@ watch(visible, (value) => {
 
 /* 保存 */
 async function onSave(): Promise<void> {
-  /* 名称 / 指令 / 触发规则与主进程同一校验口径 */
-  const fieldError = validateScheduleFields({
-    name: form.value.name,
-    handlePrompt: form.value.handlePrompt,
-    triggerExpression: form.value.triggerExpression
-  })
-  if (fieldError) {
-    ElMessage.warning(t(`runtime.error.${fieldError}`))
-    return
-  }
-  if (!form.value.handleProjectId) {
-    ElMessage.warning(t('schedule.projectRequired'))
-    return
-  }
-  if (!form.value.handleAgentId) {
-    ElMessage.warning(t('schedule.agentRequired'))
-    return
-  }
-  if (!form.value.handleModelId) {
-    ElMessage.warning(t('schedule.modelRequired'))
+  /* 必填项与规则校验统一交给 el-form，错误提示展示在对应控件下方 */
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) {
     return
   }
   const name = form.value.name.trim()
@@ -225,16 +267,22 @@ async function onSave(): Promise<void> {
     destroy-on-close
   >
     <div class="schedule-form">
-      <section class="form-section">
-        <el-form label-position="top">
-          <el-form-item :label="t('schedule.fields.name')" required>
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        @submit.prevent
+      >
+        <section class="form-section">
+          <el-form-item :label="t('schedule.fields.name')" prop="name" required>
             <el-input
               v-model="form.name"
               clearable
               :placeholder="t('schedule.fields.namePlaceholder')"
             />
           </el-form-item>
-          <el-form-item :label="t('schedule.fields.prompt')" required>
+          <el-form-item :label="t('schedule.fields.prompt')" prop="handlePrompt" required>
             <el-input
               v-model="form.handlePrompt"
               type="textarea"
@@ -242,9 +290,92 @@ async function onSave(): Promise<void> {
               :placeholder="t('schedule.fields.promptPlaceholder')"
             />
           </el-form-item>
-          <el-form-item :label="t('schedule.fields.schedule')" required>
+          <el-form-item
+            :label="t('schedule.fields.schedule')"
+            prop="triggerExpression"
+            required
+          >
             <ScheduleRuleEditor v-model="form.triggerExpression" />
           </el-form-item>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title">{{ t('schedule.section.session') }}</div>
+          <div class="form-grid">
+            <el-form-item
+              :label="t('schedule.fields.project')"
+              prop="handleProjectId"
+              required
+            >
+              <el-select v-model="form.handleProjectId" style="width: 100%">
+                <el-option
+                  v-for="item in project.projects"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.agent')" prop="handleAgentId" required>
+              <el-select v-model="form.handleAgentId" style="width: 100%">
+                <el-option
+                  v-for="item in agent.agents"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.permission')">
+              <el-select v-model="form.handlePermissionMode" style="width: 100%">
+                <el-option
+                  v-for="item in permissionOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <div class="form-tip">{{ t('schedule.fields.permissionTip') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.humanMode')">
+              <el-input :model-value="t('chat.humanModeOff')" disabled />
+              <div class="form-tip">{{ t('schedule.fields.humanModeFixedOff') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.provider')">
+              <el-select v-model="providerSelectValue" style="width: 100%" @change="onProviderChange">
+                <el-option
+                  v-for="item in provider.sessionProviders"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.model')" prop="handleModelId" required>
+              <el-select v-model="form.handleModelId" style="width: 100%">
+                <el-option
+                  v-for="item in sessionModels"
+                  :key="item.id"
+                  :label="item.id"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item v-if="reasoningVisible" :label="t('schedule.fields.reasoning')">
+              <el-select v-model="form.handleReasoningLevel" style="width: 100%">
+                <el-option
+                  v-for="item in reasoningOptions"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+            </el-form-item>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title">{{ t('schedule.section.advanced') }}</div>
           <div class="form-grid">
             <el-form-item :label="t('schedule.sessionMode.label')">
               <el-radio-group v-model="form.handleSessionMode" class="form-radio-group">
@@ -305,85 +436,8 @@ async function onSave(): Promise<void> {
               </div>
             </el-form-item>
           </div>
-        </el-form>
-      </section>
-
-      <section class="form-section">
-        <div class="section-title">{{ t('schedule.section.session') }}</div>
-        <el-form label-position="top">
-          <div class="form-grid">
-            <el-form-item :label="t('schedule.fields.project')" required>
-              <el-select v-model="form.handleProjectId" style="width: 100%">
-                <el-option
-                  v-for="item in project.projects"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.agent')" required>
-              <el-select v-model="form.handleAgentId" style="width: 100%">
-                <el-option
-                  v-for="item in agent.agents"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.permission')">
-              <el-select v-model="form.handlePermissionMode" style="width: 100%">
-                <el-option
-                  v-for="item in permissionOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                />
-              </el-select>
-              <div class="form-tip">{{ t('schedule.fields.permissionTip') }}</div>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.humanMode')">
-              <el-input :model-value="t('chat.humanModeOff')" disabled />
-              <div class="form-tip">{{ t('schedule.fields.humanModeFixedOff') }}</div>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.provider')">
-              <el-select v-model="providerSelectValue" style="width: 100%" @change="onProviderChange">
-                <el-option
-                  v-for="item in provider.sessionProviders"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.model')" required>
-              <el-select v-model="form.handleModelId" style="width: 100%">
-                <el-option
-                  v-for="item in sessionModels"
-                  :key="item.id"
-                  :label="item.id"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item v-if="reasoningVisible" :label="t('schedule.fields.reasoning')">
-              <el-select v-model="form.handleReasoningLevel" style="width: 100%">
-                <el-option
-                  v-for="item in reasoningOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                />
-              </el-select>
-            </el-form-item>
-          </div>
-          <div class="switch-row">
-            <el-switch v-model="form.triggerEnabled" />
-            <span class="switch-label">{{ t('schedule.fields.enabled') }}</span>
-          </div>
-        </el-form>
-      </section>
+        </section>
+      </el-form>
     </div>
 
     <template #footer>
@@ -475,19 +529,5 @@ async function onSave(): Promise<void> {
 
 .timeout-input {
   width: 120px;
-}
-
-.switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-  padding-top: 4px;
-}
-
-.switch-label {
-  font-size: var(--desk-font-sm);
-  color: var(--desk-text-secondary);
-  cursor: pointer;
 }
 </style>

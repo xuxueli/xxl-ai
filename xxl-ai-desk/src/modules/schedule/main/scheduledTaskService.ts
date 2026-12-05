@@ -186,7 +186,10 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
     throw new Error(t('runtime.error.scheduleTaskMissing'))
   }
   const handleSessionMode = normalizeSessionMode(input.handleSessionMode)
-  /* 规则或启停变化后旧的触发水位失效，重置后由下次装载重新建立，避免误判错过 */
+  /*
+   * 规则或启停变化后旧的触发水位失效，重置为当前时刻作为新基线：
+   * 保留空串会让「从未运行过」的任务永远无法判定错过，导致关机 / 休眠错过既不执行也不记账。
+   */
   const slotReset =
     !existing ||
     existing.triggerExpression !== triggerExpression ||
@@ -215,7 +218,7 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
     triggerExpiredPolicy: normalizeExpiredPolicy(input.triggerExpiredPolicy),
     handleTimeoutMinutes: normalizeTimeoutMinutes(input.handleTimeoutMinutes),
     triggerEnabled: (input.triggerEnabled ?? true) ? 1 : 0,
-    triggerLastAt: slotReset ? '' : (existing?.triggerLastAt ?? ''),
+    triggerLastAt: slotReset ? now : (existing?.triggerLastAt ?? ''),
     handleLastStatus: existing?.handleLastStatus ?? '',
     handleLastError: existing?.handleLastError ?? '',
     handleLastSessionId: existing?.handleLastSessionId ?? 0,
@@ -254,15 +257,21 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
   return toDTO({ id: inserted.id, ...record })
 }
 
-/* 启停：仅影响后续调度，不终止正在运行的实例 */
+/* 启停：仅影响后续调度，不终止正在运行的实例；启停切换同时刷新触发水位 */
 export function setScheduledTaskEnabled(id: number, enabled: boolean): void {
   const db = getDb()
   const existing = findRow(id)
   if (!existing) {
     throw new Error(t('runtime.error.scheduleTaskMissing'))
   }
+  const now = new Date().toISOString()
   db.update(scheduledTaskTable)
-    .set({ triggerEnabled: enabled ? 1 : 0, updateTime: new Date().toISOString() })
+    .set({
+      triggerEnabled: enabled ? 1 : 0,
+      /* 停用期间的计划时刻不算错过：以切换时刻作为新基线 */
+      triggerLastAt: now,
+      updateTime: now
+    })
     .where(eq(scheduledTaskTable.id, id))
     .run()
 }

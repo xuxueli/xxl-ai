@@ -68,7 +68,11 @@ export function clearTaskJobs(): void {
   }
 }
 
-/* 处理一次错过的计划触发：按任务策略忽略记账或立即执行一次（仅补最近一次） */
+/*
+ * 处理一次错过的计划触发：按任务策略忽略记账或立即执行一次（仅补最近一次）。
+ *   - 立即执行策略仍受任务有效性约束：引用失效时由上报失败日志留痕；
+ *   - 忽略策略命中失效任务时，用具体失效原因代替「已过期」提示，避免掩盖真实原因。
+ */
 function handleMissedRun(taskId: number, target: number): void {
   const slotAt = new Date(target).toISOString()
   const task = getScheduledTask(taskId)
@@ -88,19 +92,21 @@ function handleMissedRun(taskId: number, target: number): void {
     }
     return
   }
-  const reason = t('runtime.error.scheduleExpiredIgnored')
+  /* 任务引用失效：失败日志记录具体原因，不再用「已过期」覆盖 */
+  const failed = Boolean(task.handleInvalidReason)
+  const reason = failed ? task.handleInvalidReason : t('runtime.error.scheduleExpiredIgnored')
   try {
     skipRunLog({
       taskId,
       triggerType: 'expired',
       slotAt,
-      status: 'skip',
+      status: failed ? 'failed' : 'skip',
       error: reason
     })
     /* 触发水位随计划时刻推进，避免下次装载重复判定同一时刻 */
     markScheduledRun(taskId, {
       triggerLastAt: slotAt,
-      handleLastStatus: 'skipped',
+      handleLastStatus: failed ? 'failed' : 'skipped',
       handleLastError: reason
     })
   } catch (error) {
@@ -112,7 +118,8 @@ function handleMissedRun(taskId: number, target: number): void {
 
 /*
  * 装载 / 唤醒时判定错过：触发水位之后到现在的最近一次计划时刻。
- *   - 水位为空（从未触发过）不做错过判定，避免把历史计划全量当作错过；
+ *   - 水位取 triggerLastAt；历史任务水位为空时回退创建时间，避免从未运行过的任务永远无法补记；
+ *   - 水位只作为起点，早于水位的历史计划不回溯；
  *   - 只处理最近一次，不回溯全部历史。
  */
 function detectMissedOnArm(task: ScheduledTaskDTO, job: Cron): void {
@@ -121,9 +128,9 @@ function detectMissedOnArm(task: ScheduledTaskDTO, job: Cron): void {
     return
   }
   const previousAt = previous.getTime()
-  const last = task.triggerLastAt ? Date.parse(task.triggerLastAt) : 0
-  if (!last) {
-    /* 无历史水位：本次只作为基线，不补记 */
+  const last = Date.parse(task.triggerLastAt || task.addTime)
+  if (!Number.isFinite(last) || last <= 0) {
+    /* 无可用水位：本次只作为基线，不补记 */
     return
   }
   if (previousAt > last) {
