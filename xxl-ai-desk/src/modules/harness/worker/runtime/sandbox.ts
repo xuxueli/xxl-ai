@@ -175,7 +175,7 @@ export async function guardPaths(
       command: options.action === 'command' ? options.command : undefined
     }
   })
-  if (choice.status === 'submitted' && choice.value === 'allow') {
+  if (choice.status === 'allowed') {
     /* 一次应答覆盖本次调用的全部越界目标 */
     if (choice.remember) {
       sessionTrusted.add(options.sessionId)

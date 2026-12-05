@@ -156,14 +156,18 @@ function formatResult(
     status: result.status,
     value: ''
   }
-  if (result.status === 'denied') {
+  if (result.status === 'declined') {
     return text(tr(context, 'runtime.hitl.rejected'), details)
   }
   if (result.status === 'cancelled') {
     return text(tr(context, 'runtime.hitl.cancelled'), details)
   }
-  if (result.status === 'auto') {
+  if (result.status === 'autonomous') {
     return text(tr(context, 'runtime.hitl.autoDecision'), details)
+  }
+  /* approval 结果不会进入 ask_user 的取值分支 */
+  if (result.status !== 'answered') {
+    return text(tr(context, 'runtime.hitl.noSelection'), details)
   }
   const values = Array.isArray(result.value) ? result.value : [result.value]
   const clean = values
@@ -226,8 +230,8 @@ async function buildAskUserTool(context: ToolContext): Promise<AgentTool> {
           .content.map((block) => (block.type === 'text' ? block.text : ''))
           .join('\n')
         parts.push(total > 1 ? `「${request.title}」\n${content}` : content)
-        /* 用户拒绝 / 取消：停止后续问题，避免继续打扰；无人值守自动决策时继续下一题 */
-        if (result.status !== 'submitted' && result.status !== 'auto') {
+        /* 用户拒绝 / 取消：停止后续问题，避免继续打扰；无人值守自主决策时继续下一题 */
+        if (result.status !== 'answered' && result.status !== 'autonomous') {
           break
         }
       }

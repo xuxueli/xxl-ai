@@ -44,11 +44,11 @@ const wholeDisk = computed(() => paths.value.some((item) => isRootPath(item)))
 
 /* 允许 / 拒绝 */
 function allow(remember: boolean): void {
-  emit('respond', { status: 'submitted', value: 'allow', remember })
+  emit('respond', { status: 'allowed', remember })
 }
 
 function deny(): void {
-  emit('respond', { status: 'denied' })
+  emit('respond', { status: 'declined' })
 }
 </script>
 

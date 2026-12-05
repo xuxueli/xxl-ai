@@ -22,8 +22,8 @@ export function resolveUnattendedInteraction(
   }
   /* 越界写入 / 命令：自动拒绝，模型收到原因后自行收敛到工作区内 */
   if (request.kind === 'permission') {
-    return { status: 'denied' }
+    return { status: 'declined' }
   }
   /* 方案选择：交回模型自行决策，避免把「无人值守」伪装成用户已选 */
-  return { status: 'auto' }
+  return { status: 'autonomous' }
 }

@@ -169,7 +169,7 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
         worker?.postMessage({
           type: 'interaction-response',
           requestId: message.requestId,
-          result: { status: 'denied' }
+          result: { status: 'cancelled' }
         } satisfies WorkerRequest)
         break
       }

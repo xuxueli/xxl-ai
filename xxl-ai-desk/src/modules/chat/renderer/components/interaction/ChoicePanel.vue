@@ -81,14 +81,14 @@ function submit(): void {
     return
   }
   emit('respond', {
-    status: 'submitted',
+    status: 'answered',
     value: multiple.value ? values : (values[0] ?? '')
   })
 }
 
 /* 取消：按拒绝回传，模型可据此调整 */
 function cancel(): void {
-  emit('respond', { status: 'denied' })
+  emit('respond', { status: 'declined' })
 }
 </script>
 

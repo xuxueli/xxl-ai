@@ -87,7 +87,7 @@ export function openInteraction(prompt: ChatInteractionPrompt, respond: Interact
   }
   const presented = harnessDeps().events.interactionRequest(prompt)
   if (!presented) {
-    respond(prompt.requestId, { status: 'denied' })
+    respond(prompt.requestId, { status: 'cancelled' })
     return
   }
   retainPrompt(prompt, respond)

@@ -40,10 +40,11 @@ export interface PermissionInteractionRequest extends InteractionBase {
 export type InteractionRequest = ChoiceInteractionRequest | PermissionInteractionRequest
 
 export type InteractionResult =
-  | { status: 'submitted'; value: string | string[]; remember?: boolean }
-  | { status: 'denied' }
-  | { status: 'auto' }
-  | { status: 'cancelled' }
+  | { status: 'answered'; value: string | string[] } /* 用户作答（question） */
+  | { status: 'allowed'; remember?: boolean } /* 用户批准（approval） */
+  | { status: 'declined' } /* 用户拒绝 / 取消作答 */
+  | { status: 'autonomous' } /* 自主决策，交回模型 */
+  | { status: 'cancelled' } /* 中止、会话删除、运行时退出 */
 
 export interface ChatInteractionPrompt {
   requestId: string
