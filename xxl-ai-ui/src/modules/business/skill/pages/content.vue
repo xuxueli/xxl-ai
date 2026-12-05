@@ -89,7 +89,7 @@
               <div v-show="editorMode === 'edit'" class="file-editor-textarea-wrap">
                 <el-input v-model="editorContent" type="textarea" :rows="editorRows" class="file-editor-textarea" spellcheck="false" />
               </div>
-              <div v-show="editorMode === 'preview'" class="file-editor-preview" v-html="previewHtml"></div>
+              <div v-show="editorMode === 'preview'" class="file-editor-preview" v-html="previewHtml" @click="onCodeBlockClick"></div>
             </template>
           </template>
         </div>
@@ -104,6 +104,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { computed, ref } from 'vue'
 import { t } from '@/i18n'
 import { renderMarkdown } from '@/utils/markdown'
+import { onCodeBlockClick } from '@/utils/codeBlock'
 import { skillApi } from '../api'
 import modal from '@/utils/modal'
 import type { SkillFile } from '../types'

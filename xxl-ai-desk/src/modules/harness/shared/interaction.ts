@@ -12,7 +12,8 @@ export interface InteractionOption {
 
 export interface InteractionPermission {
   tool: string
-  action: 'read' | 'write' | 'command'
+  /* 审批只覆盖写入 / 命令：读取已在沙箱内直接放行 */
+  action: 'write' | 'command'
   paths: string[]
   root: string
   command?: string

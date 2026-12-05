@@ -25,9 +25,8 @@ export type { PathAction }
 /* 会话级越界放行：用户选择「本会话全部允许」后，该会话内所有越界访问不再询问 */
 const sessionTrusted = new Set<number>()
 
-/* 越界动作 → 文案 key */
-const ACTION_LABEL_KEY: Record<PathAction, string> = {
-  read: 'runtime.tool.actionRead',
+/* 需要审批的动作 → 文案 key（读取直接放行，不会进入拦截 / 审批） */
+const ACTION_LABEL_KEY: Record<Exclude<PathAction, 'read'>, string> = {
   write: 'runtime.tool.actionWrite',
   command: 'runtime.tool.actionCommand'
 }
@@ -91,7 +90,7 @@ function blocked(
   language: string,
   abs: string,
   rootDir: string,
-  action: PathAction,
+  action: Exclude<PathAction, 'read'>,
   key: string
 ): { allowed: false; abs: string; reason: string } {
   return {
@@ -138,12 +137,14 @@ export async function guardPaths(
   if (options.action === 'read') {
     return { allowed: true, abs: targets[0] }
   }
+  /* 读取已在上方放行，后续只可能是写入或命令 */
+  const action = options.action as Exclude<PathAction, 'read'>
   /* 需要人工审批的越界目标（去重后随一次交互提交） */
   const pending: string[] = []
   for (const abs of targets) {
     /* 仅可查看：先于信任目录判断，禁止任何写入或命令 */
     if (options.resourcePermission === 'read-only') {
-      return blocked(language, abs, options.rootDir, options.action, 'runtime.tool.resourcePermissionReadOnly')
+      return blocked(language, abs, options.rootDir, action, 'runtime.tool.resourcePermissionReadOnly')
     }
     /* 完全信任目录（技能库）：写 / 命令全部放行，不弹审批 */
     if ((options.trustedRoots ?? []).some((item) => isWithinRoot(item, abs))) {
@@ -151,7 +152,7 @@ export async function guardPaths(
     }
     /* 兜底拦截：系统 / 用户敏感目录即使完全权限也不允许写入 */
     if (protectedPathOf(abs)) {
-      return blocked(language, abs, options.rootDir, options.action, 'runtime.tool.protectedPath')
+      return blocked(language, abs, options.rootDir, action, 'runtime.tool.protectedPath')
     }
     /* 项目目录 / 系统临时目录（或完全权限）与已整体授权：直接放行 */
     if (withinWriteScope(root, abs, options.resourcePermission) || sessionTrusted.has(options.sessionId)) {
@@ -169,10 +170,10 @@ export async function guardPaths(
     title: translate(language, 'harness.interaction.permissionHeader'),
     permission: {
       tool: options.tool,
-      action: options.action,
+      action,
       paths: pending,
       root: options.rootDir,
-      command: options.action === 'command' ? options.command : undefined
+      command: action === 'command' ? options.command : undefined
     }
   })
   if (result.status === 'allowed') {
@@ -182,7 +183,7 @@ export async function guardPaths(
     }
     return { allowed: true, abs: pending[0] }
   }
-  return blocked(language, pending[0], options.rootDir, options.action, 'runtime.tool.pathDenied')
+  return blocked(language, pending[0], options.rootDir, action, 'runtime.tool.pathDenied')
 }
 
 /* 单项路径闸门：文件类工具单路径场景，等价于只含一个目标的批量判定 */

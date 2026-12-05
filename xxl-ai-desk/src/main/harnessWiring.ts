@@ -131,10 +131,7 @@ function toSessionSnapshot(sessionId: number): HarnessSessionSnapshot | null {
     providerId: session.providerId,
     modelId: session.modelId,
     reasoningLevel: session.reasoningLevel,
-    resourcePermission: session.resourcePermission,
-    collaborationMode: session.collaborationMode,
-    effectiveCollaborationMode: resolveSessionCollaborationMode(session),
-    triggerType: session.triggerType
+    resourcePermission: session.resourcePermission
   }
 }
 

@@ -14,6 +14,8 @@ import { t } from '@/i18n'
 
 /* 单块代码高亮长度上限：超过则跳过着色，避免超大代码块卡顿 */
 const MAX_HIGHLIGHT_LENGTH = 20000
+/* 超过该行数时折叠代码块，避免长代码撑满会话区 */
+const COLLAPSE_MIN_LINES = 18
 /* 无语言标注时代码自动识别的长度上限（自动识别会比对全部语言，需控制主线程耗时） */
 const AUTO_DETECT_LIMIT = 4000
 /* 渲染结果缓存条目上限（流式刷新会重复渲染同一段内容） */
@@ -345,14 +347,25 @@ class MarkdownRenderer extends Renderer {
           ? highlightCode(text, language)
           : highlightAuto(text)
     /* 头部语言标签：保留原始标识，缺省时展示通用占位 */
-    const label = rawLanguage || 'text'
-    const copyLabel = t('business.chat.copyCode')
+    const label = rawLanguage || t('business.chat.plainText')
+    /* 长代码默认折叠，由「展开」按钮切换 */
+    const collapsible = text.split('\n').length > COLLAPSE_MIN_LINES
+    const copyLabel = t('common.copy')
+    const copyAria = t('business.chat.copyCode')
+    const wrapLabel = t('business.chat.wrap')
+    const expandLabel = t('business.chat.expand')
     return (
-      '<div class="code-block">' +
+      `<div class="code-block${collapsible ? ' is-collapsed' : ''}">` +
       '<div class="code-header">' +
       `<span class="code-lang">${escapeHtml(label)}</span>` +
-      `<button class="code-copy" type="button" aria-label="${escapeHtml(copyLabel)}">${COPY_ICON}` +
+      '<span class="code-actions">' +
+      `<button class="code-wrap" type="button" aria-pressed="false">${escapeHtml(wrapLabel)}</button>` +
+      (collapsible
+        ? `<button class="code-expand" type="button" aria-expanded="false">${escapeHtml(expandLabel)}</button>`
+        : '') +
+      `<button class="code-copy" type="button" aria-label="${escapeHtml(copyAria)}">${COPY_ICON}` +
       `<span class="code-copy-text">${escapeHtml(copyLabel)}</span></button>` +
+      '</span>' +
       '</div>' +
       `<pre class="hljs"><code class="language-${escapeHtml(language)}">${body}</code></pre>` +
       '</div>'

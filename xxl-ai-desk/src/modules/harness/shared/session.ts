@@ -65,5 +65,5 @@ export type MessageSource = 'runtime:continue'
 
 /* 是否运行时注入消息 */
 export function isRuntimeSource(source: MessageSource | null): boolean {
-  return source !== null
+  return source === 'runtime:continue'
 }

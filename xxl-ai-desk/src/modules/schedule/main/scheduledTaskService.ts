@@ -62,7 +62,7 @@ function normalizeTimeoutMinutes(value: unknown): number {
 
 /* 运行结果归一：只保留已知结果，其余视为未运行 */
 function normalizeRunStatus(value: unknown): ScheduleRunStatus {
-  return value === 'success' || value === 'failed' || value === 'skipped' ? value : ''
+  return value === 'success' || value === 'failed' || value === 'skipped' ? value : 'idle'
 }
 
 /* 下次触发时间：规则无未来时间（如年份已过）时返回 null */
@@ -219,7 +219,7 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
     handleTimeoutMinutes: normalizeTimeoutMinutes(input.handleTimeoutMinutes),
     triggerEnabled: (input.triggerEnabled ?? true) ? 1 : 0,
     triggerLastAt: slotReset ? now : (existing?.triggerLastAt ?? ''),
-    handleLastStatus: existing?.handleLastStatus ?? '',
+    handleLastStatus: existing?.handleLastStatus ?? 'idle',
     handleLastError: existing?.handleLastError ?? '',
     handleLastSessionId: existing?.handleLastSessionId ?? 0,
     addTime: existing?.addTime ?? now,

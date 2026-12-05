@@ -36,7 +36,7 @@
     "logStatus": {
       "running": "In progress",
       "success": "Success",
-      "skip": "Failed skip",
+      "skipped": "Failed skip",
       "failed": "Failed"
     },
     "columns": {

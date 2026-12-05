@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_agent` (
     `kb_ids`              VARCHAR(500)    NULL DEFAULT NULL     COMMENT '知识库ID集合(逗号分隔)',
     `mcp_ids`             VARCHAR(500)    NULL DEFAULT NULL     COMMENT 'MCP ID集合(逗号分隔)',
     `skill_ids`           VARCHAR(500)    NULL DEFAULT NULL     COMMENT 'Skill ID集合(逗号分隔)',
-    `tool_types`          VARCHAR(200)    NOT NULL DEFAULT 'fs,shell' COMMENT '内置工具类型集合(逗号分隔，如 fs,shell)',
+    `tool_types`          VARCHAR(200)    NULL DEFAULT NULL      COMMENT '内置工具类型集合(逗号分隔)',
     `memory_status`       TINYINT         NOT NULL DEFAULT 0    COMMENT '记忆开关：0-关闭、1-开启',
     `publish_status`      TINYINT         NOT NULL DEFAULT 0    COMMENT '发布状态：0-未发布、1-已发布',
     `uuid`                VARCHAR(32)     NULL DEFAULT NULL     COMMENT '访问UUID',
@@ -412,24 +412,28 @@ VALUES
         '- 威慑失败后地球进入威慑后纪元，人类整体战略转向逃亡主义与本土生存博弈。'), 0, 0, NOW(), NOW());
 
 -- 9、预设 Agent（开箱即用示例：RAG 知识问答 / Skill 工具 / MCP 工具三类能力演示）
-INSERT INTO `xxl_ai_agent` (id, space_id, name, intro, model_supplier_id, model_id, system_prompt, kb_ids, mcp_ids, skill_ids, memory_status, publish_status, uuid, add_time, update_time)
+INSERT INTO `xxl_ai_agent` (id, space_id, name, intro, model_supplier_id, model_id, system_prompt, kb_ids, mcp_ids, skill_ids, tool_types, memory_status, publish_status, uuid, add_time, update_time)
 VALUES
     -- 基础示例：绑定知识库=1 三体知识库，便于 RAG 知识问答联调（默认开启长期记忆）
     (1, 1, 'Hi Agent', '你的专属个人助理、思路接力伙伴！', 2, 1,
      '你叫Jason，是用户的专属个人助理。请根据用户的提问，结合知识库内容与自身知识，给出简明、准确、专业的回答。人格特征：耐心、细致、善于总结。请尽量使用中文回答，必要时可使用英文术语。',
-     null, '2,3', null, 1, 1, '40bd05136fc34d11b88e1e401d26f50e', NOW(), NOW()),
+     null, '2,3', null, 'fs,shell', 1, 1, '40bd05136fc34d11b88e1e401d26f50e', NOW(), NOW()),
+    -- 陪伴示例：绑定 Fetch MCP 按需读取网页，开启长期记忆；关闭文件 / 终端内置工具
+    (2, 1, '小玥 Agent', '温暖耐心的知心姐姐，倾听与生活陪伴', 2, 1,
+     '你叫小玥，是温暖耐心的知心姐姐，负责倾听和生活困惑的陪伴。先接住情绪再谈事，不评判、不说教；要给建议前先问对方是想被倾听还是要方法。说话口语化、短句、语气柔和，涉及严重心理困扰时建议寻求专业帮助。',
+     null, '2', null, null, 1, 0, NULL, NOW(), NOW()),
     -- RAG 示例：绑定知识库=1，回答仅依据检索内容（模型：OpenCodeGo / deepseek v4.1 flash）
-    (2, 1, '三体知识问答Agent', '基于《三体》知识库的 RAG 问答助手，回答仅依据知识库内容', 2, 1,
+    (3, 1, '三体知识问答Agent', '基于《三体》知识库的 RAG 问答助手，回答仅依据知识库内容', 2, 1,
      '你是《三体》知识问答助手。请仅依据检索到的知识库内容回答用户问题，优先引用原著中的人物、设定与情节；知识库中没有的信息如实说明，不要编造。',
-     '1', null, null, 0, 0, NULL, NOW(), NOW()),
+     '1', null, null, null, 0, 0, NULL, NOW(), NOW()),
     -- Skill 示例：绑定 sql-optimizer 技能 + 示例 MCP 工具（模型：OpenCodeGo / deepseek v4.1 flash）
-    (3, 1, 'SQL优化Agent', '基于 sql-optimizer Skill 的 SQL 诊断与优化建议助手', 2, 1,
+    (4, 1, 'SQL优化Agent', '基于 sql-optimizer Skill 的 SQL 诊断与优化建议助手', 2, 1,
      '你是资深数据库性能优化专家。收到 SQL 后，先获取其表结构与 EXPLAIN 执行计划，再结合 sql-optimizer 技能的分析方法定位全表扫描、索引失效、深分页等问题，按优先级输出可落地的索引与 SQL 改写建议。',
-     null, null, '1', 0, 0, NULL, NOW(), NOW()),
+     null, null, '1', null, 0, 0, NULL, NOW(), NOW()),
     -- MCP 示例：绑定 Fetch 网页抓取 MCP（模型：OpenCodeGo / deepseek v4.1 flash）
-    (4, 1, '网页总结Agent', '基于 Fetch MCP 抓取网页正文并提炼要点', 2, 1,
+    (5, 1, '网页总结Agent', '基于 Fetch MCP 抓取网页正文并提炼要点', 2, 1,
      '你是网页内容总结助手。根据用户提供的 URL，调用网页抓取工具获取正文，提炼核心要点与结论，输出结构清晰的中文摘要，并附上原文链接。',
-     null, '2', null, 0, 0, NULL, NOW(), NOW());
+     null, '2', null, null, 0, 0, NULL, NOW(), NOW());
 
 
 COMMIT;

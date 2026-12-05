@@ -28,7 +28,7 @@ type ScheduledLogRow = typeof scheduledLogTable.$inferSelect
 
 /* 日志状态归一：只保留已知状态，其余视为失败 */
 function normalizeStatus(value: unknown): ScheduleLogStatus {
-  if (value === 'running' || value === 'success' || value === 'skip') {
+  if (value === 'running' || value === 'success' || value === 'skipped') {
     return value
   }
   return 'failed'

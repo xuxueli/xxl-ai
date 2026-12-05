@@ -43,7 +43,7 @@ const sessionTitles = computed(() =>
 const statusTagType: Record<ScheduleLogStatus, 'primary' | 'success' | 'warning' | 'danger'> = {
   running: 'primary',
   success: 'success',
-  skip: 'warning',
+  skipped: 'warning',
   failed: 'danger'
 }
 

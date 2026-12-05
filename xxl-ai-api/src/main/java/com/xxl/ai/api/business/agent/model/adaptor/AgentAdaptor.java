@@ -36,8 +36,8 @@ public class AgentAdaptor {
         agent.setKbIds(joinIds(dto.getKbIds()));
         agent.setMcpIds(joinIds(dto.getMcpIds()));
         agent.setSkillIds(joinIds(dto.getSkillIds()));
-        // 未传工具类型时按默认开启文件 / 终端；空集合表示全部关闭
-        agent.setToolTypes(dto.getToolTypes() == null ? "fs,shell" : joinValues(dto.getToolTypes()));
+        // 内置工具选填：未选择时落 null，运行时按不装配处理
+        agent.setToolTypes(joinValues(dto.getToolTypes()));
         agent.setMemoryStatus(dto.getMemoryStatus());
         agent.setPublishStatus(dto.getPublishStatus());
         agent.setUuid(dto.getUuid());
@@ -98,7 +98,7 @@ public class AgentAdaptor {
     }
 
     /**
-     * 字符串集合转逗号分隔字符串（去空、去重）
+     * 字符串集合转逗号分隔字符串（去空、去重；空集合返回 null）
      */
     private static String joinValues(List<String> values) {
         if (CollectionTool.isEmpty(values)) {

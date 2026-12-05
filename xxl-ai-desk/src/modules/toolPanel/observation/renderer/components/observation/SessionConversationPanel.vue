@@ -117,10 +117,8 @@ function statusText(status: StepStatus): string {
 function statusIcon(status: string): string {
   switch (status) {
     case 'running':
-    case 'streaming':
       return 'Loading'
     case 'error':
-    case 'failed':
     case 'aborted':
       return 'CircleClose'
     case 'skipped':
@@ -652,13 +650,11 @@ const hasTelemetry = computed(() => {
 }
 
 .tree-status.error,
-.tree-status.failed,
 .tree-status.aborted {
   color: var(--desk-danger);
 }
 
-.tree-status.running,
-.tree-status.streaming {
+.tree-status.running {
   color: var(--desk-primary);
 }
 

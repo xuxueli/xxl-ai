@@ -77,7 +77,7 @@ function releasePrompt(requestId: string): { sessionId: number; respond: Interac
   return item
 }
 
-/* 接收运行时交互请求：窗口缺失时直接按拒绝结算，避免工具悬挂 */
+/* 接收运行时交互请求：窗口缺失时直接按取消结算，避免工具悬挂 */
 export function openInteraction(prompt: ChatInteractionPrompt, respond: InteractionResponder): void {
   /* 无人值守会话：立即按预定结果结算，不进入等待队列 */
   const autoResult = autoResolver?.(prompt.sessionId, prompt.request)

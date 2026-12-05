@@ -66,7 +66,7 @@ export interface McpToolMeta {
   title: string
   /* 工具说明 */
   description: string
-  /* 是否只读（Plan 模式仅暴露只读工具） */
+  /* 是否只读（工具元信息展示用） */
   readOnly: boolean
 }
 

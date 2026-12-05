@@ -13,19 +13,11 @@ import type { ApprovalInteractionRequest, InteractionResult } from '@modules/cha
 const props = defineProps<{ request: ApprovalInteractionRequest }>()
 const emit = defineEmits<{ respond: [result: InteractionResult] }>()
 
-/* 动作文案：写入 / 读取 */
-const actionText = computed(() => {
-  if (props.request.permission.action === 'write') {
-    return t('chat.interaction.permission.write')
-  }
-  return t('chat.interaction.permission.read')
-})
-
 /* 一句话说明正在请求什么，避免只给路径让用户猜 */
 const message = computed(() =>
   props.request.permission.action === 'command'
     ? t('chat.interaction.permission.messageCommand')
-    : t('chat.interaction.permission.message', [actionText.value])
+    : t('chat.interaction.permission.message', [t('chat.interaction.permission.write')])
 )
 
 /* 完整命令：仅命令类审批展示，让用户看清实际要执行什么 */

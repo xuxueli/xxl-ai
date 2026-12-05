@@ -8,15 +8,16 @@ export type {
   HarnessDataSource,
   HarnessDeps,
   HarnessEventSink,
-  HarnessProjectMessages,
   HarnessProjectSnapshot,
   HarnessProviderConfig,
   HarnessSessionSnapshot,
   HarnessSessionStore,
   HarnessSettings,
-  HarnessStoredMessage,
   HarnessSummary,
-  HarnessTurnMessage
+  HarnessTurnMessage,
+  HistoryMessage,
+  ProjectMessageGroup,
+  ProjectMessages
 } from './ports'
 export type {
   ApprovalInteractionRequest,

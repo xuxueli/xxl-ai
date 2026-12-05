@@ -96,7 +96,7 @@ function toolPart(item: StepItem): MessagePart {
 
 /* 单个助手消息 → UI 消息 */
 function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMessage {
-  const running = record.status === 'running' || record.status === 'streaming'
+  const running = record.status === 'running'
   const message: UiMessage = {
     id: record.id,
     role: 'assistant',

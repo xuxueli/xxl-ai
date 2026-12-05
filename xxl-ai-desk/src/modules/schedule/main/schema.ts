@@ -36,7 +36,7 @@ export const scheduledTaskTable = sqliteTable('desk_scheduled_task', {
   handleTimeoutMinutes: integer('handle_timeout_minutes').notNull().default(0),
   triggerEnabled: integer('trigger_enabled').notNull().default(1),
   triggerLastAt: text('trigger_last_at').notNull().default(''),
-  handleLastStatus: text('handle_last_status').notNull().default(''),
+  handleLastStatus: text('handle_last_status').notNull().default('idle'),
   handleLastError: text('handle_last_error').notNull().default(''),
   handleLastSessionId: integer('handle_last_session_id').notNull().default(0),
   addTime: text('add_time').notNull().default(''),

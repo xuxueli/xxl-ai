@@ -31,7 +31,7 @@
     "logStatus": {
       "running": "进行中",
       "success": "成功",
-      "skip": "失败跳过",
+      "skipped": "失败跳过",
       "failed": "失败"
     },
     "runTrigger": {

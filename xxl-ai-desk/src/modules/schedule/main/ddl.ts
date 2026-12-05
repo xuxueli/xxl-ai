@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS desk_scheduled_task (
   handle_timeout_minutes    INTEGER NOT NULL DEFAULT 0,
   trigger_enabled           INTEGER NOT NULL DEFAULT 1,
   trigger_last_at           TEXT NOT NULL DEFAULT '',
-  handle_last_status        TEXT NOT NULL DEFAULT '',
+  handle_last_status        TEXT NOT NULL DEFAULT 'idle',
   handle_last_error         TEXT NOT NULL DEFAULT '',
   handle_last_session_id    INTEGER NOT NULL DEFAULT 0,
   add_time                  TEXT NOT NULL DEFAULT '',

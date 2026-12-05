@@ -162,7 +162,6 @@
       "queue": "{0} more pending request(s)",
       "permission": {
         "header": "Permission request",
-        "read": "read",
         "write": "write",
         "message": "The agent wants to {0} a file outside the project directory",
         "messageCommand": "The agent wants to run a command outside the project directory",

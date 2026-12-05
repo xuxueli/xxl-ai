@@ -8,7 +8,7 @@
  */
 
 import type { MessageSource } from '../../shared/session'
-import type { HarnessStoredMessage, HarnessTurnMessage } from '../../shared/ports'
+import type { HarnessTurnMessage, HistoryMessage } from '../../shared/ports'
 import { trimHistory } from '../../shared/content/history'
 
 /* 将 Agent 消息内容归一化为纯正文（用于落库预览与记忆转录）：只保留 text 块 */
@@ -86,7 +86,7 @@ export function serializeRuntimeMessages(
 }
 
 /* 已持久化消息 → 历史入口（解析失败的历史行直接丢弃） */
-export function historyEntriesOf(rows: HarnessStoredMessage[]): Array<{
+export function historyEntriesOf(rows: HistoryMessage[]): Array<{
   message: { role?: string; content?: unknown } | null
   source: MessageSource | null
 }> {
@@ -104,7 +104,7 @@ export function historyEntriesOf(rows: HarnessStoredMessage[]): Array<{
 
 /* 装配交给模型的历史：有摘要时保留摘要后的全部增量，否则按窗口裁剪 */
 export function buildHistory(
-  rows: HarnessStoredMessage[],
+  rows: HistoryMessage[],
   language: string,
   hasSummary: boolean
 ): unknown[] {

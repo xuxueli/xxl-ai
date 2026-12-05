@@ -470,7 +470,7 @@ export const useChatStore = defineStore('chat', () => {
    * 并接入流式状态机，使思考 / 工具 / 正文与手动对话一致地实时渲染。
    * 复用会话已有历史：本轮消息追加在历史之后，不能让生成期间的界面只剩本轮两条。
    */
-  function startExternalRound(event: ChatEvent): void {
+  function startExternalRound(event: Extract<ChatEvent, { type: 'turn-start' }>): void {
     const sessionId = event.sessionId
     /* 本窗口发起的轮次已在 send() 中占位并登记，忽略重复事件 */
     if (streamingIds.value[sessionId]) {

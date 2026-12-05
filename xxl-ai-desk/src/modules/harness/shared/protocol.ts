@@ -7,34 +7,20 @@
  */
 
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
-import type { ModelDescriptor, ReasoningLevel } from '@modules/common/shared/model'
+import type { ReasoningLevel } from '@modules/common/shared/model'
 import type { McpRuntimeConfig, McpTestResult, McpToolMeta } from '@modules/plugin/mcp/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import type { BrowserAction, BrowserActionResult } from '@modules/toolPanel/browser/shared'
-import type { ChatEvent } from './event'
+import type { ChatEvent, HostEvent } from './event'
 import type { InteractionRequest, InteractionResult } from './interaction'
+import type { ProviderModelConfig } from './provider'
 
-/* 供应商运行时配置（主进程解密后传给运行时，与 Pi Models 构建入参一致） */
-export interface ProviderModelConfig {
-  /* 供应商主键 */
-  id: number
-  /* 供应商名 */
-  name: string
-  /* 接口基址 */
-  baseUrl: string
-  /* 解密后的访问密钥 */
-  apiKey: string
-  /* 附加请求头 */
-  headers: Record<string, string>
-  /* 可选模型列表 */
-  models: ModelDescriptor[]
-  /* 关联会话 ID（供 {session} 占位替换） */
-  sessionId?: number
-}
+/* 事件与工具来源由事件契约定，运行时协议这里保持出口 */
+export type { HostEvent, ToolSource } from './event'
 
-/* 工具来源：内置工具 / MCP 工具，供事件、落库与界面按类型区分 */
-export type ToolSource = 'builtin' | 'mcp'
+/* 供应商运行时配置由 Harness 单一定义，这里保持协议出口 */
+export type { ProviderModelConfig } from './provider'
 
 /* 一次模型请求的技术信息：随助手消息携带，落库后写入 llm_data */
 export interface ModelRequestTrace {
@@ -47,21 +33,8 @@ export interface ModelRequestTrace {
   contextBreakdown?: unknown
 }
 
-/* 运行时进程向主进程推送的对话流式事件 */
-export type HostEvent =
-  | { type: 'delta'; text: string } /* 增量文本 */
-  | { type: 'thinking'; text: string } /* 思考文本 */
-  | { type: 'tool_start'; toolCallId: string; toolName: string; toolSource: ToolSource; toolLabel?: string; args: unknown } /* 工具开始（toolSource 区分内置 / MCP，toolLabel 为工具展示名） */
-  | { type: 'tool_end'; toolCallId: string; toolName: string; isError: boolean; result?: string; details?: unknown; durationMs?: number } /* 工具结束 */
-  | { type: 'usage'; used: number; window: number; systemTokens?: number; toolTokens?: number; messageTokens?: number } /* 上下文用量（每次模型响应结束后回传；分项为估算值） */
-  | { type: 'checkpoint'; messages: unknown[] } /* 本轮已完成消息快照（每条消息结束时回传，供主进程增量落库） */
-  | { type: 'notice'; message: string } /* 非致命异常提示（继续执行） */
-  | { type: 'done' } /* 本轮完成 */
-  | { type: 'error'; message: string } /* 出错（结束） */
-
 /* 越界访问动作类型（文案区分用）：command 表示 shell 命令访问目录外路径 */
 export type PathAction = 'read' | 'write' | 'command'
-
 
 /* 一次对话运行入参 */
 export interface RunAgentInput {
@@ -167,5 +140,5 @@ export type WorkerMessage =
   | { type: 'summary-result'; requestId: string; ok: boolean; content?: string; message?: string } /* 会话摘要生成结果 */
   | { type: 'mcp-result-error'; requestId: string; message: string } /* MCP 操作失败 */
 
-/* 主进程下发给渲染层的对话事件：轮次 / 状态事件或运行时事件 */
-export type HarnessEventPayload = ChatEvent | ({ sessionId: number } & HostEvent)
+/* 主进程下发给渲染层的对话事件：轮次 / 状态事件与运行时事件共用同一判别联合 */
+export type HarnessEventPayload = ChatEvent

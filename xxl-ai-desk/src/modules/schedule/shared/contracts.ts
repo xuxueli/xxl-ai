@@ -17,11 +17,11 @@ export type ScheduleSessionBlockPolicy = 'skip' | 'force'
 /* 调度过期策略：记录最近一次错过 / 错过时立即执行一次 */
 export type ScheduleExpiredPolicy = 'ignore' | 'runOnce'
 
-/* 上次运行结果：成功 / 失败 / 跳过（空串表示尚未运行） */
-export type ScheduleRunStatus = 'success' | 'failed' | 'skipped' | ''
+/* 上次运行结果：未运行 / 成功 / 失败 / 跳过 */
+export type ScheduleRunStatus = 'idle' | 'success' | 'failed' | 'skipped'
 
-/* 运行日志状态：进行中 / 成功 / 失败跳过 / 失败 */
-export type ScheduleLogStatus = 'running' | 'success' | 'skip' | 'failed'
+/* 运行日志状态：进行中 / 成功 / 跳过 / 失败 */
+export type ScheduleLogStatus = 'running' | 'success' | 'skipped' | 'failed'
 
 /* 日志触发方式：定时触发 / 立即运行 / 过期补偿 */
 export type ScheduleLogTrigger = 'schedule' | 'manual' | 'expired'

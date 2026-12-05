@@ -164,7 +164,7 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
       break
     }
     case 'interaction-request': {
-      /* 会话已删除：直接按拒绝结算，避免已删会话残留交互与工具悬挂 */
+      /* 会话已删除：直接按取消结算，避免已删会话残留交互与工具悬挂 */
       if (!sessionActiveResolver(message.sessionId)) {
         worker?.postMessage({
           type: 'interaction-response',

@@ -6,6 +6,8 @@
  * @author xuxueli 2026-12-05
  */
 
+import type { ToolSource } from '@modules/harness/shared'
+
 /* 步骤内事件类型：全局唯一枚举，新增能力在此登记 */
 export const STEP_KINDS = [
   'thinking',
@@ -70,7 +72,7 @@ export interface StepItem {
   /* 工具展示名（MCP 为「服务名 · 工具标题」） */
   toolLabel?: string
   /* 工具来源 */
-  source?: 'builtin' | 'mcp'
+  source?: ToolSource
   /* 工具参数 */
   args?: unknown
   /* 文本或工具结果 */
@@ -134,10 +136,7 @@ const TOOL_KIND_BY_NAME: Record<string, StepKind> = {
 }
 
 /* 工具 → 步骤类型：唯一映射入口 */
-export function resolveToolStepKind(
-  source: 'builtin' | 'mcp' | undefined,
-  toolName: string
-): StepKind {
+export function resolveToolStepKind(source: ToolSource | undefined, toolName: string): StepKind {
   if (source === 'mcp' || toolName.startsWith('mcp_')) {
     return 'mcpTool'
   }

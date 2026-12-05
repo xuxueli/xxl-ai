@@ -142,7 +142,7 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="t('business.agent.builtinTool')">
-          <el-select v-model="formState.form.toolTypes" multiple popper-class="agent-select-popper" style="width: 100%">
+          <el-select v-model="formState.form.toolTypes" multiple clearable popper-class="agent-select-popper" style="width: 100%">
             <el-option v-for="item in toolCategoryOptions" :key="item.value" :label="item.name" :value="item.value">
               <div class="select-option-name">{{ item.name }}</div>
               <div class="select-option-desc">{{ item.description }}</div>
@@ -223,7 +223,7 @@ const table = ref<TableState<Agent>>({
 // 编辑表单默认值：新增初始值与每次重置共用
 const FORM_DEFAULTS: Readonly<AgentForm> = {
   memoryStatus: 0,
-  toolTypes: ['fs', 'shell'],
+  toolTypes: [],
   kbIds: [],
   mcpIds: [],
   skillIds: []
@@ -398,7 +398,7 @@ async function openEditForm(row?: Agent) {
     kbIds: current.kbIds ?? [],
     mcpIds: current.mcpIds ?? [],
     skillIds: current.skillIds ?? [],
-    toolTypes: current.toolTypes ?? ['fs', 'shell'],
+    toolTypes: current.toolTypes ?? [],
     memoryStatus: current.memoryStatus ?? 0
   }
   await loadChatModels(current.modelSupplierId, current.modelId)

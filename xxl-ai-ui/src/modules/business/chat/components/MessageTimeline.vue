@@ -36,20 +36,24 @@ const lastProcessIndex = computed(() => {
 /** 最后一个片段下标（流式尾段判断） */
 const lastIndex = computed(() => props.message.parts.length - 1)
 
-/** 轮次耗时：按「秒 / 分秒」展示，与折叠摘要文案保持一致 */
-function formatTurnDuration(ms: number): string {
-  const totalSeconds = Math.max(0, Math.round(ms / 1000))
+/** 时长文案：按「秒 / 分秒」展示，与折叠摘要文案保持一致 */
+function formatSeconds(totalSeconds: number): string {
   if (totalSeconds < 60) {
     return t('business.chat.turnDurationSec', [totalSeconds])
   }
   return t('business.chat.turnDurationMinSec', [Math.floor(totalSeconds / 60), totalSeconds % 60])
 }
 
-/** 运行中文案：实时展示本轮已用耗时（尾部带跳动省略号）；不足 1 秒按 1 秒计，避免起始显示 0 秒误导用户 */
+/** 轮次耗时：四舍五入到秒 */
+function formatTurnDuration(ms: number): string {
+  return formatSeconds(Math.max(0, Math.round(ms / 1000)))
+}
+
+/** 运行中文案：实时展示本轮已用耗时；不足 1 秒按 1 秒计，避免起始显示 0 秒误导用户 */
 const pendingLabel = computed(() => {
   const { startedAt } = props.message
   if (!startedAt) return t('business.chat.turnRunningNoTime')
-  return t('business.chat.turnRunning', [formatTurnDuration(Math.max(1000, now.value - startedAt))])
+  return t('business.chat.turnRunning', [formatSeconds(Math.max(1, Math.round((now.value - startedAt) / 1000)))])
 })
 
 /** 本轮总耗时（仅流式轮次有时间戳，重载后按消息时间推算） */
@@ -92,6 +96,11 @@ function toggleProcess() {
 /** 是否最后一段（用于流式尾段的活动标记） */
 function isLastPart(index: number): boolean {
   return index === lastIndex.value
+}
+
+/** 正文片段可见性：过程收起后只保留最后一段过程之后的答复，过程内的中间文本随步骤折叠 */
+function showTextPart(index: number): boolean {
+  return props.message.pending || !hasProcess.value || processOpen.value || index > lastProcessIndex.value
 }
 
 /** 思考区展开态：默认收起；同一轮仅允许展开一个步骤 */
@@ -229,9 +238,9 @@ function toolDuration(tool: ToolCallState): string {
         </div>
       </div>
 
-      <!-- 正文片段 -->
+      <!-- 正文片段：过程收起后仅展示最终答复，过程内文本随步骤折叠 -->
       <MarkdownView
-        v-else-if="part.type === 'text'"
+        v-else-if="part.type === 'text' && showTextPart(index)"
         class="step step-text"
         :class="{ 'is-error': message.error && isLastPart(index) }"
         :content="part.text"

@@ -1,24 +1,35 @@
 <!--
   MarkdownView（Markdown 渲染）
-  统一渲染助手回复 / 记忆内容 / 对话明细：净化防 XSS，代码高亮 + 复制、公式、表格与远程图片/音视频；
-  公开对话页与管理端对话明细共用。
+  统一渲染助手回复 / 记忆内容 / 会话明细：净化防 XSS，代码高亮 + 复制/换行/展开、公式、表格与远程图片/音视频；
+  公开会话页与管理端会话明细共用。
 -->
 <template>
-  <div
-    ref="root"
-    class="markdown-view"
-    v-html="html"
-    @click="handleCopyCode"
-    @error.capture="handleMediaError"
-  ></div>
+  <div class="markdown-view">
+    <div
+      ref="root"
+      class="markdown-content"
+      v-html="html"
+      @click="handleClick"
+      @error.capture="handleMediaError"
+    ></div>
+    <!-- 图片放大预览：点击遮罩关闭 -->
+    <ElImageViewer
+      v-if="preview"
+      :url-list="preview.urls"
+      :initial-index="preview.index"
+      hide-on-click-modal
+      teleported
+      @close="preview = null"
+    />
+  </div>
 </template>
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import modal from '@/utils/modal'
-import { copyText } from '@/utils/clipboard'
+import { ElImageViewer } from 'element-plus'
 import { renderMarkdown } from '@/utils/markdown'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onCodeBlockClick, restoreCodeBlockState } from '@/utils/codeBlock'
+import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref, watch } from 'vue'
 import type Hls from 'hls.js'
 
 const props = defineProps<{ content: string }>()
@@ -34,15 +45,48 @@ const hlsPlayers = new Map<HTMLVideoElement, Hls>()
 /** 正在异步加载 hls.js 的元素，避免重复初始化 */
 const hlsPending = new Set<HTMLVideoElement>()
 
-/** 复制代码块：v-html 注入的复制按钮无法绑定 Vue 事件，用事件委托处理 */
-async function handleCopyCode(event: MouseEvent) {
-  const target = (event.target as HTMLElement | null)?.closest?.('.code-copy')
-  if (!target) return
-  const codeEl = (target as HTMLElement).closest('.code-block')?.querySelector('code')
-  if (!codeEl) return
-  await copyText(codeEl.textContent ?? '')
-  modal.msgSuccess(t('business.chat.copySuccess'))
+/** 图片预览态：urls 为当前容器内全部图片，index 为点击项 */
+const preview = ref<{ urls: string[]; index: number } | null>(null)
+
+/** 打开图片预览：收集容器内全部图片以支持左右切换 */
+function openPreview(image: HTMLImageElement) {
+  const images = Array.from(root.value?.querySelectorAll<HTMLImageElement>('img.md-image') ?? [])
+  const urls = images.map((item) => item.src)
+  preview.value = { urls, index: Math.max(0, images.indexOf(image)) }
 }
+
+/** 内容点击委托：代码块按钮 → 复制/换行/展开；图片 → 放大预览 */
+function handleClick(event: MouseEvent) {
+  if (onCodeBlockClick(event)) return
+  const target = event.target
+  if (target instanceof HTMLImageElement && target.classList.contains('md-image')) {
+    openPreview(target)
+  }
+}
+
+/** 更新前的代码块滚动位置（流式刷新后恢复，避免打断阅读） */
+let codeScroll: Array<{ top: number; left: number }> = []
+
+/** 更新前记录代码块滚动位置 */
+onBeforeUpdate(() => {
+  const blocks = root.value?.querySelectorAll<HTMLElement>('.code-block pre')
+  codeScroll = blocks ? Array.from(blocks).map((el) => ({ top: el.scrollTop, left: el.scrollLeft })) : []
+})
+
+/** 恢复代码块滚动位置与交互态（v-html 重建 DOM 后调用） */
+function restoreCodeBlock() {
+  const container = root.value
+  if (!container) return
+  const blocks = container.querySelectorAll<HTMLElement>('.code-block pre')
+  if (blocks.length === codeScroll.length) {
+    blocks.forEach((el, index) => {
+      el.scrollTop = codeScroll[index].top
+      el.scrollLeft = codeScroll[index].left
+    })
+  }
+  restoreCodeBlockState(container)
+}
+
 
 /** 构造媒体兜底入口：加载失败 / 格式不支持时保留原地址可点击打开 */
 function createMediaFallback(src: string, label: string): HTMLElement {
@@ -140,8 +184,11 @@ async function hydrateHls(): Promise<void> {
   }
 }
 
-/* 内容更新后（含流式）重新挂载 HLS：flush post 确保 DOM 已替换完成 */
-watch(html, () => void hydrateHls(), { flush: 'post' })
+/* 内容更新后（含流式）恢复代码块交互态与滚动位置，并重新挂载 HLS：flush post 确保 DOM 已替换完成 */
+watch(html, () => {
+  restoreCodeBlock()
+  void hydrateHls()
+}, { flush: 'post' })
 onMounted(() => void hydrateHls())
 onBeforeUnmount(() => {
   hlsPlayers.forEach((instance) => instance.destroy())
@@ -155,6 +202,14 @@ onBeforeUnmount(() => {
   white-space: normal;
   word-break: break-word;
   overflow-wrap: anywhere;
+  font-family:
+    'Helvetica Neue',
+    Helvetica,
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Microsoft YaHei',
+    Arial,
+    sans-serif;
   font-size: var(--chat-font-base);
   line-height: 1.75;
   color: var(--chat-text);
@@ -292,11 +347,10 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 12px;
+  height: 34px;
+  padding: 0 8px 0 14px;
   border-bottom: 1px solid var(--chat-code-border);
-  background: var(--chat-code-bg);
-  font-size: var(--chat-font-xs);
-  color: var(--chat-text-secondary);
+  background: var(--chat-panel-bg);
 }
 
 .markdown-view :deep(.code-lang) {
@@ -304,34 +358,68 @@ onBeforeUnmount(() => {
   text-transform: lowercase;
 }
 
-.markdown-view :deep(.code-copy) {
-  display: inline-flex;
+/* 头部操作区：换行 / 展开 / 复制并排 */
+.markdown-view :deep(.code-actions) {
+  display: flex;
   align-items: center;
   gap: 4px;
-  padding: 0;
+}
+
+.markdown-view :deep(.code-copy),
+.markdown-view :deep(.code-expand),
+.markdown-view :deep(.code-wrap) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
   border: none;
+  border-radius: 6px;
   background: transparent;
   font-size: var(--chat-font-xs);
   color: var(--chat-text-secondary);
   cursor: pointer;
   user-select: none;
-  transition: color 0.2s;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
-.markdown-view :deep(.code-copy:hover) {
-  color: var(--el-color-primary);
+.markdown-view :deep(.code-copy:hover),
+.markdown-view :deep(.code-expand:hover),
+.markdown-view :deep(.code-wrap:hover) {
+  background: var(--chat-panel-bg);
+  color: var(--chat-text);
+}
+
+/* 复制成功：按钮文案与图标转为成功色 */
+.markdown-view :deep(.code-copy.copied) {
+  color: var(--el-color-success);
 }
 
 .markdown-view :deep(pre) {
   margin: 0;
-  padding: 14px 16px;
-  overflow-x: auto;
+  padding: 12px 16px;
+  overflow: auto;
   background: transparent;
   color: var(--chat-text);
   white-space: pre;
   word-break: normal;
   line-height: 1.65;
   tab-size: 2;
+  /* 超长代码块默认限高，由头部「展开」按钮切换 */
+  max-height: 480px;
+}
+
+/* 展开后解除限高，按内容完整展示 */
+.markdown-view :deep(.code-block.is-expanded pre) {
+  max-height: none;
+}
+
+/* 自动换行：长单行内容按容器宽度折行 */
+.markdown-view :deep(.code-block.is-wrapped pre) {
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .markdown-view :deep(pre code) {
@@ -355,7 +443,9 @@ onBeforeUnmount(() => {
   min-width: 100%;
   margin: 0;
   border-collapse: collapse;
-  font-size: var(--chat-font-sm);
+  /* 与正文同字号，避免表格内容看起来比正文更小 */
+  font-size: var(--chat-font-base);
+  line-height: 1.65;
 }
 
 .markdown-view :deep(th),
@@ -363,12 +453,23 @@ onBeforeUnmount(() => {
   padding: 6px 10px;
   border: 1px solid var(--chat-border);
   text-align: start;
+  /* 显式继承，避免表格内行内代码/加粗等造成字号与字体漂移 */
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  vertical-align: top;
 }
 
 .markdown-view :deep(th) {
   background-color: var(--chat-panel-bg);
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* 表格内行内代码与单元格同字号，避免同一行内字体大小不一致 */
+.markdown-view :deep(th code),
+.markdown-view :deep(td code) {
+  font-size: inherit;
 }
 
 .markdown-view :deep(tbody tr:nth-child(even)) {
@@ -404,6 +505,7 @@ onBeforeUnmount(() => {
 .markdown-view :deep(.md-image) {
   max-height: 420px;
   object-fit: contain;
+  cursor: zoom-in;
 }
 
 .markdown-view :deep(.md-image-fallback) {

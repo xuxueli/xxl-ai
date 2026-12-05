@@ -162,7 +162,6 @@
       "queue": "还有 {0} 个待处理请求",
       "permission": {
         "header": "权限审批申请",
-        "read": "读取",
         "write": "写入",
         "message": "Agent 想要{0}项目目录之外的文件",
         "messageCommand": "Agent 想要在项目目录之外执行命令",

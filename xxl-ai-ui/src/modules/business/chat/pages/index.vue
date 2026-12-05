@@ -4,7 +4,9 @@
 -->
 <template>
   <div class="agent-chat-page">
-    <!-- 左侧：对话列表（支持折叠/展开） -->
+    <!-- 移动端遮罩：会话面板展开时显示，点击关闭 -->
+    <div v-if="isMobile && !collapsed" class="session-mask" @click="closeMobilePanel" />
+    <!-- 左侧：会话列表（支持折叠/展开） -->
     <aside class="session-panel" :class="{ collapsed }">
       <div class="session-header">
         <div class="agent-title" @click="handleRefresh" :title="t('business.chat.refresh')">
@@ -183,12 +185,11 @@ import { useChatStream } from '../composables/useChatStream'
 import MessageTimeline from '../components/MessageTimeline.vue'
 import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload, UsageLike } from '../types'
 import type { Session, SessionMsg } from '@/modules/business/session/types'
-import { parseTime } from '@/utils/common'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
 import { SvgIcon } from '@/components'
 import { useFullscreen } from '@vueuse/core'
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 const { sendMessage, resumeMessage, stopMessage } = useChatStream()
 
@@ -208,6 +209,16 @@ const currentSessionId = ref<number | undefined>(undefined)
 /** 对话消息（执行过程片段 + 轮次时间，供时间线渲染） */
 const messages = ref<ChatMessage[]>([])
 const inputText = ref('')
+/** 输入草稿按会话隔离：会话 key（s{id} / 新建会话 new）→ 草稿内容 */
+const draftCache = new Map<string, string>()
+/** 当前草稿归属：已有会话按 id，新建会话统一为 new */
+const draftKey = computed(() => (currentSessionId.value ? `s${currentSessionId.value}` : 'new'))
+
+/** 切换会话：保存旧会话草稿并载入目标会话草稿 */
+watch(draftKey, (key, previous) => {
+  if (previous) draftCache.set(previous, inputText.value)
+  inputText.value = draftCache.get(key) ?? ''
+})
 /** 仅在「创建会话 / 建立流」的短暂窗口置位，之后由消息状态派生忙碌态 */
 const submitting = ref(false)
 /** 当前前台流标识：离开会话时失效，避免旧流回调影响新视图 */
@@ -220,13 +231,19 @@ const busy = computed(() => submitting.value || generating.value)
 
 /** 是否贴近对话底部（控制「回到底部」按钮显隐与流式自动跟随） */
 const nearBottom = ref(true)
+/** 会话滚动位置：会话 id → scrollTop（切换会话后恢复阅读位置） */
+const scrollCache = new Map<number, number>()
 /** 新建对话状态：未建会话，中间区域展示输入框 */
 const newChat = ref(false)
 const newChatInputRef = ref<any>()
 /** 底部输入框（编辑用户消息时回填并聚焦） */
 const chatInputRef = ref<any>()
-/** 左侧对话面板折叠状态 */
-const collapsed = ref(false)
+/** 移动端断点（与管理端布局一致） */
+const mobileMedia = window.matchMedia('(max-width: 992px)')
+/** 是否移动端：用于遮罩与面板关闭交互 */
+const isMobile = ref(mobileMedia.matches)
+/** 左侧会话面板折叠状态（移动端初始折叠） */
+const collapsed = ref(isMobile.value)
 /** 对话标题编辑状态 */
 const editingSessionId = ref<number | undefined>(undefined)
 const editingTitle = ref('')
@@ -288,6 +305,7 @@ async function loadSessionList() {
 
 /** 新建对话：不立即建会话，进入新建状态并聚焦输入框，输入+发送后才生成对话 */
 function handleNewChat() {
+  closeMobilePanel()
   // 已在新建对话状态：提示并聚焦，不重复进入
   if (newChat.value && !currentSessionId.value) {
     modal.msgWarning(t('business.chat.newChatAlready'))
@@ -296,6 +314,7 @@ function handleNewChat() {
   }
   // 离开当前会话：断开前台流（后端继续生成，返回时续传）
   detachStream()
+  saveScrollPosition()
   currentSessionId.value = undefined
   messages.value = []
   newChat.value = true
@@ -311,6 +330,11 @@ function handleRefresh() {
 /** 折叠/展开左侧对话面板 */
 function togglePanel() {
   collapsed.value = !collapsed.value
+}
+
+/** 移动端关闭会话面板：遮罩点击 / 选中会话后调用 */
+function closeMobilePanel() {
+  if (isMobile.value) collapsed.value = true
 }
 
 /** 断开当前前台流：后端生成不受影响，返回会话时按消息状态续传 */
@@ -340,17 +364,20 @@ function syncUrlSessionId(sessionId?: number) {
 
 /** 选中对话：加载消息 */
 async function selectSession(sessionId: number) {
+  // 移动端选中会话后收起面板，露出正文
+  closeMobilePanel()
   // 点击当前对话：无需重复加载/续传
   if (sessionId === currentSessionId.value) return
   // 切换会话：断开上一个会话的前台流（后端继续生成，返回时续传）
   detachStream()
+  saveScrollPosition()
   currentSessionId.value = sessionId
   newChat.value = false
   syncUrlSessionId(sessionId)
   messages.value = []
   await loadMessages(sessionId)
-  // 进入会话（含刷新）默认定位到底部，并等待图片等资源加载完成后再校准
-  await jumpToBottom()
+  // 进入会话（含刷新）：有历史位置则恢复，否则定位到底部；图片等资源加载完成后再校准
+  await restoreScrollPosition(sessionId)
   pinBottomAfterAssets()
   // 存在生成中的助手消息（如刷新页面/切换对话后）：自动断点续传
   const pending = messages.value.find((m) => m.role === 'assistant' && m.status === 0 && m.id != null)
@@ -406,11 +433,19 @@ function parseParts(msg: SessionMsg): MessagePart[] {
   return parts
 }
 
-/** 解析消息时间（yyyy-MM-dd HH:mm:ss）为毫秒时间戳 */
-function parseTimestamp(value?: string): number | undefined {
+/** 解析时间文本为毫秒：兼容 yyyy-MM-dd HH:mm:ss 与 ISO（含毫秒 / 时区） */
+function parseTimeValue(value?: string): number | undefined {
   if (!value) return undefined
-  const time = new Date(value.replace(/-/g, '/')).getTime()
-  return Number.isNaN(time) ? undefined : time
+  const direct = new Date(value).getTime()
+  if (!Number.isNaN(direct)) return direct
+  /* 兼容 Safari 对 yyyy-MM-dd HH:mm:ss 的解析差异 */
+  const fallback = new Date(value.replace(/-/g, '/').replace('T', ' ').replace(/\.\d+/, '')).getTime()
+  return Number.isNaN(fallback) ? undefined : fallback
+}
+
+/** 解析消息时间（yyyy-MM-dd HH:mm:ss / ISO）为毫秒时间戳 */
+function parseTimestamp(value?: string): number | undefined {
+  return parseTimeValue(value)
 }
 
 /** 重新加载当前对话消息（终止后回显后端已落库的终止内容，避免占位一直显示"思考中"） */
@@ -729,9 +764,9 @@ async function handleVisitorCommand() {
 
 /** 消息发送时间：当天仅时分，跨天补充月日（无值返回空） */
 function timeText(msg: ChatMessage) {
-  if (!msg.addTime) return ''
-  const date = new Date(msg.addTime.replace(/-/g, '/'))
-  if (Number.isNaN(date.getTime())) return parseTime(msg.addTime) || ''
+  const timestamp = parseTimeValue(msg.addTime)
+  if (timestamp === undefined) return ''
+  const date = new Date(timestamp)
   const pad = (value: number) => String(value).padStart(2, '0')
   const hourMinute = `${pad(date.getHours())}:${pad(date.getMinutes())}`
   const now = new Date()
@@ -773,6 +808,29 @@ function removeMessage(msg: ChatMessage) {
 }
 
 // ---------------------- 滚动 ----------------------
+
+/** 记录当前会话滚动位置（切换 / 离开会话前调用） */
+function saveScrollPosition() {
+  const el = chatBodyRef.value
+  const sessionId = currentSessionId.value
+  if (!el || !sessionId) return
+  scrollCache.set(sessionId, el.scrollTop)
+}
+
+/** 恢复指定会话滚动位置：无历史记录时定位到底部 */
+async function restoreScrollPosition(sessionId: number) {
+  await nextTick()
+  const el = chatBodyRef.value
+  if (!el) return
+  const top = scrollCache.get(sessionId)
+  if (top === undefined) {
+    nearBottom.value = true
+    el.scrollTop = el.scrollHeight
+    return
+  }
+  el.scrollTop = Math.min(top, el.scrollHeight)
+  nearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+}
 
 /**
  * 对话区域滚动：计算是否贴近底部
@@ -860,8 +918,19 @@ function smoothScrollBottom(el: HTMLElement) {
 
 // ---------------------- 页面初始化 ----------------------
 
+/** 视口跨断点时同步折叠态：进入移动端自动折叠并展示遮罩，回到 PC 端自动展开 */
+function handleViewportChange(event: MediaQueryListEvent) {
+  isMobile.value = event.matches
+  collapsed.value = event.matches
+}
+
 onMounted(() => {
+  mobileMedia.addEventListener('change', handleViewportChange)
   init()
+})
+
+onBeforeUnmount(() => {
+  mobileMedia.removeEventListener('change', handleViewportChange)
 })
 </script>
 
@@ -1371,6 +1440,67 @@ onMounted(() => {
   .input-tip {
     font-size: 12px;
     color: #909399;
+  }
+}
+
+/* --- 移动端自适应（与管理端布局一致）：会话面板浮层 + 遮罩，跨断点自动收展 --- */
+@media (max-width: 992px) {
+  .agent-chat-page {
+    position: relative;
+  }
+
+  /* 遮罩：面板展开时覆盖正文，点击关闭 */
+  .session-mask {
+    position: absolute;
+    inset: 0;
+    z-index: 19;
+    background: #000;
+    opacity: 0.3;
+  }
+
+  .session-panel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: 220px;
+    transform: translateX(0);
+    transition: transform 0.28s ease;
+    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.18);
+
+    &.collapsed {
+      /* 覆盖桌面端收窄逻辑：移动端整体滑出，保留完整面板宽度 */
+      width: 220px;
+      transform: translateX(-100%);
+      border-right-color: transparent;
+      box-shadow: none;
+      pointer-events: none;
+    }
+  }
+
+  .chat-panel {
+    --chat-input-reserve: 150px;
+  }
+
+  .chat-header {
+    padding: 0 12px;
+  }
+
+  .chat-body {
+    padding: 16px 12px;
+  }
+
+  .chat-input {
+    padding: 8px 12px 12px;
+  }
+
+  .chat-new-title {
+    font-size: 22px;
+  }
+
+  .chat-new-sub {
+    font-size: 15px;
   }
 }
 </style>

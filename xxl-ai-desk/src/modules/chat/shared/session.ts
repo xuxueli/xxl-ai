@@ -17,6 +17,7 @@ import type {
   SessionTriggerType
 } from '@modules/harness/shared'
 import type { MessageStatus } from '@modules/harness/shared'
+import type { StepStatus } from './step'
 
 /* 资源权限等跨域契约由 common/shared 统一提供，这里保持本域原有出口 */
 export { DEFAULT_RESOURCE_PERMISSION, normalizeResourcePermission } from '@modules/common/shared/resourcePermission'
@@ -38,7 +39,10 @@ export {
   resolveSessionCollaborationMode
 } from '@modules/harness/shared'
 export type {
+  HistoryMessage,
   MessageSource,
+  ProjectMessageGroup,
+  ProjectMessages,
   SessionCollaborationMode,
   SessionRunMode,
   SessionStatus,
@@ -97,8 +101,8 @@ export interface StoredMessage {
   source: MessageSource | null
   /* 是否展示 */
   visible: boolean
-  /* 消息状态（非助手为空串） */
-  status: MessageStatus | 'running' | 'streaming' | ''
+  /* 消息状态（非助手为 completed 或空串） */
+  status: MessageStatus | 'running' | 'completed' | ''
   /* 文本内容 */
   content: string
   /* 错误信息 */
@@ -115,7 +119,7 @@ export interface StoredMessageEvent {
   sessionId: number
   messageId: number
   eventType: 'model' | 'tool' | 'notice' | 'error'
-  status: 'running' | 'success' | 'error' | 'aborted' | 'skipped' | 'denied'
+  status: StepStatus
   stepNo: number
   llmData: string
   toolData: string
@@ -154,35 +158,4 @@ export interface SessionMessagePage {
   pageSize: number
 }
 
-/* 运行时历史消息：由消息与事件重建 */
-export interface HistoryMessage {
-  id: number
-  sessionId: number
-  /* 所属持久化消息 ID：摘要游标使用 */
-  messageId: number
-  role: string
-  source: MessageSource | null
-  content: string
-  data: string
-  addTime: string
-}
-
-/* 项目内按会话分组的增量消息（供长期记忆生成） */
-export interface ProjectMessageGroup {
-  /* 会话 ID（记忆写入前校验来源会话是否仍存在） */
-  sessionId: number
-  /* 会话标题 */
-  title: string
-  /* 晚于游标的消息 */
-  messages: HistoryMessage[]
-}
-
-/* 项目增量消息集合 */
-export interface ProjectMessages {
-  /* 按会话分组 */
-  sessions: ProjectMessageGroup[]
-  /* 总消息数 */
-  total: number
-  /* 本次读取到的最新消息时间（下次生成游标） */
-  lastMessageTime: string
-}
+/* 运行时历史消息 / 项目增量消息由 Harness 单一定义，这里 re-export */

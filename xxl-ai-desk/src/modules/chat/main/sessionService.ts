@@ -96,7 +96,7 @@ function toSessionDTO(row: SessionRow): SessionDTO {
 /* 行 → 消息 DTO */
 function toMessageDTO(row: MessageRow): StoredMessage {
   const status =
-    row.status === 'running' || row.status === 'streaming'
+    row.status === 'running' || row.status === 'completed'
       ? row.status
       : normalizeMessageStatus(row.status)
   return {
@@ -269,7 +269,7 @@ export function settleInterruptedSessions(): void {
   getDb()
     .update(messageTable)
     .set({ status: 'error', endedAt: now, updateTime: now })
-    .where(inArray(messageTable.status, ['running', 'streaming']))
+    .where(eq(messageTable.status, 'running'))
     .run()
 }
 

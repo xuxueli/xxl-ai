@@ -1,5 +1,8 @@
 package com.xxl.ai.api.business.chat.controller;
 
+import com.xxl.ai.api.business.chat.model.adaptor.ChatSessionAdaptor;
+import com.xxl.ai.api.business.chat.model.dto.ChatSessionDTO;
+import com.xxl.ai.api.business.chat.model.dto.ChatSessionMsgDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMsg;
 import com.xxl.ai.api.business.session.service.SessionService;
@@ -33,10 +36,14 @@ public class ChatSessionController {
      */
     @RequestMapping("/create")
     @XxlSso(login = false)
-    public Response<Session> create(@RequestParam("uuid") String uuid,
-                                    @RequestParam("visitorId") String visitorId,
-                                    String title) {
-        return sessionService.create(uuid, visitorId, title);
+    public Response<ChatSessionDTO> create(@RequestParam("uuid") String uuid,
+                                           @RequestParam("visitorId") String visitorId,
+                                           String title) {
+        Response<Session> response = sessionService.create(uuid, visitorId, title);
+        if (!response.isSuccess()) {
+            return Response.ofFail(response.getMsg());
+        }
+        return Response.ofSuccess(ChatSessionAdaptor.adapt(response.getData()));
     }
 
     /**
@@ -44,9 +51,13 @@ public class ChatSessionController {
      */
     @RequestMapping("/list")
     @XxlSso(login = false)
-    public Response<List<Session>> list(@RequestParam("uuid") String uuid,
-                                        @RequestParam("visitorId") String visitorId) {
-        return sessionService.list(uuid, visitorId);
+    public Response<List<ChatSessionDTO>> list(@RequestParam("uuid") String uuid,
+                                               @RequestParam("visitorId") String visitorId) {
+        Response<List<Session>> response = sessionService.list(uuid, visitorId);
+        if (!response.isSuccess()) {
+            return Response.ofFail(response.getMsg());
+        }
+        return Response.ofSuccess(ChatSessionAdaptor.adaptSessions(response.getData()));
     }
 
     /**
@@ -73,8 +84,12 @@ public class ChatSessionController {
      */
     @RequestMapping("/msgList")
     @XxlSso(login = false)
-    public Response<List<SessionMsg>> msgList(@RequestParam("sessionId") long sessionId) {
-        return sessionService.msgList(sessionId);
+    public Response<List<ChatSessionMsgDTO>> msgList(@RequestParam("sessionId") long sessionId) {
+        Response<List<SessionMsg>> response = sessionService.msgList(sessionId);
+        if (!response.isSuccess()) {
+            return Response.ofFail(response.getMsg());
+        }
+        return Response.ofSuccess(ChatSessionAdaptor.adaptMsgs(response.getData()));
     }
 
     /**

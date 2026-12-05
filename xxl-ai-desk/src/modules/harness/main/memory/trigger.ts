@@ -15,9 +15,9 @@ import { harnessDeps } from '../wiring'
 import { resolveFallbackTarget } from '../model/target'
 import { GENERATE_REQUEST_TIMEOUT, requestWorker } from '../runtime/host'
 import type {
-  HarnessProjectMessages,
   HarnessProviderConfig,
-  HarnessSessionSnapshot
+  HarnessSessionSnapshot,
+  ProjectMessages
 } from '../../shared/ports'
 
 /* 生成中的项目：同一项目同时只跑一个记忆任务，避免多会话并发覆盖 */
@@ -62,7 +62,7 @@ function extractMessageText(row: { content: string; data: string }): string {
  * 同时返回有效消息数，用于生成日志。
  */
 function buildTranscript(
-  messages: HarnessProjectMessages,
+  messages: ProjectMessages,
   language: string
 ): { text: string; count: number } {
   let count = 0

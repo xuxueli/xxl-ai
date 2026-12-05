@@ -180,7 +180,7 @@
           <!-- 服务说明：markdown 渲染（净化后输出） -->
           <div v-if="testResult.data.instructions" class="mcp-instructions mt8">
             <div class="mcp-instructions-title">{{ t('business.mcp.testInstructions') }}</div>
-            <div class="mcp-instructions-body" v-html="renderMarkdown(testResult.data.instructions)"></div>
+            <div class="mcp-instructions-body" v-html="renderMarkdown(testResult.data.instructions)" @click="onCodeBlockClick"></div>
           </div>
           <el-table
             v-if="testResult.data.tools?.length"
@@ -208,6 +208,7 @@ import { Pagination, RightToolbar } from '@/components'
 import { enumTitle, useEnumOption } from '@/composables/useEnumOption'
 import modal from '@/utils/modal'
 import { renderMarkdown } from '@/utils/markdown'
+import { onCodeBlockClick } from '@/utils/codeBlock'
 import { mcpApi } from '../api'
 import type { Mcp, McpConnectResult, McpForm, McpQuery } from '../types'
 import type { FormInstance } from 'element-plus'

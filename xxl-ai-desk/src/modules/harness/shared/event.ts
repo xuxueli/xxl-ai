@@ -1,43 +1,37 @@
 /*
- * Harness 对话事件：主进程下发给渲染层的流式 / 状态事件。
+ * Harness 事件契约：运行时进程事件、主进程下发事件与工具来源。
+ *   - HostEvent：运行时进程 → 主进程；
+ *   - ChatEvent：主进程 → 渲染层，复用 HostEvent 并补充生命周期事件；
+ *   - 单向依赖，避免与运行时协议互相引用。
  *
  * @author xuxueli 2026-11-29
  */
 
 import type { SessionStatus } from './session'
-import type { ToolSource } from './protocol'
 
-export interface ChatEvent {
-  sessionId: number
-  type:
-    | 'turn-start'
-    | 'delta'
-    | 'thinking'
-    | 'tool_start'
-    | 'tool_end'
-    | 'usage'
-    | 'notice'
-    | 'status'
-    | 'error'
-    | 'done'
-    | 'aborted'
-  userText?: string
-  startedAt?: number
-  text?: string
-  toolName?: string
-  toolSource?: ToolSource
-  toolLabel?: string
-  toolCallId?: string
-  args?: unknown
-  result?: string
-  details?: unknown
-  durationMs?: number
-  isError?: boolean
-  used?: number
-  window?: number
-  systemTokens?: number
-  toolTokens?: number
-  messageTokens?: number
-  message?: string
-  status?: SessionStatus
-}
+/* 工具来源：内置工具 / MCP 工具，供事件、落库与界面按类型区分 */
+export type ToolSource = 'builtin' | 'mcp'
+
+/* 运行时进程向主进程推送的对话流式事件 */
+export type HostEvent =
+  | { type: 'delta'; text: string } /* 增量文本 */
+  | { type: 'thinking'; text: string } /* 思考文本 */
+  | { type: 'tool_start'; toolCallId: string; toolName: string; toolSource: ToolSource; toolLabel?: string; args: unknown } /* 工具开始（toolSource 区分内置 / MCP，toolLabel 为工具展示名） */
+  | { type: 'tool_end'; toolCallId: string; toolName: string; isError: boolean; result?: string; details?: unknown; durationMs?: number } /* 工具结束 */
+  | { type: 'usage'; used: number; window: number; systemTokens?: number; toolTokens?: number; messageTokens?: number } /* 上下文用量（每次模型响应结束后回传；分项为估算值） */
+  | { type: 'checkpoint'; messages: unknown[] } /* 本轮已完成消息快照（每条消息结束时回传，供主进程增量落库） */
+  | { type: 'notice'; message: string } /* 非致命异常提示（继续执行） */
+  | { type: 'done' } /* 本轮完成 */
+  | { type: 'error'; message: string } /* 出错（结束） */
+
+/* 主进程生成的会话生命周期事件 */
+type ChatLifecycleEvent =
+  | { type: 'turn-start'; userText: string; startedAt: number }
+  | { type: 'status'; status: SessionStatus }
+  | { type: 'aborted' }
+
+/* 下发渲染层的对话事件：运行时事件 + 生命周期事件；checkpoint 仅供主进程落库，不下发 */
+export type ChatEvent = { sessionId: number } & (
+  | Exclude<HostEvent, { type: 'checkpoint' }>
+  | ChatLifecycleEvent
+)

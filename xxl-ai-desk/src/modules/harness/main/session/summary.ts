@@ -12,7 +12,7 @@ import { SESSION_SUMMARY_MAX_CHARS, isRuntimeSource } from '../../shared/session
 import { harnessDeps } from '../wiring'
 import { resolveFallbackTarget } from '../model/target'
 import { GENERATE_REQUEST_TIMEOUT, requestWorker } from '../runtime/host'
-import type { HarnessStoredMessage } from '../../shared/ports'
+import type { HistoryMessage } from '../../shared/ports'
 import type { SessionSummaryGenerateInput } from '../../shared/protocol'
 
 /* 上下文使用率触发阈值：达到 80% 即主动压缩 */
@@ -37,7 +37,7 @@ export interface SessionCompressionContext {
 }
 
 /* 提取消息正文：只取 text 块，排除 thinking 与工具调用 / 工具结果 */
-function extractMessageText(row: HarnessStoredMessage): string {
+function extractMessageText(row: HistoryMessage): string {
   if (!row.data) {
     return row.content.trim()
   }
@@ -59,7 +59,7 @@ function extractMessageText(row: HarnessStoredMessage): string {
 }
 
 /* 提取工具调用：工具名 + 参数，供摘要记录实际动作 */
-function extractToolCalls(row: HarnessStoredMessage): string[] {
+function extractToolCalls(row: HistoryMessage): string[] {
   if (!row.data) {
     return []
   }
@@ -87,7 +87,7 @@ function extractToolCalls(row: HarnessStoredMessage): string[] {
 }
 
 /* 拼接增量转录：用户 / 助手正文 + 工具调用与结果，注入消息不参与 */
-function buildTranscript(messages: HarnessStoredMessage[]): string {
+function buildTranscript(messages: HistoryMessage[]): string {
   const lines: string[] = []
   for (const row of messages) {
     if (isRuntimeSource(row.source)) {

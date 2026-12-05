@@ -100,7 +100,7 @@ function handleMissedRun(taskId: number, target: number): void {
       taskId,
       triggerType: 'expired',
       slotAt,
-      status: failed ? 'failed' : 'skip',
+      status: failed ? 'failed' : 'skipped',
       error: reason
     })
     /* 触发水位随计划时刻推进，避免下次装载重复判定同一时刻 */

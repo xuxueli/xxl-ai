@@ -139,7 +139,7 @@ function runPendingForce(taskId: number): void {
 function settleWithoutRun(
   task: ScheduledTaskDTO,
   reason: string,
-  status: ScheduleLogStatus,
+  status: Extract<ScheduleLogStatus, 'failed' | 'skipped'>,
   source: ScheduleLogTrigger,
   slotAt: string
 ): ScheduleRunStartDTO {
@@ -148,7 +148,7 @@ function settleWithoutRun(
   if (slotAt) {
     markScheduledRun(task.id, {
       triggerLastAt: slotAt,
-      handleLastStatus: status === 'failed' ? 'failed' : 'skipped',
+      handleLastStatus: status,
       handleLastError: reason
     })
   }
@@ -222,7 +222,7 @@ export function startScheduledRun(
     return settleWithoutRun(
       task,
       t('runtime.error.scheduleAlreadyRunning'),
-      'skip',
+      'skipped',
       source,
       slotAt
     )
@@ -235,7 +235,7 @@ export function startScheduledRun(
     const reason = manual
       ? t('runtime.error.scheduleConcurrencyFull', [maxConcurrency])
       : t('runtime.error.scheduleConcurrencyLimit', [maxConcurrency])
-    return settleWithoutRun(task, reason, manual ? 'failed' : 'skip', source, slotAt)
+    return settleWithoutRun(task, reason, manual ? 'failed' : 'skipped', source, slotAt)
   }
 
   /* 复用会话正在生成（如被手动对话占用）：同样按阻塞策略处理 */
@@ -247,7 +247,7 @@ export function startScheduledRun(
     return settleWithoutRun(
       task,
       t('runtime.error.scheduleSessionBusy'),
-      'skip',
+      'skipped',
       source,
       slotAt
     )
@@ -297,7 +297,7 @@ export function startScheduledRun(
   markScheduledRun(task.id, {
     /* 记录计划时刻作为触发水位；立即运行无计划时刻，不更新水位 */
     triggerLastAt: slotAt || undefined,
-    handleLastStatus: '',
+    handleLastStatus: 'idle',
     handleLastError: '',
     handleLastSessionId: sessionId
   })

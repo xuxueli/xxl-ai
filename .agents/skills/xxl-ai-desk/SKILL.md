@@ -15,7 +15,7 @@ Desk 是 **Electron + Vue3 + Pi + SQLite/Drizzle** 的三进程桌面应用。�
 |---|---|---|---|
 | Renderer | `src/renderer/src` | 界面、Pinia、模块业务 | 只经 `@modules/common/renderer/api` 访问能力；无 Node / FS / DB |
 | Main | `src/main/index.ts` | 窗口、IPC / DB / i18n、`desk-file` 协议、会话数据与指标投影 | 业务在 `modules/**/main`；`getDb()` 唯一出口在 `common/main/db`；不执行 Agent |
-| Worker | `modules/harness/worker/entry.ts` | Loop、模型请求、工具、MCP、技能沙箱 | 不访问 DB 与主进程内部，只经 `harness/shared/protocol.ts` |
+| Worker | `modules/harness/worker/entry.ts` | Loop、模型请求、工具、MCP、技能沙箱 | 不访问 DB 与主进程内部，只经 `harness/shared/{event,protocol}.ts` |
 
 ```text
 Renderer ──preload（DeskApi）──▶ Main ──utilityProcess──▶ Worker
@@ -39,7 +39,7 @@ src/
 │   │   ├── preload/                  # DeskApi 片段
 │   │   └── renderer/                 # store / stream / messageMapping / turnSteps / config/stepView / components
 │   ├── harness/                      # Agent 运行唯一归属（9 组件）
-│   │   ├── shared/                   # protocol / ports / event / interaction / session / content/history
+│   │   ├── shared/                   # protocol / ports / event / interaction / session / provider / content/history
 │   │   ├── main/                     # loop / content / session / runtime / model / memory / mcp / skill
 │   │   ├── worker/                   # entry / loop / content / session / tool / runtime / model / memory / mcp / skill
 │   │   └── i18n/                     # 领域词条
@@ -195,6 +195,7 @@ modules/{module}/
 - 敏感值不落明文、不进日志；列表脱敏，编辑态解密。
 - 公共词条 `common/shared/i18n/locales`，领域词条 `modules/{module}/i18n`；zh/en 成对，禁止硬编码中文。
 - IPC 三段式：`shared/ipc.ts` → `main/ipc.ts` → `preload/index.ts`；组合根只聚合。
+- 供应商运行时配置唯一来源 `harness/shared/provider.ts`（`ProviderModelConfig` / `HarnessProviderConfig`），`protocol.ts` 与 `ports.ts` 只 re-export。
 
 ### 2.2 会话模型（Session / Message / Event）
 
@@ -218,6 +219,7 @@ modules/{module}/
 - 只存用户输入与助手最终输出；`parent_message_id` 指向本轮用户消息。
 - 不存 `turn_id` / Pi 原始 `data`；运行时历史由消息 + 事件重建。
 - `visible` 保留展示开关；`source` 仅记录运行时来源。
+- `status`：用户消息为 `completed`；助手消息为 `running | success | aborted | error | truncated | ''`。`MessageStatus` 与 `StepStatus` 分属消息与步骤，不混用。
 
 `desk_message_event`：
 
@@ -242,6 +244,7 @@ modules/{module}/
 - `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有请求体 `llm_data.request` 可按保留期清理。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`。
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
+- `HistoryMessage / ProjectMessageGroup / ProjectMessages` 由 `harness/shared/ports.ts` 单一定义，`chat/shared/session.ts` 只 re-export。
 
 ### 2.3 步骤模型（不落库）
 
@@ -250,7 +253,7 @@ modules/{module}/
 - 展示：`chat/renderer/config/stepView.ts`（标题 / 图标 / 参数摘要 / MCP 展示名）。
 - 聊天时间线：`messageMapping.ts` 只把 `Step[]` 适配为 `UiMessage.parts`，不得再写第二套事件解析。
 - 观测轨迹：`SessionConversationPanel.vue` 复用 `buildMessageSteps`，左侧消息 → 步骤 → 事件树，右侧详情。
-- 步骤 = 一次模型请求 + 其触发的工具；思考 / 回答 / 工具 / 提示 / 错误是步骤内事件。工具来源统一 `toolSource: builtin | mcp`。
+- 步骤 = 一次模型请求 + 其触发的工具；思考 / 回答 / 工具 / 提示 / 错误是步骤内事件。工具来源统一 `ToolSource = builtin | mcp`：运行时事件字段为 `toolSource`，步骤模型字段为 `source`。
 
 ### 2.4 数据与级联（硬）
 
@@ -264,11 +267,12 @@ modules/{module}/
 ### 2.5 调度（硬）
 
 - 至多一次 + 阻塞策略：同一任务串行；复用会话按 `session_block_policy` 处理；每次触发写 `desk_scheduled_log`，`(task_id, slot_at)` 唯一。
-- 运行态不落库：运行标记 / 开始时刻 / 待强制请求只在 `schedule/main/runState.ts`；`last_*` 只写真实结果。
+- 运行态不落库：运行标记 / 开始时刻 / 待强制请求只在 `schedule/main/runState.ts`；`last_*` 只写真实结果（运行开始时重置为 `idle`）。
+- 状态词表：任务结果为 `idle | success | failed | skipped`（`idle` 表示尚未运行）；运行日志为 `running | success | skipped | failed`；两边统一使用 `skipped`。
 - 巡检唯一兜底：单链 `setTimeout` + 10s 看护，异常续排、链丢失自愈；间隔取 `scheduleWatchdogInterval`（30~600s，默认 60）；超时取 `timeout_minutes`。
 - 调度器固定 croner：每任务一个 `Cron`，统一在 `schedule/main/taskJob.ts` 的 Map；表达式走 `schedule/shared/rule.ts#toCronerExpression`。
 - 轮次统一 `turn-start`：手动与定时共用；渲染层以 `streamingIds` 去重，外部轮次补建消息并接入同一流。
-- 无人值守在主进程结算：`harness/main/runtime/interactionPolicy.ts#resolveUnattendedInteraction`，审批 `denied`、提问 `auto`。
+- 无人值守在主进程结算：`harness/main/runtime/interactionPolicy.ts#resolveUnattendedInteraction`，审批 `declined`、提问 `autonomous`。
 
 ## 3. Harness 运行时
 
@@ -326,6 +330,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 按 `sessionId` 隔离队列，只展示当前会话；切回再展示。
 - `collaborationMode='autonomous'` 在推送渲染层前由主进程结算，不进入渲染层队列。
 - 权限审批淡红、`ask_user` 黄色，共用卡片；`ask_user` 1~10 题，逐题发起，展示 `1/N`。
+- 请求类型固定 `type: question | approval`；结果状态固定 `answered | allowed | declined | autonomous | cancelled`，禁止再用 `submitted / denied / auto`。
+- 审批只覆盖写入 / 命令（`action: write | command`）；读取全局放行，不进入审批。
 - 取消只走显式路径：用户终止、删除会话、运行时释放 / 退出；配置变化、摘要、记忆不取消审批。
 
 ### 3.5 Agent / 记忆 / 内置工具目录
@@ -360,7 +366,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 事件生命周期 | `chat/main/eventService.ts`（只清理 `llm_data.request`，不得清理 response / tool_data） |
 | 内置工具 | `harness/worker/tool/*`（实现）+ `plugin/tool/renderer`（目录） |
 | MCP / SKILL | `plugin/{mcp,skill}/worker`（适配）+ `harness/worker/{mcp,skill}`（装配） |
-| 协议变更 | `harness/shared/protocol.ts` → `worker/entry` → `worker/loop` → `main/runtime/host` |
+| 协议变更 | `harness/shared/{event,protocol}.ts` → `worker/entry` → `worker/loop` → `main/runtime/host` |
 
 ## 4. 界面
 
@@ -472,7 +478,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 契约字段 / 通道 | `shared/contracts` → `shared/api` → `preload` → `main/ipc` → `renderer` |
 | 表结构 | `main/schema.ts` + `main/ddl.ts` + `src/main/db.ts` |
 | 会话模型 / 指标 | `chat/main/{sessionService,metricsService,eventService}` + `chat/shared/{session,metrics,step}` + `renderer/{store,config,utils}` |
-| 跨进程协议 | `harness/shared/protocol` → `worker/entry` → `worker/loop` → `main/runtime/host` |
+| 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
 | 文案 | `i18n/zh` + `i18n/en` + 组合根 |
 | 路由 / 导航 | `shell/router` + `shell/config/nav.ts` |
 | 应用注册 | `appCenter/shared/registry.ts` + `shell/appSettings.ts` |
@@ -492,7 +498,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 会话模型：`desk_message` 只存用户输入 + 最终输出；事件只挂助手消息；指标 / 上下文写入 JSON；历史可由事件重建。
 - [ ] 指标：轮次发送即 +1；模型响应成功才计步；Token / 耗时 / 上下文按步骤更新；`lastEventId` 水位可触发重建。
 - [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；只按保留期清理 `llm_data.request`。
-- [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出。
+- [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
+- [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
 - [ ] 调度：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算。
 - [ ] Harness：Loop 只在 `harness`；9 组件收口；Chat / Schedule 只调公共出口；提示词统一生成；能力只从绑定 Agent 读取。
 - [ ] 交互：输入框内联、按会话隔离、多问题 `1/N`；定时固定 `autonomous`。
@@ -507,7 +514,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ## 8. 参考实现
 
-- Harness：`harness/main/loop/turn.ts`、`harness/worker/loop/index.ts`、`harness/shared/protocol.ts`
+- Harness：`harness/main/loop/turn.ts`、`harness/worker/loop/index.ts`、`harness/shared/{event,protocol}.ts`
 - 会话模型：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/shared/{session,metrics,step}.ts`
 - 步骤 / 观测：`chat/renderer/utils/turnSteps.ts`、`chat/renderer/config/stepView.ts`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`plugin/mcp/renderer`

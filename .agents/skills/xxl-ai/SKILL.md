@@ -94,7 +94,7 @@ business/harness
 
 ### Agent 内置工具类型约定（云版）
 
-- `xxl_ai_agent.tool_types` 存逗号分隔的内置工具类型集合（默认 `fs,shell`），参考 `kb_ids / mcp_ids / skill_ids` 的存储方式；实体为 `String`，DTO 为 `List<String>`。
+- `xxl_ai_agent.tool_types` 存逗号分隔的内置工具类型集合（选填，未选择时为 NULL），参考 `kb_ids / mcp_ids / skill_ids` 的存储方式；实体为 `String`，DTO 为 `List<String>`。
 - 新增工具类型只扩展类型集合与 `BuiltinToolCatalog`，禁止再为每个类型新增 `xxx_tool_status` 列。
 - 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关。
 - 内置工具展示名跨端统一：`Glob` 显示「查找文件」，`Grep` 显示「检索文件内容」；工具标识保持运行时真实名称，禁止为统一展示重命名注册工具。
