@@ -19,14 +19,14 @@ export type {
   HarnessTurnMessage
 } from './ports'
 export type {
+  ApprovalInteractionRequest,
   ChatInteractionCancel,
   ChatInteractionPrompt,
-  ChoiceInteractionRequest,
   InteractionOption,
   InteractionPermission,
   InteractionRequest,
   InteractionResult,
-  PermissionInteractionRequest
+  QuestionInteractionRequest
 } from './interaction'
 export type { ChatEvent } from './event'
 export type {

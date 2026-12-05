@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * 权限校验面板：用一句明确说明 + 项目外路径信息，让用户快速判断是否授权。
+ * 权限审批面板：用一句明确说明 + 项目外路径信息，让用户快速判断是否授权。
  * 回传「允许本次 / 本会话允许 / 拒绝」。
  *
  * @author xuxueli 2026-10-31
@@ -8,9 +8,9 @@
 import { computed } from 'vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
-import type { PermissionInteractionRequest, InteractionResult } from '@modules/chat/shared'
+import type { ApprovalInteractionRequest, InteractionResult } from '@modules/chat/shared'
 
-const props = defineProps<{ request: PermissionInteractionRequest }>()
+const props = defineProps<{ request: ApprovalInteractionRequest }>()
 const emit = defineEmits<{ respond: [result: InteractionResult] }>()
 
 /* 动作文案：写入 / 读取 */
@@ -53,7 +53,7 @@ function deny(): void {
 </script>
 
 <template>
-  <div class="permission-panel">
+  <div class="approval-panel">
     <!-- 问题与影响说明放在一起，避免被路径明细隔开 -->
     <div class="summary">
       <p class="message">{{ message }}</p>
@@ -102,7 +102,7 @@ function deny(): void {
 </template>
 
 <style scoped lang="scss">
-.permission-panel {
+.approval-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;

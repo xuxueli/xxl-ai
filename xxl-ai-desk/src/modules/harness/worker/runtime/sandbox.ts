@@ -164,8 +164,8 @@ export async function guardPaths(
   if (pending.length === 0) {
     return { allowed: true, abs: targets[0] }
   }
-  const choice = await requestInteraction(options.sessionId, {
-    kind: 'permission',
+  const result = await requestInteraction(options.sessionId, {
+    type: 'approval',
     title: translate(language, 'harness.interaction.permissionHeader'),
     permission: {
       tool: options.tool,
@@ -175,9 +175,9 @@ export async function guardPaths(
       command: options.action === 'command' ? options.command : undefined
     }
   })
-  if (choice.status === 'allowed') {
+  if (result.status === 'allowed') {
     /* 一次应答覆盖本次调用的全部越界目标 */
-    if (choice.remember) {
+    if (result.remember) {
       sessionTrusted.add(options.sessionId)
     }
     return { allowed: true, abs: pending[0] }

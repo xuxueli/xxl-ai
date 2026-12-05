@@ -1,5 +1,5 @@
 /*
- * Harness 人机交互契约：权限审批与方案选择的请求 / 结果 / 推送载荷。
+ * Harness 人机交互契约：询问用户与权限审批的请求 / 结果 / 推送载荷。
  *
  * @author xuxueli 2026-11-29
  */
@@ -18,13 +18,17 @@ export interface InteractionPermission {
   command?: string
 }
 
+/* 交互类型：询问用户作答 / 权限审批 */
+type InteractionRequestType = 'question' | 'approval'
+
 interface InteractionBase {
+  type: InteractionRequestType
   title: string
   message?: string
 }
 
-export interface ChoiceInteractionRequest extends InteractionBase {
-  kind: 'choice'
+export interface QuestionInteractionRequest extends InteractionBase {
+  type: 'question'
   options: InteractionOption[]
   multiple: boolean
   allowOther: boolean
@@ -32,12 +36,12 @@ export interface ChoiceInteractionRequest extends InteractionBase {
   total?: number
 }
 
-export interface PermissionInteractionRequest extends InteractionBase {
-  kind: 'permission'
+export interface ApprovalInteractionRequest extends InteractionBase {
+  type: 'approval'
   permission: InteractionPermission
 }
 
-export type InteractionRequest = ChoiceInteractionRequest | PermissionInteractionRequest
+export type InteractionRequest = QuestionInteractionRequest | ApprovalInteractionRequest
 
 export type InteractionResult =
   | { status: 'answered'; value: string | string[] } /* 用户作答（question） */

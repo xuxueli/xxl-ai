@@ -6,12 +6,12 @@
 
 export type { ChatEvent } from '@modules/harness/shared'
 export type {
+  ApprovalInteractionRequest,
   ChatInteractionCancel,
   ChatInteractionPrompt,
-  ChoiceInteractionRequest,
   InteractionOption,
   InteractionPermission,
   InteractionRequest,
   InteractionResult,
-  PermissionInteractionRequest
+  QuestionInteractionRequest
 } from '@modules/harness/shared'

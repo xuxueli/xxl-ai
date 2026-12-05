@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * 选择面板：单选 / 多选标准组件，支持「其他」自由输入。
+ * 问题面板：单选 / 多选标准组件，支持「其他」自由输入。
  *   - 单选与「其他」互斥，多选可与普通选项叠加；
  *   - 自定义文本与已有选项按标签/值归一，空值按必选规则拦截；
  *   - 自定义项仅对本次交互生效。
@@ -9,9 +9,9 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
-import type { ChoiceInteractionRequest, InteractionResult } from '@modules/chat/shared'
+import type { InteractionResult, QuestionInteractionRequest } from '@modules/chat/shared'
 
-const props = defineProps<{ request: ChoiceInteractionRequest }>()
+const props = defineProps<{ request: QuestionInteractionRequest }>()
 const emit = defineEmits<{ respond: [result: InteractionResult] }>()
 
 /* 候选选项 */
@@ -93,7 +93,7 @@ function cancel(): void {
 </script>
 
 <template>
-  <div class="choice-panel">
+  <div class="question-panel">
     <p v-if="multiple" class="hint">{{ t('chat.interaction.multiHint') }}</p>
 
     <el-radio-group v-if="!multiple" v-model="single" class="options">
@@ -148,7 +148,7 @@ function cancel(): void {
 </template>
 
 <style scoped lang="scss">
-.choice-panel {
+.question-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -161,7 +161,7 @@ function cancel(): void {
 }
 
 /* 选项改为可点击卡片：左侧选择控件，右侧标题与说明同一行排布，避免每项占两行 */
-.choice-panel .options {
+.question-panel .options {
   display: flex;
   flex-direction: column;
   /* Element Plus 默认 flex-wrap: wrap，竖向排列 + 限高会把超出的选项折成新列并产生横向滚动 */

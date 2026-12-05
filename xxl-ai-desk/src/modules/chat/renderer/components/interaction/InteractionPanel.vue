@@ -9,8 +9,8 @@
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import type { ChatInteractionPrompt, InteractionResult } from '@modules/chat/shared'
-import PermissionPanel from '@modules/chat/renderer/components/interaction/PermissionPanel.vue'
-import ChoicePanel from '@modules/chat/renderer/components/interaction/ChoicePanel.vue'
+import ApprovalPanel from '@modules/chat/renderer/components/interaction/ApprovalPanel.vue'
+import QuestionPanel from '@modules/chat/renderer/components/interaction/QuestionPanel.vue'
 
 const props = defineProps<{
   /* 当前展示的交互请求 */
@@ -20,12 +20,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ respond: [requestId: string, result: InteractionResult] }>()
 
-/* 权限校验 / 方案选择 */
-const permissionRequest = computed(() =>
-  props.prompt.request.kind === 'permission' ? props.prompt.request : null
+/* 权限审批 / 询问作答 */
+const approvalRequest = computed(() =>
+  props.prompt.request.type === 'approval' ? props.prompt.request : null
 )
-const choiceRequest = computed(() =>
-  props.prompt.request.kind === 'choice' ? props.prompt.request : null
+const questionRequest = computed(() =>
+  props.prompt.request.type === 'question' ? props.prompt.request : null
 )
 
 /* 补充说明：与标题重复时不再重复展示 */
@@ -39,7 +39,7 @@ const message = computed(() => {
 
 /* 顶部标题固定：权限申请 / 用户确认，问题本身在正文展示 */
 const title = computed(() =>
-  permissionRequest.value
+  approvalRequest.value
     ? t('chat.interaction.permission.header')
     : t('chat.interaction.userConfirm')
 )
@@ -52,10 +52,10 @@ function respond(result: InteractionResult): void {
 
 <template>
   <div class="interaction-wrap">
-    <section class="interaction-card" :class="permissionRequest ? 'permission' : 'choice'">
+    <section class="interaction-card" :class="approvalRequest ? 'approval' : 'question'">
       <header class="interaction-head">
         <el-icon class="interaction-icon">
-          <WarningFilled v-if="permissionRequest" />
+          <WarningFilled v-if="approvalRequest" />
           <QuestionFilled v-else />
         </el-icon>
         <span class="interaction-title">{{ title }}</span>
@@ -69,18 +69,18 @@ function respond(result: InteractionResult): void {
       </header>
 
       <div class="interaction-body">
-        <p v-if="choiceRequest" class="question-title">{{ choiceRequest.title }}</p>
+        <p v-if="questionRequest" class="question-title">{{ questionRequest.title }}</p>
         <p v-if="message" class="interaction-message">{{ message }}</p>
-        <PermissionPanel
-          v-if="permissionRequest"
+        <ApprovalPanel
+          v-if="approvalRequest"
           :key="prompt.requestId"
-          :request="permissionRequest"
+          :request="approvalRequest"
           @respond="respond"
         />
-        <ChoicePanel
-          v-else-if="choiceRequest"
+        <QuestionPanel
+          v-else-if="questionRequest"
           :key="prompt.requestId"
-          :request="choiceRequest"
+          :request="questionRequest"
           @respond="respond"
         />
       </div>
@@ -105,8 +105,8 @@ function respond(result: InteractionResult): void {
   box-shadow: var(--desk-shadow-soft);
 }
 
-/* 权限审批：淡红警示；用户确认：暖黄提示 */
-.interaction-card.permission {
+/* 权限审批：淡红警示；询问作答：暖黄提示 */
+.interaction-card.approval {
   --interaction-accent: var(--el-color-danger);
   border-color: color-mix(in srgb, var(--el-color-danger) 32%, var(--desk-border));
   box-shadow:
@@ -114,7 +114,7 @@ function respond(result: InteractionResult): void {
     0 0 0 1px color-mix(in srgb, var(--el-color-danger) 6%, transparent);
 }
 
-.interaction-card.choice {
+.interaction-card.question {
   --interaction-accent: var(--el-color-warning);
   border-color: color-mix(in srgb, var(--el-color-warning) 42%, var(--desk-border));
   box-shadow:
@@ -131,12 +131,12 @@ function respond(result: InteractionResult): void {
   background: color-mix(in srgb, var(--interaction-accent) 7%, var(--desk-surface-elevated));
 }
 
-.interaction-card.permission .interaction-head {
+.interaction-card.approval .interaction-head {
   border-bottom-color: color-mix(in srgb, var(--el-color-danger) 15%, var(--desk-border-soft));
   background: color-mix(in srgb, var(--el-color-danger) 6%, var(--desk-surface-elevated));
 }
 
-.interaction-card.choice .interaction-head {
+.interaction-card.question .interaction-head {
   border-bottom-color: color-mix(in srgb, var(--el-color-warning) 18%, var(--desk-border-soft));
   background: color-mix(in srgb, var(--el-color-warning) 11%, var(--desk-surface-elevated));
 }
@@ -159,12 +159,12 @@ function respond(result: InteractionResult): void {
 }
 
 /* 标题使用主题色，强化「这里需要处理」的感知 */
-.interaction-card.permission .interaction-title {
+.interaction-card.approval .interaction-title {
   color: color-mix(in srgb, var(--el-color-danger) 72%, var(--desk-text));
   font-weight: 600;
 }
 
-.interaction-card.choice .interaction-title {
+.interaction-card.question .interaction-title {
   color: color-mix(in srgb, var(--el-color-warning) 76%, var(--desk-text));
   font-weight: 600;
 }

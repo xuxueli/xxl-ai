@@ -4,7 +4,7 @@
  */
 
 export type { ChatApi, SessionApi } from './api'
-export type { ChatEvent, ChatInteractionCancel, ChatInteractionPrompt, ChoiceInteractionRequest, InteractionOption, InteractionRequest, InteractionResult, PermissionInteractionRequest } from './contracts'
+export type { ApprovalInteractionRequest, ChatEvent, ChatInteractionCancel, ChatInteractionPrompt, InteractionOption, InteractionRequest, InteractionResult, QuestionInteractionRequest } from './contracts'
 export { isRuntimeSource } from '@modules/harness/shared'
 export type { MessageSource } from '@modules/harness/shared'
 export { hasVisiblePart, messageStatusOf, normalizeMessageStatus } from '@modules/harness/shared'
