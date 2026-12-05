@@ -228,6 +228,7 @@ onBeforeUnmount(() => {
 .tool-body {
   display: flex;
   flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -240,7 +241,6 @@ onBeforeUnmount(() => {
     z-index: 21;
     width: 100% !important;
     max-width: 520px;
-    box-shadow: -4px 0 18px rgba(0, 0, 0, 0.16);
   }
 
   .tool-resizer {

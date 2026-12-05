@@ -407,6 +407,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 
@@ -416,8 +417,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+  min-width: 0;
   height: 36px;
   padding: 0 8px;
+  overflow: hidden;
   border-bottom: 1px solid var(--el-border-color-lighter);
   background: var(--el-bg-color);
 }
@@ -473,7 +476,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   color: var(--el-text-color-regular);
@@ -482,6 +485,8 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-path-segment {
+  min-width: 0;
+  flex-shrink: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }

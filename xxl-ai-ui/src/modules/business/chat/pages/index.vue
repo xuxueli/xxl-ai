@@ -2102,7 +2102,6 @@ onBeforeUnmount(() => {
     width: 220px;
     transform: translateX(0);
     transition: transform 0.28s ease;
-    box-shadow: 2px 0 12px rgba(0, 0, 0, 0.18);
 
     &.collapsed {
       /* 覆盖桌面端收窄逻辑：移动端整体滑出，保留完整面板宽度 */
