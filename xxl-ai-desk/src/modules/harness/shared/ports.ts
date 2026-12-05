@@ -9,7 +9,7 @@
 
 import type { ContextBreakdown, ModelDescriptor, ReasoningLevel } from '@modules/common/shared/model'
 import type { AppLanguage } from '@modules/common/shared/i18n'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import type { ChatInteractionPrompt } from './interaction'
 import type { MessageSource, SessionStatus } from './session'
@@ -47,10 +47,10 @@ export interface HarnessSessionSnapshot {
   providerId: number
   modelId: string
   reasoningLevel: ReasoningLevel
-  permissionMode: PermissionMode
-  humanMode: 'on' | 'off'
-  /* 实际生效的人机模式（定时任务会话固定关闭） */
-  effectiveHumanMode: 'on' | 'off'
+  resourcePermission: ResourcePermission
+  collaborationMode: 'ask-user' | 'autonomous'
+  /* 实际生效的人机协同（定时任务会话固定自主决策） */
+  effectiveCollaborationMode: 'ask-user' | 'autonomous'
   triggerType: 'manual' | 'schedule' | 'resume'
 }
 

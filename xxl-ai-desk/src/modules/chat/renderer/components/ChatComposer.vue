@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/* 输入框：Enter 发送，Shift+Enter 换行；底部选择权限模式与模型，并支持关联项目文件 */
+/* 输入框：Enter 发送，Shift+Enter 换行；底部选择资源权限与模型，并支持关联项目文件 */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -13,7 +13,7 @@ import { DeskTooltip } from '@modules/common/renderer/components'
 import ChatFilePicker from '@modules/chat/renderer/components/ChatFilePicker.vue'
 import SessionStatusBar from '@modules/chat/renderer/components/SessionStatusBar.vue'
 import { relativeToRoot } from '@modules/chat/renderer/utils/path'
-import { DEFAULT_PERMISSION_MODE, type PermissionMode } from '@modules/chat/shared'
+import { DEFAULT_RESOURCE_PERMISSION, type ResourcePermission } from '@modules/chat/shared'
 import {
   DEFAULT_REASONING_LEVEL,
   REASONING_LEVELS,
@@ -21,13 +21,13 @@ import {
   type ReasoningLevel
 } from '@modules/common/shared/model'
 import {
-  PERMISSION_LABEL_KEYS,
+  RESOURCE_PERMISSION_LABEL_KEYS,
   REASONING_LABEL_KEYS
 } from '@modules/common/renderer/utils/sessionOptions'
 import type { FsEntry } from '@modules/toolPanel/file/shared'
 
 const props = defineProps<{ streaming: boolean; disabled?: boolean }>()
-const emit = defineEmits<{ submit: [text: string, permissionMode: PermissionMode]; stop: [] }>()
+const emit = defineEmits<{ submit: [text: string, resourcePermission: ResourcePermission]; stop: [] }>()
 
 /* 输入草稿：由父组件按会话注入，实现会话间草稿隔离 */
 const draft = defineModel<string>('draft', { default: '' })
@@ -137,19 +137,19 @@ const currentReasoningLevel = computed<ReasoningLevel>(() =>
 /* 推理等级文案：中英文均展示 Default / Low / High / Max */
 const currentReasoningLabel = computed(() => t(REASONING_LABEL_KEYS[currentReasoningLevel.value]))
 
-/* 当前权限模式：已生成对话取会话配置，新建对话取全局记忆（上次选择） */
-const currentPermissionMode = computed<PermissionMode>(() =>
+/* 当前资源权限：已生成对话取会话配置，新建对话取全局记忆（上次选择） */
+const currentResourcePermission = computed<ResourcePermission>(() =>
   locked.value
-    ? chat.currentSession?.permissionMode ?? DEFAULT_PERMISSION_MODE
-    : settings.settings.sessionDefaults.permissionMode
+    ? chat.currentSession?.resourcePermission ?? DEFAULT_RESOURCE_PERMISSION
+    : settings.settings.sessionDefaults.resourcePermission
 )
-const currentPermissionLabel = computed(() => t(PERMISSION_LABEL_KEYS[currentPermissionMode.value]))
+const currentResourcePermissionLabel = computed(() => t(RESOURCE_PERMISSION_LABEL_KEYS[currentResourcePermission.value]))
 /* 完全权限：入口文案与下拉项均用危险色提示 */
-const fullAccess = computed(() => currentPermissionMode.value === 'full-access')
+const fullAccess = computed(() => currentResourcePermission.value === 'full-access')
 
-/* 切换权限：记住全局默认，已生成对话同时落库到会话 */
-async function onPermissionChange(permissionMode: PermissionMode): Promise<void> {
-  await chat.updateSessionPermissionMode(permissionMode)
+/* 切换资源权限：记住全局默认，已生成对话同时落库到会话 */
+async function onResourcePermissionChange(resourcePermission: ResourcePermission): Promise<void> {
+  await chat.updateSessionResourcePermission(resourcePermission)
 }
 
 /* 选择模型（命令格式 providerId::modelId）：全局记忆最近选择，并同步当前会话 */
@@ -225,7 +225,7 @@ function onSend(): void {
         ])
       : ''
   const content = fileBlock ? (value ? `${value}\n\n${fileBlock}` : fileBlock) : value
-  emit('submit', content, currentPermissionMode.value)
+  emit('submit', content, currentResourcePermission.value)
   draft.value = ''
   attachments.value = []
 }
@@ -317,41 +317,41 @@ function onKeydown(event: KeyboardEvent): void {
           <el-dropdown
             trigger="click"
             popper-class="permission-dropdown"
-            @command="onPermissionChange"
+            @command="onResourcePermissionChange"
           >
             <span
               class="picker-trigger"
               :class="{ 'picker-trigger--danger': fullAccess }"
-              :title="t('chat.permissionTip')"
+              :title="t('chat.resourcePermissionTip')"
             >
               <el-icon class="picker-icon">
-                <Reading v-if="currentPermissionMode === 'read-only'" />
-                <EditPen v-else-if="currentPermissionMode === 'workspace-write'" />
+                <Reading v-if="currentResourcePermission === 'read-only'" />
+                <EditPen v-else-if="currentResourcePermission === 'workspace-write'" />
                 <Unlock v-else />
               </el-icon>
-              <span class="picker-name">{{ currentPermissionLabel }}</span>
+              <span class="picker-name">{{ currentResourcePermissionLabel }}</span>
               <el-icon class="picker-arrow"><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item
                   command="read-only"
-                  :class="{ 'picker-active': currentPermissionMode === 'read-only' }"
+                  :class="{ 'picker-active': currentResourcePermission === 'read-only' }"
                 >
-                  <el-icon><Reading /></el-icon>{{ t('chat.permissionReadOnly') }}
+                  <el-icon><Reading /></el-icon>{{ t('chat.resourcePermissionReadOnly') }}
                 </el-dropdown-item>
                 <el-dropdown-item
                   command="workspace-write"
-                  :class="{ 'picker-active': currentPermissionMode === 'workspace-write' }"
+                  :class="{ 'picker-active': currentResourcePermission === 'workspace-write' }"
                 >
-                  <el-icon><EditPen /></el-icon>{{ t('chat.permissionWorkspaceWrite') }}
+                  <el-icon><EditPen /></el-icon>{{ t('chat.resourcePermissionWorkspaceWrite') }}
                 </el-dropdown-item>
                 <el-dropdown-item
                   command="full-access"
                   class="permission-danger"
-                  :class="{ 'picker-active': currentPermissionMode === 'full-access' }"
+                  :class="{ 'picker-active': currentResourcePermission === 'full-access' }"
                 >
-                  <el-icon><Unlock /></el-icon>{{ t('chat.permissionFullAccess') }}
+                  <el-icon><Unlock /></el-icon>{{ t('chat.resourcePermissionFullAccess') }}
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>

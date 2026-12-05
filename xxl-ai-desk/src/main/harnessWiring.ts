@@ -33,7 +33,7 @@ import {
   updateSession,
   updateSessionStatus
 } from '@modules/chat/main'
-import { CHAT_IPC, resolveSessionHumanMode } from '@modules/chat/shared'
+import { CHAT_IPC, resolveSessionCollaborationMode } from '@modules/chat/shared'
 import {
   configureHarness,
   resolveUnattendedInteraction,
@@ -58,7 +58,7 @@ export function configureHarnessRuntime(
   setInteractionAutoResolver((sessionId, request) => {
     const session = getSession(sessionId)
     return session
-      ? resolveUnattendedInteraction(resolveSessionHumanMode(session), request)
+      ? resolveUnattendedInteraction(resolveSessionCollaborationMode(session), request)
       : null
   })
 
@@ -129,9 +129,9 @@ function toSessionSnapshot(sessionId: number): HarnessSessionSnapshot | null {
     providerId: session.providerId,
     modelId: session.modelId,
     reasoningLevel: session.reasoningLevel,
-    permissionMode: session.permissionMode,
-    humanMode: session.humanMode,
-    effectiveHumanMode: resolveSessionHumanMode(session),
+    resourcePermission: session.resourcePermission,
+    collaborationMode: session.collaborationMode,
+    effectiveCollaborationMode: resolveSessionCollaborationMode(session),
     triggerType: session.triggerType
   }
 }

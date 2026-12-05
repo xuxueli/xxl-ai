@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS desk_scheduled_task (
   handle_provider_id        INTEGER NOT NULL DEFAULT 0,
   handle_model_id           TEXT NOT NULL DEFAULT '',
   handle_reasoning_level    TEXT NOT NULL DEFAULT 'default',
-  handle_permission_mode    TEXT NOT NULL DEFAULT 'workspace-write',
+  handle_resource_permission TEXT NOT NULL DEFAULT 'workspace-write',
   trigger_expression        TEXT NOT NULL DEFAULT '',
   handle_session_mode       TEXT NOT NULL DEFAULT 'reuse',
   handle_session_block_policy TEXT NOT NULL DEFAULT 'skip',

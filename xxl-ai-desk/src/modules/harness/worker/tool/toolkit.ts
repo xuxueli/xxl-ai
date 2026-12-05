@@ -1,6 +1,6 @@
 /*
  * 内置工具公共能力：工具元信息类型、统一结果构造、路径闸门与目录遍历。
- *   - 所有文件类工具统一经 createGuard 走沙箱闸门（按权限放行全局读、工作区写与越界审批）；
+ *   - 所有文件类工具统一经 createGuard 走沙箱闸门（按权限放行全局读、工作区内修改与越界审批）；
  *   - 结果文本统一由注册表按工具声明的 maxOutput 截断，工具实现不再各自裁剪。
  */
 
@@ -8,7 +8,7 @@ import type { AgentTool, AgentToolResult } from '@earendil-works/pi-agent-core'
 import { promises as fs } from 'fs'
 import type { Dirent } from 'fs'
 import { basename, relative, resolve, sep } from 'path'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import { translate, type AppLanguage } from '@modules/common/shared/i18n'
@@ -16,8 +16,8 @@ import { guardPath, type PathAction } from '../runtime/sandbox'
 
 /* 工具装配上下文 */
 export interface ToolContext {
-  /* 权限模式：决定工具装配与路径闸门放行范围 */
-  permissionMode: PermissionMode
+  /* 资源权限：决定工具装配与路径闸门放行范围 */
+  resourcePermission: ResourcePermission
   rootDir: string
   sessionId: number
   /* 应用语言：工具错误与摘要文案使用对应语言 */
@@ -38,8 +38,8 @@ export interface ToolMeta {
   group: ToolGroup
   /* 是否只读：用于生成可用工具说明，以及只读权限下的语义约束 */
   readOnly: boolean
-  /* 允许出现的权限模式（显式声明，避免靠数组位置隐含） */
-  permissionModes: PermissionMode[]
+  /* 允许出现的资源权限（显式声明，避免靠数组位置隐含） */
+  resourcePermissions: ResourcePermission[]
   /* 是否包含审批/拦截闸门（越界路径或危险命令） */
   requiresApproval?: boolean
   /* 单次结果最大字符数（缺省 MAX_OUTPUT） */
@@ -56,10 +56,10 @@ export interface ToolEntry {
 export const MAX_OUTPUT = 50000
 
 /* 三档权限均可用（只读工具） */
-export const ALL_PERMISSIONS: PermissionMode[] = ['read-only', 'workspace-write', 'full-access']
+export const ALL_RESOURCE_PERMISSIONS: ResourcePermission[] = ['read-only', 'workspace-write', 'full-access']
 
 /* 仅允许写入的权限可用（工作区内修改 / 完全权限） */
-export const WRITE_PERMISSIONS: PermissionMode[] = ['workspace-write', 'full-access']
+export const WRITE_RESOURCE_PERMISSIONS: ResourcePermission[] = ['workspace-write', 'full-access']
 
 /* 中英文工具描述：模型对两种语言均友好，保留中文可读性同时兼顾英文模型 */
 export function describe(zh: string, en: string): string {
@@ -115,7 +115,7 @@ export function skillTrustedRoots(context: ToolContext): string[] {
 }
 
 /*
- * 统一路径闸门：按权限模式判断全局读写范围，越界写入转主进程审批；
+ * 统一路径闸门：按资源权限判断全局读写范围，越界写入转主进程审批；
  * 拒绝则返回可直接回填模型的错误。具体工具只需声明动作类型（read / write）与工具名。
  * 技能库（技能根目录）作为完全信任目录，读写不弹审批。
  */
@@ -136,7 +136,7 @@ export function createGuard(context: ToolContext) {
       action,
       tool,
       language: context.language,
-      permissionMode: context.permissionMode,
+      resourcePermission: context.resourcePermission,
       trustedRoots
     })
     if (!outcome.allowed) {

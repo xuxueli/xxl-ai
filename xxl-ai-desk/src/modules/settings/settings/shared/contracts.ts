@@ -5,7 +5,7 @@
 
 import type { QuickAction, ShortcutMap } from '@modules/common/shared/contracts/quickAction'
 import type { ReasoningLevel } from '@modules/common/shared/model'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 
 /* 外观：浅色 / 深色 / 跟随系统 */
 export const APPEARANCES = ['light', 'dark', 'system'] as const
@@ -68,8 +68,8 @@ export interface SessionDefaults {
   modelId: string
   /* 上次选择的推理等级 */
   reasoningLevel: ReasoningLevel
-  /* 上次选择的权限模式 */
-  permissionMode: PermissionMode
+  /* 上次选择的资源权限 */
+  resourcePermission: ResourcePermission
 }
 
 /* 应用设置 */
@@ -80,7 +80,7 @@ export interface AppSettings {
   themePreset: ThemePreset
   /* 界面语言（不支持运行时切换，需重启生效） */
   language: 'zh' | 'en'
-  /* 新建会话默认配置（项目 / Agent / 模型 / 推理等级 / 权限模式） */
+  /* 新建会话默认配置（项目 / Agent / 模型 / 推理等级 / 资源权限） */
   sessionDefaults: SessionDefaults
   /* 个性化：应用名称（左上角 Logo 区域）与 Slogan（空态欢迎语） */
   appName: string

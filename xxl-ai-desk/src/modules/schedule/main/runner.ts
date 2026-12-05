@@ -269,7 +269,7 @@ export function startScheduledRun(
       providerId: task.handleProviderId,
       modelId: task.handleModelId,
       reasoningLevel: task.handleReasoningLevel,
-      permissionMode: task.handlePermissionMode,
+      resourcePermission: task.handleResourcePermission,
       triggerType: 'schedule',
       scheduleTaskId: task.id
     })

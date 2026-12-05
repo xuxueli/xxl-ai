@@ -6,7 +6,7 @@
  * @author xuxueli 2026-11-29
  */
 
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { ModelDescriptor, ReasoningLevel } from '@modules/common/shared/model'
 import type { McpRuntimeConfig, McpTestResult, McpToolMeta } from '@modules/plugin/mcp/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
@@ -68,8 +68,8 @@ export interface RunAgentInput {
   messages: unknown[]
   /* 应用语言：运行期异常备注使用对应语言 */
   language: 'zh' | 'en'
-  /* 权限模式（仅可查看 / 工作区内修改 / 完全权限） */
-  permissionMode: PermissionMode
+  /* 资源权限（仅可查看 / 工作区内修改 / 完全权限） */
+  resourcePermission: ResourcePermission
   /* 项目根目录（文件沙箱根） */
   rootDir: string
   /* 运行时装配指纹：配置变化时由运行时按指纹重建会话 Agent */

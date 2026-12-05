@@ -24,7 +24,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 | 形态 | B/S Web 应用，浏览器访问 | C/S 桌面应用，一键安装（mac / win / linux） |
 | 面向 | 团队——多用户、多业务空间（Tenant） | 个人——单用户本地工作台 |
 | 定位 | Agent 编排、一键发布、权限治理 | 本地优先，直接操作本机项目与系统能力 |
-| 扩展 | MCP + SKILL + RAG，多供应商，流式对话 | 本地文件 / 终端 / 浏览器面板，三档权限模式 |
+| 扩展 | MCP + SKILL + RAG，多供应商，流式对话 | 本地文件 / 终端 / 浏览器面板，三档资源权限 |
 | 模块 | `xxl-ai-api` + `xxl-ai-ui` | `xxl-ai-desk` |
 | 依赖 | MySQL + Redis + Milvus | 零依赖（仅本地 SQLite） |
 
@@ -528,7 +528,7 @@ npm run build:win
 - 会话必须归属某项目并绑定 Agent；新建对话需同时选择项目与 Agent，创建后归属不可修改；
 - 侧栏按项目分组会话，支持搜索、重命名、删除与排序；首条消息即时生成会话标题；生成中切换会话再切回不丢内容。
 
-#### 3.2.5 对话与权限模式
+#### 3.2.5 对话与资源权限
 
 - 输入框左侧提供 **三档权限选择器**（随会话持久化，默认工作区内修改）：
   - **仅可查看（read-only）**：全局可读；不装配写入 / 命令工具，MCP 只放行显式只读的工具；
@@ -647,7 +647,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 | SKILL 技能 | 在线管理 `SKILL.md` + 文件树，支持本地上传 Zip（一包多技能、同名禁止），自动物化为可执行技能目录 | 扩展中心统一管理 + 目录 / Zip 导入 + skills.sh / GitHub 市场安装，按 Agent 勾选后装配 |
 | RAG 知识库 | 知识库 + 文档管理，分片向量化入 Milvus，对话自动检索注入 | / |
 | 本地系统能力 | 不直接操作本机文件 / 终端 / 浏览器 | **核心差异**：本地文件读写与检索、终端命令（node-pty + xterm）、Git 变更审核、统一工具面板（文件 / Git / 终端 / 浏览器） |
-| 读 / 写安全控制 | 空间归属 + RBAC + 审计日志 | **三档权限模式**：仅可查看全局读、工作区内修改限定项目与系统临时目录、完全权限全局读写；敏感操作统一拦截，越界在输入框位置内联展示审批「允许本次 / 本会话允许 / 拒绝」 |
+| 读 / 写安全控制 | 空间归属 + RBAC + 审计日志 | **三档资源权限**：仅可查看全局读、工作区内修改限定项目与系统临时目录、完全权限全局读写；敏感操作统一拦截，越界在输入框位置内联展示审批「允许本次 / 本会话允许 / 拒绝」 |
 | 会话与上下文 | 会话 / 消息落 MySQL，按空间隔离；公开端以 `uuid` + `visitorId` 隔离 | 会话 / 消息落本地 SQLite，1:1 归属项目并绑定 Agent；生成中会话内存缓存，切换不丢流式增量；项目维度记忆 |
 | 会话可靠性 | SSE + Redis Stream，断线 / 刷新可续传；工具结束快照 + 文本 3s 节流快照，生成中转超时兜底 | 用户提问发送即落库，完成消息按快照落库，流式回复草稿定时落库；异常退出后可恢复到最近一次完整内容 |
 | 定时任务 | / | 定时任务：Cron触发规则、任务列表 / 运行日志 / 调度设置、立即运行、会话复用与阻塞策略、任务超时、最大并发、巡检兜底、保持电脑不休眠、定时会话交互自动结算 |
@@ -665,7 +665,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 2. **数据与部署差异**：云版依赖 MySQL + Redis + Milvus 三件套，支持集群扩展与高可用；本地版仅需一个 SQLite 单文件，零服务依赖，安装即用、离线可用。
 3. **运行时差异**：云版基于 spring-ai `ChatClient`，对话生成 worker 经 Redis Stream 解耦，支持无状态转发与断点续传；本地版基于 Pi Agent 运行时，独立 `utilityProcess` 承载模型调用与工具执行，主进程只做 IPC 网关与越界审批，保证流式与 UI 顺滑。
 4. **能力侧重差异**：云版强在「资源编排 + 一键发布 + 权限治理 + 团队协作」；本地版强在「本地系统操作」——直接读写项目文件、执行终端命令、内嵌浏览器 / 文件编辑器，是真正落地到编码场景的本地 Agent。
-5. **安全控制差异**：云版以空间 + RBAC + 审计做边界；本地版以「三档权限模式 + 路径闸门 + 敏感操作拦截」做边界（默认工作区内修改，完全权限下敏感目录仍拦截）。
+5. **安全控制差异**：云版以空间 + RBAC + 审计做边界；本地版以「三档资源权限 + 路径闸门 + 敏感操作拦截」做边界（默认工作区内修改，完全权限下敏感目录仍拦截）。
 
 ### 4.4 使用场景与选型建议
 
@@ -1613,8 +1613,8 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 - **主动询问**：`ask_user` 用于多个候选方案拍板，每个问题 2~20 个选项，支持单选 / 多选与「其他」；多问题按 `1/N` 逐题展示。
 - **状态联动**：交互入队进入 `waiting-confirm`，全部结算恢复 `running`。
 - **生命周期**：用户终止、会话删除、运行时释放 / 退出才取消交互；配置变化、后台摘要与记忆不清理运行态，由下一轮重建生效。
-- **无人值守**：定时任务会话人机模式固定 `off`，权限审批自动拒绝，`ask_user` 交回模型自行决策，不进入渲染层交互队列。
-- **入口收敛**：会话输入框不再提供人机模式切换，非定时任务默认 `on`、定时任务由 Harness 收敛为 `off`；生效值只在会话观测面板展示。
+- **无人值守**：定时任务会话人机协同固定 `autonomous`（自主决策），权限审批自动拒绝，`ask_user` 交回模型自行决策，不进入渲染层交互队列。
+- **入口收敛**：会话输入框不再提供人机协同切换，非定时任务默认 `ask-user`（询问用户）、定时任务由 Harness 收敛为 `autonomous`；生效值只在会话观测面板展示。
 - **协议**：请求与结果按 `requestId` 配对；结果为 `submitted / denied / auto / cancelled` 四种终态，主进程只做配对与转发。
 - **展示**：两类交互共用同一卡片布局；权限审批标题固定「权限审批申请」，`ask_user` 固定「用户确认」，渲染层按会话排队展示。
 
@@ -1665,7 +1665,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | 执行属性 · 任务超时 | `handle_timeout_minutes` | `0` 不限时，超时由巡检终止本轮 |
 | 触发属性 · 启用 | `trigger_enabled` | 只影响后续调度，不终止在途运行 |
 
-会话属性（项目 / Agent / 供应商 / 模型 / 推理等级 / 权限模式）随任务保存为模板；项目或 Agent 失效时任务带 `handle_invalid_reason`（运行时派生），触发直接结算失败。
+会话属性（项目 / Agent / 供应商 / 模型 / 推理等级 / 资源权限）随任务保存为模板；项目或 Agent 失效时任务带 `handle_invalid_reason`（运行时派生），触发直接结算失败。
 
 ##### 6.4.7.2、触发与准入
 
@@ -1690,7 +1690,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 
 - 触发即会话：创建 / 复用 `desk_session`（`trigger_type='schedule'`），执行走 `runTurn`；主进程发起的一轮经 `turn-start` 下发，渲染层接入同一流式状态机并按 `streamingIds` 去重；
 - `force` 阻塞策略先登记待执行请求再终止在途轮次，收尾后按原计划时刻重触发，避免补跑丢失；
-- 定时会话人机模式固定 `off`：审批自动拒绝、`ask_user` 交回模型，不进入渲染层交互队列；
+- 定时会话人机协同固定 `autonomous`：审批自动拒绝、`ask_user` 交回模型，不进入渲染层交互队列；
 - 每次触发（含跳过 / 超时）写 `desk_scheduled_log`；触发方式区分手动运行 / 定时触发 / 过期补偿，`(task_id, slot_at)` 唯一保证至多一次；日志不自动裁剪，按任务 + 时间范围清理，删除任务时级联清理。
 
 #### 6.4.8、可观测
@@ -1729,13 +1729,13 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 |---|---|
 | `desk_project` | 本地项目（`id / name / path / memory_enabled / memory / memory_last_time / memory_update_time / add_time / update_time`，路径 1:1 唯一；项目记忆随项目行保存） |
 | `desk_agent` | Agent 配置（`id / name / description / avatar / system_prompt / skill_ids / mcp_ids / tool_* / builtin / add_time / update_time`） |
-| `desk_session` | 会话（`id / title / project_id / agent_id / provider_id / model_id / reasoning_level / permission_mode / trigger_type / schedule_task_id / summary / summary_last_message_id / summary_update_time / context_breakdown / add_time / update_time`；`trigger_type` 区分手动 / 定时，`schedule_task_id` 关联定时任务） |
+| `desk_session` | 会话（`id / title / project_id / agent_id / provider_id / model_id / reasoning_level / resource_permission / collaboration_mode / run_mode / trigger_type / schedule_task_id / summary / summary_last_message_id / summary_update_time / context_breakdown / add_time / update_time`；`trigger_type` 区分手动 / 定时，`schedule_task_id` 关联定时任务） |
 | `desk_message` | 消息（`id / session_id / turn_id / role / source / status / content / data / add_time`，`data` 为 Agent 原始消息 JSON，`status` 为归一化消息状态，`source` 为运行时注入来源；用户提问发送即落库，助手 / 工具消息按本轮快照落库） |
 | `desk_provider` | 供应商（`name / base_url / api_key / headers / models / enabled / sort`） |
 | `desk_setting` | 设置（`key / value`） |
 | `desk_skill` | 技能状态（`id` 目录名 / `name / description / version / source / source_id / enabled`，目录内容为权威） |
 | `desk_mcp` | MCP 服务（`name / type / transport / url / headers / command / args / env / cwd / config / remark / enabled / health`） |
-| `desk_scheduled_task` | 定时任务（`id / name / handle_prompt / handle_project_id / handle_agent_id / handle_provider_id / handle_model_id / handle_reasoning_level / handle_permission_mode / trigger_expression / handle_session_mode / handle_session_block_policy / trigger_expired_policy / handle_timeout_minutes / trigger_enabled / trigger_last_at / handle_last_status / handle_last_error / handle_last_session_id / add_time / update_time`） |
+| `desk_scheduled_task` | 定时任务（`id / name / handle_prompt / handle_project_id / handle_agent_id / handle_provider_id / handle_model_id / handle_reasoning_level / handle_resource_permission / trigger_expression / handle_session_mode / handle_session_block_policy / trigger_expired_policy / handle_timeout_minutes / trigger_enabled / trigger_last_at / handle_last_status / handle_last_error / handle_last_session_id / add_time / update_time`） |
 | `desk_scheduled_log` | 运行日志（`id / task_id / trigger_type / slot_at / status / session_id / error / add_time / update_time`；`(task_id, slot_at)` 局部唯一，记录每次触发与失败跳过原因；不自动裁剪，按任务 + 时间范围手动清理，删除任务时一并清理） |
 | `desk_app_setting` | 应用状态（`app_id / installed / enabled / config / add_time / update_time`，安装与启用分离，`config` 为应用各自 JSON） |
 | `desk_llm_trace` | 模型通讯 trace（`session_id / run_id / step / phase / status / http_status / duration_ms / tokens / request / response / tool_calls / error / add_time`，仅开发者模式写入） |
@@ -1987,7 +1987,7 @@ docker compose down
   - 会话新建：新建会话时，当前会话框底部限制必选 项目；新增必选 Agent，Agent下拉框中限制Agent列表与新建Agent入口，参考项目选项交互；
   - 系统设置：新增 项目 设置，支持管理维护 项目列表；支持新增项目、重命名、在Finder中显示、删除等；支持项目记忆开关、项目记忆查看；
   - 会话与Agent绑定，会话时使用的 系统指令、SKILL、MCP、内置工具等，从对应Agent上获取，Agent修改后需要实时感知最新的；
-- 3、【安全】权限管控：升级三档权限模式「仅可查看（全局读）、工作区内修改（全局读 + 项目&系统临时目录写）、完全权限（全局读写）」；同时，兜底保留统一的敏感操作拦截机制；
+- 3、【安全】权限管控：升级三档资源权限「仅可查看（全局读）、工作区内修改（全局读 + 项目&系统临时目录写）、完全权限（全局读写）」；同时，兜底保留统一的敏感操作拦截机制；
   （read-only、workspace-write、full-access）
 - 4、【推理】模型及推理等级：供应商模型精细化管理，支持模型分类（通用模型、对话模型、潜入模型、文生图模型）；并针对对话模型，支持推理登陆（Default、Low、High、Max）；
 - 5、【新增】输入框支持关联文件：新增“+“按钮功能，支持选择文件并关联到当前会话，便于Agent调用文件内容；
@@ -2109,17 +2109,18 @@ docker compose down
 - 8、【修复】会话耗时提示：初始提示“运行中，用时 0秒”改为“运行中，用时 1秒”，不要从0开始，避免误导用户； 
 - 9、【修复】定时任务：调度过期策略偶发失效问题修复，在电脑关机/软件停止等情况下，软件重启后主动进行任务触发过期检测，进行失败日志记录（忽略策略）或立即执行（立即执行策略）；
 - 10、【修复】定时任务：任务触发时若任务配置非法，如供应商不存在，仍然会主动记录失败运行日志；
-
+- 11、【重构】任务设置属性优化：
+  -资源权限/resourcePermission：仅可查看、工作区内修改、完全权限；
+  -运行模式/runMode：对话、Goal；
+  -人机协同/collaborationMode：询问用户、自主决策（越界写入/命令自动拒绝，风险问题默认拒绝）；
 
 - 4、【ING】会话状态信息实时更新：会话统计、Token用量、上下文消耗等信息，用户轮次步骤操作时实时更新；
 - 5、【ING】会话数据模型重构：收敛为Session/Message/Event，提升会话模型扩展性；会话状态信息实时感知，持久化至会话Session；
 
-- 11、【ING】任务：
-  -资源权限：只读、工作区写、全部写
-  -会话模式：对话、goal
-  -人机协同：询问用户、自主决策
-
-- 12、Bot：长程任务；
+- 12、Personal Agent支持：长程任务；
+  - 模型：Bot（_bot）；目标（_bot_task），动态规划、验收、步骤、规划、完成；
+  - 设置：类似任务的设置。
+  - 联动：通过不同会话驱动任务；总分形式；任务、验收、快照，在自己这里。执行、验收在其他哪里；
 
 
 **【云版（Web 服务端）】**

@@ -10,7 +10,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { promises as fs } from 'fs'
 import { dirname, relative } from 'path'
 import {
-  WRITE_PERMISSIONS,
+  WRITE_RESOURCE_PERMISSIONS,
   createGuard,
   describe,
   displayPath,
@@ -216,19 +216,19 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
 
   return [
     {
-      meta: { group: 'fs', readOnly: false, permissionModes: WRITE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
+      meta: { group: 'fs', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
       tool: writeFile
     },
     {
-      meta: { group: 'fs', readOnly: false, permissionModes: WRITE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
+      meta: { group: 'fs', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
       tool: editFile
     },
     {
-      meta: { group: 'fs', readOnly: false, permissionModes: WRITE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
+      meta: { group: 'fs', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
       tool: deleteFile
     },
     {
-      meta: { group: 'fs', readOnly: false, permissionModes: WRITE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
+      meta: { group: 'fs', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, requiresApproval: true, maxOutput: 4000 },
       tool: moveFile
     }
   ]

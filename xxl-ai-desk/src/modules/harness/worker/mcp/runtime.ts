@@ -7,7 +7,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { createMcpTools } from './convert'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { AppLanguage } from '@modules/common/shared/i18n'
 
 /* MCP 装配等待（毫秒）：连接已就绪（缓存命中）时几毫秒返回，本轮即有 MCP 工具 */
@@ -16,7 +16,7 @@ export const MCP_DISCOVERY_BUDGET = 2000
 /* 装配入参 */
 export interface McpAssemblyOptions {
   servers: McpRuntimeConfig[]
-  permissionMode: PermissionMode
+  resourcePermission: ResourcePermission
   language: AppLanguage
   runtimePath: string
   isAborted?: () => boolean
@@ -48,7 +48,7 @@ export async function assembleMcpTools(options: McpAssemblyOptions): Promise<Mcp
   }
   const task = createMcpTools({
     servers: options.servers,
-    permissionMode: options.permissionMode,
+    resourcePermission: options.resourcePermission,
     language: options.language,
     runtimePath: options.runtimePath,
     isAborted: options.isAborted

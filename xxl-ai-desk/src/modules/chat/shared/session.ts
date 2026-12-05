@@ -1,45 +1,45 @@
 /*
  * 会话域数据契约：会话 DTO 与已持久化消息。
- *   - 会话运行时属性（状态 / 触发来源 / 人机模式 / Loop 模式 / 消息来源）
+ *   - 会话运行时属性（状态 / 触发来源 / 人机协同 / 运行模式 / 消息来源）
  *     由 Harness 统一拥有，这里 re-export 供渲染层与数据层使用。
  *
  * @author xuxueli 2026-11-29
  */
 
 import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type {
   MessageSource,
-  SessionHumanMode,
-  SessionLoopMode,
+  SessionCollaborationMode,
+  SessionRunMode,
   SessionStatus,
   SessionTriggerType
 } from '@modules/harness/shared'
 import type { MessageStatus } from '@modules/harness/shared'
 
-/* 权限模式等跨域契约由 common/shared 统一提供，这里保持本域原有出口 */
-export { DEFAULT_PERMISSION_MODE, normalizePermissionMode } from '@modules/common/shared/permission'
-export type { PermissionMode } from '@modules/common/shared/permission'
+/* 资源权限等跨域契约由 common/shared 统一提供，这里保持本域原有出口 */
+export { DEFAULT_RESOURCE_PERMISSION, normalizeResourcePermission } from '@modules/common/shared/resourcePermission'
+export type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 
 /* 会话运行时契约由 Harness 统一拥有 */
 export {
-  DEFAULT_SESSION_HUMAN_MODE,
-  DEFAULT_SESSION_LOOP_MODE,
-  SESSION_HUMAN_MODES,
-  SESSION_LOOP_MODES,
+  DEFAULT_SESSION_COLLABORATION_MODE,
+  DEFAULT_SESSION_RUN_MODE,
+  SESSION_COLLABORATION_MODES,
+  SESSION_RUN_MODES,
   SESSION_STATUSES,
   SESSION_SUMMARY_MAX_CHARS,
   SESSION_TRIGGER_TYPES,
-  normalizeSessionHumanMode,
-  normalizeSessionLoopMode,
+  normalizeSessionCollaborationMode,
+  normalizeSessionRunMode,
   normalizeSessionStatus,
   normalizeSessionTriggerType,
-  resolveSessionHumanMode
+  resolveSessionCollaborationMode
 } from '@modules/harness/shared'
 export type {
   MessageSource,
-  SessionHumanMode,
-  SessionLoopMode,
+  SessionCollaborationMode,
+  SessionRunMode,
   SessionStatus,
   SessionTriggerType
 } from '@modules/harness/shared'
@@ -60,16 +60,16 @@ export interface SessionDTO {
   modelId: string
   /* 推理等级：Default / Low / High / Max */
   reasoningLevel: ReasoningLevel
-  /* 权限模式（仅可查看 / 工作区内修改 / 完全权限） */
-  permissionMode: PermissionMode
+  /* 资源权限（仅可查看 / 工作区内修改 / 完全权限） */
+  resourcePermission: ResourcePermission
   /* 触发来源：手动 / 定时 / 续跑（仅备注） */
   triggerType: SessionTriggerType
   /* 定时任务触发时的来源任务 ID（0 表示非定时任务会话） */
   scheduleTaskId: number
-  /* 人机模式（定时任务会话固定关闭） */
-  humanMode: SessionHumanMode
-  /* Loop 模式（普通 / Goal，Goal 预留） */
-  loopMode: SessionLoopMode
+  /* 人机协同（定时任务会话固定自主决策） */
+  collaborationMode: SessionCollaborationMode
+  /* 运行模式（对话 / 目标，目标预留） */
+  runMode: SessionRunMode
   /* 会话状态（Loop 状态的唯一对外感知入口） */
   status: SessionStatus
   /* 最近一次模型响应的上下文分项估算（旧会话为 null） */

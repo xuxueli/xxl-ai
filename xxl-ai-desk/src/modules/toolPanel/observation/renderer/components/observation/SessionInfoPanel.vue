@@ -8,7 +8,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import { api } from '@modules/common/renderer/api'
-import { PERMISSION_LABEL_KEYS, REASONING_LABEL_KEYS } from '@modules/common/renderer/utils/sessionOptions'
+import { RESOURCE_PERMISSION_LABEL_KEYS, REASONING_LABEL_KEYS } from '@modules/common/renderer/utils/sessionOptions'
 import { STATUS_LABEL_KEYS, useChatStore } from '@modules/chat/renderer'
 import {
   formatLargeTokens,
@@ -20,7 +20,7 @@ import { useProviderStore } from '@modules/settings/provider/renderer'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
-import { resolveSessionHumanMode, type SessionTriggerType } from '@modules/chat/shared'
+import { resolveSessionCollaborationMode, type SessionTriggerType } from '@modules/chat/shared'
 import type { SessionSummaryDTO } from '@modules/toolPanel/observation/shared'
 
 /* 信息行：各区域共用同一结构 */
@@ -63,7 +63,7 @@ const settingRows = computed<InfoRow[]>(() => {
   const providerName = provider.providers.find((item) => item.id === providerId)?.name || '—'
   const projectName = project.projects.find((item) => item.id === session.projectId)?.name || '—'
   const agentName = agent.agents.find((item) => item.id === session.agentId)?.name || '—'
-  const humanMode = resolveSessionHumanMode(session)
+  const collaborationMode = resolveSessionCollaborationMode(session)
   return [
     {
       key: 'project',
@@ -81,14 +81,14 @@ const settingRows = computed<InfoRow[]>(() => {
       value: t(TRIGGER_LABEL_KEYS[session.triggerType])
     },
     {
-      key: 'humanMode',
-      label: t('toolPanel.observation.humanMode'),
-      value: t(humanMode === 'on' ? 'chat.humanModeOn' : 'chat.humanModeOff')
+      key: 'collaborationMode',
+      label: t('toolPanel.observation.collaborationMode'),
+      value: t(collaborationMode === 'ask-user' ? 'chat.collaborationAskUser' : 'chat.collaborationAutonomous')
     },
     {
-      key: 'permission',
-      label: t('toolPanel.observation.permission'),
-      value: t(PERMISSION_LABEL_KEYS[session.permissionMode])
+      key: 'resourcePermission',
+      label: t('toolPanel.observation.resourcePermission'),
+      value: t(RESOURCE_PERMISSION_LABEL_KEYS[session.resourcePermission])
     },
     {
       key: 'provider',

@@ -11,28 +11,28 @@ export { hasVisiblePart, messageStatusOf, normalizeMessageStatus } from '@module
 export type { MessageStatus, MessageStatusSource } from '@modules/harness/shared'
 export { CHAT_IPC, SESSION_IPC } from './ipc'
 export {
-  DEFAULT_PERMISSION_MODE,
-  DEFAULT_SESSION_HUMAN_MODE,
-  DEFAULT_SESSION_LOOP_MODE,
-  SESSION_HUMAN_MODES,
-  SESSION_LOOP_MODES,
+  DEFAULT_RESOURCE_PERMISSION,
+  DEFAULT_SESSION_COLLABORATION_MODE,
+  DEFAULT_SESSION_RUN_MODE,
+  SESSION_COLLABORATION_MODES,
+  SESSION_RUN_MODES,
   SESSION_STATUSES,
   SESSION_SUMMARY_MAX_CHARS,
   SESSION_TRIGGER_TYPES,
-  normalizePermissionMode,
-  normalizeSessionHumanMode,
-  normalizeSessionLoopMode,
+  normalizeResourcePermission,
+  normalizeSessionCollaborationMode,
+  normalizeSessionRunMode,
   normalizeSessionStatus,
   normalizeSessionTriggerType,
-  resolveSessionHumanMode
+  resolveSessionCollaborationMode
 } from './session'
 export type {
-  PermissionMode,
+  ResourcePermission,
   ProjectMessageGroup,
   ProjectMessages,
   SessionDTO,
-  SessionHumanMode,
-  SessionLoopMode,
+  SessionCollaborationMode,
+  SessionRunMode,
   SessionStatus,
   SessionTriggerType,
   StoredMessage

@@ -66,7 +66,7 @@ export function seedExampleScheduledTasks(db: Database.Database): void {
   const insert = db.prepare(`
     INSERT INTO desk_scheduled_task
       (name, handle_prompt, handle_project_id, handle_agent_id, handle_provider_id, handle_model_id,
-       handle_reasoning_level, handle_permission_mode, trigger_expression, handle_session_mode,
+       handle_reasoning_level, handle_resource_permission, trigger_expression, handle_session_mode,
        trigger_enabled, trigger_last_at, handle_last_status, handle_last_error, handle_last_session_id,
        add_time, update_time)
     VALUES (?, ?, ?, ?, 0, '', 'default', 'workspace-write', ?, ?, 0, '', '', '', 0, ?, ?)

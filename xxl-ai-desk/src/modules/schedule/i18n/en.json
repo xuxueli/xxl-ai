@@ -77,16 +77,17 @@
       "provider": "Provider",
       "model": "Model",
       "reasoning": "Reasoning",
-      "permission": "Permission",
-      "permissionTip": "Scheduled runs are unattended: out-of-workspace writes and commands are denied automatically. Select \"Full access\" if the task needs a wider scope.",
-      "humanMode": "Human mode",
-      "humanModeFixedOff": "Scheduled runs never pause for human confirmation: out-of-scope operations are denied automatically, and questions are handled by the model.",
+      "resourcePermission": "Resource permission",
+      "resourcePermissionTip": "Scheduled runs are unattended: out-of-workspace writes and commands are denied automatically. Select \"Full access\" if the task needs a wider scope.",
+      "collaborationMode": "Human collaboration",
+      "collaborationFixedAutonomous": "Scheduled runs never pause for human confirmation: out-of-scope operations are denied automatically, and questions are handled by the model.",
       "timeout": "Task timeout",
       "timeoutNone": "No limit",
       "timeoutCustom": "Custom",
       "timeoutTip": "The watchdog stops this run once it exceeds the limit in minutes. With no limit, runs are never stopped automatically."
     },
     "section": {
+      "model": "Model",
       "session": "Session",
       "advanced": "Advanced"
     },
@@ -173,6 +174,7 @@
     "runNowFailed": "Failed to start task: {0}",
     "projectRequired": "Select a project",
     "agentRequired": "Select an Agent",
+    "providerRequired": "Select a provider",
     "modelRequired": "Select a model",
     "logs": {
       "taskFilter": "Task",

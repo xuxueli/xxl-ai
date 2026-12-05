@@ -11,7 +11,7 @@ import { promises as fs } from 'fs'
 import { basename } from 'path'
 import { imageMimeOf } from '@modules/common/shared/fileTypes'
 import {
-  ALL_PERMISSIONS,
+  ALL_RESOURCE_PERMISSIONS,
   MAX_OUTPUT,
   createGuard,
   describe,
@@ -231,19 +231,19 @@ export async function createFsReadTools(context: ToolContext): Promise<ToolEntry
 
   return [
     {
-      meta: { group: 'fs', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: MAX_OUTPUT },
+      meta: { group: 'fs', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: MAX_OUTPUT },
       tool: readFile
     },
     {
-      meta: { group: 'fs', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 30000 },
+      meta: { group: 'fs', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 30000 },
       tool: listDirectory
     },
     {
-      meta: { group: 'fs', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 30000 },
+      meta: { group: 'fs', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 30000 },
       tool: globFiles
     },
     {
-      meta: { group: 'fs', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: MAX_OUTPUT },
+      meta: { group: 'fs', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: MAX_OUTPUT },
       tool: searchFiles
     }
   ]

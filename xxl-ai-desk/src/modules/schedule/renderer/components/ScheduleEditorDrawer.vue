@@ -1,7 +1,7 @@
 /*
- * 定时任务编辑抽屉：任务名称 → 任务指令 → 触发规则 → 会话属性 → 高级设置（会话设置方式 / 阻塞策略 / 超时 / 过期策略）。
+ * 定时任务编辑抽屉：任务名称 → 任务指令 → 触发规则 → 模型 → 会话属性 → 高级设置（会话设置方式 / 阻塞策略 / 超时 / 过期策略）。
  *   - 触发规则以只读表达式展示，点击展开配置面板；
- *   - 会话属性与新建对话同源，默认取应用设置中的新建会话默认值。
+ *   - 模型与会话属性均与新建对话同源，默认取应用设置中的新建会话默认值。
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
@@ -27,11 +27,11 @@ import {
   type ReasoningLevel
 } from '@modules/common/shared/model'
 import {
-  DEFAULT_PERMISSION_MODE,
-  type PermissionMode
-} from '@modules/common/shared/permission'
+  DEFAULT_RESOURCE_PERMISSION,
+  type ResourcePermission
+} from '@modules/common/shared/resourcePermission'
 import {
-  permissionModeOptions,
+  resourcePermissionOptions,
   reasoningLevelOptions
 } from '@modules/common/renderer/utils/sessionOptions'
 import type {
@@ -60,7 +60,7 @@ interface FormState {
   handleProviderId: number
   handleModelId: string
   handleReasoningLevel: ReasoningLevel
-  handlePermissionMode: PermissionMode
+  handleResourcePermission: ResourcePermission
   triggerExpression: string
   handleSessionMode: ScheduleSessionMode
   handleSessionBlockPolicy: ScheduleSessionBlockPolicy
@@ -78,7 +78,7 @@ const form = ref<FormState>({
   handleProviderId: 0,
   handleModelId: '',
   handleReasoningLevel: DEFAULT_REASONING_LEVEL,
-  handlePermissionMode: DEFAULT_PERMISSION_MODE,
+  handleResourcePermission: DEFAULT_RESOURCE_PERMISSION,
   triggerExpression: SCHEDULE_DEFAULT_EXPRESSION,
   handleSessionMode: 'reuse',
   handleSessionBlockPolicy: 'skip',
@@ -141,6 +141,7 @@ const rules = computed<FormRules>(() => ({
   ],
   handleProjectId: [requiredSelect(t('schedule.projectRequired'))],
   handleAgentId: [requiredSelect(t('schedule.agentRequired'))],
+  handleProviderId: [requiredSelect(t('schedule.providerRequired'))],
   handleModelId: [
     { required: true, message: t('schedule.modelRequired'), trigger: 'change' }
   ]
@@ -162,7 +163,7 @@ const title = computed(() =>
 
 /* 会话属性下拉选项：与输入框复用同一份文案映射 */
 const reasoningOptions = reasoningLevelOptions()
-const permissionOptions = permissionModeOptions()
+const resourcePermissionOptionList = resourcePermissionOptions()
 
 /* 可对话的供应商与模型（供应商域统一过滤） */
 const sessionModels = computed(
@@ -195,7 +196,7 @@ function resetForm(): void {
     handleProviderId: draft?.handleProviderId ?? defaults.providerId,
     handleModelId: draft?.handleModelId ?? defaults.modelId,
     handleReasoningLevel: draft?.handleReasoningLevel ?? defaults.reasoningLevel,
-    handlePermissionMode: draft?.handlePermissionMode ?? defaults.permissionMode,
+    handleResourcePermission: draft?.handleResourcePermission ?? defaults.resourcePermission,
     triggerExpression: draft?.triggerExpression ?? SCHEDULE_DEFAULT_EXPRESSION,
     handleSessionMode: draft?.handleSessionMode ?? 'reuse',
     handleSessionBlockPolicy: draft?.handleSessionBlockPolicy ?? 'skip',
@@ -239,7 +240,7 @@ async function onSave(): Promise<void> {
       handleProviderId: form.value.handleProviderId,
       handleModelId: form.value.handleModelId,
       handleReasoningLevel: form.value.handleReasoningLevel,
-      handlePermissionMode: form.value.handlePermissionMode,
+      handleResourcePermission: form.value.handleResourcePermission,
       triggerExpression,
       handleSessionMode: form.value.handleSessionMode,
       handleSessionBlockPolicy: form.value.handleSessionBlockPolicy,
@@ -300,48 +301,9 @@ async function onSave(): Promise<void> {
         </section>
 
         <section class="form-section">
-          <div class="section-title">{{ t('schedule.section.session') }}</div>
+          <div class="section-title">{{ t('schedule.section.model') }}</div>
           <div class="form-grid">
-            <el-form-item
-              :label="t('schedule.fields.project')"
-              prop="handleProjectId"
-              required
-            >
-              <el-select v-model="form.handleProjectId" style="width: 100%">
-                <el-option
-                  v-for="item in project.projects"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.agent')" prop="handleAgentId" required>
-              <el-select v-model="form.handleAgentId" style="width: 100%">
-                <el-option
-                  v-for="item in agent.agents"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.permission')">
-              <el-select v-model="form.handlePermissionMode" style="width: 100%">
-                <el-option
-                  v-for="item in permissionOptions"
-                  :key="item.value"
-                  :label="item.label"
-                  :value="item.value"
-                />
-              </el-select>
-              <div class="form-tip">{{ t('schedule.fields.permissionTip') }}</div>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.humanMode')">
-              <el-input :model-value="t('chat.humanModeOff')" disabled />
-              <div class="form-tip">{{ t('schedule.fields.humanModeFixedOff') }}</div>
-            </el-form-item>
-            <el-form-item :label="t('schedule.fields.provider')">
+            <el-form-item :label="t('schedule.fields.provider')" prop="handleProviderId" required>
               <el-select v-model="providerSelectValue" style="width: 100%" @change="onProviderChange">
                 <el-option
                   v-for="item in provider.sessionProviders"
@@ -370,6 +332,51 @@ async function onSave(): Promise<void> {
                   :value="item.value"
                 />
               </el-select>
+            </el-form-item>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title">{{ t('schedule.section.session') }}</div>
+          <div class="form-grid">
+            <el-form-item
+              :label="t('schedule.fields.project')"
+              prop="handleProjectId"
+              required
+            >
+              <el-select v-model="form.handleProjectId" style="width: 100%">
+                <el-option
+                  v-for="item in project.projects"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.agent')" prop="handleAgentId" required>
+              <el-select v-model="form.handleAgentId" style="width: 100%">
+                <el-option
+                  v-for="item in agent.agents"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.resourcePermission')">
+              <el-select v-model="form.handleResourcePermission" style="width: 100%">
+                <el-option
+                  v-for="item in resourcePermissionOptionList"
+                  :key="item.value"
+                  :label="item.label"
+                  :value="item.value"
+                />
+              </el-select>
+              <div class="form-tip">{{ t('schedule.fields.resourcePermissionTip') }}</div>
+            </el-form-item>
+            <el-form-item :label="t('schedule.fields.collaborationMode')">
+              <el-input :model-value="t('chat.collaborationAutonomous')" disabled />
+              <div class="form-tip">{{ t('schedule.fields.collaborationFixedAutonomous') }}</div>
             </el-form-item>
           </div>
         </section>

@@ -22,7 +22,7 @@ export const scheduledTaskTable = sqliteTable('desk_scheduled_task', {
   handleProviderId: integer('handle_provider_id').notNull().default(0),
   handleModelId: text('handle_model_id').notNull().default(''),
   handleReasoningLevel: text('handle_reasoning_level').notNull().default('default'),
-  handlePermissionMode: text('handle_permission_mode').notNull().default('workspace-write'),
+  handleResourcePermission: text('handle_resource_permission').notNull().default('workspace-write'),
   triggerExpression: text('trigger_expression').notNull().default(''),
   handleSessionMode: text('handle_session_mode').$type<ScheduleSessionMode>().notNull().default('reuse'),
   handleSessionBlockPolicy: text('handle_session_block_policy')

@@ -1,5 +1,5 @@
 /*
- * 会话与消息服务：管理会话（绑定项目/供应商/模型/权限模式）及其消息的持久化。
+ * 会话与消息服务：管理会话（绑定项目/供应商/模型/资源权限）及其消息的持久化。
  *   - 消息按轮次追加落库，历史完整保存在数据库。
  */
 
@@ -14,17 +14,17 @@ import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
 import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@modules/common/shared/model'
 import type { ContextBreakdown } from '@modules/common/shared/model'
 import {
-  DEFAULT_PERMISSION_MODE,
-  DEFAULT_SESSION_HUMAN_MODE,
-  DEFAULT_SESSION_LOOP_MODE,
+  DEFAULT_RESOURCE_PERMISSION,
+  DEFAULT_SESSION_COLLABORATION_MODE,
+  DEFAULT_SESSION_RUN_MODE,
   messageStatusOf,
   normalizeMessageStatus,
-  normalizePermissionMode,
-  normalizeSessionHumanMode,
-  normalizeSessionLoopMode,
+  normalizeResourcePermission,
+  normalizeSessionCollaborationMode,
+  normalizeSessionRunMode,
   normalizeSessionStatus,
   normalizeSessionTriggerType,
-  resolveSessionHumanMode
+  resolveSessionCollaborationMode
 } from '@modules/chat/shared'
 import type { MessageSource, MessageStatus, MessageStatusSource, ProjectMessageGroup, ProjectMessages, SessionDTO, SessionStatus, StoredMessage } from '@modules/chat/shared'
 
@@ -42,15 +42,15 @@ function toSessionDTO(row: SessionRow): SessionDTO {
     providerId: row.providerId,
     modelId: row.modelId,
     reasoningLevel: normalizeReasoningLevel(row.reasoningLevel),
-    permissionMode: normalizePermissionMode(row.permissionMode),
+    resourcePermission: normalizeResourcePermission(row.resourcePermission),
     triggerType,
     scheduleTaskId: row.scheduleTaskId,
-    /* 定时任务会话固定关闭人机模式，展示与 Loop 判定保持一致 */
-    humanMode: resolveSessionHumanMode({
+    /* 定时任务会话固定自主决策，展示与运行时判定保持一致 */
+    collaborationMode: resolveSessionCollaborationMode({
       triggerType,
-      humanMode: normalizeSessionHumanMode(row.humanMode)
+      collaborationMode: normalizeSessionCollaborationMode(row.collaborationMode)
     }),
-    loopMode: normalizeSessionLoopMode(row.loopMode),
+    runMode: normalizeSessionRunMode(row.runMode),
     status: normalizeSessionStatus(row.status),
     contextBreakdown: parseContextBreakdown(row.contextBreakdown),
     addTime: row.addTime,
@@ -145,15 +145,15 @@ export function createSession(input: Omit<Partial<SessionDTO>, 'id'> = {}): Sess
     providerId: input.providerId ?? 0,
     modelId: input.modelId || '',
     reasoningLevel: normalizeReasoningLevel(input.reasoningLevel ?? DEFAULT_REASONING_LEVEL),
-    permissionMode: normalizePermissionMode(input.permissionMode ?? DEFAULT_PERMISSION_MODE),
+    resourcePermission: normalizeResourcePermission(input.resourcePermission ?? DEFAULT_RESOURCE_PERMISSION),
     triggerType,
     scheduleTaskId: input.scheduleTaskId ?? 0,
-    /* 会话定制在 chat 域闭环：定时任务只传触发来源，人机模式由会话创建统一收敛 */
-    humanMode: resolveSessionHumanMode({
+    /* 会话定制在 chat 域闭环：定时任务只传触发来源，人机协同与运行模式由会话创建统一收敛 */
+    collaborationMode: resolveSessionCollaborationMode({
       triggerType,
-      humanMode: normalizeSessionHumanMode(input.humanMode ?? DEFAULT_SESSION_HUMAN_MODE)
+      collaborationMode: normalizeSessionCollaborationMode(input.collaborationMode ?? DEFAULT_SESSION_COLLABORATION_MODE)
     }),
-    loopMode: normalizeSessionLoopMode(input.loopMode ?? DEFAULT_SESSION_LOOP_MODE),
+    runMode: normalizeSessionRunMode(input.runMode ?? DEFAULT_SESSION_RUN_MODE),
     status: normalizeSessionStatus(input.status),
     summary: '',
     summaryLastMessageId: 0,
@@ -170,7 +170,7 @@ export function createSession(input: Omit<Partial<SessionDTO>, 'id'> = {}): Sess
   return toSessionDTO({ id: inserted.id, ...record })
 }
 
-/* 更新会话（标题/模型/权限模式等；项目与 Agent 绑定创建后不可修改） */
+/* 更新会话（标题/模型/资源权限等；项目与 Agent 绑定创建后不可修改） */
 export function updateSession(id: number, patch: Partial<SessionDTO>): SessionDTO {
   const db = getDb()
   const existing = id ? db.select().from(sessionTable).where(eq(sessionTable.id, id)).get() : undefined
@@ -183,13 +183,13 @@ export function updateSession(id: number, patch: Partial<SessionDTO>): SessionDT
     providerId: patch.providerId ?? existing.providerId,
     modelId: patch.modelId ?? existing.modelId,
     reasoningLevel: normalizeReasoningLevel(patch.reasoningLevel ?? existing.reasoningLevel),
-    permissionMode: normalizePermissionMode(patch.permissionMode ?? existing.permissionMode),
-    /* 定时任务会话固定关闭人机模式，禁止通过会话配置改回开启 */
-    humanMode:
+    resourcePermission: normalizeResourcePermission(patch.resourcePermission ?? existing.resourcePermission),
+    /* 定时任务会话固定自主决策，禁止通过会话配置改回询问用户 */
+    collaborationMode:
       existing.triggerType === 'schedule'
-        ? 'off'
-        : normalizeSessionHumanMode(patch.humanMode ?? existing.humanMode),
-    loopMode: normalizeSessionLoopMode(patch.loopMode ?? existing.loopMode),
+        ? 'autonomous'
+        : normalizeSessionCollaborationMode(patch.collaborationMode ?? existing.collaborationMode),
+    runMode: normalizeSessionRunMode(patch.runMode ?? existing.runMode),
     updateTime: new Date().toISOString()
   }
   db.update(sessionTable).set(record).where(eq(sessionTable.id, existing.id)).run()

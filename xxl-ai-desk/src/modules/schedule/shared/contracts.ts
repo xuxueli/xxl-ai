@@ -4,7 +4,7 @@
  */
 
 import type { ReasoningLevel } from '@modules/common/shared/model'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { PageQuery } from '@modules/common/shared/contracts/pagination'
 import { DEFAULT_APP_SETTINGS } from '@modules/settings/settings/shared'
 
@@ -44,8 +44,8 @@ export interface ScheduledTaskDTO {
   handleModelId: string
   /* 执行属性：推理等级 */
   handleReasoningLevel: ReasoningLevel
-  /* 执行属性：权限模式 */
-  handlePermissionMode: PermissionMode
+  /* 执行属性：资源权限 */
+  handleResourcePermission: ResourcePermission
   /* 触发属性：Quartz 风格 7 段表达式「秒 分 时 日 月 周 年」，本地时区 */
   triggerExpression: string
   /* 执行属性：每次新建会话 / 复用上次会话 */
@@ -89,7 +89,7 @@ export interface ScheduledTaskInput {
   handleProviderId: number
   handleModelId: string
   handleReasoningLevel: ReasoningLevel
-  handlePermissionMode: PermissionMode
+  handleResourcePermission: ResourcePermission
   triggerExpression: string
   handleSessionMode: ScheduleSessionMode
   handleSessionBlockPolicy: ScheduleSessionBlockPolicy

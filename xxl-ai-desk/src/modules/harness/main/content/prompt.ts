@@ -11,7 +11,7 @@ import { translate, type AppLanguage } from '@modules/common/shared/i18n'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 
 /* 系统提示词数据源：一个字段对应模型可感知的一类输入 */
 export interface SystemPromptSources {
@@ -27,8 +27,8 @@ export interface SystemPromptSources {
   skills: SkillRuntimeConfig[]
   /* 当前 Agent 关联的 MCP 服务 */
   mcpServers: McpRuntimeConfig[]
-  /* 会话权限模式 */
-  permissionMode: PermissionMode
+  /* 会话资源权限 */
+  resourcePermission: ResourcePermission
   /* 当前 Agent 内置工具开关 */
   tools: AgentToolSwitches
 }
@@ -91,17 +91,17 @@ function hasTools(sources: SystemPromptSources): boolean {
 }
 
 /* 权限说明：引导模型按当前权限行事（路径闸门另有强制拦截），无工具时省略 */
-function permissionSection(sources: SystemPromptSources): string {
+function resourcePermissionSection(sources: SystemPromptSources): string {
   if (!hasTools(sources)) {
     return ''
   }
-  if (sources.permissionMode === 'read-only') {
-    return translate(sources.language, 'harness.prompt.permission.readOnly')
+  if (sources.resourcePermission === 'read-only') {
+    return translate(sources.language, 'harness.prompt.resourcePermission.readOnly')
   }
-  if (sources.permissionMode === 'full-access') {
-    return translate(sources.language, 'harness.prompt.permission.fullAccess')
+  if (sources.resourcePermission === 'full-access') {
+    return translate(sources.language, 'harness.prompt.resourcePermission.fullAccess')
   }
-  return translate(sources.language, 'harness.prompt.permission.workspaceWrite')
+  return translate(sources.language, 'harness.prompt.resourcePermission.workspaceWrite')
 }
 
 /* 工具使用约束：仅在有工具时下发，避免模型被无意义的工具规则干扰 */
@@ -123,7 +123,7 @@ const PROMPT_SECTIONS: PromptSection[] = [
   summarySection,
   skillSection,
   mcpSection,
-  permissionSection,
+  resourcePermissionSection,
   toolUsageSection,
   interactionSection
 ]

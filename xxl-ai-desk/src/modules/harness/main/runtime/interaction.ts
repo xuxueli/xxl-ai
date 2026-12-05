@@ -26,7 +26,7 @@ const pending = new Map<string, { sessionId: number; respond: InteractionRespond
 const pendingCount = new Map<number, number>()
 
 /*
- * 自动结算器：无人值守会话（人机模式关闭）在推送渲染层前直接给出结果；
+ * 自动结算器：无人值守会话（人机协同为自主决策）在推送渲染层前直接给出结果；
  * 返回 null 表示仍需人工处理。由会话域注册，避免 harness 反向依赖 chat 业务。
  */
 type InteractionAutoResolver = (

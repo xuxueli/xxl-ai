@@ -147,7 +147,7 @@ async function handleRun(input: RunAgentInput): Promise<void> {
       modelId: input.modelId,
       reasoningLevel: input.reasoningLevel,
       systemPrompt: input.systemPrompt,
-      permissionMode: input.permissionMode,
+      resourcePermission: input.resourcePermission,
       rootDir: input.rootDir,
       runtimeFingerprint: input.runtimeFingerprint,
       language: input.language,

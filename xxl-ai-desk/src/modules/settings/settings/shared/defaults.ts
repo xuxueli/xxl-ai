@@ -7,7 +7,7 @@
 
 import { DEFAULT_SHORTCUTS } from '@modules/common/shared/contracts/quickAction'
 import { DEFAULT_REASONING_LEVEL } from '@modules/common/shared/model'
-import { DEFAULT_PERMISSION_MODE } from '@modules/common/shared/permission'
+import { DEFAULT_RESOURCE_PERMISSION } from '@modules/common/shared/resourcePermission'
 import {
   THEME_PRESETS,
   type AppSettings,
@@ -24,7 +24,7 @@ export const DEFAULT_SESSION_DEFAULTS: SessionDefaults = {
   providerId: 0,
   modelId: '',
   reasoningLevel: DEFAULT_REASONING_LEVEL,
-  permissionMode: DEFAULT_PERMISSION_MODE
+  resourcePermission: DEFAULT_RESOURCE_PERMISSION
 }
 
 /* 默认应用设置（主进程与渲染进程共用） */

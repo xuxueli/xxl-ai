@@ -3,7 +3,7 @@
  */
 
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { ALL_PERMISSIONS, describe, text, type ToolContext, type ToolEntry } from './toolkit'
+import { ALL_RESOURCE_PERMISSIONS, describe, text, type ToolContext, type ToolEntry } from './toolkit'
 
 /* 构建通用类工具 */
 export async function createGeneralTools(_context: ToolContext): Promise<ToolEntry[]> {
@@ -41,7 +41,7 @@ export async function createGeneralTools(_context: ToolContext): Promise<ToolEnt
       meta: {
         group: 'general',
         readOnly: true,
-        permissionModes: ALL_PERMISSIONS,
+        resourcePermissions: ALL_RESOURCE_PERMISSIONS,
         maxOutput: 4000
       },
       tool: getCurrentTime

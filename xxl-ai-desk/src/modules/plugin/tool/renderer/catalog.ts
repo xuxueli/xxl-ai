@@ -19,7 +19,7 @@ export interface BuiltinToolCatalogItem {
   titleKey: string
   /* 工具说明文案 key */
   descriptionKey: string
-  /* 是否只读工具（写操作需工作区及以上权限，只读档位不装配） */
+  /* 是否只读工具（写操作需工作区内修改及以上权限，仅可查看档位不装配） */
   readOnly: boolean
 }
 

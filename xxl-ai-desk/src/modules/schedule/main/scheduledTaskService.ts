@@ -12,7 +12,7 @@ import { getAgentById } from '@modules/plugin/agent/main'
 import { getProject } from '@modules/plugin/project/main'
 import { getProvider } from '@modules/settings/provider/main'
 import { getSettings } from '@modules/settings/settings/main'
-import { DEFAULT_PERMISSION_MODE, normalizePermissionMode } from '@modules/common/shared/permission'
+import { DEFAULT_RESOURCE_PERMISSION, normalizeResourcePermission } from '@modules/common/shared/resourcePermission'
 import {
   DEFAULT_REASONING_LEVEL,
   isSessionModel,
@@ -117,7 +117,7 @@ function toDTO(row: ScheduledTaskRow): ScheduledTaskDTO {
     handleProviderId: row.handleProviderId,
     handleModelId: row.handleModelId,
     handleReasoningLevel: normalizeReasoningLevel(row.handleReasoningLevel),
-    handlePermissionMode: normalizePermissionMode(row.handlePermissionMode),
+    handleResourcePermission: normalizeResourcePermission(row.handleResourcePermission),
     triggerExpression,
     handleSessionMode: normalizeSessionMode(row.handleSessionMode),
     handleSessionBlockPolicy: normalizeSessionBlockPolicy(row.handleSessionBlockPolicy),
@@ -205,8 +205,8 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
     handleReasoningLevel: normalizeReasoningLevel(
       input.handleReasoningLevel ?? DEFAULT_REASONING_LEVEL
     ),
-    handlePermissionMode: normalizePermissionMode(
-      input.handlePermissionMode ?? DEFAULT_PERMISSION_MODE
+    handleResourcePermission: normalizeResourcePermission(
+      input.handleResourcePermission ?? DEFAULT_RESOURCE_PERMISSION
     ),
     triggerExpression,
     handleSessionMode,
@@ -236,7 +236,7 @@ export function saveScheduledTask(input: ScheduledTaskInput): ScheduledTaskDTO {
       existing.handleProviderId !== record.handleProviderId ||
       existing.handleModelId !== record.handleModelId ||
       existing.handleReasoningLevel !== record.handleReasoningLevel ||
-      existing.handlePermissionMode !== record.handlePermissionMode)
+      existing.handleResourcePermission !== record.handleResourcePermission)
   ) {
     record.handleLastSessionId = 0
   }

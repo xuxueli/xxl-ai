@@ -29,7 +29,7 @@ Desk 是 **Electron + Vue3 + Pi + SQLite/Drizzle** 的三进程桌面应用；�
 src/
 ├── modules/                          # 全部模块：固定两级「分组 → 领域」
 │   ├── common/
-│   │   ├── shared/                   # 跨进程纯 TS：contracts / fileTypes / model / permission / providerUrl / runtimeLog / appInfo / i18n
+│   │   ├── shared/                   # 跨进程纯 TS：contracts / fileTypes / model / resourcePermission / providerUrl / runtimeLog / appInfo / i18n
 │   │   ├── main/                     # 主进程基础设施：db(getDb) / config/paths / utils / ipc
 │   │   └── renderer/                 # 渲染公共：api(window.desk) / components / composables / config / styles / types / utils / i18n
 │   ├── platform/                     # 系统外壳 / 更新 / 运行时环境 / 本地文件协议
@@ -221,7 +221,7 @@ modules/{module}/
 
 - Chat / Schedule 只经 `@modules/harness` 的 `runTurn / abortTurn / isTurnRunning / resolveInteraction` 等公共出口驱动，不持有 Loop 状态、不判断轮次分支。
 - 配置模块禁止调用 `runTurn / abortTurn / evictAgent`、读写会话状态或决定 Loop 分支；MCP 连通测试等运行期能力可经 harness 公共出口调用，但不得触碰 Loop 状态。
-- 配置只落数据；装配指纹覆盖 Agent 指令、记忆、摘要、SKILL、MCP、权限、工具开关、模型与供应商，变化后下一轮自动重建。
+- 配置只落数据；装配指纹覆盖 Agent 指令、记忆、摘要、SKILL、MCP、资源权限、工具开关、模型与供应商，变化后下一轮自动重建。
 - 内部固定 9 组件，组件名与目录一一对应；新增能力先归入组件，禁止新建第 10 个业务组件。
 
 | 组件 | main | worker | 职责 |
@@ -242,22 +242,23 @@ modules/{module}/
 
 | 属性 | 枚举 | 默认 | 约束 |
 |---|---|---|---|
-| `triggerType` | `manual` / `schedule` / `resume` | `manual` | `schedule` 固定关闭人机模式 |
-| `permissionMode` | `read-only` / `workspace-write` / `full-access` | `workspace-write` | 决定工具装配与读写 / 命令范围 |
-| `humanMode` | `on` / `off` | `on` | 输入框不提供切换；定时固定 `off`；`off` 时审批自动拒绝、提问交回模型 |
-| `loopMode` | `normal` / `goal` | `normal` | Goal 仅预留 |
+| `triggerType` | `manual` / `schedule` / `resume` | `manual` | `schedule` 固定自主决策 |
+| `resourcePermission` | `read-only` / `workspace-write` / `full-access` | `workspace-write` | 资源权限：仅可查看 / 工作区内修改 / 完全权限 |
+| `collaborationMode` | `ask-user` / `autonomous` | `ask-user` | 人机协同：询问用户 / 自主决策；定时固定 `autonomous`，自主决策时审批自动拒绝、提问交回模型 |
+| `runMode` | `chat` / `goal` | `chat` | 运行模式：对话 / 目标；目标仅预留 |
 | `status` | `idle` / `running` / `waiting-confirm` / `completed` / `failed` / `aborted` | `idle` | Loop 状态唯一对外感知入口，实时落 `desk_session` |
 
+- 会话三属性统一命名：`resourcePermission`（资源权限）、`runMode`（运行模式）、`collaborationMode`（人机协同）；禁止再用 `permissionMode` / `loopMode` / `humanMode` 等旧名，字段、枚举、常量、i18n 键与中文标签必须同源。
 - 属性变化只落 `desk_session`，Loop 每轮读取；`status` 在开始 / 等待 / 结算 / 失败 / 终止时回写，启动时把遗留运行态结算 `failed`。
-- 提示词统一经 `harness/main/content/prompt.ts#buildSystemPrompt(ContentSources)` 生成，顺序：Agent 指令 → 记忆 → 摘要 → SKILL 索引 → MCP 索引 → 权限说明 → 工具约束 → 人机交互说明；空段省略。
-- `SystemPromptSources` 是提示词唯一数据源：指令、记忆、摘要、SKILL、MCP、权限模式与工具开关均在该结构内维护；禁止把权限 / 工具字段移出，或在 worker 另建提示词装配。无工具等条件只在 `buildSystemPrompt` 渲染时按数据源省略。
+- 提示词统一经 `harness/main/content/prompt.ts#buildSystemPrompt(ContentSources)` 生成，顺序：Agent 指令 → 记忆 → 摘要 → SKILL 索引 → MCP 索引 → 资源权限说明 → 工具约束 → 人机交互说明；空段省略。
+- `SystemPromptSources` 是提示词唯一数据源：指令、记忆、摘要、SKILL、MCP、资源权限与工具开关均在该结构内维护；禁止把资源权限 / 工具字段移出，或在 worker 另建提示词装配。无工具等条件只在 `buildSystemPrompt` 渲染时按数据源省略。
 - 提示词计入装配指纹（`harness/main/loop/turn.ts` 生成哈希）；配置变化后下一轮自动重建，配置模块不调用运行时清理。
 
 ### 3.3 工具与沙箱 [硬]
 
 - 工具结果 `content` 为文本块数组，失败用 `isError: true`；只读工具常驻，写 / 命令类需「工作区内修改」及以上权限；新增工具必须自测越界拦截与 `read-only` 下不可见。
-- **路径校验唯一闸门**：文件 / 命令工具必须过 `guardPath({ sessionId, rootDir, target, action, tool, permissionMode, trustedRoots })` / `guardPaths({ targets })` → `hitl` → 主进程 → 渲染层；禁止自写路径判断。
-- **权限档位**：`read-only` 全局可读、禁止写 / 命令；`workspace-write` 全局可读，仅项目目录与系统临时目录直接写，其它写入走审批；`full-access` 全局读写。
+- **路径校验唯一闸门**：文件 / 命令工具必须过 `guardPath({ sessionId, rootDir, target, action, tool, resourcePermission, trustedRoots })` / `guardPaths({ targets })` → `hitl` → 主进程 → 渲染层；禁止自写路径判断。
+- **资源权限档位**：`read-only`（仅可查看）全局可读、禁止写 / 命令；`workspace-write`（工作区内修改）全局可读，仅项目目录与系统临时目录直接写，其它写入走审批；`full-access`（完全权限）全局读写。
 - **信任域**：会话项目目录与技能库 `{dataDir}/skills` 完全信任；敏感路径（`~/.ssh` 等）即使 `full-access` 也禁写，由 `protectedPathOf` 统一兜底。
 - **一次调用一次审批**：同一次工具调用的多个越界目标合并为一张卡片；目标为磁盘根目录时标注「全盘」并提示扫描耗时。
 - **技能库读取 ≠ 技能启用**：整库永远可读、不弹审批；启用只决定提示词注入与 `read_skill` 可用；技能根目录由主进程每轮下发。
@@ -270,7 +271,7 @@ modules/{module}/
 
 - 内联展示：审批与 `ask_user` 占用输入框位置（`InteractionPanel`），不用全局模态；`App.vue` 不挂交互宿主。
 - 按会话隔离：队列按 `sessionId` 分组，只展示当前会话，切回再展示。
-- 无人值守：`humanMode='off'` 的会话在推送渲染层前由主进程结算（审批 `denied` / 提问 `auto`），不进入渲染层队列。
+- 无人值守：`collaborationMode='autonomous'` 的会话在推送渲染层前由主进程结算（审批 `denied` / 提问 `auto`），不进入渲染层队列。
 - 标题与配色固定：权限审批淡红色系、`ask_user` 黄色系，共用同一卡片；`ask_user` 支持 1~10 个问题，逐题发起，渲染层展示 `1/N`。
 - 取消只走显式路径：用户终止、删除会话、运行时释放 / 退出；配置变化、后台摘要、记忆不取消审批。
 - 会话删除 / 级联后同步清理交互队列。
@@ -357,7 +358,7 @@ modules/{module}/
 - 内层固定 3 Tab：**会话信息**（设置 / 统计 / Token / 上下文 / 摘要）、**会话消息**、**模型通讯**（一次请求一条 trace）。
 - 会话信息只读派生自 `desk_session`、chat store 与 `desk:observation:summary`；trace 采集在 `modules/harness/worker/model/trace.ts`，渲染层禁止自行拼装。
 - 轮询只在面板可见且当前 Tab 激活时进行；切会话回到「会话信息」并清空上一会话状态。
-- 「会话信息」展示人机模式生效值。
+- 「会话信息」展示人机协同生效值。
 
 ## 5. 代码规范
 
@@ -439,7 +440,7 @@ modules/{module}/
 - [ ] **契约**：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；单一数据源；`index.ts` 无未使用导出。
 - [ ] **调度**：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算；日志清理入口与删除任务级联闭环。
 - [ ] **Harness**：Loop 只在 `harness`；9 组件收口；Chat / Schedule 只调公共出口；提示词统一生成；`status` 枚举化并回写；能力只从绑定 Agent 读取。
-- [ ] **交互**：输入框内联、按会话隔离、多问题 `1/N`；输入框无人机模式入口；定时固定 `off`。
+- [ ] **交互**：输入框内联、按会话隔离、多问题 `1/N`；输入框不提供人机协同入口；定时固定 `autonomous`。
 - [ ] **观测**：三 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；轮询仅当前 Tab 可见。
 - [ ] **渲染**：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；弹层 `append-to-body`。
 - [ ] **尺寸**：单源于 `layout.ts` / `tokens.scss`；跨进程常量共享；无魔法数。

@@ -9,7 +9,7 @@
 
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import {
-  ALL_PERMISSIONS,
+  ALL_RESOURCE_PERMISSIONS,
   describe,
   text,
   toolError,
@@ -243,7 +243,7 @@ export async function createInteractionTools(context: ToolContext): Promise<Tool
       meta: {
         group: 'interaction',
         readOnly: true,
-        permissionModes: ALL_PERMISSIONS,
+        resourcePermissions: ALL_RESOURCE_PERMISSIONS,
         maxOutput: 8000
       },
       tool: await buildAskUserTool(context)

@@ -6,7 +6,7 @@
 import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core'
 import type { MessageSource } from '@modules/chat/shared'
 
-/* 会话表：一次会话绑定一个项目、Agent、供应商与模型，并保存推理等级、权限模式与压缩摘要 */
+/* 会话表：一次会话绑定一个项目、Agent、供应商与模型，并保存推理等级、资源权限、人机协同与运行模式 */
 export const sessionTable = sqliteTable('desk_session', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   title: text('title').notNull().default(''),
@@ -15,11 +15,11 @@ export const sessionTable = sqliteTable('desk_session', {
   providerId: integer('provider_id').notNull().default(0), /* 绑定供应商 ID */
   modelId: text('model_id').notNull().default(''), /* 绑定模型 ID */
   reasoningLevel: text('reasoning_level').notNull().default('default'), /* 推理等级 default / low / high / max */
-  permissionMode: text('permission_mode').notNull().default('workspace-write'), /* 权限模式 read-only / workspace-write / full-access */
+  resourcePermission: text('resource_permission').notNull().default('workspace-write'), /* 资源权限 read-only / workspace-write / full-access */
   triggerType: text('trigger_type').notNull().default('manual'), /* 触发来源 manual / schedule / resume */
   scheduleTaskId: integer('schedule_task_id').notNull().default(0), /* 定时任务触发时的来源任务 ID */
-  humanMode: text('human_mode').notNull().default('on'), /* 人机模式 on / off（定时任务固定 off） */
-  loopMode: text('loop_mode').notNull().default('normal'), /* Loop 模式 normal / goal（goal 预留） */
+  collaborationMode: text('collaboration_mode').notNull().default('ask-user'), /* 人机协同 ask-user / autonomous（定时任务固定 autonomous） */
+  runMode: text('run_mode').notNull().default('chat'), /* 运行模式 chat / goal（goal 预留） */
   status: text('status').notNull().default('idle'), /* 会话状态 idle / running / waiting-confirm / completed / failed / aborted */
   summary: text('summary').notNull().default(''), /* 历史会话压缩摘要（定长） */
   summaryLastMessageId: integer('summary_last_message_id').notNull().default(0), /* 摘要覆盖到的最后一条消息 ID */

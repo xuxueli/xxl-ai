@@ -324,7 +324,7 @@ export async function runTurn(
     modelId = target.modelId
     contextReady = true
 
-    /* 权限模式与文件沙箱边界：会话必须绑定有效项目，禁止回退主目录造成沙箱扩大 */
+    /* 资源权限与文件沙箱边界：会话必须绑定有效项目，禁止回退主目录造成沙箱扩大 */
     const project = session.projectId ? data.getProject(session.projectId) : null
     if (!project) {
       fail(translate(language, 'runtime.projectMissing'))
@@ -354,7 +354,7 @@ export async function runTurn(
       summary: summary.summary,
       skills,
       mcpServers,
-      permissionMode: session.permissionMode,
+      resourcePermission: session.resourcePermission,
       tools: agent.tools
     })
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
@@ -375,7 +375,7 @@ export async function runTurn(
           modelId,
           reasoningLevel: session.reasoningLevel,
           systemPrompt,
-          permissionMode: session.permissionMode,
+          resourcePermission: session.resourcePermission,
           rootDir,
           mcpServers,
           skills,
@@ -396,7 +396,7 @@ export async function runTurn(
       systemPrompt,
       messages: history,
       language,
-      permissionMode: session.permissionMode,
+      resourcePermission: session.resourcePermission,
       rootDir,
       runtimeFingerprint,
       runtimePath: data.getRuntimePath(),

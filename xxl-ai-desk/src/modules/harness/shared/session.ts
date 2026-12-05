@@ -1,5 +1,5 @@
 /*
- * Harness 会话运行时契约：会话状态、触发来源、人机模式、Loop 模式与消息来源。
+ * Harness 会话运行时契约：会话状态、触发来源、人机协同、运行模式与消息来源。
  *   - 这些是 Loop 差异化行为的唯一属性来源；
  *   - Chat / Schedule 只消费，不重复定义。
  *
@@ -17,24 +17,24 @@ export function normalizeSessionTriggerType(value: unknown): SessionTriggerType 
   return value === 'schedule' || value === 'resume' ? value : 'manual'
 }
 
-/* 人机模式：开启时交互请求推送渲染层；关闭时由主进程无人值守结算 */
-export const SESSION_HUMAN_MODES = ['on', 'off'] as const
-export type SessionHumanMode = (typeof SESSION_HUMAN_MODES)[number]
+/* 人机协同：询问用户时交互请求推送渲染层；自主决策时由主进程无人值守结算 */
+export const SESSION_COLLABORATION_MODES = ['ask-user', 'autonomous'] as const
+export type SessionCollaborationMode = (typeof SESSION_COLLABORATION_MODES)[number]
 
-export const DEFAULT_SESSION_HUMAN_MODE: SessionHumanMode = 'on'
+export const DEFAULT_SESSION_COLLABORATION_MODE: SessionCollaborationMode = 'ask-user'
 
-export function normalizeSessionHumanMode(value: unknown): SessionHumanMode {
-  return value === 'off' ? 'off' : DEFAULT_SESSION_HUMAN_MODE
+export function normalizeSessionCollaborationMode(value: unknown): SessionCollaborationMode {
+  return value === 'autonomous' ? 'autonomous' : DEFAULT_SESSION_COLLABORATION_MODE
 }
 
-/* Loop 模式：普通 / Goal（Goal 本期仅保留属性） */
-export const SESSION_LOOP_MODES = ['normal', 'goal'] as const
-export type SessionLoopMode = (typeof SESSION_LOOP_MODES)[number]
+/* 运行模式：对话 / 目标（目标本期仅保留属性） */
+export const SESSION_RUN_MODES = ['chat', 'goal'] as const
+export type SessionRunMode = (typeof SESSION_RUN_MODES)[number]
 
-export const DEFAULT_SESSION_LOOP_MODE: SessionLoopMode = 'normal'
+export const DEFAULT_SESSION_RUN_MODE: SessionRunMode = 'chat'
 
-export function normalizeSessionLoopMode(value: unknown): SessionLoopMode {
-  return value === 'goal' ? 'goal' : DEFAULT_SESSION_LOOP_MODE
+export function normalizeSessionRunMode(value: unknown): SessionRunMode {
+  return value === 'goal' ? 'goal' : DEFAULT_SESSION_RUN_MODE
 }
 
 /* 会话状态：Loop 状态的唯一对外感知入口 */
@@ -52,12 +52,12 @@ export function normalizeSessionStatus(value: unknown): SessionStatus {
   return SESSION_STATUSES.includes(value as SessionStatus) ? (value as SessionStatus) : 'idle'
 }
 
-/* 定时任务会话固定关闭人机模式，其余来源使用会话自身属性 */
-export function resolveSessionHumanMode(session: {
+/* 定时任务会话固定自主决策，其余来源使用会话自身属性 */
+export function resolveSessionCollaborationMode(session: {
   triggerType: SessionTriggerType
-  humanMode: SessionHumanMode
-}): SessionHumanMode {
-  return session.triggerType === 'schedule' ? 'off' : session.humanMode
+  collaborationMode: SessionCollaborationMode
+}): SessionCollaborationMode {
+  return session.triggerType === 'schedule' ? 'autonomous' : session.collaborationMode
 }
 
 /* 消息来源：仅运行时注入消息写入，常规消息保持为空 */

@@ -10,7 +10,7 @@
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { exec } from 'child_process'
 import {
-  WRITE_PERMISSIONS,
+  WRITE_RESOURCE_PERMISSIONS,
   MAX_OUTPUT,
   describe,
   skillTrustedRoots,
@@ -76,7 +76,7 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
         action: 'command',
         tool: 'run_command',
         language: context.language,
-        permissionMode: context.permissionMode,
+        resourcePermission: context.resourcePermission,
         command,
         trustedRoots
       })
@@ -132,7 +132,7 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
       meta: {
         group: 'shell',
         readOnly: false,
-        permissionModes: WRITE_PERMISSIONS,
+        resourcePermissions: WRITE_RESOURCE_PERMISSIONS,
         requiresApproval: true,
         maxOutput: MAX_OUTPUT
       },

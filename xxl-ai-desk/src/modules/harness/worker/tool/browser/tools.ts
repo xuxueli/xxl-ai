@@ -10,8 +10,8 @@
 
 import type { AgentTool } from '@earendil-works/pi-agent-core'
 import {
-  ALL_PERMISSIONS,
-  WRITE_PERMISSIONS,
+  ALL_RESOURCE_PERMISSIONS,
+  WRITE_RESOURCE_PERMISSIONS,
   MAX_OUTPUT,
   describe,
   text,
@@ -447,55 +447,55 @@ const BROWSER_TOOL_DEFINITIONS: Array<{
   create: (Schema: SchemaBuilder, context: ToolContext) => AgentTool
 }> = [
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createOpenBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 81000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 81000 },
     create: createReadBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: MAX_OUTPUT },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: MAX_OUTPUT },
     create: createSnapshotBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createMoveBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: false, permissionModes: WRITE_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createClickBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: false, permissionModes: WRITE_PERMISSIONS, maxOutput: 6000 },
+    meta: { group: 'browser', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, maxOutput: 6000 },
     create: createFillBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: false, permissionModes: WRITE_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createTypeBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: false, permissionModes: WRITE_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: false, resourcePermissions: WRITE_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createPressBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createScrollBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createWaitBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 4000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 4000 },
     create: createScreenshotBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 16000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 16000 },
     create: createInspectBrowserTool
   },
   {
-    meta: { group: 'browser', readOnly: true, permissionModes: ALL_PERMISSIONS, maxOutput: 8000 },
+    meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 8000 },
     create: createTabsBrowserTool
   }
 ]

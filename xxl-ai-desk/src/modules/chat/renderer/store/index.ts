@@ -24,7 +24,7 @@ import {
   type ChatInteractionCancel,
   type ChatInteractionPrompt,
   type InteractionResult,
-  type PermissionMode,
+  type ResourcePermission,
   type SessionDTO
 } from '@modules/chat/shared'
 import type { UiMessage } from '@modules/chat/renderer/types'
@@ -243,10 +243,10 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /* 新建会话（归属当前选中项目与 Agent，权限模式沿用上次选择） */
+  /* 新建会话（归属当前选中项目与 Agent，资源权限沿用上次选择） */
   async function createSession(
     projectId?: number,
-    permissionMode?: PermissionMode,
+    resourcePermission?: ResourcePermission,
     agentId?: number
   ): Promise<SessionDTO> {
     const settings = useSettingsStore()
@@ -268,7 +268,7 @@ export const useChatStore = defineStore('chat', () => {
       providerId: target.providerId,
       modelId: target.modelId,
       reasoningLevel: defaults.reasoningLevel,
-      permissionMode: permissionMode ?? defaults.permissionMode
+      resourcePermission: resourcePermission ?? defaults.resourcePermission
     })
     sessions.value = [session, ...sessions.value]
     currentId.value = session.id
@@ -359,16 +359,16 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /* 切换权限模式：记住全局默认（新建对话沿用），并同步当前会话 */
-  async function updateSessionPermissionMode(permissionMode: PermissionMode): Promise<void> {
-    await useSettingsStore().saveSessionDefaults({ permissionMode })
+  /* 切换资源权限：记住全局默认（新建对话沿用），并同步当前会话 */
+  async function updateSessionResourcePermission(resourcePermission: ResourcePermission): Promise<void> {
+    await useSettingsStore().saveSessionDefaults({ resourcePermission })
     if (!currentId.value) {
       return
     }
-    const updated = await api.session.update(currentId.value, { permissionMode })
+    const updated = await api.session.update(currentId.value, { resourcePermission })
     const target = sessions.value.find((item) => item.id === updated.id)
     if (target) {
-      target.permissionMode = updated.permissionMode
+      target.resourcePermission = updated.resourcePermission
     }
   }
 
@@ -642,7 +642,7 @@ export const useChatStore = defineStore('chat', () => {
    * 提交入口：空闲时直接发起新一轮；会话生成 / 派发中则加入发送队列，
    * 等当前轮结束由 drainQueue 自动发送（不打断进行中的轮次）。
    */
-  async function submit(text: string, permissionMode?: PermissionMode): Promise<void> {
+  async function submit(text: string, resourcePermission?: ResourcePermission): Promise<void> {
     const content = text.trim()
     if (!content) {
       return
@@ -653,7 +653,7 @@ export const useChatStore = defineStore('chat', () => {
       if (!useProjectStore().currentId || !useAgentStore().currentId) {
         return
       }
-      await createSession(undefined, permissionMode)
+      await createSession(undefined, resourcePermission)
       await dispatchRound(currentId.value, content)
       return
     }
@@ -810,7 +810,7 @@ export const useChatStore = defineStore('chat', () => {
     renameSession,
     selectModel,
     updateSessionReasoningLevel,
-    updateSessionPermissionMode,
+    updateSessionResourcePermission,
     removeMessages,
     removeQueued: queue.remove,
     submit,

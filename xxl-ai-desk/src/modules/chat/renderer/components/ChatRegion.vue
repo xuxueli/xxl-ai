@@ -20,7 +20,7 @@ import { sessionKeyOf } from '@modules/toolPanel/toolPanel/renderer'
 import { useChatUiStore } from '@modules/chat/renderer/store/ui'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
-import type { PermissionMode } from '@modules/chat/shared'
+import type { ResourcePermission } from '@modules/chat/shared'
 
 const router = useRouter()
 const settings = useSettingsStore()
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
 })
 
 /* 发送消息：校验模型与项目后交给会话 store 发起生成 */
-async function onSend(text: string, permissionMode?: PermissionMode): Promise<void> {
+async function onSend(text: string, resourcePermission?: ResourcePermission): Promise<void> {
   if (!canChat.value) {
     ElMessage.warning(t('chat.noModel'))
     router.push('/settings')
@@ -214,7 +214,7 @@ async function onSend(text: string, permissionMode?: PermissionMode): Promise<vo
     ElMessage.warning(t('agent.needAgent'))
     return
   }
-  await chat.submit(text, permissionMode)
+  await chat.submit(text, resourcePermission)
 }
 
 /* 编辑用户消息：回填输入框并聚焦 */

@@ -14,7 +14,7 @@ import { resolveModel } from '../model/invoke'
 import { assembleBuiltinTools } from '../tool/assemble'
 import { assembleMcpTools } from '../mcp/runtime'
 import type { HostEvent, ProviderModelConfig } from '../../shared/protocol'
-import type { PermissionMode } from '@modules/common/shared/permission'
+import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
 import { translate, type AppLanguage } from '@modules/common/shared/i18n'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
@@ -53,8 +53,8 @@ export interface AgentRuntimeOptions {
   /* 推理等级：仅对话模型生效 */
   reasoningLevel: ReasoningLevel
   systemPrompt: string
-  /* 权限模式（决定工具装配与全局读写范围）与项目根目录（工作区边界） */
-  permissionMode: PermissionMode
+  /* 资源权限（决定工具装配与全局读写范围）与项目根目录（工作区边界） */
+  resourcePermission: ResourcePermission
   rootDir: string
   /* 运行时装配指纹：与缓存不一致时重建会话 Agent */
   runtimeFingerprint: string
@@ -82,7 +82,7 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
   const { Agent: AgentClass } = await import('@earendil-works/pi-agent-core')
   const { models, model } = await resolveModel(options.provider, options.modelId, options.language)
   const builtin = await assembleBuiltinTools({
-    permissionMode: options.permissionMode,
+    resourcePermission: options.resourcePermission,
     rootDir: options.rootDir,
     sessionId: options.sessionId,
     language: options.language,
@@ -92,7 +92,7 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
   })
   const mcp = await assembleMcpTools({
     servers: options.mcpServers,
-    permissionMode: options.permissionMode,
+    resourcePermission: options.resourcePermission,
     language: options.language,
     runtimePath: options.runtimePath,
     isAborted: options.isAborted
