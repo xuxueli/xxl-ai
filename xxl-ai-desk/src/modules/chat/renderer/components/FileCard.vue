@@ -45,7 +45,7 @@ function remove(): void {
 <template>
   <div class="file-card" :title="file.path">
     <button type="button" class="file-card-main" @click="download">
-      <span class="file-card-badge" :class="`is-${file.kind}`">{{ badge }}</span>
+      <span class="file-card-badge">{{ badge }}</span>
       <span class="file-card-body">
         <span class="file-card-name">{{ file.name }}</span>
         <span class="file-card-meta">{{ formatFileSize(file.size) }}</span>
@@ -58,7 +58,7 @@ function remove(): void {
       v-if="removable"
       type="button"
       class="file-card-remove"
-      :title="t('chat.attachRemove')"
+      :title="t('common.delete')"
       @click="remove"
     >
       <el-icon><Close /></el-icon>
@@ -105,31 +105,12 @@ function remove(): void {
   min-width: 22px;
   height: 22px;
   padding: 0 3px;
-  border-radius: 5px;  background: var(--desk-surface-elevated);
+  border-radius: 5px;
+  background: var(--desk-surface-elevated);
   color: var(--desk-text-tertiary);
-  font-size: 8px;
+  font-size: var(--desk-font-2xs);
   font-weight: 600;
   letter-spacing: 0.02em;
-}
-
-.file-card-badge.is-excel {
-  color: #1f7a4d;
-}
-
-.file-card-badge.is-word {
-  color: #2b579a;
-}
-
-.file-card-badge.is-ppt {
-  color: #c43e1c;
-}
-
-.file-card-badge.is-pdf {
-  color: #b3261e;
-}
-
-.file-card-badge.is-image {
-  color: #7a4d9e;
 }
 
 .file-card-body {
@@ -150,7 +131,7 @@ function remove(): void {
 .file-card-meta {
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  font-size: 10px;
+  font-size: var(--desk-font-2xs);
 }
 
 .file-card-action {
@@ -158,7 +139,7 @@ function remove(): void {
   align-items: center;
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  font-size: 12px;
+  font-size: var(--desk-font-2xs);
 }
 
 .file-card-main:hover .file-card-action {
@@ -176,7 +157,7 @@ function remove(): void {
   border-left: 1px solid var(--desk-border);
   background: transparent;
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
   cursor: pointer;
 }
 

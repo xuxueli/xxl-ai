@@ -12,7 +12,6 @@
     "needModel": "Please select an available model",
     "uploadFile": "Upload files",
     "uploadDuplicate": "\"{0}\" was already selected; duplicate upload skipped",
-    "attachRemove": "Remove attachment",
     "attachBlock": "Uploaded files (inside the workspace, read as needed):\n{0}",
     "resourcePermissionReadOnly": "Read only",
     "resourcePermissionWorkspaceWrite": "Workspace write",

@@ -18,10 +18,8 @@ export async function saveFileToUser(path: string, suggestedName?: string): Prom
   if (!listLocalFileRoots().some((root) => isWithinRoot(root, source))) {
     throw new Error(t('runtime.error.fileOutsideRoot'))
   }
-  let info
-  try {
-    info = await stat(source)
-  } catch {
+  const info = await stat(source).catch(() => null)
+  if (!info) {
     throw new Error(t('runtime.error.fileMissing'))
   }
   if (info.isDirectory()) {
@@ -29,7 +27,7 @@ export async function saveFileToUser(path: string, suggestedName?: string): Prom
   }
   const result = await dialog.showSaveDialog({
     title: t('runtime.dialog.saveFileTitle'),
-    defaultPath: join(app.getPath('downloads'), suggestedName?.trim() || basename(source))
+    defaultPath: join(app.getPath('downloads'), basename(suggestedName?.trim() || basename(source)))
   })
   if (result.canceled || !result.filePath) {
     return ''

@@ -1,6 +1,6 @@
 ---
 name: xxl-ai-desk
-description: 在 XXL-AI 本地版（xxl-ai-desk，Electron + Vue3 + Pi + SQLite/Drizzle 三进程桌面端）新增或改造模块时使用；覆盖模块分层、会话/消息/事件模型、Harness 运行时、调度、会话观测、界面外壳与校验清单。
+description: 在 XXL-AI 本地版（xxl-ai-desk，Electron + Vue3 + Pi + SQLite/Drizzle 三进程桌面端）新增或改造模块时使用；覆盖模块分层、会话/消息/事件模型、会话文件上传与文件卡片、Harness 运行时、调度、会话观测、界面外壳与校验清单。
 ---
 
 # XXL-AI-Desk · 本地版开发 Skill
@@ -86,7 +86,7 @@ src/
 - 分组主体禁止与子模块平铺（`settings/{main,renderer,provider}` 违规，应为 `settings/settings/*` + `settings/provider/*`）；禁止三级嵌套与第五个分组。
 - 后文路径省略 `src/modules/` 前缀（如 `common/main/db` = `src/modules/common/main/db`）；`{module}` 泛指领域或分组子模块。
 - 每个模块内部按需包含切片：`shared` / `main` / `preload` / `renderer` / `worker` / `i18n`；实际存在性以目录为准，禁止预建空文件与空目录。
-- **`common` 收录**：跨进程契约原语、跨域纯函数与常量、主进程基础设施、渲染公共；禁止领域 DTO、service、store、页面、表结构、默认值 / 校验 / 状态机。
+- **`common` 收录**：跨进程契约原语（含跨域文件引用 `WorkspaceFile / FileKind`）、跨域纯函数与常量、主进程基础设施、渲染公共；禁止领域 DTO、service、store、页面、表结构、默认值 / 校验 / 状态机。
 - **判定顺序**：单域使用 → 归属模块；≥2 域且无规则 → `common`；跨进程但单域 → 该域 `shared`；出现第二份实现 → 先定唯一归属；不确定 → 先按领域归属。
 
 ### 1.2.1 单模块组成（标准业务模块）
@@ -181,6 +181,9 @@ modules/{module}/
 | Agent 配置 | `plugin/agent/main/{agentService,seed}.ts` |
 | 长期记忆 | `plugin/memory/main/{schema,ddl,memoryService}.ts`（`desk_memory`） |
 | 会话指标 / 上下文 | `chat/main/{metricsService,eventService}.ts` |
+| 会话文件上传 | `toolPanel/file/{shared/upload,main/fsService}.ts`（复制到 `<project>/tmp`） |
+| 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` + `chat`（`attachments_json` / `UiMessage.attachments` / `MessageItem`） + `chat/renderer/components/FileCard.vue` |
+| 工作区文件下载 | `platform/main/saveFileService.ts` + `api.shell.saveFile` |
 | 会话消息 / 跟踪 | `chat/shared/step.ts` + `chat/renderer/utils/turnSteps.ts` + `chat/renderer/config/stepView.ts` |
 | 会话观测 | `toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue` |
 | Harness 能力 | `harness/{main,worker}/{loop,content,session,tool,runtime,model,memory,mcp,skill}` |
@@ -245,6 +248,18 @@ modules/{module}/
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`。
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
 - `HistoryMessage / ProjectMessageGroup / ProjectMessages` 由 `harness/shared/ports.ts` 单一定义，`chat/shared/session.ts` 只 re-export。
+
+### 2.2.1 会话文件与附件（硬）
+
+- 上传只走主进程系统对话框：`api.fs.upload(projectId)` → 复制到 `<project>/tmp`；同名生成 `name (1).ext`，不覆盖已有文件；上传源路径不得由渲染层传入。
+- 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生；文件域只选择允许的分类子集，不另维护扩展名清单。
+- `WorkspaceFile { name, path, size, kind }` 由 `common/shared/fileTypes.ts` 单一定义；Harness / chat / file 只引用，不另建附件 DTO。
+- 用户消息附件存 `desk_message.attachments_json`；消息正文保持用户原始输入，模型历史所需的工作区相对路径块只在 `chat/main/sessionService.ts#buildHistory` 单点生成。
+- 附件发送前由 `chat/main/sessionService.ts#validateSessionAttachments` 校验：位于会话项目根目录内、真实文件；`kind` 在主进程按扩展名重算，不信任渲染层。
+- IPC 传附件前必须转普通对象，禁止 Vue 响应式代理（否则报 `An object could not be cloned`）；`dispatchRound / dispatchBackground` 统一转换。
+- 输入框移除附件时同步回收刚上传到 tmp 的副本；重复选择同名且同体积文件时提示并回收新副本。
+- 文件卡片统一 `FileCard`（输入框 / 用户消息）；助手正文中的本地文件链接由 Markdown 渲染为同款卡片，下载统一走 `api.shell.saveFile`。
+- 不做拖拽上传、Office 在线预览与图片多模态内联；图片仅作为工作区文件路径交给 Agent。
 
 ### 2.3 步骤模型（不落库）
 
@@ -419,6 +434,16 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
   - 复用 `buildMessageSteps` 与 `stepView`，禁止在观测层另写事件解析。
 - 不存在独立 `desk_llm_trace` 表，也不再维护「模型通讯」独立 Tab。
 
+### 4.5 会话文件卡片
+
+- 卡片结构固定：类型徽标 + 文件名 + 体积 + 下载；文件名超长省略，悬停展示完整路径。
+- 输入框待发送卡片与用户消息卡片使用 `FileCard`；助手正文中的工作区文件链接由 `MarkdownBlock` 渲染为同等视觉的卡片。
+- 两处卡片高度保持一致（当前徽标 22px + 上下内边距 3px）；CSS 各域独立维护，只有数值一致，不抽公共样式文件。
+- 输入框卡片可移除，移除即回收 tmp 副本；重复选择同名且同体积文件时提示并回收新副本。
+- 助手交付文件约定 Markdown 链接 `[文件名](相对路径)`；提示词由 `harness` 统一约束，渲染层不解析裸文本路径。
+- 卡片点击走系统「另存为」，主进程校验源路径属于已登记本地根目录；取消返回空串，不提示错误。
+- 不做拖拽上传、Office 在线预览与图片多模态内联。
+
 ## 5. 代码规范
 
 ### 5.1 规模与拆分（软）
@@ -478,6 +503,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 契约字段 / 通道 | `shared/contracts` → `shared/api` → `preload` → `main/ipc` → `renderer` |
 | 表结构 | `main/schema.ts` + `main/ddl.ts` + `src/main/db.ts` |
 | 会话模型 / 指标 | `chat/main/{sessionService,metricsService,eventService}` + `chat/shared/{session,metrics,step}` + `renderer/{store,config,utils}` |
+| 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `chat/main/sessionService` → `chat/renderer` |
+| 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
 | 文案 | `i18n/zh` + `i18n/en` + 组合根 |
 | 路由 / 导航 | `shell/router` + `shell/config/nav.ts` |
@@ -509,6 +536,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 应用中心：注册表登记；安装 / 启用 / 配置走 `desk_app_setting`；应用页隐藏子菜单、顶栏取应用名；图标栏按路径高亮。
 - [ ] 控件密度：日期 / 时间 `el-date-picker`；紧凑面板控件 28px / 6px / 12px；teleport 弹层限定作用域。
 - [ ] 目录监听 / 文件：复用 `DirectoryWatcher`；页面 `bindWatcher/unbindWatcher`；本地文件走 `toLocalFileUrl`，新增类型同步 CSP。
+- [ ] 会话文件：上传只走主进程对话框并落 `<project>/tmp`；同名不覆盖；允许类型由 `FILE_KIND_EXTENSIONS` 派生；`WorkspaceFile` 单一定义。
+- [ ] 会话附件：`attachments_json` 只存元数据；模型历史路径由 `buildHistory` 生成；`kind` 主进程重算；IPC 前转纯对象。
+- [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
 - [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；技能库读写不触发审批；`read_skill` 只认已启用技能。
 - [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。
 
@@ -517,5 +547,6 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - Harness：`harness/main/loop/turn.ts`、`harness/worker/loop/index.ts`、`harness/shared/{event,protocol}.ts`
 - 会话模型：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/shared/{session,metrics,step}.ts`
 - 步骤 / 观测：`chat/renderer/utils/turnSteps.ts`、`chat/renderer/config/stepView.ts`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
+- 会话文件：`common/shared/fileTypes.ts`、`toolPanel/file/{shared/upload,main/fsService}.ts`、`platform/main/saveFileService.ts`、`chat/renderer/components/FileCard.vue`、`common/renderer/components/MarkdownBlock/{index.vue,useMarkdown.ts}`
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`plugin/mcp/renderer`
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`

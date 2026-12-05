@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
-import { FileCard } from '@modules/common/renderer/components'
+import FileCard from '@modules/chat/renderer/components/FileCard.vue'
 import { formatTime } from '@modules/chat/renderer/utils/format'
 import MessageTimeline from '@modules/chat/renderer/components/MessageTimeline.vue'
 import type { UiMessage } from '@modules/chat/renderer/types'

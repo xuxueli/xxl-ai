@@ -12,7 +12,6 @@
     "needModel": "请先选择可用模型",
     "uploadFile": "上传文件",
     "uploadDuplicate": "文件「{0}」已选择过，请勿重复上传",
-    "attachRemove": "移除附件",
     "attachBlock": "已上传文件（位于工作区，可按需读取）：\n{0}",
     "resourcePermissionReadOnly": "仅可查看",
     "resourcePermissionWorkspaceWrite": "工作区内修改",

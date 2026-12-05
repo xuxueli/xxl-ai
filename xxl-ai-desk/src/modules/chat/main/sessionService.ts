@@ -12,6 +12,7 @@ import { basename, relative, resolve } from 'path'
 import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
 import { assertInside } from '@modules/common/main/utils/pathGuard'
+import { fileKindOf } from '@modules/common/shared/fileTypes'
 import { messageEventTable, messageTable, sessionTable } from '@modules/chat/main/schema'
 import { disposeTerminalsBySession } from '@modules/toolPanel/terminal/main'
 import { getProject } from '@modules/plugin/project/main'
@@ -461,13 +462,10 @@ function historyOfEvent(event: EventRow, messageId: number): HistoryMessage | nu
 }
 
 /* 用户消息附件 → 模型可读的路径块（相对项目根目录，不写回消息正文） */
-function withAttachmentPaths(sessionId: number, content: string, attachments: WorkspaceFile[]): string {
+function withAttachmentPaths(content: string, attachments: WorkspaceFile[], root: string): string {
   if (attachments.length === 0) {
     return content
   }
-  const session = getSession(sessionId)
-  const project = session ? getProject(session.projectId) : null
-  const root = project?.path ?? ''
   const lines = attachments.map((item) => {
     const path = root ? relative(root, item.path) : item.path
     return `- \`${path.replace(/\\/g, '/')}\``
@@ -482,6 +480,8 @@ function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage
     return []
   }
   const db = getDb()
+  const session = db.select().from(sessionTable).where(eq(sessionTable.id, sessionId)).get()
+  const projectRoot = session ? getProject(session.projectId)?.path ?? '' : ''
   const messages = db
     .select()
     .from(messageTable)
@@ -496,9 +496,9 @@ function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage
   for (const message of messages) {
     if (message.role === 'user') {
       const content = withAttachmentPaths(
-        message.sessionId,
         message.content,
-        parseAttachments(message.attachmentsJson)
+        parseAttachments(message.attachmentsJson),
+        projectRoot
       )
       result.push({
         id: message.id,
@@ -1064,7 +1064,7 @@ export async function validateSessionAttachments(
       name: item.name || basename(target),
       path: target,
       size: info.size,
-      kind: item.kind
+      kind: fileKindOf(target)
     })
   }
   return result

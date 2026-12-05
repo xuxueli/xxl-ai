@@ -474,7 +474,7 @@ body.resizing-vertical {
   border-radius: 4px;
   background: var(--desk-surface-elevated);
   color: var(--desk-text-tertiary);
-  font-size: 8px;
+  font-size: var(--desk-font-2xs);
   font-weight: 600;
 }
 
@@ -489,7 +489,7 @@ body.resizing-vertical {
 .markdown-body .md-file-card-action {
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
 }
 
 .markdown-body .md-file-card:hover .md-file-card-action {

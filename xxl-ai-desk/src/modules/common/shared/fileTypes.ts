@@ -71,7 +71,7 @@ function extensionOf(value: string): string {
 }
 
 /* 文本 / 代码类扩展名：按纯文本卡片展示 */
-const TEXT_EXTENSIONS = new Set([
+const TEXT_EXTENSIONS = [
   '.txt',
   '.log',
   '.csv',
@@ -103,41 +103,30 @@ const TEXT_EXTENSIONS = new Set([
   '.toml',
   '.conf',
   '.properties'
-])
+]
 
-/* Markdown 扩展名 */
-const MARKDOWN_EXTENSIONS = new Set(['.md', '.markdown'])
+/* 工作区文件分类 → 扩展名单一来源：分类判定与上传允许列表共用 */
+export const FILE_KIND_EXTENSIONS: Record<Exclude<FileKind, 'other'>, string[]> = {
+  image: IMAGE_EXTENSIONS,
+  markdown: ['.md', '.markdown'],
+  text: TEXT_EXTENSIONS,
+  pdf: ['.pdf'],
+  word: ['.doc', '.docx', '.rtf', '.odt'],
+  excel: ['.xls', '.xlsx', '.ods'],
+  ppt: ['.ppt', '.pptx', '.odp']
+}
 
-/* 办公文档扩展名 */
-const WORD_EXTENSIONS = new Set(['.doc', '.docx', '.rtf', '.odt'])
-const EXCEL_EXTENSIONS = new Set(['.xls', '.xlsx', '.ods'])
-const PPT_EXTENSIONS = new Set(['.ppt', '.pptx', '.odp'])
+/* 扩展名 → 分类：由 FILE_KIND_EXTENSIONS 反向生成，避免两份清单 */
+const KIND_BY_EXTENSION = new Map<string, FileKind>()
+for (const [kind, extensions] of Object.entries(FILE_KIND_EXTENSIONS)) {
+  for (const extension of extensions) {
+    KIND_BY_EXTENSION.set(extension, kind as FileKind)
+  }
+}
 
 /* 文件名 → 工作区文件分类：未知类型统一归入 other */
 export function fileKindOf(value: string): FileKind {
-  const extension = extensionOf(value)
-  if (IMAGE_TYPES[extension]) {
-    return 'image'
-  }
-  if (MARKDOWN_EXTENSIONS.has(extension)) {
-    return 'markdown'
-  }
-  if (TEXT_EXTENSIONS.has(extension)) {
-    return 'text'
-  }
-  if (extension === '.pdf') {
-    return 'pdf'
-  }
-  if (WORD_EXTENSIONS.has(extension)) {
-    return 'word'
-  }
-  if (EXCEL_EXTENSIONS.has(extension)) {
-    return 'excel'
-  }
-  if (PPT_EXTENSIONS.has(extension)) {
-    return 'ppt'
-  }
-  return 'other'
+  return KIND_BY_EXTENSION.get(extensionOf(value)) ?? 'other'
 }
 
 /* 图片 MIME（非图片返回空串） */
