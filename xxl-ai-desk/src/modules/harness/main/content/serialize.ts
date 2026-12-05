@@ -31,7 +31,10 @@ export function normalizeHistoryMessage(raw: unknown): { role?: string; content?
   if (!raw || typeof raw !== 'object') {
     return null
   }
-  const message = raw as { role?: string; content?: unknown }
+  /* requestTrace 只用于会话轨迹展示，不进入模型历史 */
+  const rest = { ...(raw as Record<string, unknown>) }
+  delete rest.requestTrace
+  const message = rest as { role?: string; content?: unknown }
   if (!message.role || message.role === 'system' || !Array.isArray(message.content)) {
     return null
   }

@@ -1,7 +1,6 @@
 /* 渲染进程 UI 类型 */
 
-import type { UsageLike } from '@modules/common/shared/model'
-import type { MessageStatus } from '@modules/chat/shared'
+import type { MessageStatus, ToolSource } from '@modules/chat/shared'
 
 /* 工具调用状态（含入参、结果与耗时，供执行过程时间线渲染） */
 export interface ToolCallState {
@@ -9,6 +8,8 @@ export interface ToolCallState {
   id: string
   /* 工具名称 */
   name: string
+  /* 工具来源：内置工具 / MCP 工具 */
+  source?: ToolSource
   /* 工具展示名（MCP 为「服务名 · 工具标题」；历史消息由结构化结果回填） */
   toolLabel?: string
   /* 调用状态：执行中 / 成功 / 失败 */
@@ -56,14 +57,4 @@ export interface UiMessage {
   startedAt?: number
   /* 助手消息本轮结束时间戳 */
   endedAt?: number
-  /* 最近一次模型响应的已用上下文 token（顶栏占用展示） */
-  contextTokens?: number
-  /* 最近一次模型响应的上下文窗口（实时事件携带，历史消息回退默认值） */
-  contextWindow?: number
-  /* 本轮全部模型响应的用量累加（会话 Token 用量统计） */
-  usage?: UsageLike
-  /* 本轮全部模型响应的请求耗时累加（毫秒，会话模型用时统计） */
-  modelMs?: number
-  /* 本轮模型响应次数（会话步数统计） */
-  steps?: number
 }

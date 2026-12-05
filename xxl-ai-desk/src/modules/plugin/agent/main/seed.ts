@@ -2,7 +2,7 @@
  * Agent 内置种子：首次初始化写入 3 个预设 Agent（默认 Agent 不允许删除）。
  *   - 通用助手（默认）/ 编程助手 / 陪伴交流；
  *   - MCP / SKILL 默认不选择；
- *   - 内置工具使用预设组合，未指定时回落到默认组合：文件 / 终端 / 浏览器 / 人机交互开启，通用关闭。
+ *   - 内置工具使用预设组合，未指定时回落到默认组合：文件 / 终端 / 浏览器 / 人机交互开启。
  * @author xuxueli 2026-11-07
  */
 
@@ -42,7 +42,6 @@ function syncPresetAgentTools(db: Database.Database): void {
        AND tool_fs = 1
        AND tool_shell = 1
        AND tool_browser = 1
-       AND tool_general = 0
        AND tool_interaction = 0`
   ).run(...SEED_PRESET_IDS)
   db.prepare('INSERT OR REPLACE INTO desk_setting (key, value) VALUES (?, ?)').run(
@@ -65,9 +64,9 @@ export function seedDefaultAgent(db: Database.Database): void {
   const insert = db.prepare(`
     INSERT OR IGNORE INTO desk_agent
       (name, description, avatar, system_prompt, skill_ids, mcp_ids,
-       tool_fs, tool_shell, tool_browser, tool_general, tool_interaction,
+       tool_fs, tool_shell, tool_browser, tool_interaction,
        builtin, add_time, update_time)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const markSeeded = db.prepare('INSERT OR REPLACE INTO desk_setting (key, value) VALUES (?, ?)')
 
@@ -88,7 +87,6 @@ export function seedDefaultAgent(db: Database.Database): void {
         tools.fs ? 1 : 0,
         tools.shell ? 1 : 0,
         tools.browser ? 1 : 0,
-        tools.general ? 1 : 0,
         tools.interaction ? 1 : 0
       ]
       insert.run(

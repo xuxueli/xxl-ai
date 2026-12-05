@@ -13,12 +13,11 @@ export const AGENT_DESCRIPTION_MAX_CHARS = 200
 /* 新建 Agent 默认标识预设 id（自定义） */
 export const DEFAULT_AGENT_AVATAR = 'custom'
 
-/* 新 Agent 默认内置工具开关：文件 / 终端 / 浏览器 / 人机交互开启，通用按需开启 */
+/* 新 Agent 默认内置工具开关：文件 / 终端 / 浏览器 / 人机交互开启 */
 export const DEFAULT_AGENT_TOOLS: AgentToolSwitches = {
   fs: true,
   shell: true,
   browser: true,
-  general: false,
   interaction: true
 }
 
@@ -27,7 +26,6 @@ export const EMPTY_AGENT_TOOLS: AgentToolSwitches = {
   fs: false,
   shell: false,
   browser: false,
-  general: false,
   interaction: false
 }
 
@@ -39,8 +37,6 @@ export interface AgentToolSwitches {
   shell: boolean
   /* 浏览器类工具 */
   browser: boolean
-  /* 通用工具 */
-  general: boolean
   /* 人机交互工具 */
   interaction: boolean
 }

@@ -156,14 +156,12 @@
         "fs": "File Operations",
         "shell": "Terminal",
         "browser": "Browser",
-        "general": "General",
         "interaction": "Human interaction"
       },
       "categoryDesc": {
         "fs": "Read, search, edit, delete and move files inside the project; writes require Workspace write or Full access, and out-of-root access requires approval.",
         "shell": "Run shell commands inside the project; dangerous commands are blocked; requires Workspace write or Full access.",
         "browser": "Open pages, read content and structure, click and fill forms, take screenshots and inspect errors.",
-        "general": "General side-effect-free capabilities such as reading the current time.",
         "interaction": "Let the user decide between candidate options during a task."
       },
       "desc": {
@@ -189,7 +187,6 @@
         "screenshotBrowser": "Capture the visible page for layout and visual verification",
         "inspectBrowser": "Read console warnings/errors and failed page loads",
         "browserTabs": "List, switch or close browser tabs",
-        "time": "Get the current local date and time, with an optional IANA timezone",
         "askUser": "Let the user pick among 2-20 candidate options, with single or multiple selection and an \"Other\" free-form entry"
       }
     },

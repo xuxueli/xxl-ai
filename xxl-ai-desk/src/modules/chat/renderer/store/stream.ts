@@ -181,6 +181,7 @@ export function createChatStream(context: ChatStreamContext) {
           const tool: ToolCallState = {
             id: event.toolCallId ?? uid(),
             name: event.toolName ?? 'tool',
+            source: event.toolSource,
             toolLabel: event.toolLabel,
             status: 'running',
             args: event.args,
@@ -201,16 +202,6 @@ export function createChatStream(context: ChatStreamContext) {
           part.tool.details = event.details ?? part.tool.details
           part.tool.durationMs = event.durationMs ?? part.tool.durationMs
           part.tool.endedAt = Date.now()
-        }
-        break
-      }
-      case 'usage': {
-        /* 最近一次模型响应结束：更新当前会话的上下文占用 */
-        const used = Number(event.used) || 0
-        const assistant = streamAssistant(sessionId)
-        if (assistant && used > 0) {
-          assistant.contextTokens = used
-          assistant.contextWindow = Number(event.window) || undefined
         }
         break
       }

@@ -90,6 +90,8 @@ export interface HarnessSummary {
 export interface HarnessStoredMessage {
   id: number
   sessionId: number
+  /* 所属持久化消息 ID：摘要游标使用 */
+  messageId: number
   role: string
   source: MessageSource | null
   content: string
@@ -134,12 +136,18 @@ export interface HarnessSessionStore {
   beginTurn(sessionId: number, text: string, startedAt: number): number
   replaceTurnMessages(sessionId: number, turnId: number, messages: HarnessTurnMessage[]): void
   appendTurnMessages(sessionId: number, turnId: number, messages: HarnessTurnMessage[]): void
+  appendTurnNotice(sessionId: number, turnId: number, text: string): void
   updateSessionStatus(sessionId: number, status: SessionStatus): void
   updateSessionTitle(sessionId: number, title: string): void
-  saveContextBreakdown(sessionId: number, breakdown: ContextBreakdown | null): void
+  saveContextUsage(
+    sessionId: number,
+    used: number,
+    window: number,
+    breakdown: ContextBreakdown | null
+  ): void
   getSessionSummary(sessionId: number): HarnessSummary
-  listMessages(sessionId: number): HarnessStoredMessage[]
-  listMessagesAfter(sessionId: number, afterId: number): HarnessStoredMessage[]
+  listHistoryMessages(sessionId: number): HarnessStoredMessage[]
+  listHistoryMessagesAfter(sessionId: number, afterId: number): HarnessStoredMessage[]
   countTurnsAfter(sessionId: number, afterId: number): number
   saveSessionSummary(sessionId: number, summary: string, lastMessageId: number): void
   listNewProjectMessages(projectId: number, since: string): HarnessProjectMessages

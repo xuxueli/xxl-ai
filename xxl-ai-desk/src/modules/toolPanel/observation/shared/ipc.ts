@@ -1,11 +1,9 @@
 /*
  * 观测域 IPC 通道。
- * @author xuxueli 2026-11-07
+ * @author xuxueli 2026-12-05
  */
 
 export const OBSERVATION_IPC = {
-  messages: 'desk:observation:messages',
-  traces: 'desk:observation:traces',
   summary: 'desk:observation:summary',
-  clear: 'desk:observation:clear'
+  saveSummary: 'desk:observation:save-summary'
 } as const

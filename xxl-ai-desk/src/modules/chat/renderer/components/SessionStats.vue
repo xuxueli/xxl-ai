@@ -7,11 +7,19 @@ import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import StatusPopover from '@modules/chat/renderer/components/StatusPopover.vue'
 import { formatLongDuration } from '@modules/common/renderer/utils/format'
-import type { SessionMetrics } from '@modules/chat/renderer/utils/sessionMetrics'
+
+interface SessionStatsMetrics {
+  turns: number
+  steps: number
+  modelMs: number
+  toolMs: number
+  outputTokens: number
+  tps: number
+}
 
 const props = defineProps<{
   /* 会话统计（轮次 / 步数 / 耗时 / 速度） */
-  metrics: SessionMetrics
+  metrics: SessionStatsMetrics
 }>()
 
 /* 轮次与步数 */

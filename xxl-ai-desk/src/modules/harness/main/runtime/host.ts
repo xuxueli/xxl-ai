@@ -15,7 +15,6 @@ import { utilityProcess, type UtilityProcess } from 'electron'
 import log from 'electron-log/main'
 import { getLogDir } from '@modules/common/main/config/paths'
 import { t } from '@modules/common/main/i18n'
-import { recordTrace } from '@modules/toolPanel/observation/main'
 import { requestBrowserAction } from '@modules/toolPanel/browser/main'
 import { openInteraction, cancelInteraction, clearInteractions } from './interaction'
 import type { HostEvent, RunAgentInput, WorkerMessage, WorkerRequest } from '../../shared/protocol'
@@ -213,14 +212,6 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
           message.message ?? t('runtime.error.summaryGenerateFailed')
         )
       }
-      break
-    case 'llm-trace':
-      /* 会话已删除：丢弃迟到轨迹，避免留下不可见的孤儿记录 */
-      if (!sessionActiveResolver(message.sessionId)) {
-        break
-      }
-      /* 模型通讯：只丢弃已删除会话的迟到轨迹 */
-      recordTrace(message.sessionId, message.trace)
       break
     default:
       break

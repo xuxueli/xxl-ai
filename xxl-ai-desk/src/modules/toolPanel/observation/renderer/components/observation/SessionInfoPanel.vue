@@ -6,8 +6,10 @@
  * @author xuxueli 2026-11-29
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
 import { api } from '@modules/common/renderer/api'
+import { MarkdownBlock } from '@modules/common/renderer/components'
 import { RESOURCE_PERMISSION_LABEL_KEYS, REASONING_LABEL_KEYS } from '@modules/common/renderer/utils/sessionOptions'
 import { STATUS_LABEL_KEYS, useChatStore } from '@modules/chat/renderer'
 import {
@@ -20,7 +22,7 @@ import { useProviderStore } from '@modules/settings/provider/renderer'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
-import { resolveSessionCollaborationMode, type SessionTriggerType } from '@modules/chat/shared'
+import { resolveSessionCollaborationMode, SESSION_SUMMARY_MAX_CHARS, type SessionTriggerType } from '@modules/chat/shared'
 import type { SessionSummaryDTO } from '@modules/toolPanel/observation/shared'
 
 /* 信息行：各区域共用同一结构 */
@@ -259,7 +261,11 @@ const contextTone = computed(() => {
 
 /* 会话摘要：正文、游标与后续轮次 */
 const summary = ref<SessionSummaryDTO | null>(null)
-const summaryExpanded = ref(false)
+/* 右侧抽屉：查看 / 编辑 */
+const drawerVisible = ref(false)
+const editing = ref(false)
+const draft = ref('')
+const saving = ref(false)
 let summaryTimer: ReturnType<typeof setInterval> | undefined
 
 /* 摘要属性行：按「边界 → 新鲜度 → 时间 → 规模」排列 */
@@ -297,13 +303,55 @@ const hasSummary = computed(() => Boolean(summary.value?.content))
 
 /* 读取会话摘要：轮次结束后摘要可能异步更新，会话观测面板展示时轮询刷新 */
 async function loadSummary(): Promise<void> {
-  if (!props.active) {
+  if (!props.active || editing.value) {
     return
   }
   try {
     summary.value = await api.observation.summary(Number(props.sessionId) || 0)
   } catch {
     summary.value = null
+  }
+}
+
+/* 进入摘要编辑 */
+function openEdit(): void {
+  draft.value = summary.value?.content ?? ''
+  editing.value = true
+  drawerVisible.value = true
+}
+
+/* 查看摘要 */
+function openView(): void {
+  editing.value = false
+  drawerVisible.value = true
+}
+
+/* 关闭抽屉 */
+function closeDrawer(): void {
+  drawerVisible.value = false
+  editing.value = false
+  draft.value = ''
+}
+
+/* 取消摘要编辑 */
+function cancelEdit(): void {
+  closeDrawer()
+}
+
+/* 保存摘要 */
+async function saveEdit(): Promise<void> {
+  saving.value = true
+  try {
+    summary.value = await api.observation.saveSummary(
+      Number(props.sessionId) || 0,
+      draft.value
+    )
+    closeDrawer()
+    ElMessage.success(t('common.saved'))
+  } catch (cause) {
+    ElMessage.error((cause as Error).message)
+  } finally {
+    saving.value = false
   }
 }
 
@@ -325,7 +373,7 @@ function startSummaryPolling(): void {
 watch(
   () => props.sessionId,
   () => {
-    summaryExpanded.value = false
+    closeDrawer()
     summary.value = null
     if (props.active) {
       void loadSummary()
@@ -341,6 +389,7 @@ watch(
       void loadSummary()
       startSummaryPolling()
     } else {
+      closeDrawer()
       stopSummaryPolling()
     }
   },
@@ -421,7 +470,24 @@ onBeforeUnmount(stopSummaryPolling)
 
       <!-- 会话摘要 -->
       <section class="info-section">
-        <div class="section-title">{{ t('toolPanel.observation.summary') }}</div>
+        <div class="section-title">
+          <span>{{ t('toolPanel.observation.summary') }}</span>
+          <div class="section-actions">
+            <button
+              type="button"
+              class="section-action"
+              :disabled="!hasSummary"
+              @click="openView"
+            >
+              <el-icon><View /></el-icon>
+              <span>{{ t('toolPanel.observation.summaryView') }}</span>
+            </button>
+            <button type="button" class="section-action" @click="openEdit">
+              <el-icon><EditPen /></el-icon>
+              <span>{{ t('common.edit') }}</span>
+            </button>
+          </div>
+        </div>
         <template v-if="hasSummary">
           <div class="field-grid">
             <div v-for="row in summaryRows" :key="row.key" class="field">
@@ -429,28 +495,40 @@ onBeforeUnmount(stopSummaryPolling)
               <span class="field-value" :title="row.value">{{ row.value }}</span>
             </div>
           </div>
-          <button
-            type="button"
-            class="summary-toggle"
-            @click="summaryExpanded = !summaryExpanded"
-          >
-            <el-icon class="summary-chevron" :class="{ expanded: summaryExpanded }">
-              <ArrowRight />
-            </el-icon>
-            <span>
-              {{
-                summaryExpanded
-                  ? t('toolPanel.observation.summaryCollapse')
-                  : t('toolPanel.observation.summaryExpand')
-              }}
-            </span>
-          </button>
-          <div v-if="summaryExpanded" class="summary-content">{{ summary?.content }}</div>
         </template>
         <div v-else class="info-empty">{{ t('toolPanel.observation.summaryEmpty') }}</div>
       </section>
     </template>
     <div v-else class="info-empty">{{ t('toolPanel.observation.noSession') }}</div>
+
+    <!-- 摘要抽屉：查看 / 编辑 -->
+    <el-drawer
+      v-model="drawerVisible"
+      class="summary-drawer"
+      :title="t('toolPanel.observation.summary')"
+      size="640px"
+      append-to-body
+    >
+      <MarkdownBlock v-if="!editing" :content="summary?.content || ''" class="summary-view" />
+      <el-input
+        v-else
+        v-model="draft"
+        class="summary-editor"
+        type="textarea"
+        :rows="20"
+        :maxlength="SESSION_SUMMARY_MAX_CHARS"
+        show-word-limit
+      />
+      <template #footer>
+        <el-button v-if="!editing" @click="closeDrawer">{{ t('common.close') }}</el-button>
+        <template v-else>
+          <el-button @click="cancelEdit">{{ t('common.cancel') }}</el-button>
+          <el-button type="primary" :loading="saving" @click="saveEdit">
+            {{ t('common.save') }}
+          </el-button>
+        </template>
+      </template>
+    </el-drawer>
   </div>
 </template>
 
@@ -494,6 +572,36 @@ onBeforeUnmount(stopSummaryPolling)
   font-size: var(--desk-font-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 500;
+}
+
+/* 分区标题右侧操作 */
+.section-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.section-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.section-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.section-action:hover:not(:disabled) {
+  color: var(--desk-text);
 }
 
 .section-meta.warning {
@@ -582,50 +690,43 @@ onBeforeUnmount(stopSummaryPolling)
   background: var(--desk-danger);
 }
 
-/* 摘要内容折叠：展开按钮与正文块 */
-.summary-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  margin-top: 10px;
-  padding: 4px 0;
-  border: none;
-  background: transparent;
-  color: var(--desk-text-secondary);
-  font: inherit;
-  font-size: var(--desk-font-xs);
-  font-weight: 400;
-  text-align: left;
-  cursor: pointer;
-}
-
-.summary-toggle:hover {
-  color: var(--desk-text);
-}
-
-.summary-chevron {
-  font-size: var(--desk-icon-xs);
-  transition: transform 0.15s ease;
-}
-
-.summary-chevron.expanded {
-  transform: rotate(90deg);
-}
-
-.summary-content {
-  max-height: 240px;
-  margin-top: 8px;
+/* 摘要抽屉：查看 / 编辑，与长期记忆保持一致 */
+.summary-view {
+  flex: 1;
+  min-height: 0;
   overflow: auto;
-  padding: 10px 12px;
-  border: 1px solid var(--desk-border-soft);
-  border-radius: 6px;
-  background: var(--desk-surface-content);
-  color: var(--desk-text-secondary);
-  font-size: var(--desk-font-sm);
-  line-height: 1.7;
-  white-space: pre-wrap;
-  word-break: break-word;
+  font-size: var(--desk-font-base);
+}
+
+:global(.summary-drawer .el-drawer__header) {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+}
+
+/* 正文改为纵向 flex：查看区 / 编辑区自行占满剩余高度，避免双滚动 */
+:global(.summary-drawer .el-drawer__body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-top: 12px;
+}
+
+/* 编辑区撑满抽屉正文高度，避免输入框偏矮 */
+.summary-editor {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.summary-editor :deep(.el-textarea__inner) {
+  height: 100%;
+  min-height: 0;
+  resize: none;
+}
+
+:global(.summary-drawer) {
+  --el-font-size-base: var(--desk-font-base);
+  max-width: calc(100vw - 44px);
 }
 
 .info-empty {

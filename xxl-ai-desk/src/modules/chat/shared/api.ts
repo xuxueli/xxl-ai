@@ -4,7 +4,8 @@
  */
 
 import type { ChatEvent, ChatInteractionCancel, ChatInteractionPrompt, InteractionResult } from './contracts'
-import type { SessionDTO, StoredMessage } from './session'
+import type { SessionMetricsEvent } from './metrics'
+import type { SessionConversation, SessionDTO, SessionMessagePage, SessionMessagePageQuery } from './session'
 
 export interface SessionApi {
   list(): Promise<SessionDTO[]>
@@ -12,10 +13,13 @@ export interface SessionApi {
   update(id: number, patch: Partial<SessionDTO>): Promise<SessionDTO>
   rename(id: number, title: string): Promise<void>
   remove(id: number): Promise<void>
-  messages(sessionId: number): Promise<StoredMessage[]>
+  conversation(sessionId: number): Promise<SessionConversation>
+  conversationMessages(query: SessionMessagePageQuery): Promise<SessionMessagePage>
   removeMessages(sessionId: number, ids: number[]): Promise<void>
   /* 会话新增 / 更新后的列表变更通知（定时任务后台创建会话等） */
   onChanged(cb: (payload: { sessionId: number }) => void): () => void
+  /* 会话指标快照推送 */
+  onMetrics(cb: (payload: SessionMetricsEvent) => void): () => void
 }
 
 export interface ChatApi {

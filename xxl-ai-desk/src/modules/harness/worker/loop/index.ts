@@ -13,9 +13,9 @@ import { contextBreakdownOf } from '../content/token'
 import { resolveModel } from '../model/invoke'
 import { assembleBuiltinTools } from '../tool/assemble'
 import { assembleMcpTools } from '../mcp/runtime'
-import type { HostEvent, ProviderModelConfig } from '../../shared/protocol'
+import type { HostEvent, ModelRequestTrace, ProviderModelConfig, ToolSource } from '../../shared/protocol'
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
-import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
+import type { ReasoningLevel } from '@modules/common/shared/model'
 import { translate, type AppLanguage } from '@modules/common/shared/i18n'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
@@ -36,14 +36,7 @@ import {
   RETRY_DELAY_MS,
   sleep
 } from './retry'
-import {
-  createTraceHooks,
-  createTraceTarget,
-  handleTraceFailure,
-  handleTraceMessageEnd,
-  handleTraceToolEnd,
-  handleTraceToolStart
-} from '../model/trace'
+
 
 /* 创建/获取会话 Agent 所需的运行时配置 */
 export interface AgentRuntimeOptions {
@@ -77,6 +70,12 @@ export interface AgentRuntimeOptions {
 /* 单次请求超时（毫秒） */
 const REQUEST_TIMEOUT_MS = 30_000
 
+/* Agent 的 MCP 工具名集合：工具来源按集合判定，避免依赖工具名前缀 */
+const AGENT_MCP_TOOL_NAMES = new WeakMap<Agent, Set<string>>()
+
+/* Agent 待消费的模型请求 trace：按请求顺序与 message_end 一一对应 */
+const AGENT_REQUEST_TRACES = new WeakMap<Agent, ModelRequestTrace[]>()
+
 /* 按配置动态加载 Pi Agent，装配模型、内置工具与 MCP 工具 */
 async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
   const { Agent: AgentClass } = await import('@earendil-works/pi-agent-core')
@@ -101,18 +100,45 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
    * 模型通讯采集钩子常驻：是否真正记录由「本轮是否 begin」决定，
    * 这样开发者模式在会话中途开启也能立即生效，无需清理运行时缓存。
    */
+  const requestTraces: ModelRequestTrace[] = []
+  const systemPrompt = `${options.systemPrompt}${builtin.guide}`
   const agent = new AgentClass({
     initialState: {
-      systemPrompt: `${options.systemPrompt}${builtin.guide}`,
+      systemPrompt,
       model,
       /* Default 交由供应商决定；Max 由 Pi 按模型能力自动降级 */
       thinkingLevel: options.reasoningLevel === 'default' ? 'off' : options.reasoningLevel,
       tools: [...builtin.tools, ...mcp.tools]
     },
-    streamFn: (model, context, options) =>
-      models.streamSimple(model, context, { ...options, timeoutMs: REQUEST_TIMEOUT_MS }),
-    ...createTraceHooks(createTraceTarget(options.sessionId), options.provider.id, options.modelId)
+    streamFn: (model, context, streamOptions) => {
+      /* 调用前记录请求上下文：随助手消息落库，供会话轨迹查看 */
+      const trace: ModelRequestTrace = {
+        providerId: options.provider.id,
+        modelId: options.modelId,
+        contextWindow: model.contextWindow,
+        request: JSON.stringify({
+          systemPrompt,
+          messages: context.messages
+        })
+      }
+      requestTraces.push(trace)
+      const stream = models.streamSimple(model, context, {
+        ...streamOptions,
+        timeoutMs: REQUEST_TIMEOUT_MS
+      })
+      /* 请求失败不会产生 message_end：移除对应 trace，避免被下一次成功响应误消费 */
+      void stream.result().catch(() => {
+        const index = requestTraces.indexOf(trace)
+        if (index >= 0) {
+          requestTraces.splice(index, 1)
+        }
+      })
+      return stream
+    }
   })
+  AGENT_REQUEST_TRACES.set(agent, requestTraces)
+  const mcpToolNames = new Set(mcp.tools.map((tool) => tool.name))
+  AGENT_MCP_TOOL_NAMES.set(agent, mcpToolNames)
   /*
    * 后台装配完成：直接替换运行中 Agent 的工具集（Pi 官方支持，下一次请求生效并自动告知模型），
    * 无需重建 Agent，会话上下文不丢。
@@ -121,6 +147,7 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
     void mcp.late
       .then((lateTools) => {
         agent.state.tools = [...builtin.tools, ...lateTools]
+        lateTools.forEach((tool) => mcpToolNames.add(tool.name))
       })
       .catch(() => undefined)
   }
@@ -156,12 +183,19 @@ export async function runPrompt(
     translate(language, key, params)
   /* 登记当前运行：终止请求不再依赖运行时缓存，多步执行中也能立即命中 */
   markActiveAgent(sessionId, agent)
-  /* 采集目标：会话 + 对话来源（记忆生成使用独立目标，互不覆盖） */
-  const traceTarget = createTraceTarget(sessionId)
   /* 本轮新增消息起点：每条消息结束即回传完整快照，供主进程增量落库 */
   const start = (agent.state.messages as RuntimeMessage[]).length
+  /* 模型请求 trace：每个 message_end 消费一条，并注入到该条消息的落库副本 */
+  const requestTraces = AGENT_REQUEST_TRACES.get(agent) ?? []
+  /* 新一轮开始清理上一轮异常退出遗留的请求 trace */
+  requestTraces.length = 0
+  const messageTraces = new WeakMap<object, ModelRequestTrace>()
   const takeNew = (): RuntimeMessage[] =>
-    (agent.state.messages as RuntimeMessage[]).slice(start)
+    (agent.state.messages as RuntimeMessage[]).slice(start).map((message) => {
+      const trace = messageTraces.get(message as object)
+      /* 只注入落库副本，不污染 Agent 上下文 */
+      return trace ? ({ ...message, requestTrace: trace } as RuntimeMessage) : message
+    })
   const unsubscribe = agent.subscribe((event) => {
     switch (event.type) {
       case 'message_update': {
@@ -174,24 +208,22 @@ export async function runPrompt(
         break
       }
       case 'tool_execution_start': {
-        handleTraceToolStart(traceTarget, event.toolCallId, event.toolName, event.args)
         /* 工具展示名：MCP 等工具由 AgentTool.label 携带真实的可读名称 */
         const toolLabel = agent.state.tools.find((tool) => tool.name === event.toolName)?.label
+        const toolSource: ToolSource = AGENT_MCP_TOOL_NAMES.get(agent)?.has(event.toolName)
+          ? 'mcp'
+          : 'builtin'
         sink({
           type: 'tool_start',
           toolCallId: event.toolCallId,
           toolName: event.toolName,
+          toolSource,
           toolLabel,
           args: event.args
         })
         break
       }
       case 'tool_execution_end':
-        handleTraceToolEnd(traceTarget, event.toolCallId, {
-          isError: event.isError,
-          text: toolResultText(event.result),
-          durationMs: event.durationMs
-        })
         sink({
           type: 'tool_end',
           toolCallId: event.toolCallId,
@@ -203,17 +235,24 @@ export async function runPrompt(
         })
         break
       case 'message_end': {
-        handleTraceMessageEnd(traceTarget, event.message)
         /* 每次模型响应结束回传上下文用量，供顶栏实时展示占用占比 */
         const used = contextTokensOf(event.message)
+        const breakdown = used > 0 ? contextBreakdownOf(agent, used) : null
         if (used > 0) {
-          const breakdown: ContextBreakdown = contextBreakdownOf(agent, used)
           sink({
             type: 'usage',
             used,
             window: agent.state.model.contextWindow,
-            ...breakdown
+            ...breakdown!
           })
+        }
+        /* 把本次请求 trace 绑定到对应助手消息，落库时写入 llm_data */
+        const trace = requestTraces.shift()
+        if (trace) {
+          if (breakdown) {
+            trace.contextBreakdown = breakdown
+          }
+          messageTraces.set(event.message as object, trace)
         }
         /* 消息已完整结束：回传本轮快照，主进程立即落库（进程异常时已产生内容不丢） */
         sink({ type: 'checkpoint', messages: takeNew() })
@@ -240,8 +279,6 @@ export async function runPrompt(
       const promptText = first ? text : tr('runtime.continuePrompt')
       const beforeCount = (agent.state.messages as RuntimeMessage[]).length
       first = false
-      /* 本次尝试开始时间：请求未发出即失败时用于计算耗时 */
-      const attemptStartedAt = Date.now()
       try {
         await agent.prompt(promptText)
       } catch (error) {
@@ -263,15 +300,6 @@ export async function runPrompt(
         sink({ type: 'notice', message: tr('runtime.abortNote') })
         sink({ type: 'done' })
         return takeNew()
-      }
-
-      /* 请求未发出即异常（如缺 API Key / 模型不存在）：补记录，避免模型通讯缺失 */
-      if (thrown) {
-        handleTraceFailure(
-          traceTarget,
-          (thrown as Error)?.message || String(thrown),
-          attemptStartedAt
-        )
       }
 
       const last = lastAssistant(agent)

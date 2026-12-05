@@ -17,6 +17,7 @@ function dimensions(language: 'zh' | 'en'): string[] {
     translate(language, 'harness.summaryDim.goal'),
     translate(language, 'harness.summaryDim.decision'),
     translate(language, 'harness.summaryDim.progress'),
+    translate(language, 'harness.summaryDim.lesson'),
     translate(language, 'harness.summaryDim.todo')
   ]
 }
@@ -36,11 +37,7 @@ export async function generateSessionSummaryContent(
     ]),
     temperature: 0.2,
     maxTokens: 3000,
-    timeoutMs: 120_000,
-    trace: {
-      sessionId: input.sessionId,
-      source: 'summary'
-    }
+    timeoutMs: 120_000
   })
   return textOf(message).slice(0, SESSION_SUMMARY_MAX_CHARS)
 }

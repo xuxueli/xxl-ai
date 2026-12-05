@@ -55,6 +55,8 @@ export type {
   HarnessEventPayload,
   HostEvent,
   PathAction,
+  ToolSource,
+  ModelRequestTrace,
   MemoryGenerateInput,
   RunAgentInput,
   SessionSummaryGenerateInput,

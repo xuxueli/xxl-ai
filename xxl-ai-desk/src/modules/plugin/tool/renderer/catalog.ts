@@ -6,8 +6,8 @@
  * @author xuxueli 2026-10-25
  */
 
-/* 内置工具分类：fs 文件 / shell 终端 / browser 浏览器（可开关）/ interaction 人机交互（可开关）/ general 通用（可开关） */
-export type BuiltinToolCategoryKey = 'fs' | 'shell' | 'browser' | 'general' | 'interaction'
+/* 内置工具分类：fs 文件 / shell 终端 / browser 浏览器（可开关）/ interaction 人机交互（可开关） */
+export type BuiltinToolCategoryKey = 'fs' | 'shell' | 'browser' | 'interaction'
 
 /* 工具目录项 */
 export interface BuiltinToolCatalogItem {
@@ -54,11 +54,6 @@ export const BUILTIN_TOOL_CATEGORIES: BuiltinToolCategory[] = [
     key: 'interaction',
     titleKey: 'plugin.builtinTool.category.interaction',
     descriptionKey: 'plugin.builtinTool.categoryDesc.interaction'
-  },
-  {
-    key: 'general',
-    titleKey: 'plugin.builtinTool.category.general',
-    descriptionKey: 'plugin.builtinTool.categoryDesc.general'
   }
 ]
 
@@ -216,13 +211,6 @@ export const BUILTIN_TOOL_CATALOG: BuiltinToolCatalogItem[] = [
     category: 'browser',
     titleKey: 'chat.tool.browserTabs',
     descriptionKey: 'plugin.builtinTool.desc.browserTabs',
-    readOnly: true
-  },
-  {
-    name: 'get_current_time',
-    category: 'general',
-    titleKey: 'chat.tool.time',
-    descriptionKey: 'plugin.builtinTool.desc.time',
     readOnly: true
   },
   {

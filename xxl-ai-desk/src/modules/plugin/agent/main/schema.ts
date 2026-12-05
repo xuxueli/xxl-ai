@@ -17,7 +17,6 @@ export const agentTable = sqliteTable('desk_agent', {
   toolFs: integer('tool_fs').notNull().default(1), /* 文件类工具开关 */
   toolShell: integer('tool_shell').notNull().default(1), /* 终端类工具开关 */
   toolBrowser: integer('tool_browser').notNull().default(1), /* 浏览器类工具开关 */
-  toolGeneral: integer('tool_general').notNull().default(0), /* 通用工具开关 */
   toolInteraction: integer('tool_interaction').notNull().default(0), /* 人机交互工具开关 */
   builtin: integer('builtin').notNull().default(0), /* 1=默认内置 Agent（禁止删除） */
   addTime: text('add_time').notNull().default(''),

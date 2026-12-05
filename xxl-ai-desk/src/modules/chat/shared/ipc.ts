@@ -9,9 +9,11 @@ export const SESSION_IPC = {
   update: 'desk:session:update',
   rename: 'desk:session:rename',
   remove: 'desk:session:remove',
-  messages: 'desk:session:messages',
+  conversation: 'desk:session:conversation',
+  conversationMessages: 'desk:session:conversation-messages',
   deleteMessages: 'desk:session:delete-messages',
-  changed: 'desk:session:changed'
+  changed: 'desk:session:changed',
+  metrics: 'desk:session:metrics'
 } as const
 
 export const CHAT_IPC = {

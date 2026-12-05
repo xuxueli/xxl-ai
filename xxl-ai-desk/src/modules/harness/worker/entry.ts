@@ -5,16 +5,8 @@
  */
 
 import log from 'electron-log/main'
-import { randomUUID } from 'crypto'
 import './i18n'
 import { initWorkerLogger } from './logger'
-import {
-  beginTraceRun,
-  clearTraceRuns,
-  createTraceTarget,
-  endTraceRun,
-  setTraceSink
-} from './model/trace'
 import { applyRunMessages, getAgent, runPrompt } from './loop'
 import {
   abortAgent,
@@ -49,11 +41,6 @@ const port = process.parentPort
 
 /* 日志先就绪：后续装配与运行异常都能落盘 */
 initWorkerLogger()
-
-/* 模型通讯 trace 回传：所有会话轮次统一采集 */
-setTraceSink((sessionId, trace) => {
-  post({ type: 'llm-trace', sessionId, trace })
-})
 
 /* 增量事件合批窗口（毫秒）：把高频 token 合并后再跨进程，降低 IPC 与主进程转发开销 */
 const COALESCE_MS = 40
@@ -131,8 +118,6 @@ function emitEvent(sessionId: number, event: HostEvent): void {
 
 /* 执行一轮对话：流式事件回传主进程，结束后回传完整上下文（供主进程落库） */
 async function handleRun(input: RunAgentInput): Promise<void> {
-  /* 是否已开启本轮采集：运行时构建失败（如模型未找到）时需补建，保证异常留痕 */
-  let traceStarted = false
   try {
     /* 新一轮开始：清除上一次的终止标记 */
     clearSessionAbort(input.sessionId)
@@ -179,15 +164,6 @@ async function handleRun(input: RunAgentInput): Promise<void> {
       })
       return
     }
-    /* 本轮开始采集模型通讯 trace：观测数据始终记录，与开发者模式无关 */
-    beginTraceRun(
-      createTraceTarget(input.sessionId),
-      randomUUID(),
-      input.provider.id,
-      input.modelId,
-      input.turnId
-    )
-    traceStarted = true
     const newMessages = await runPrompt(
       agent,
       input.text,
@@ -202,8 +178,6 @@ async function handleRun(input: RunAgentInput): Promise<void> {
       input.sessionId,
       input.language
     )
-    /* 采集收尾：正常结束；用户中止时标记 aborted */
-    endTraceRun(createTraceTarget(input.sessionId), '', isSessionAborted(input.sessionId))
     /* 结束前冲刷残余增量，保证文本完整落库/展示 */
     flushDelta(input.sessionId)
     post({
@@ -215,16 +189,6 @@ async function handleRun(input: RunAgentInput): Promise<void> {
     })
   } catch (error) {
     /* 运行时构建/执行异常（如模型未找到）：清理该会话缓存并回传错误，由主进程落库提示 */
-    if (!traceStarted) {
-      beginTraceRun(
-        createTraceTarget(input.sessionId),
-        randomUUID(),
-        input.provider.id,
-        input.modelId,
-        input.turnId
-      )
-    }
-    endTraceRun(createTraceTarget(input.sessionId), (error as Error).message)
     flushDelta(input.sessionId)
     cancelSessionInteractions(input.sessionId)
     evictAgent(input.sessionId)
@@ -335,8 +299,6 @@ function handleRequest(message: WorkerRequest): void {
       deltaBuffers.delete(message.sessionId)
       cancelSessionInteractions(message.sessionId)
       evictAgent(message.sessionId)
-      /* 会话被清出运行时：同步丢弃未完成的采集状态 */
-      clearTraceRuns(message.sessionId)
       break
     }
     case 'clear-permissions':

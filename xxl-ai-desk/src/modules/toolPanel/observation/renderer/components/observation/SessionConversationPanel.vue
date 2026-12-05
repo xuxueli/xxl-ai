@@ -1,0 +1,720 @@
+<script setup lang="ts">
+/*
+ * 会话轨迹：消息 → 步骤 → 事件 三层结构。
+ *   - 用户输入、助手响应各是一条消息，按时间倒序分页；
+ *   - 助手消息下按“一次模型请求 + 工具”展示步骤；
+ *   - 步骤下平铺单个事件，不再嵌套；事件按类型展示不同内容。
+ * @author xuxueli 2026-12-05
+ */
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { api } from '@modules/common/renderer/api'
+import { t } from '@modules/common/renderer/i18n'
+import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
+import { buildMessageSteps, stepIcon, stepTitle } from '@modules/chat/renderer'
+import ObservationText from '@modules/toolPanel/observation/renderer/components/observation/ObservationText.vue'
+import type { Step, StepItem, StepStatus, StoredMessage, StoredMessageEvent } from '@modules/chat/shared'
+
+const props = defineProps<{
+  sessionId: string
+  active?: boolean
+}>()
+
+type TreeNodeKind = 'message' | 'step' | 'event'
+
+interface TreeNode {
+  key: string
+  kind: TreeNodeKind
+  label: string
+  meta: string
+  message?: StoredMessage
+  step?: Step
+  item?: StepItem
+  children?: TreeNode[]
+}
+
+const messages = ref<StoredMessage[]>([])
+const events = ref<StoredMessageEvent[]>([])
+const loading = ref(false)
+const error = ref('')
+const selectedKey = ref('')
+/* 用户展开的节点：轮询重建后据此恢复，默认折叠 */
+const expandedKeys = ref<string[]>([])
+/* 分页：按消息倒序，每页固定 10 条 */
+const PAGE_SIZE = 10
+const page = ref(1)
+const total = ref(0)
+let timer: ReturnType<typeof setInterval> | undefined
+
+/* JSON 美化 */
+function prettyJson(value: string | undefined): string {
+  if (!value) {
+    return ''
+  }
+  try {
+    return JSON.stringify(JSON.parse(value), null, 2)
+  } catch {
+    return value
+  }
+}
+
+/* 任意值美化 */
+function prettyValue(value: unknown): string {
+  try {
+    return JSON.stringify(value, null, 2) ?? ''
+  } catch {
+    return String(value)
+  }
+}
+
+/* Tokens 属性 */
+function tokenEntries(value: unknown): Array<{ label: string; value: string }> {
+  const record = (value ?? {}) as Record<string, unknown>
+  const fields: Array<[string, string]> = [
+    ['input', 'toolPanel.observation.tokenInput'],
+    ['output', 'toolPanel.observation.tokenOutput'],
+    ['reasoning', 'toolPanel.observation.tokenReasoning'],
+    ['cacheRead', 'toolPanel.observation.tokenCacheRead'],
+    ['cacheWrite', 'toolPanel.observation.tokenCacheWrite'],
+    ['total', 'toolPanel.observation.tokenTotal']
+  ]
+  return fields
+    .filter(([key]) => Number.isFinite(Number(record[key])))
+    .map(([key, labelKey]) => ({ label: t(labelKey), value: String(Number(record[key])) }))
+}
+
+/* 上下文分项属性 */
+function breakdownEntries(value: unknown): Array<{ label: string; value: string }> {
+  const record = (value ?? {}) as Record<string, unknown>
+  const fields: Array<[string, string]> = [
+    ['systemTokens', 'toolPanel.observation.contextSystem'],
+    ['toolTokens', 'toolPanel.observation.contextTool'],
+    ['messageTokens', 'toolPanel.observation.contextMessage']
+  ]
+  return fields
+    .filter(([key]) => Number.isFinite(Number(record[key])))
+    .map(([key, labelKey]) => ({ label: t(labelKey), value: String(Number(record[key])) }))
+}
+
+/* 状态文案 */
+function statusText(status: StepStatus): string {
+  switch (status) {
+    case 'running':
+      return t('toolPanel.observation.statusRunning')
+    case 'success':
+      return t('toolPanel.observation.statusSuccess')
+    case 'aborted':
+      return t('toolPanel.observation.statusAborted')
+    case 'skipped':
+      return t('toolPanel.observation.statusSkipped')
+    case 'denied':
+      return t('toolPanel.observation.statusDenied')
+    default:
+      return t('toolPanel.observation.statusError')
+  }
+}
+
+/* 状态图标：与右侧耗时并列展示 */
+function statusIcon(status: string): string {
+  switch (status) {
+    case 'running':
+    case 'streaming':
+      return 'Loading'
+    case 'error':
+    case 'failed':
+    case 'aborted':
+      return 'CircleClose'
+    case 'skipped':
+    case 'denied':
+      return 'WarningFilled'
+    default:
+      return 'CircleCheck'
+  }
+}
+
+/* 节点状态：消息 / 步骤 / 事件 */
+function nodeStatus(node: TreeNode): string {
+  if (node.kind === 'message') {
+    return node.message?.status ?? ''
+  }
+  if (node.kind === 'step') {
+    return node.step?.status ?? ''
+  }
+  return node.item?.status ?? ''
+}
+
+/* 右侧尾栏：仅助手消息与事件展示状态 / 耗时，用户消息与步骤不展示 */
+function showTail(node: TreeNode): boolean {
+  if (node.kind === 'step') {
+    return false
+  }
+  if (node.kind === 'message') {
+    return node.message?.role === 'assistant'
+  }
+  return true
+}
+
+/* 文本预览 */
+function preview(text: string): string {
+  const value = text.replace(/\s+/g, ' ').trim()
+  return value.length > 42 ? `${value.slice(0, 42)}…` : value
+}
+
+/* 消息耗时：助手消息按创建到更新时间计算 */
+function messageDuration(message: StoredMessage): string {
+  const start = Date.parse(message.addTime)
+  const end = Date.parse(message.updateTime)
+  if (!start || !end || end <= start) {
+    return ''
+  }
+  return `${end - start}ms`
+}
+
+/* 消息节点 */
+function messageNode(message: StoredMessage, children?: TreeNode[]): TreeNode {
+  const role = message.role === 'user' ? t('toolPanel.observation.userMessage') : t('toolPanel.observation.assistantMessage')
+  return {
+    key: `m:${message.id}`,
+    kind: 'message',
+    label: `#${message.id} ${role} · ${preview(message.content) || t('toolPanel.observation.emptyContent')}`,
+    /* 只有助手消息展示耗时，用户消息不展示右侧内容 */
+    meta: message.role === 'assistant' ? messageDuration(message) : '',
+    message,
+    children
+  }
+}
+
+/* 事件节点：单个事件平铺，不再嵌套；名称与聊天区保持一致 */
+function eventNode(step: Step, item: StepItem): TreeNode {
+  return {
+    key: `e:${item.id}`,
+    kind: 'event',
+    label: stepTitle(item.kind),
+    meta: item.durationMs ? `${item.durationMs}ms` : '',
+    step,
+    item
+  }
+}
+
+/* 构建消息 / 步骤 / 事件树 */
+function buildTree(items: StoredMessage[], records: StoredMessageEvent[]): TreeNode[] {
+  const byMessage = new Map<number, StoredMessageEvent[]>()
+  for (const event of records) {
+    const list = byMessage.get(event.messageId) ?? []
+    list.push(event)
+    byMessage.set(event.messageId, list)
+  }
+  const roots: TreeNode[] = []
+  for (const message of items) {
+    if (message.role !== 'assistant') {
+      roots.push(messageNode(message))
+      continue
+    }
+    const steps = buildMessageSteps(message, byMessage.get(message.id) ?? [])
+    const stepNodes: TreeNode[] = steps.map((step) => ({
+      key: `s:${step.id}`,
+      kind: 'step',
+      label: t('toolPanel.observation.stepLabel', [step.stepNo]),
+      meta: '',
+      step,
+      children: step.items.map((item) => eventNode(step, item))
+    }))
+    roots.push(messageNode(message, stepNodes))
+  }
+  return roots
+}
+
+const tree = computed(() => buildTree(messages.value, events.value))
+
+/* 查找选中节点 */
+function findNode(nodes: TreeNode[], key: string): TreeNode | null {
+  for (const node of nodes) {
+    if (node.key === key) {
+      return node
+    }
+    const child = node.children ? findNode(node.children, key) : null
+    if (child) {
+      return child
+    }
+  }
+  return null
+}
+
+const selected = computed(() => findNode(tree.value, selectedKey.value))
+
+/* 步骤节点只展开 / 折叠，不进入右侧详情 */
+function onNodeClick(node: TreeNode): void {
+  if (node.kind === 'step') {
+    return
+  }
+  selectedKey.value = node.key
+}
+
+/* 记录展开 / 收起状态 */
+function setExpanded(key: string, expanded: boolean): void {
+  const keys = expandedKeys.value.filter((item) => item !== key)
+  if (expanded) {
+    keys.push(key)
+  }
+  expandedKeys.value = keys
+}
+
+/* 读取消息分页 */
+async function load(): Promise<void> {
+  if (!props.active) {
+    return
+  }
+  const sessionId = Number(props.sessionId) || 0
+  if (!sessionId) {
+    messages.value = []
+    events.value = []
+    total.value = 0
+    return
+  }
+  try {
+    const result = await api.session.conversationMessages({
+      sessionId,
+      page: page.value,
+      pageSize: PAGE_SIZE
+    })
+    messages.value = result.messages
+    events.value = result.events
+    total.value = result.total
+    page.value = result.page
+    error.value = ''
+    /* 轮询会重建树节点：按用户展开记录重新展开，默认保持折叠 */
+    await nextTick()
+    if (expandedKeys.value.length > 0) {
+      expandedKeys.value = [...expandedKeys.value]
+    }
+    if (!findNode(tree.value, selectedKey.value)) {
+      selectedKey.value = tree.value[0]?.key ?? ''
+    }
+  } catch (cause) {
+    error.value = (cause as Error).message
+  } finally {
+    loading.value = false
+  }
+}
+
+/* 切换分页 */
+function onPageChange(next: number): void {
+  if (next === page.value) {
+    return
+  }
+  page.value = next
+  loading.value = true
+  void load()
+}
+
+/* 激活时加载并轮询，隐藏时停止 */
+function startPolling(): void {
+  stopPolling()
+  timer = setInterval(() => {
+    /* 仅第一页跟随实时刷新；查看历史分页时保持快照，避免 offset 分页随新消息漂移 */
+    if (page.value === 1) {
+      void load()
+    }
+  }, 3000)
+}
+
+function stopPolling(): void {
+  if (timer) {
+    clearInterval(timer)
+    timer = undefined
+  }
+}
+
+watch(
+  () => [props.sessionId, props.active] as const,
+  ([, active]) => {
+    selectedKey.value = ''
+    expandedKeys.value = []
+    page.value = 1
+    total.value = 0
+    messages.value = []
+    events.value = []
+    if (active) {
+      loading.value = true
+      void load()
+      startPolling()
+    } else {
+      stopPolling()
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(stopPolling)
+
+/* 当前选中消息 / 事件；事件所属步骤用于展示模型请求信息 */
+const selectedMessage = computed(() => selected.value?.message ?? null)
+const selectedItem = computed(() => selected.value?.item ?? null)
+const selectedParentStep = computed(() => (selectedItem.value ? selected.value?.step ?? null : null))
+
+/* 模型请求信息只属于思考 / 回答事件；工具事件不展示 */
+const telemetry = computed(() => {
+  const kind = selectedItem.value?.kind
+  if (kind !== 'thinking' && kind !== 'answer') {
+    return null
+  }
+  return selectedParentStep.value?.telemetry ?? null
+})
+
+/* 有值的属性才展示 */
+const telemetryTokens = computed(() => tokenEntries(telemetry.value?.tokens))
+const telemetryBreakdown = computed(() => breakdownEntries(telemetry.value?.contextBreakdown))
+const hasTelemetry = computed(() => {
+  const value = telemetry.value
+  if (!value) {
+    return false
+  }
+  return Boolean(
+    value.modelId ||
+      value.httpStatus ||
+      value.contextWindow ||
+      value.request ||
+      value.response ||
+      telemetryTokens.value.length > 0 ||
+      telemetryBreakdown.value.length > 0
+  )
+})
+</script>
+
+<template>
+  <div class="conversation-panel">
+    <div v-if="loading" class="conversation-empty">{{ t('toolPanel.observation.loading') }}</div>
+    <div v-else-if="error" class="conversation-empty">{{ error }}</div>
+    <div v-else-if="tree.length === 0" class="conversation-empty">
+      {{ t('toolPanel.observation.empty') }}
+    </div>
+    <template v-else>
+      <div class="conversation-side">
+        <div class="conversation-tree">
+          <el-tree
+            :data="tree"
+            node-key="key"
+            :current-node-key="selectedKey"
+            :default-expanded-keys="expandedKeys"
+            :auto-expand-parent="false"
+            highlight-current
+            :expand-on-click-node="true"
+            @node-click="onNodeClick"
+            @node-expand="(node: TreeNode) => setExpanded(node.key, true)"
+            @node-collapse="(node: TreeNode) => setExpanded(node.key, false)"
+          >
+            <template #default="{ data }">
+              <span class="tree-node">
+                <el-icon v-if="data.kind === 'event'" class="tree-icon">
+                  <component :is="stepIcon(data.item.kind)" />
+                </el-icon>
+                <span class="tree-label" :title="data.label">{{ data.label }}</span>
+                <span v-if="showTail(data) && (nodeStatus(data) || data.meta)" class="tree-tail">
+                  <el-icon
+                    v-if="nodeStatus(data)"
+                    class="tree-status"
+                    :class="nodeStatus(data)"
+                  >
+                    <component :is="statusIcon(nodeStatus(data))" />
+                  </el-icon>
+                  <span v-if="data.meta" class="tree-meta">{{ data.meta }}</span>
+                </span>
+              </span>
+            </template>
+          </el-tree>
+        </div>
+        <div v-if="total > 0" class="conversation-pager">
+          <el-pagination
+            small
+            background
+            layout="prev, pager, next"
+            :page-size="PAGE_SIZE"
+            :total="total"
+            :current-page="page"
+            @current-change="onPageChange"
+          />
+        </div>
+      </div>
+
+      <div class="conversation-detail">
+        <div v-if="!selected" class="conversation-empty">
+          {{ t('toolPanel.observation.selectNode') }}
+        </div>
+
+        <template v-else-if="selectedMessage">
+          <div class="detail-head">
+            <span class="detail-title">{{ t('toolPanel.observation.messageDetail') }}</span>
+            <span class="detail-id">#{{ selectedMessage.id }}</span>
+          </div>
+          <div class="detail-grid">
+            <span>{{ t('toolPanel.observation.role') }}</span>
+            <span>{{ selectedMessage.role }}</span>
+            <span>{{ t('toolPanel.observation.status') }}</span>
+            <span>{{ selectedMessage.status || '—' }}</span>
+            <span>{{ t('toolPanel.observation.startedAt') }}</span>
+            <span>{{ selectedMessage.addTime ? formatLocaleDateTime(selectedMessage.addTime) : '—' }}</span>
+            <span>{{ t('toolPanel.observation.endedAt') }}</span>
+            <span>{{ selectedMessage.updateTime ? formatLocaleDateTime(selectedMessage.updateTime) : '—' }}</span>
+          </div>
+          <div class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.content') }}</div>
+            <ObservationText :value="selectedMessage.content || t('toolPanel.observation.emptyContent')" />
+          </div>
+          <div v-if="selectedMessage.error" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.statusError') }}</div>
+            <ObservationText :value="selectedMessage.error" />
+          </div>
+        </template>
+
+        <template v-else-if="selectedItem">
+          <div class="detail-head">
+            <span class="detail-title">{{ stepTitle(selectedItem.kind) }}</span>
+          </div>
+          <div class="detail-grid">
+            <span>{{ t('toolPanel.observation.status') }}</span>
+            <span>{{ statusText(selectedItem.status) }}</span>
+            <span>{{ t('toolPanel.observation.duration') }}</span>
+            <span>{{ selectedItem.durationMs ? `${selectedItem.durationMs}ms` : '—' }}</span>
+            <span>{{ t('toolPanel.observation.startedAt') }}</span>
+            <span>{{ selectedItem.startedAt ? formatLocaleDateTime(new Date(selectedItem.startedAt).toISOString()) : '—' }}</span>
+            <span>{{ t('toolPanel.observation.endedAt') }}</span>
+            <span>{{ selectedItem.endedAt ? formatLocaleDateTime(new Date(selectedItem.endedAt).toISOString()) : '—' }}</span>
+            <template v-if="selectedItem.toolName">
+              <span>{{ t('toolPanel.observation.toolName') }}</span>
+              <span>{{ selectedItem.toolName }}</span>
+            </template>
+          </div>
+          <div v-if="selectedItem.args !== undefined" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.toolArgs') }}</div>
+            <ObservationText :value="prettyValue(selectedItem.args)" />
+          </div>
+          <div v-if="selectedItem.result" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.content') }}</div>
+            <ObservationText :value="selectedItem.result" />
+          </div>
+          <div v-if="selectedItem.details !== undefined" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.toolDetails') }}</div>
+            <ObservationText :value="prettyValue(selectedItem.details)" />
+          </div>
+
+          <template v-if="hasTelemetry">
+            <div class="detail-label telemetry-title">{{ t('toolPanel.observation.telemetry') }}</div>
+            <div v-if="telemetry?.modelId || telemetry?.httpStatus || telemetry?.contextWindow" class="detail-grid">
+              <template v-if="telemetry?.modelId">
+                <span>{{ t('toolPanel.observation.model') }}</span>
+                <span>{{ telemetry.modelId }}</span>
+              </template>
+              <template v-if="telemetry?.httpStatus">
+                <span>{{ t('toolPanel.observation.httpStatus') }}</span>
+                <span>{{ telemetry.httpStatus }}</span>
+              </template>
+              <template v-if="telemetry?.contextWindow">
+                <span>{{ t('toolPanel.observation.contextWindow') }}</span>
+                <span>{{ telemetry.contextWindow }}</span>
+              </template>
+            </div>
+            <div v-if="telemetry?.request" class="detail-block">
+              <div class="detail-label">{{ t('toolPanel.observation.request') }}</div>
+              <ObservationText :value="prettyJson(telemetry.request)" :min-rows="6" :max-rows="40" />
+            </div>
+            <div v-if="telemetry?.response" class="detail-block">
+              <div class="detail-label">{{ t('toolPanel.observation.response') }}</div>
+              <ObservationText :value="prettyJson(telemetry.response)" :min-rows="6" :max-rows="40" />
+            </div>
+            <div v-if="telemetryTokens.length" class="detail-block">
+              <div class="detail-label telemetry-title">{{ t('toolPanel.observation.tokens') }}</div>
+              <div class="detail-grid">
+                <template v-for="entry in telemetryTokens" :key="entry.label">
+                  <span>{{ entry.label }}</span>
+                  <span>{{ entry.value }}</span>
+                </template>
+              </div>
+            </div>
+            <div v-if="telemetryBreakdown.length" class="detail-block">
+              <div class="detail-label telemetry-title">{{ t('toolPanel.observation.contextBreakdown') }}</div>
+              <div class="detail-grid">
+                <template v-for="entry in telemetryBreakdown" :key="entry.label">
+                  <span>{{ entry.label }}</span>
+                  <span>{{ entry.value }}</span>
+                </template>
+              </div>
+            </div>
+          </template>
+        </template>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped lang="scss">
+.conversation-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.conversation-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--desk-border-soft);
+}
+
+.conversation-tree {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+
+/* 展开 / 折叠不做动画，避免操作迟滞 */
+.conversation-tree :deep(.el-tree-node__expand-icon),
+.conversation-tree :deep(.el-collapse-transition-enter-active),
+.conversation-tree :deep(.el-collapse-transition-leave-active) {
+  transition: none !important;
+}
+
+/* 分页条：与树共用左栏，随面板高度固定底部 */
+.conversation-pager {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding: 6px 8px;
+  border-top: 1px solid var(--desk-border-soft);
+}
+
+.conversation-pager :deep(.el-pagination) {
+  --el-pagination-font-size: var(--desk-font-xs);
+}
+
+.conversation-detail {
+  min-width: 0;
+  overflow: auto;
+  padding: 12px 14px 18px;
+}
+
+.conversation-empty {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-sm);
+}
+
+.tree-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+  padding-right: 8px;
+}
+
+.tree-icon {
+  flex-shrink: 0;
+  color: var(--desk-text-tertiary);
+}
+
+.tree-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--desk-font-sm);
+}
+
+.tree-meta {
+  flex-shrink: 0;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+}
+
+/* 右侧状态图标 + 耗时 */
+.tree-tail {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tree-status {
+  font-size: var(--desk-font-xs);
+}
+
+.tree-status.success,
+.tree-status.completed {
+  color: var(--desk-success);
+}
+
+.tree-status.error,
+.tree-status.failed,
+.tree-status.aborted {
+  color: var(--desk-danger);
+}
+
+.tree-status.running,
+.tree-status.streaming {
+  color: var(--desk-primary);
+}
+
+.tree-status.skipped,
+.tree-status.denied {
+  color: var(--desk-text-tertiary);
+}
+
+.detail-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.detail-title {
+  font-size: var(--desk-font-md);
+  font-weight: 600;
+}
+
+.detail-id {
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(90px, 130px) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin-bottom: 12px;
+  font-size: var(--desk-font-sm);
+}
+
+.detail-grid > span:nth-child(odd) {
+  color: var(--desk-text-tertiary);
+}
+
+.detail-grid > span:nth-child(even) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-block {
+  margin-top: 12px;
+}
+
+.detail-label {
+  margin-bottom: 6px;
+  color: var(--desk-text-secondary);
+  font-size: var(--desk-font-xs);
+}
+
+.telemetry-title {
+  margin-top: 16px;
+  color: var(--desk-text);
+  font-size: var(--desk-font-sm);
+  font-weight: 600;
+}
+</style>

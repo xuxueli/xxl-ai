@@ -81,7 +81,6 @@
       "glob": "Find Files",
       "search": "Search File Contents",
       "command": "Run command",
-      "time": "Get current time",
       "readSkill": "Read skill",
       "openBrowser": "Open page",
       "readBrowser": "Read page",
@@ -102,6 +101,12 @@
       "askUser": "Ask user",
       "mcp": "MCP tool",
       "generic": "Tool"
+    },
+    "step": {
+      "thinking": "Thinking",
+      "answer": "Answer",
+      "notice": "Notice",
+      "error": "Error"
     },
     "toolArgs": "Arguments",
     "toolResult": "Result",

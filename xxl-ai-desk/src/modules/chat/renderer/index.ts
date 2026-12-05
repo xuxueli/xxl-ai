@@ -11,3 +11,5 @@ export { default as ChatSearchAction } from '@modules/chat/renderer/components/C
 export { default as ChatSidebarPanel } from '@modules/chat/renderer/components/ChatSidebarPanel.vue'
 export { default as ChatCommandPalette } from '@modules/chat/renderer/components/CommandPalette.vue'
 export { useCommandPalette } from '@modules/chat/renderer/composables/useCommandPalette'
+export { stepDetail, stepIcon, stepTitle } from './config/stepView'
+export { buildMessageSteps } from './utils/turnSteps'

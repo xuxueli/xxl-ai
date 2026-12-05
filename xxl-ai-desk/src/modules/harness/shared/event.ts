@@ -5,6 +5,7 @@
  */
 
 import type { SessionStatus } from './session'
+import type { ToolSource } from './protocol'
 
 export interface ChatEvent {
   sessionId: number
@@ -24,6 +25,7 @@ export interface ChatEvent {
   startedAt?: number
   text?: string
   toolName?: string
+  toolSource?: ToolSource
   toolLabel?: string
   toolCallId?: string
   args?: unknown

@@ -40,6 +40,8 @@ function buildToolDetails(
     return block
   })
   return {
+    /* 工具来源显式标记：落库与回放按类型区分，无需再猜测工具名 */
+    source: 'mcp',
     server: server.name,
     tool: tool.name,
     /* 工具标题：历史消息据此还原展示名，与运行态 label 保持一致 */

@@ -168,8 +168,7 @@ export async function runTurn(
   let turnId = 0
   /* 本轮最后一次上下文用量：对话结束后用于判断是否触发会话压缩 */
   let roundUsage: { used: number; window: number } | null = null
-  /* 本轮最后一次上下文分项：结束时写入会话表 */
-  let roundBreakdown: ContextBreakdown | null = null
+
   /* 本轮已完成的运行时消息快照（checkpoint 回传） */
   let roundSnapshot: unknown[] = []
   /* 当前流式回复的草稿片段：只有正文 / 思考，不含未完成的工具调用 */
@@ -251,12 +250,18 @@ export async function runTurn(
     if (event.type === 'usage') {
       const { systemTokens, toolTokens, messageTokens } = event
       roundUsage = { used: event.used, window: event.window }
-      roundBreakdown =
+      const breakdown: ContextBreakdown | null =
         typeof systemTokens === 'number' &&
         typeof toolTokens === 'number' &&
         typeof messageTokens === 'number'
           ? { systemTokens, toolTokens, messageTokens }
           : null
+      /* 上下文按步骤落库：usage 事件即更新会话快照 */
+      store.saveContextUsage(sessionId, event.used, event.window, breakdown)
+    }
+    /* 运行提示落库：会话观测按步骤展示，不单独计步 */
+    if (event.type === 'notice' && turnId) {
+      store.appendTurnNotice(sessionId, turnId, event.message)
     }
     /* 用户已终止：错误事件转成正常结束，避免弹出「调用失败」 */
     if (event.type === 'error' && abortRequested.has(sessionId)) {
@@ -276,8 +281,6 @@ export async function runTurn(
   /* 失败兜底：把可读错误提示落到本轮并下发，避免重载/切换会话后提示丢失 */
   const fail = (raw: string): void => {
     const tip = contextReady ? describeError(raw, providerName, modelId, language) : raw
-    /* 失败前已产生用量：仍保留最近一次分项，避免面板回退成无数据 */
-    store.saveContextBreakdown(sessionId, roundBreakdown)
     setStatus('failed')
     if (!committed && turnId) {
       /* 先把已输出的草稿落库，再追加可读错误提示 */
@@ -360,8 +363,8 @@ export async function runTurn(
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
     /* 模型上下文与完整历史分离：无摘要时取最近窗口，有摘要时取上次摘要后的全部增量 */
     const historyRows = summary.summary
-      ? store.listMessagesAfter(sessionId, summary.lastMessageId)
-      : store.listMessages(sessionId)
+      ? store.listHistoryMessagesAfter(sessionId, summary.lastMessageId)
+      : store.listHistoryMessages(sessionId)
     const history = buildHistory(historyRows, language, Boolean(summary.summary))
 
     /*
@@ -457,8 +460,6 @@ export async function runTurn(
     )
     setStatus('completed')
     committed = true
-    /* 会话只保留最近一次分项：不写入消息原始数据，切会话 / 重启后由会话表还原 */
-    store.saveContextBreakdown(sessionId, roundBreakdown)
     /* 会话压缩异步执行：满足无摘要 / 上下文 ≥80% / 摘要后轮次 ≥20 才真正压缩，失败不阻断对话 */
     void maybeCompressSession({ sessionId, usage: roundUsage }).catch((error) => {
       log.warn(`[chat] 会话摘要生成异常 session=${sessionId}`, error)

@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS desk_agent (
   tool_fs          INTEGER NOT NULL DEFAULT 1,
   tool_shell       INTEGER NOT NULL DEFAULT 1,
   tool_browser     INTEGER NOT NULL DEFAULT 1,
-  tool_general     INTEGER NOT NULL DEFAULT 0,
   tool_interaction INTEGER NOT NULL DEFAULT 0,
   builtin          INTEGER NOT NULL DEFAULT 0,
   add_time         TEXT NOT NULL DEFAULT '',

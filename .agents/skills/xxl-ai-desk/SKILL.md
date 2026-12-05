@@ -355,7 +355,7 @@ modules/{module}/
 ### 4.4 会话观测面板
 
 - 入口在右侧工具面板「会话观测」Tab，仅开发者模式展示；数据始终采集，隐藏只停止前端轮询。
-- 内层固定 3 Tab：**会话信息**（设置 / 统计 / Token / 上下文 / 摘要）、**会话消息**、**模型通讯**（一次请求一条 trace）。
+- 内层固定 3 Tab：**会话信息**（设置 / 统计 / Token / 上下文 / 摘要）、**会话轨迹**、**模型通讯**（一次请求一条 trace）。
 - 会话信息只读派生自 `desk_session`、chat store 与 `desk:observation:summary`；trace 采集在 `modules/harness/worker/model/trace.ts`，渲染层禁止自行拼装。
 - 轮询只在面板可见且当前 Tab 激活时进行；切会话回到「会话信息」并清空上一会话状态。
 - 「会话信息」展示人机协同生效值。

@@ -8,11 +8,19 @@ import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { t } from '@modules/common/renderer/i18n'
 import StatusPopover from '@modules/chat/renderer/components/StatusPopover.vue'
 import { formatLargeTokens, formatTokenCount } from '@modules/common/renderer/utils/format'
-import type { TokenUsage } from '@modules/chat/renderer/utils/sessionMetrics'
+
+interface TokenUsageMetrics {
+  total: number
+  input: number
+  cacheRead: number
+  cacheWrite: number
+  output: number
+  cacheHit: number | null
+}
 
 const props = defineProps<{
   /* Token 用量（分项与缓存命中） */
-  usage: TokenUsage
+  usage: TokenUsageMetrics
 }>()
 
 const settings = useSettingsStore()

@@ -81,7 +81,6 @@
       "glob": "查找文件",
       "search": "检索文件内容",
       "command": "执行命令",
-      "time": "获取当前时间",
       "readSkill": "读取技能",
       "openBrowser": "打开网页",
       "readBrowser": "读取网页",
@@ -102,6 +101,12 @@
       "askUser": "询问用户",
       "mcp": "MCP 工具",
       "generic": "调用工具"
+    },
+    "step": {
+      "thinking": "推理思考",
+      "answer": "回答",
+      "notice": "运行提示",
+      "error": "错误"
     },
     "toolArgs": "参数",
     "toolResult": "结果",

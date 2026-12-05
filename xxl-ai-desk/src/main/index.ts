@@ -9,7 +9,7 @@ import { initDatabaseFromModules } from '@main/db'
 import type { DatabaseInitResult } from '@modules/common/main/db'
 import { setMainLanguage } from '@modules/common/main/i18n'
 import { getBrandingAssets, getSettings } from '@modules/settings/settings/main'
-import { purgeExpiredTraces } from '@modules/toolPanel/observation/main'
+import { purgeExpiredEventPayloads } from '@modules/chat/main'
 import { registerIpc } from '@main/ipc'
 import { cleanupGithubArchiveTemps } from '@modules/plugin/skill/main'
 import { ensureSeedProviders } from '@modules/settings/provider/main'
@@ -77,7 +77,7 @@ async function bootstrap(): Promise<void> {
       await showDatabaseRecoveryNotice(database)
     }
     /* 清理过期模型通讯记录 */
-    purgeExpiredTraces()
+    purgeExpiredEventPayloads()
     cleanupGithubArchiveTemps()
     ensureSeedProviders()
     registerLocalFileProtocol()

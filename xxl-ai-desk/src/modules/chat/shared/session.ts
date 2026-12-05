@@ -6,8 +6,9 @@
  * @author xuxueli 2026-11-29
  */
 
-import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
+import type { ReasoningLevel } from '@modules/common/shared/model'
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
+import type { SessionContext, SessionMetrics } from './metrics'
 import type {
   MessageSource,
   SessionCollaborationMode,
@@ -72,33 +73,97 @@ export interface SessionDTO {
   runMode: SessionRunMode
   /* 会话状态（Loop 状态的唯一对外感知入口） */
   status: SessionStatus
-  /* 最近一次模型响应的上下文分项估算（旧会话为 null） */
-  contextBreakdown: ContextBreakdown | null
+  /* 会话指标缓存 */
+  metrics: SessionMetrics
+  /* 最近一次上下文快照 */
+  context: SessionContext
   /* 创建时间（ISO） */
   addTime: string
   /* 更新时间（ISO） */
   updateTime: string
 }
 
-/* 已持久化的消息记录 */
+/* 已持久化的消息记录：用户输入 / 助手最终输出 */
 export interface StoredMessage {
   /* 主键 */
   id: number
   /* 所属会话主键 */
   sessionId: number
-  /* 所属轮次：等于该轮真实用户提问消息 id */
-  turnId: number
-  /* 角色（user / assistant 等） */
+  /* 助手消息指向本轮用户消息；用户消息为 0 */
+  parentMessageId: number
+  /* 角色（user / assistant） */
   role: string
   /* 运行时注入来源；常规消息为 null */
   source: MessageSource | null
+  /* 是否展示 */
+  visible: boolean
   /* 消息状态（非助手为空串） */
-  status: MessageStatus | ''
-  /* 文本内容（列表预览用） */
+  status: MessageStatus | 'running' | 'streaming' | ''
+  /* 文本内容 */
   content: string
-  /* Agent 原始消息 JSON */
-  data: string
+  /* 错误信息 */
+  error: string
   /* 创建时间（ISO） */
+  addTime: string
+  /* 更新时间（ISO） */
+  updateTime: string
+}
+
+/* 消息执行事件：模型请求 / 工具调用 / 通知 / 错误 */
+export interface StoredMessageEvent {
+  id: number
+  sessionId: number
+  messageId: number
+  eventType: 'model' | 'tool' | 'notice' | 'error'
+  status: 'running' | 'success' | 'error' | 'aborted' | 'skipped' | 'denied'
+  stepNo: number
+  llmData: string
+  toolData: string
+  tokenData: string
+  content: string
+  error: string
+  durationMs: number
+  startedAt: string
+  endedAt: string
+  addTime: string
+  updateTime: string
+}
+
+/* 会话消息 + 事件：渲染层一次取回 */
+export interface SessionConversation {
+  messages: StoredMessage[]
+  events: StoredMessageEvent[]
+}
+
+/* 会话消息分页查询：按消息分页，page 从 1 开始 */
+export interface SessionMessagePageQuery {
+  sessionId: number
+  page: number
+  pageSize: number
+}
+
+/* 会话消息分页结果：消息按时间倒序，事件随本页消息返回 */
+export interface SessionMessagePage {
+  messages: StoredMessage[]
+  events: StoredMessageEvent[]
+  /* 消息总数 */
+  total: number
+  /* 归一后的当前页 */
+  page: number
+  /* 归一后的每页条数 */
+  pageSize: number
+}
+
+/* 运行时历史消息：由消息与事件重建 */
+export interface HistoryMessage {
+  id: number
+  sessionId: number
+  /* 所属持久化消息 ID：摘要游标使用 */
+  messageId: number
+  role: string
+  source: MessageSource | null
+  content: string
+  data: string
   addTime: string
 }
 
@@ -109,7 +174,7 @@ export interface ProjectMessageGroup {
   /* 会话标题 */
   title: string
   /* 晚于游标的消息 */
-  messages: StoredMessage[]
+  messages: HistoryMessage[]
 }
 
 /* 项目增量消息集合 */

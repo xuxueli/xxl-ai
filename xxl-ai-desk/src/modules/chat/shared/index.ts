@@ -11,6 +11,15 @@ export { hasVisiblePart, messageStatusOf, normalizeMessageStatus } from '@module
 export type { MessageStatus, MessageStatusSource } from '@modules/harness/shared'
 export { CHAT_IPC, SESSION_IPC } from './ipc'
 export {
+  EMPTY_SESSION_CONTEXT,
+  EMPTY_SESSION_METRICS,
+  parseSessionContext,
+  parseSessionMetrics,
+  serializeSessionContext,
+  serializeSessionMetrics
+} from './metrics'
+export type { SessionContext, SessionMetrics, SessionMetricsEvent } from './metrics'
+export {
   DEFAULT_RESOURCE_PERMISSION,
   DEFAULT_SESSION_COLLABORATION_MODE,
   DEFAULT_SESSION_RUN_MODE,
@@ -28,6 +37,7 @@ export {
 } from './session'
 export type {
   ResourcePermission,
+  HistoryMessage,
   ProjectMessageGroup,
   ProjectMessages,
   SessionDTO,
@@ -35,5 +45,12 @@ export type {
   SessionRunMode,
   SessionStatus,
   SessionTriggerType,
-  StoredMessage
+  SessionConversation,
+  SessionMessagePage,
+  SessionMessagePageQuery,
+  StoredMessage,
+  StoredMessageEvent
 } from './session'
+export type { Step, StepItem, StepKind, StepStatus, StepTelemetry } from './step'
+export { STEP_KINDS, resolveToolStepKind } from './step'
+export type { ToolSource } from '@modules/harness/shared'

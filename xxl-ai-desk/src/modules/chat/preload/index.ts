@@ -13,7 +13,8 @@ export const sessionApi: SessionApi = {
   update: (id, patch) => ipcRenderer.invoke(SESSION_IPC.update, id, patch),
   rename: (id: number, title: string) => ipcRenderer.invoke(SESSION_IPC.rename, id, title),
   remove: (id: number) => ipcRenderer.invoke(SESSION_IPC.remove, id),
-  messages: (sessionId: number) => ipcRenderer.invoke(SESSION_IPC.messages, sessionId),
+  conversation: (sessionId: number) => ipcRenderer.invoke(SESSION_IPC.conversation, sessionId),
+  conversationMessages: (query) => ipcRenderer.invoke(SESSION_IPC.conversationMessages, query),
   removeMessages: (sessionId: number, ids: number[]) =>
     ipcRenderer.invoke(SESSION_IPC.deleteMessages, sessionId, ids),
   onChanged: (callback) => {
@@ -21,6 +22,12 @@ export const sessionApi: SessionApi = {
       callback(payload)
     ipcRenderer.on(SESSION_IPC.changed, listener)
     return () => ipcRenderer.removeListener(SESSION_IPC.changed, listener)
+  },
+  onMetrics: (callback) => {
+    const listener = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
+      callback(payload)
+    ipcRenderer.on(SESSION_IPC.metrics, listener)
+    return () => ipcRenderer.removeListener(SESSION_IPC.metrics, listener)
   }
 }
 

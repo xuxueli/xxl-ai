@@ -74,7 +74,6 @@ function normalizeTools(
     fs: value?.fs ?? fallback.fs,
     shell: value?.shell ?? fallback.shell,
     browser: value?.browser ?? fallback.browser,
-    general: value?.general ?? fallback.general,
     interaction: value?.interaction ?? fallback.interaction
   }
 }
@@ -93,7 +92,6 @@ export function toAgentDTO(row: AgentRow): AgentDTO {
       fs: row.toolFs === 1,
       shell: row.toolShell === 1,
       browser: row.toolBrowser === 1,
-      general: row.toolGeneral === 1,
       interaction: row.toolInteraction === 1
     },
     builtin: row.builtin === 1,
@@ -155,7 +153,6 @@ export function saveAgent(input: AgentSaveInput): AgentDTO {
     toolFs: tools.fs ? 1 : 0,
     toolShell: tools.shell ? 1 : 0,
     toolBrowser: tools.browser ? 1 : 0,
-    toolGeneral: tools.general ? 1 : 0,
     toolInteraction: tools.interaction ? 1 : 0,
     builtin: existing?.builtin ?? 0,
     addTime: existing?.addTime ?? now,

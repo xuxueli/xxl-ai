@@ -7,6 +7,7 @@ import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
 import { MarkdownBlock } from '@modules/common/renderer/components'
 import ThinkingTicker from '@modules/chat/renderer/components/ThinkingTicker.vue'
 import { toolArgsText, toolView } from '@modules/chat/renderer/composables/useToolView'
+import { stepTitle } from '@modules/chat/renderer/config/stepView'
 import { useNow } from '@modules/chat/renderer/composables/useNow'
 import { useChatStore } from '@modules/chat/renderer'
 import { useProjectStore } from '@modules/plugin/project/renderer'
@@ -238,7 +239,7 @@ function toolDetailsText(tool: ToolCallState): string {
             <Cpu v-else />
           </el-icon>
           <span class="step-label">
-            {{ message.pending && isLastPart(index) ? t('chat.thinkingActive') : t('chat.thinkingDone') }}
+            {{ stepTitle('thinking') }}
           </span>
           <el-icon class="step-chevron" :class="{ open: thinkingExpanded(index) }">
             <ArrowDown />
@@ -427,12 +428,6 @@ function toolDetailsText(tool: ToolCallState): string {
   font-weight: 500;
 }
 
-/* 思考完成后弱化为次要文案 */
-.step-thinking:not(.active) .step-label {
-  color: var(--desk-text-tertiary);
-  font-weight: 400;
-}
-
 .step-tool .tool-detail {
   flex: 1;
   min-width: 0;
@@ -448,6 +443,7 @@ function toolDetailsText(tool: ToolCallState): string {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
+  margin-left: auto;
   font-size: var(--desk-font-sm);
 }
 
@@ -474,7 +470,6 @@ function toolDetailsText(tool: ToolCallState): string {
   flex-shrink: 0;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
-  transition: transform 0.2s ease;
 }
 
 .step-chevron.open {

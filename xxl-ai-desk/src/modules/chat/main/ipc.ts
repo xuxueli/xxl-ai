@@ -8,11 +8,13 @@
 
 import type { IpcContext } from '@modules/common/main/ipc'
 import { CHAT_IPC, SESSION_IPC } from '../shared/ipc'
-import { createSession, deleteMessages, deleteSession, listMessages, listSessions, settleInterruptedSessions, updateSession } from './sessionService'
-import { clearTraces } from '@modules/toolPanel/observation/main'
+import { createSession, deleteMessages, deleteSession, getConversation, getConversationMessages, listSessions, settleInterruptedSessions, updateSession } from './sessionService'
+import { setSessionMetricsSink } from './metricsService'
 import { abortTurn, onSessionRuntimeDiscard, resolveInteraction, runTurn } from '@modules/harness'
 
 export function registerChatIpc(ipc: IpcContext): void {
+  /* 指标快照走独立推送通道 */
+  setSessionMetricsSink((payload) => ipc.send(SESSION_IPC.metrics, payload))
   /* 上一进程遗留的运行中 / 等待确认会话：启动时结算为失败，避免外部一直看到运行中 */
   settleInterruptedSessions()
   ipc.handle(SESSION_IPC.list, () => listSessions())
@@ -28,10 +30,10 @@ export function registerChatIpc(ipc: IpcContext): void {
   })
   ipc.handle(SESSION_IPC.remove, async (_event, id: number) => {
     await onSessionRuntimeDiscard(id)
-    clearTraces(id)
     deleteSession(id)
   })
-  ipc.handle(SESSION_IPC.messages, (_event, sessionId: number) => listMessages(sessionId))
+  ipc.handle(SESSION_IPC.conversation, (_event, sessionId: number) => getConversation(sessionId))
+  ipc.handle(SESSION_IPC.conversationMessages, (_event, query) => getConversationMessages(query))
   ipc.handle(SESSION_IPC.deleteMessages, async (_event, sessionId: number, ids: number[]) => {
     await onSessionRuntimeDiscard(sessionId)
     deleteMessages(sessionId, ids)

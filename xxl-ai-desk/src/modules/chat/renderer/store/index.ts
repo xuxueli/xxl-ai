@@ -11,13 +11,12 @@ import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { useProviderStore } from '@modules/settings/provider/renderer'
-import type { ContextBreakdown, ReasoningLevel } from '@modules/common/shared/model'
+import type { ReasoningLevel } from '@modules/common/shared/model'
 import { DRAFT_SESSION_KEY, useToolPanelStore } from '@modules/toolPanel/toolPanel/renderer'
 import { clearLastSessionId, readLastSessionId, writeLastSessionId } from '@modules/chat/renderer/store/lastSession'
-import { mapStoredMessages, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
+import { mapConversation, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
 import { createChatStream } from '@modules/chat/renderer/store/stream'
 import { createChatQueue } from '@modules/chat/renderer/store/queue'
-import { computeSessionMetrics, computeTokenUsage } from '@modules/chat/renderer/utils/sessionMetrics'
 import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
 import {
   type ChatEvent,
@@ -120,38 +119,51 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /* 当前会话的上下文占用：取最近一次带用量的助手消息；无用量时不展示 */
-  const contextUsage = computed<{
-    used: number
-    window: number | null
-    breakdown: ContextBreakdown | null
-  } | null>(() => {
-    for (let index = messages.value.length - 1; index >= 0; index -= 1) {
-      const message = messages.value[index]
-      if (message.role === 'assistant' && message.contextTokens) {
-        /* 窗口优先取当前会话模型配置，缺失时回退事件值；均缺失视为未知，不猜测默认值 */
-        const session = currentSession.value
-        const provider = session
-          ? useProviderStore().providers.find((item) => item.id === session.providerId)
-          : undefined
-        const modelWindow = provider?.models.find((item) => item.id === session?.modelId)
-          ?.contextWindow
-        const window = Number(modelWindow) || Number(message.contextWindow) || 0
-        return {
-          used: message.contextTokens,
-          window: window > 0 ? window : null,
-          breakdown: currentSession.value?.contextBreakdown ?? null
-        }
-      }
+  /* 当前会话上下文快照 */
+  const contextUsage = computed(() => {
+    const context = currentSession.value?.context
+    if (!context || !context.used) {
+      return null
     }
-    return null
+    return {
+      used: context.used,
+      window: context.window > 0 ? context.window : null,
+      breakdown: context.breakdown
+    }
   })
 
-  /* 当前会话统计：轮次 / 步数 / 模型与工具耗时 / 输出速度（由已加载消息聚合） */
-  const sessionMetrics = computed(() => computeSessionMetrics(messages.value))
+  /* 当前会话统计：直接消费主进程指标快照 */
+  const sessionMetrics = computed(() => {
+    const metrics = currentSession.value?.metrics
+    if (!metrics || (metrics.turns === 0 && metrics.steps === 0)) {
+      return null
+    }
+    return {
+      turns: metrics.turns,
+      steps: metrics.steps,
+      modelMs: metrics.modelMs,
+      toolMs: metrics.toolMs,
+      outputTokens: metrics.outputTokens,
+      tps: metrics.modelMs > 0 ? Math.round(metrics.outputTokens / (metrics.modelMs / 1000)) : 0
+    }
+  })
 
-  /* 当前会话 Token 用量：分项与缓存命中率（由已加载消息聚合） */
-  const tokenUsage = computed(() => computeTokenUsage(messages.value))
+  /* 当前会话 Token 用量：直接消费主进程指标快照 */
+  const tokenUsage = computed(() => {
+    const metrics = currentSession.value?.metrics
+    if (!metrics || metrics.totalTokens === 0) {
+      return null
+    }
+    const prompt = metrics.inputTokens + metrics.cacheReadTokens + metrics.cacheWriteTokens
+    return {
+      total: metrics.totalTokens,
+      input: metrics.inputTokens,
+      cacheRead: metrics.cacheReadTokens,
+      cacheWrite: metrics.cacheWriteTokens,
+      output: metrics.outputTokens,
+      cacheHit: prompt > 0 ? Math.round((metrics.cacheReadTokens / prompt) * 100) : null
+    }
+  })
 
   /* 加载会话列表 */
   async function loadSessions(): Promise<void> {
@@ -211,14 +223,14 @@ export const useChatStore = defineStore('chat', () => {
         messages.value = live
         return
       }
-      const stored = await api.session.messages(id)
+      const conversation = await api.session.conversation(id)
       /* 读取期间主进程可能刚好开始了定时轮次：优先使用实时缓存，避免丢失进行中的流 */
       const liveAfterLoad = stream.liveMessagesOf(id)
       if (streamingIds.value[id] && liveAfterLoad) {
         messages.value = liveAfterLoad
         return
       }
-      const list = mapStoredMessages(stored)
+      const list = mapConversation(conversation)
       /* 生成中但无内存缓存（如应用重启后）：补一个占位助手消息，使后续增量继续流入 */
       const targetId = stream.targetIdOf(id)
       if (streamingIds.value[id] && targetId && !list.some((item) => item.id === targetId)) {
@@ -511,19 +523,20 @@ export const useChatStore = defineStore('chat', () => {
    */
   async function loadExternalHistory(sessionId: number, round: UiMessage[]): Promise<void> {
     try {
-      const stored = await api.session.messages(sessionId)
+      const conversation = await api.session.conversation(sessionId)
       /* 读取期间轮次已结束或缓存被替换：放弃补齐，避免写回已失效的消息数组 */
       if (stream.liveMessagesOf(sessionId) !== round) {
         return
       }
-      let end = stored.length
-      for (let index = stored.length - 1; index >= 0; index -= 1) {
-        if (stored[index].role === 'user') {
+      const all = mapConversation(conversation)
+      let end = all.length
+      for (let index = all.length - 1; index >= 0; index -= 1) {
+        if (all[index].role === 'user') {
           end = index
           break
         }
       }
-      const history = mapStoredMessages(stored.slice(0, end))
+      const history = all.slice(0, end)
       if (history.length === 0) {
         return
       }
@@ -583,19 +596,6 @@ export const useChatStore = defineStore('chat', () => {
         startExternalRound(event)
         return
       }
-      /* usage 事件实时同步会话分项：落库在主进程按轮完成，这里只更新当前列表视图 */
-      if (event.type === 'usage') {
-        const session = sessions.value.find((item) => item.id === event.sessionId)
-        const { systemTokens, toolTokens, messageTokens } = event
-        if (
-          session &&
-          typeof systemTokens === 'number' &&
-          typeof toolTokens === 'number' &&
-          typeof messageTokens === 'number'
-        ) {
-          session.contextBreakdown = { systemTokens, toolTokens, messageTokens }
-        }
-      }
       stream.handleEvent(event)
       /* 本轮失败：清空该会话发送队列，避免连续失败后自动续跑 */
       if (event.type === 'error') {
@@ -611,6 +611,15 @@ export const useChatStore = defineStore('chat', () => {
     /* 后台（定时任务）创建 / 变更会话：刷新列表，保留当前会话与交互队列 */
     api.session.onChanged(() => {
       void reloadSessions()
+    })
+    /* 指标快照：主进程按步骤推送，直接覆盖会话缓存 */
+    api.session.onMetrics((payload) => {
+      const session = sessions.value.find((item) => item.id === payload.sessionId)
+      if (!session) {
+        return
+      }
+      session.metrics = payload.metrics
+      session.context = payload.context
     })
   }
 
@@ -629,9 +638,9 @@ export const useChatStore = defineStore('chat', () => {
   /* 回读持久化消息：失败时保留内存内容并提示，避免界面被清空 */
   async function reloadStoredMessages(sessionId: number, assistantId: number): Promise<void> {
     try {
-      const stored = await api.session.messages(sessionId)
+      const conversation = await api.session.conversation(sessionId)
       if (currentId.value === sessionId && stream.targetIdOf(sessionId) === assistantId) {
-        messages.value = mapStoredMessages(stored)
+        messages.value = mapConversation(conversation)
       }
     } catch (error) {
       ElMessage.error(t('chat.loadMessagesFailed', [(error as Error).message]))
@@ -761,16 +770,12 @@ export const useChatStore = defineStore('chat', () => {
     }
     await api.session.removeMessages(sessionId, ids)
     try {
-      const stored = await api.session.messages(sessionId)
+      const conversation = await api.session.conversation(sessionId)
       if (currentId.value === sessionId) {
-        messages.value = mapStoredMessages(stored)
+        messages.value = mapConversation(conversation)
       }
     } catch (error) {
       ElMessage.error(t('chat.loadMessagesFailed', [(error as Error).message]))
-    }
-    /* 主进程已清空会话分项：本地同步失效，避免删除后仍展示旧分项 */
-    if (currentSession.value) {
-      currentSession.value.contextBreakdown = null
     }
   }
 
