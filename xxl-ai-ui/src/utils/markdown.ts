@@ -332,6 +332,32 @@ function embedPlayer(embedSrc: string, label: string): string {
   )
 }
 
+/* URL 片段 → 展示文件名：非法转义时按原样返回 */
+function decodeFileName(segment: string): string {
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
+}
+
+/* 相对文件链接 → 工作区文件地址：去掉 query/hash，先解码再逐段编码；
+   分隔符必须保留，整段编码会变成 %2F 被 Tomcat 拒绝 */
+function workspaceFileHref(href: string, base: string): string {
+  const clean = href.split(/[?#]/)[0]
+  const encoded = clean
+    .split('/')
+    .map((segment) => {
+      try {
+        return encodeURIComponent(decodeURIComponent(segment))
+      } catch {
+        return encodeURIComponent(segment)
+      }
+    })
+    .join('/')
+  return `${base}${encoded}`
+}
+
 /* 工作区文件链接 → 文件卡片：仅处理相对路径且扩展名属于工作区文件类型 */
 function workspaceFileCard(token: Tokens.Link, base: string): string {
   if (!base) {
@@ -342,15 +368,21 @@ function workspaceFileCard(token: Tokens.Link, base: string): string {
     || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
     return ''
   }
-  const text = (token.text ?? '').trim()
-  const name = text && fileKindOf(text) !== 'other' ? text : (href.split('/').pop() || text)
+  const cleanHref = href.split(/[?#]/)[0]
+  if (!cleanHref) {
+    return ''
+  }
+  const text = decodeFileName((token.text ?? '').trim())
+  const name = text && fileKindOf(text) !== 'other'
+    ? text
+    : decodeFileName(cleanHref.split('/').pop() ?? '')
   if (!name || fileKindOf(name) === 'other') {
     return ''
   }
   const badge = extensionOf(name).replace(/^\./, '').toUpperCase().slice(0, 4) || 'FILE'
-  const url = `${base}${encodeURIComponent(href)}`
+  const url = workspaceFileHref(cleanHref, base)
   return (
-    `<a class="md-file-card" href="${escapeHtml(url)}" title="${escapeHtml(href)}" data-file-path="${escapeHtml(href)}">` +
+    `<a class="md-file-card" href="${escapeHtml(url)}" download="${escapeHtml(name)}" title="${escapeHtml(href)}" data-file-path="${escapeHtml(cleanHref)}">` +
     `<span class="md-file-badge">${escapeHtml(badge)}</span>` +
     `<span class="md-file-name">${escapeHtml(name)}</span>` +
     '<span class="md-file-action">↓</span>' +
@@ -469,6 +501,7 @@ const PURIFY_OPTIONS = {
     'decoding',
     'target',
     'rel',
+    'download',
     'allowfullscreen',
     'frameborder',
     'sandbox',
