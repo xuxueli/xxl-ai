@@ -1174,14 +1174,14 @@ SSE 事件协议（`ChatStreamTool` 的 `EVENT_*` 常量）：
 相关配置（`application.properties`）：
 
 ```
-xxl-ai.chat.stream.timeout=180000   # 单连接/单次生成最长时长(ms)
+xxl-ai.chat.stream.timeout=180000   # 单 SSE 连接最长时长(ms)，不限制后端生成
 xxl-ai.chat.stream.ttl=600          # 结果流保留时长(s)
 xxl-ai.chat.worker.count=4          # 单节点生成 worker 并发数
 xxl-ai.chat.sse.max=64              # 单节点 SSE 转发最大并发连接数
 xxl-ai.chat.history.limit=50        # 附加给模型的最近历史消息条数上限
 ```
 
-内部实现：XREAD 阻塞窗口 `5000ms`、单次批量 `50` 条；SSE 线程池核心数 `sse.max / 8`、队列容量 `0`（`SynchronousQueue`，确保并发扩到 `max` 且不排队长连接）；宕机认领阈值 = `chat.stream.timeout + 60s`。
+内部实现：XREAD 阻塞窗口 `5000ms`、单次批量 `50` 条；SSE 线程池核心数 `sse.max / 8`、队列容量 `0`（`SynchronousQueue`，确保并发扩到 `max` 且不排队长连接）；宕机认领阈值 = 生成超时阈值（30min）+ 60s，避免误抢在途长任务。
 
 #### 5.5.2、安全登录验证
 
