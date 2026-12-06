@@ -1,5 +1,6 @@
 package com.xxl.ai.api.business.harness.model;
 
+import com.openai.core.Timeout;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.tool.cache.CacheTool;
 import com.xxl.tool.cache.iface.Cache;
@@ -50,8 +51,14 @@ public class LlmModelFactory {
     /** 模型缓存有效期（毫秒）：定期过期刷新，避免长期持有陈旧实例 */
     private static final long CACHE_EXPIRE = 5 * 60 * 1000L;
 
-    /** 单次模型请求超时：spring-ai 默认 60s，统一 2min */
-    private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(2);
+    /** 建连超时：沿用 OkHttp 默认值，避免供应商网关握手长时间挂起 */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofMinutes(1);
+
+    /** 空闲读超时：连续 2min 收不到数据才判定超时，长流只要持续输出就不会被中断 */
+    private static final Duration READ_IDLE_TIMEOUT = Duration.ofMinutes(2);
+
+    /** 单次请求总时长上限：兜底防止连接无限挂起，覆盖写大文件等长响应场景 */
+    private static final Duration REQUEST_CALL_TIMEOUT = Duration.ofMinutes(10);
 
     /** 对话模型缓存（supplierId:modelId:sessionId → 配置指纹 + ChatModel），5min 过期 */
     private final Cache<String, ChatModelEntry> chatModelCache = CacheTool.<String, ChatModelEntry>newLRUCache(CACHE_MAX)
@@ -93,8 +100,11 @@ public class LlmModelFactory {
                 .apiKey(runtime.getApiKey())
                 .model(runtime.getModelName())
                 .customHeaders(buildHeaders(runtime.getHeaders(), sessionId))
-                /* spring-ai 默认 60s，统一 2min */
-                .timeout(REQUEST_TIMEOUT)
+                /*
+                 * 不在此设置超时：OpenAiChatOptions.timeout 会落到 openai-java 的 RequestOptions，
+                 * 最终被当作 OkHttp callTimeout（覆盖整段流式响应），长响应会被整段时长误杀。
+                 * 超时统一由 httpClientCustomizer 按「建连 / 空闲读 / 整轮上限」分别配置。
+                 */
                 .build();
         OpenAiChatModel model = OpenAiChatModel.builder()
                 .options(options)
@@ -141,15 +151,23 @@ public class LlmModelFactory {
     }
 
     /**
-     * 构建 User-Agent 定制器
+     * 构建 HttpClient 定制器
      *
+     * OkHttp 超时分成三段：建连、空闲读、整轮调用，避免用整段时长限制长流式响应；
      * 以 OkHttp 拦截器覆盖请求 User-Agent，协议保持 OkHttp 默认（HTTPS 优先 ALPN 协商 h2，失败回退 http/1.1）。
      */
     private OpenAiHttpClientBuilderCustomizer httpClientCustomizer() {
-        return builder -> builder.interceptor(chain -> chain.proceed(
-                chain.request().newBuilder()
-                        .header("User-Agent", USER_AGENT)
-                        .build()));
+        return builder -> builder
+                .timeout(Timeout.builder()
+                        .connect(CONNECT_TIMEOUT)
+                        .read(READ_IDLE_TIMEOUT)
+                        .write(READ_IDLE_TIMEOUT)
+                        .request(REQUEST_CALL_TIMEOUT)
+                        .build())
+                .interceptor(chain -> chain.proceed(
+                        chain.request().newBuilder()
+                                .header("User-Agent", USER_AGENT)
+                                .build()));
     }
 
     /**

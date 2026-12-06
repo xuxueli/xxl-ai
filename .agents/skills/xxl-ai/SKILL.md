@@ -166,7 +166,7 @@ business/harness
 
 | 场景 | 默认 | 位置 | 行为 |
 |---|---|---|---|
-| 单次模型请求 | 2min | `LlmModelFactory`（`OpenAiChatOptions.timeout`） | 覆盖 spring-ai 默认 60s；超时按流异常进入重试 |
+| 单次模型请求 | 建连 1min / 空闲读 2min / 整轮 10min | `LlmModelFactory`（OkHttp `Timeout`：connect / read / call） | 长流持续输出不会被整段时长误杀；超时按流异常进入重试 |
 | SSE 连接 / 转发 | `xxl-ai.chat.stream.timeout=180000` | `ChatStreamTool#streamResult` | 到点停止转发（不伪造终态），由前端携断点续传 |
 | 结果流保留 | `xxl-ai.chat.stream.ttl=600s` | Redis 结果流 | 断线 / 刷新后的续传窗口 |
 | 生成超时结算 | 30min | `STALE_GENERATION_MILLIS` / `settleStale` | 打开或续传时仍 running 且超阈值 → `error`「生成超时」 |
@@ -175,7 +175,7 @@ business/harness
 | 前端兜底对账 | 5s | `index.vue#startReconcile` | 后端已无 running 消息即断流并回读，防止永久等待 |
 | 终止请求 | 3 次，300/600ms | `index.vue#requestStop` | 失败提示后延迟回读，避免前后端状态不一致 |
 
-> 模型传输层细节（HTTP/1.1 ALPN、尾部异常忽略、截断处理）见 4.5.1。
+> 模型传输层细节（超时配置、尾部异常忽略、截断处理）见 4.5.1。
 
 ### 4.4 指标与快照
 
@@ -207,9 +207,9 @@ business/harness
 
 #### 4.5.1 模型流式传输
 
-- 模型请求超时统一 `2min`（`OpenAiChatOptions.timeout`），不再使用 spring-ai 默认 `60s`。
+- 模型请求超时按「建连 1min / 空闲读 2min / 整轮 10min」分段落配置（`LlmModelFactory#httpClientCustomizer` 的 OkHttp `Timeout`）；不得改用 `OpenAiChatOptions.timeout`，它会落到 OkHttp `callTimeout` 覆盖整段流式响应，长响应会被整段时长误杀。
 - 尾部异常与真实失败区分：已收到结束原因后的流尾异常只记 `warn` 并忽略；未收到任何结束原因但已产生正文的传输中断按 `truncated` 结束、不重试（明确失败结束原因如 `FILTERED` 仍重试）；其余未完成异常记 `error` 并进入重试。
-- HTTP/1.1 通过 `Http11SslSocketFactory` 在 TLS ALPN 层只声明 `http/1.1`，规避 OpenAI 兼容网关的 HTTP/2 流重置；工厂创建失败只记 `warn` 并回退默认 TLS 配置。
+- 协议保持 OkHttp 默认：HTTPS 优先 ALPN 协商 `h2`，失败回退 `http/1.1`；不再强制 HTTP/1.1。
 
 ### 4.6 前端步骤展示（对齐 Desk）
 
@@ -666,7 +666,7 @@ if (role == ADMIN) {
 - [ ] 生成失败展示可读原因：error 事件补充供应商 / 模型上下文，前端 error 始终可见，事件缺失时回退 `message.error`；所有异常统一重试，连续失败达到 5 次才终止。
 - [ ] 重试计数为单轮连续失败：成功即结束本轮并清零，下一轮重新计数；用户终止不计失败终态。
 - [ ] 终止链路完整：取消标记 → 中断生成线程 → 回收工具进程；无运行上下文时由 `settle` 收敛残留 running 消息。
-- [ ] 超时矩阵生效：模型请求 2min、SSE 转发 180s、结果流 TTL 600s、生成超时结算 30min、前端续传 3 次 / 对账 5s。
+- [ ] 超时矩阵生效：模型请求建连 1min / 空闲读 2min / 整轮 10min、SSE 转发 180s、结果流 TTL 600s、生成超时结算 30min、前端续传 3 次 / 对账 5s。
 - [ ] 模型流尾部异常与真实失败区分：已到终止边界只记 `warn`，未完成才进入重试；失败步骤保留已收到的用量与耗时。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
 - [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
