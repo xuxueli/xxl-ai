@@ -5,6 +5,7 @@
  *   - 聊天时间线再把 StepItem 适配为 MessagePart[]，并按 chatVisible 过滤提示/错误。
  */
 
+import { SESSION_EVENT_TYPE } from '@/modules/business/session/types'
 import { resolveToolStepKind, stepChatVisible } from '../config/stepView'
 import type { MessagePart, ToolCallState } from '../types'
 import type { Step, StepItem, StepStatus, ToolSource } from '../types/step'
@@ -61,15 +62,15 @@ function resolveToolSource(value: unknown, toolName: string): ToolSource {
   return toolName.includes('__') ? 'mcp' : 'builtin'
 }
 
-/** 追加思考片段：与上一段思考连续则合并 */
-function appendThinking(parts: MessagePart[], text: string) {
+/** 追加思考片段：同一模型事件内连续增量合并，不同事件各自成段（与落库 model 事件 1:1） */
+function appendThinking(parts: MessagePart[], text: string, eventId?: number) {
   if (!text) return
   const last = parts[parts.length - 1]
-  if (last && last.type === 'thinking') {
+  if (last && last.type === 'thinking' && last.eventId === eventId) {
     last.text += text
     return
   }
-  parts.push({ type: 'thinking', text })
+  parts.push({ type: 'thinking', text, eventId })
 }
 
 /** StepItem → 工具渲染片段 */
@@ -121,7 +122,7 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
   }
 
   for (const event of events ?? []) {
-    if (event.eventType === 'model') {
+    if (event.eventType === SESSION_EVENT_TYPE.MODEL) {
       const step = ensureStep(event.stepNo)
       step.status = stepStatus(event.status)
       step.startedAt = toTimestamp(event.startedAt) || step.startedAt
@@ -132,6 +133,7 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       if (reasoning) {
         pushItem(step, {
           kind: 'thinking',
+          eventId: event.id,
           status: step.status,
           result: reasoning,
           startedAt: step.startedAt,
@@ -148,7 +150,7 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       continue
     }
 
-    if (event.eventType === 'tool') {
+    if (event.eventType === SESSION_EVENT_TYPE.TOOL) {
       const data = parseObject(event.toolData)
       if (!data) continue
       const step = ensureStep(event.stepNo)
@@ -157,6 +159,7 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       const status = stepStatus(event.status)
       const item = pushItem(step, {
         kind: resolveToolStepKind(source, toolName),
+        eventId: event.id,
         status,
         toolCallId: String(data.id ?? ''),
         toolName,
@@ -176,13 +179,14 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
     }
 
     const step = ensureStep(event.stepNo)
-    const kind = event.eventType === 'error'
+    const kind = event.eventType === SESSION_EVENT_TYPE.ERROR
       ? 'error'
-      : event.eventType === 'retry'
+      : event.eventType === SESSION_EVENT_TYPE.RETRY
         ? 'retry'
         : 'notice'
     pushItem(step, {
       kind,
+      eventId: event.id,
       status: stepStatus(event.status),
       result: kind === 'error' ? event.error ?? '' : event.notice ?? '',
       startedAt: toTimestamp(event.startedAt),
@@ -248,7 +252,7 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
         continue
       }
       if (item.kind === 'thinking') {
-        appendThinking(parts, item.result ?? '')
+        appendThinking(parts, item.result ?? '', item.eventId)
         continue
       }
       /* 事件正文属于执行过程：展开时展示，最终正文只取 message.content */
@@ -268,7 +272,8 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
             text: item.result,
             error: item.kind === 'error',
             retry: item.kind === 'retry',
-            scope: 'process'
+            scope: 'process',
+            eventId: item.eventId
           })
         }
         continue

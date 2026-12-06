@@ -76,10 +76,10 @@ export interface ToolCallState {
 
 /** 助手消息的有序片段：思考 / 工具 / 正文 / 提示，按事件发生顺序记录 */
 export type MessagePart =
-  | { type: 'thinking'; text: string }
+  | { type: 'thinking'; text: string; eventId?: number }
   | { type: 'answer'; text: string; processOnly?: boolean }
   | { type: 'tool'; tool: ToolCallState }
-  | { type: 'notice'; text: string; error?: boolean; retry?: boolean; scope?: 'process' | 'final' }
+  | { type: 'notice'; text: string; error?: boolean; retry?: boolean; scope?: 'process' | 'final'; eventId?: number }
 
 /** 工具调用 SSE 事件负载（后端 tool 事件） */
 export interface ToolCallPayload {

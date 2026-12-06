@@ -78,9 +78,10 @@ public class SessionStateTool {
     }
 
     /**
-     * 写入上下文分项估算：系统提示词 / 工具定义，剩余归入对话消息
+     * 写入上下文分项估算：系统提示词 / 工具定义 / 会话消息，
+     * 同时以三者之和作为上下文已用，供应商未上报用量时（如请求失败）仍有可展示的占用
      */
-    public void applyContextBreakdown(long sessionId, int systemTokens, int toolTokens) {
+    public void applyContextBreakdown(long sessionId, int systemTokens, int toolTokens, int messageTokens) {
         Session session = sessionMapper.load(sessionId);
         if (session == null) {
             return;
@@ -90,6 +91,7 @@ public class SessionStateTool {
         breakdown.setSystemTokens(Math.max(systemTokens, 0));
         breakdown.setToolTokens(Math.max(toolTokens, 0));
         context.setBreakdown(breakdown);
+        context.setUsed(Math.max(messageTokens, 0) + breakdown.getSystemTokens() + breakdown.getToolTokens());
         refreshBreakdown(context);
         SessionMetrics metrics = SessionMetrics.parse(session.getMetricsJson());
         sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
@@ -117,7 +119,10 @@ public class SessionStateTool {
         metrics.setOutputTokens(metrics.getOutputTokens() + tokens[3]);
         metrics.setTotalTokens(metrics.getTotalTokens() + tokens[4]);
         metrics.setLastEventId(Math.max(metrics.getLastEventId(), eventId));
-        context.setUsed((int) tokens[0]);
+        // 上下文已用取「供应商上报的提示词 Token」与「请求组成估算」的较大值：
+        // 供应商未上报用量（失败请求 / 流中断）时保留估算值，避免占用被清零
+        long promptTokens = tokens[0] + tokens[1] + tokens[2];
+        context.setUsed((int) Math.max(context.getUsed(), promptTokens));
         refreshBreakdown(context);
 
         sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
@@ -219,9 +224,11 @@ public class SessionStateTool {
         SessionContext previousContext = SessionContext.parse(session.getContextJson());
         context.setWindow(previousContext.getWindow());
         context.setBreakdown(previousContext.getBreakdown());
+        /* 供应商未上报用量的失败步骤不参与上下文占用，保留最近一次请求组成估算 */
+        context.setUsed(previousContext.getUsed());
         List<SessionEvent> events = sessionEventMapper.listBySessionId(sessionId);
         for (SessionEvent event : events) {
-            if (event.getEventType().equals("model")) {
+            if (SessionEventTypeEnum.MODEL.getCode().equals(event.getEventType())) {
                 long[] tokens = parseTokens(event.getTokenData());
                 metrics.setSteps(metrics.getSteps() + 1);
                 metrics.setModelMs(metrics.getModelMs() + Math.max(event.getDurationMs(), 0));
@@ -230,8 +237,8 @@ public class SessionStateTool {
                 metrics.setCacheWriteTokens(metrics.getCacheWriteTokens() + tokens[2]);
                 metrics.setOutputTokens(metrics.getOutputTokens() + tokens[3]);
                 metrics.setTotalTokens(metrics.getTotalTokens() + tokens[4]);
-                context.setUsed((int) tokens[0]);
-            } else if (event.getEventType().equals("tool")) {
+                context.setUsed((int) Math.max(context.getUsed(), tokens[0] + tokens[1] + tokens[2]));
+            } else if (SessionEventTypeEnum.TOOL.getCode().equals(event.getEventType())) {
                 metrics.setToolMs(metrics.getToolMs() + Math.max(event.getDurationMs(), 0));
             }
             metrics.setLastEventId(Math.max(metrics.getLastEventId(), event.getId()));

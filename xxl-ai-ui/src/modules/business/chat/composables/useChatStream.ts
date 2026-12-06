@@ -1,11 +1,12 @@
 /**
  * 对话流式 composable：SSE 事件解析 + 断线自动续传 + 主动终止
  *
- * 发送/续传均返回可读流 reader，由本模块统一按 SSE 事件解析（stream/thinking/message/ping），
+ * 发送/续传均返回可读流 reader，由本模块统一按 `CHAT_STREAM_EVENT` 解析，
  * 中断时携带 msgId + lastEventId 自动续传（最多 3 次）；用户主动终止时不再续传。
  */
 import modal from '@/utils/modal'
 import { chatApi } from '../api'
+import { CHAT_STREAM_EVENT } from '../config/streamEvent'
 import { t } from '@/i18n'
 import type { SessionAttachment, SessionStatus } from '@/modules/business/session/types'
 
@@ -16,7 +17,11 @@ export type ChatStreamHandler = (text: string) => void
 export type ToolStreamHandler = (payload: string) => void
 
 /** 流结束结果：正常结束 / 失败 / 续传耗尽 / 用户终止 */
-export type ChatStreamResult = 'done' | 'error' | 'timeout' | 'stopped'
+export type ChatStreamResult =
+  | typeof CHAT_STREAM_EVENT.DONE
+  | typeof CHAT_STREAM_EVENT.ERROR
+  | 'timeout'
+  | 'stopped'
 
 /** 会话状态事件负载 */
 export interface SessionStatusPayload {
@@ -29,6 +34,18 @@ export type SessionStatusHandler = (payload: SessionStatusPayload) => void
 
 /** 助手消息流标识回调 */
 export type StreamIdHandler = (msgId: number) => void
+
+/** 流式事件回调集合：按事件分发，避免调用方维护长参数列表 */
+export interface ChatStreamHandlers {
+  onThinking: ChatStreamHandler
+  onContent: ChatStreamHandler
+  onTool?: ToolStreamHandler
+  onRetry?: ChatStreamHandler
+  onNotice?: ChatStreamHandler
+  onError?: (message: string) => void
+  onSession?: SessionStatusHandler
+  onStream?: StreamIdHandler
+}
 
 /** 流状态：msgId 由 stream 事件回填，lastEventId 为已处理的结果流条目 */
 interface ChatStreamState {
@@ -53,12 +70,7 @@ export function useChatStream() {
       content: string
       attachments: SessionAttachment[]
     },
-    onThinking: ChatStreamHandler,
-    onContent: ChatStreamHandler,
-    onTool: ToolStreamHandler | undefined,
-    onError?: (message: string) => void,
-    onSession?: SessionStatusHandler,
-    onStream?: StreamIdHandler
+    handlers: ChatStreamHandlers
   ): Promise<ChatStreamResult> {
     stopped = false
     controller = new AbortController()
@@ -67,27 +79,19 @@ export function useChatStream() {
     if (!reader) {
       throw new Error('empty stream')
     }
-    return streamWithResume(reader, {}, onThinking, onContent, onTool, onError, onSession, onStream, () => stopped, controller.signal)
+    return streamWithResume(reader, {}, handlers, () => stopped, controller.signal)
   }
 
   /**
    * 续传生成中的助手消息：从结果流起点重放全部增量（用于刷新页面/切换对话后恢复生成）
    */
-  async function resumeMessage(
-    msgId: number,
-    onThinking: ChatStreamHandler,
-    onContent: ChatStreamHandler,
-    onTool: ToolStreamHandler | undefined,
-    onError?: (message: string) => void,
-    onSession?: SessionStatusHandler,
-    onStream?: StreamIdHandler
-  ): Promise<ChatStreamResult> {
+  async function resumeMessage(msgId: number, handlers: ChatStreamHandlers): Promise<ChatStreamResult> {
     if (!msgId) return 'timeout'
     stopped = false
     controller = new AbortController()
     const reader = await chatApi.resumeStream(msgId, undefined, controller.signal)
     if (!reader) return 'timeout'
-    return streamWithResume(reader, { msgId }, onThinking, onContent, onTool, onError, onSession, onStream, () => stopped, controller.signal)
+    return streamWithResume(reader, { msgId }, handlers, () => stopped, controller.signal)
   }
 
   /**
@@ -107,19 +111,14 @@ export function useChatStream() {
  *
  * @param reader    初始流（发送或续传获得）
  * @param state     流状态（stream 事件回填 msgId，内容事件推进 lastEventId）
- * @param onError   错误回调（error 终态事件携带的错误信息）
+ * @param handlers  事件回调集合（思考 / 正文 / 工具 / 提示 / 终态等）
  * @param isStopped 是否已被用户主动终止（终止即不再续传）
  * @param signal    取消信号（终止时中断 fetch）
  */
 async function streamWithResume(
   reader: ReadableStreamDefaultReader<Uint8Array> | null,
   state: ChatStreamState,
-  onThinking: ChatStreamHandler,
-  onContent: ChatStreamHandler,
-  onTool: ToolStreamHandler | undefined,
-  onError: ((message: string) => void) | undefined,
-  onSession: SessionStatusHandler | undefined,
-  onStream: StreamIdHandler | undefined,
+  handlers: ChatStreamHandlers,
   isStopped: () => boolean,
   signal: AbortSignal
 ): Promise<ChatStreamResult> {
@@ -128,7 +127,7 @@ async function streamWithResume(
     if (isStopped()) return 'stopped'
     let terminal: ChatStreamResult | null = null
     try {
-      terminal = await readStream(reader, onThinking, onContent, onTool, onError, onSession, onStream, state)
+      terminal = await readStream(reader, handlers, state)
     } catch (e) {
       // 网络中断：进入续传分支
       terminal = null
@@ -156,8 +155,8 @@ async function streamWithResume(
 }
 
 /**
- * 流式读取：按 SSE 事件解析（stream=流标识，thinking=思考过程，message=回复内容，ping=心跳，
- * done=结束，error=错误），逐事件回调
+ * 流式读取：按 SSE 事件解析（stream=流标识，thinking=思考过程，message=回复内容，retry=失败重试提示，
+ * notice=运行提示，tool=工具轨迹，ping=心跳，done=结束，error=错误），逐事件回调
  *
  * Spring SseEmitter 会将含换行的内容按行拆成多条 data: 行，同一事件内的 data: 内容必须以换行连接还原，
  * 否则多行/段落（如 ## 标题 + 正文）会被拼成单行，导致 markdown 实时渲染格式错乱（而刷新后从库中读取完整内容正常）。
@@ -166,17 +165,12 @@ async function streamWithResume(
  */
 async function readStream(
   reader: ReadableStreamDefaultReader<Uint8Array>,
-  onThinking: ChatStreamHandler,
-  onContent: ChatStreamHandler,
-  onTool: ToolStreamHandler | undefined,
-  onError: ((message: string) => void) | undefined,
-  onSession: SessionStatusHandler | undefined,
-  onStream: StreamIdHandler | undefined,
+  handlers: ChatStreamHandlers,
   state: ChatStreamState
 ): Promise<'done' | 'error' | null> {
   const decoder = new TextDecoder('utf-8')
   let buffer = ''
-  let eventName = 'message'
+  let eventName: string = CHAT_STREAM_EVENT.MESSAGE
   // 当前事件 id（结果流条目，用于断线续传）
   let eventId = ''
   // 待拼装的事件数据（同一事件内的多条 data: 行）
@@ -194,38 +188,42 @@ async function readStream(
   /** 派发单个事件：命中终态返回终态类型，终止读取 */
   const dispatch = (data: string): 'done' | 'error' | null => {
     // 终态事件（done/error）：后端专用事件名，不再混入内容通道
-    if (eventName === 'done') {
+    if (eventName === CHAT_STREAM_EVENT.DONE) {
       if (eventId) state.lastEventId = eventId
-      return 'done'
+      return CHAT_STREAM_EVENT.DONE
     }
-    if (eventName === 'error') {
+    if (eventName === CHAT_STREAM_EVENT.ERROR) {
       if (eventId) state.lastEventId = eventId
       modal.msgError(data || t('business.chat.failed'))
-      onError?.(data)
-      return 'error'
+      handlers.onError?.(data)
+      return CHAT_STREAM_EVENT.ERROR
     }
     if (!data) return null
-    if (eventName === 'stream') {
+    if (eventName === CHAT_STREAM_EVENT.STREAM) {
       state.msgId = Number(data)
-      if (state.msgId) onStream?.(state.msgId)
+      if (state.msgId) handlers.onStream?.(state.msgId)
       return null
     }
-    if (eventName === 'ping') return null
-    if (eventName === 'session') {
+    if (eventName === CHAT_STREAM_EVENT.PING) return null
+    if (eventName === CHAT_STREAM_EVENT.SESSION) {
       try {
         const payload = JSON.parse(data) as SessionStatusPayload
-        if (payload?.sessionId && payload.status) onSession?.(payload)
+        if (payload?.sessionId && payload.status) handlers.onSession?.(payload)
       } catch {
         // 忽略无法解析的会话状态
       }
       return null
     }
-    if (eventName === 'thinking') {
-      onThinking(data)
-    } else if (eventName === 'tool') {
-      onTool?.(data)
+    if (eventName === CHAT_STREAM_EVENT.THINKING) {
+      handlers.onThinking(data)
+    } else if (eventName === CHAT_STREAM_EVENT.RETRY) {
+      handlers.onRetry?.(data)
+    } else if (eventName === CHAT_STREAM_EVENT.NOTICE) {
+      handlers.onNotice?.(data)
+    } else if (eventName === CHAT_STREAM_EVENT.TOOL) {
+      handlers.onTool?.(data)
     } else {
-      onContent(data)
+      handlers.onContent(data)
     }
     // 仅内容事件推进断点，续传时从该 id 之后继续
     if (eventId) state.lastEventId = eventId

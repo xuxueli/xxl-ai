@@ -17,6 +17,7 @@ import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomiz
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
@@ -48,6 +49,9 @@ public class LlmModelFactory {
 
     /** 模型缓存有效期（毫秒）：定期过期刷新，避免长期持有陈旧实例 */
     private static final long CACHE_EXPIRE = 5 * 60 * 1000L;
+
+    /** 单次模型请求超时：spring-ai 默认 60s，统一 2min */
+    private static final Duration REQUEST_TIMEOUT = Duration.ofMinutes(2);
 
     /** 对话模型缓存（supplierId:modelId:sessionId → 配置指纹 + ChatModel），5min 过期 */
     private final Cache<String, ChatModelEntry> chatModelCache = CacheTool.<String, ChatModelEntry>newLRUCache(CACHE_MAX)
@@ -89,10 +93,12 @@ public class LlmModelFactory {
                 .apiKey(runtime.getApiKey())
                 .model(runtime.getModelName())
                 .customHeaders(buildHeaders(runtime.getHeaders(), sessionId))
+                /* spring-ai 默认 60s，统一 2min */
+                .timeout(REQUEST_TIMEOUT)
                 .build();
         OpenAiChatModel model = OpenAiChatModel.builder()
                 .options(options)
-                .httpClientBuilderCustomizer(userAgentCustomizer())
+                .httpClientBuilderCustomizer(httpClientCustomizer())
                 .build();
         chatModelCache.put(key, new ChatModelEntry(fingerprint, model));
 
@@ -112,7 +118,7 @@ public class LlmModelFactory {
                 .build();
         OpenAiEmbeddingModel model = OpenAiEmbeddingModel.builder()
                 .options(options)
-                .httpClientBuilderCustomizer(userAgentCustomizer())
+                .httpClientBuilderCustomizer(httpClientCustomizer())
                 .build();
         logger.debug("LLM 嵌入模型构建完成, supplierId={}, modelId={}", runtime.getSupplierId(), runtime.getModelId());
         return model;
@@ -135,13 +141,11 @@ public class LlmModelFactory {
     }
 
     /**
-     * 构建 User-Agent 定制器：以 OkHttp 拦截器覆盖语义重写请求 User-Agent
+     * 构建 User-Agent 定制器
      *
-     * spring-ai 默认注入 {@code User-Agent: spring-ai-openai}，且其 customHeaders 为「追加」语义
-     * （底层 Headers.Builder.put 为 add），无法通过 customHeaders 直接覆盖；此处用 OkHttp
-     * Request.Builder.header(name,value) 的覆盖语义将其替换掉。
+     * 以 OkHttp 拦截器覆盖请求 User-Agent，协议保持 OkHttp 默认（HTTPS 优先 ALPN 协商 h2，失败回退 http/1.1）。
      */
-    private OpenAiHttpClientBuilderCustomizer userAgentCustomizer() {
+    private OpenAiHttpClientBuilderCustomizer httpClientCustomizer() {
         return builder -> builder.interceptor(chain -> chain.proceed(
                 chain.request().newBuilder()
                         .header("User-Agent", USER_AGENT)

@@ -2134,6 +2134,8 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
   - 模型：新增 desk_bot/desk_bot_message/desk_bot_task；
   - 能力：负责身份、指令、记忆、模型、项目配置、任务编排、活动摘要；不负责Loop、工具执行；
 - 5、【ING】聊天区正文下的思考/工具过程：重构，一条Event对应一条记录；
+- 6、【ING】Harness模块重构：双边组件逻辑重构收敛。
+
 
 ### TODO LIST
 - 1、Bot机器人：Super Agent 方案；桌面机器人，可在桌面悬浮窗中进行互动；体现工作状态，同步消息通知；

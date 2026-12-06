@@ -41,6 +41,8 @@ export interface StepItem {
   id: string
   /** 事件类型 */
   kind: StepKind
+  /** 来源事件主键（渲染与落库事件 1:1 对齐） */
+  eventId?: number
   /** 状态 */
   status: StepStatus
   /** 工具调用标识（运行时返回，开始/结束关联） */

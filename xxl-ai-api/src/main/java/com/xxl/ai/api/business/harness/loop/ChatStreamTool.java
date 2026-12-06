@@ -79,23 +79,6 @@ public class ChatStreamTool implements SmartLifecycle {
 
     private static final Gson GSON = new Gson();
 
-    /** 事件名：结果流标识（连接建立即下发） */
-    public static final String EVENT_STREAM = "stream";
-    /** 事件名：思考过程增量 */
-    public static final String EVENT_THINKING = "thinking";
-    /** 事件名：回复内容增量 */
-    public static final String EVENT_MESSAGE = "message";
-    /** 事件名：工具调用轨迹（JSON：id/name/status/args/result/durationMs） */
-    public static final String EVENT_TOOL = "tool";
-    /** 事件名：会话状态快照（JSON：sessionId/status） */
-    public static final String EVENT_SESSION = "session";
-    /** 事件名：空闲心跳 */
-    public static final String EVENT_PING = "ping";
-    /** 事件名：终态（生成结束，内容为空） */
-    public static final String EVENT_DONE = "done";
-    /** 事件名：终态（生成失败，data 为错误提示） */
-    public static final String EVENT_ERROR = "error";
-
     /** 任务队列：stream key */
     private static final String AI_CHAT_TASK_TOPIC = "xxl:ai:chat:tasks";
     /** 任务队列：消费组 group */
@@ -607,7 +590,7 @@ public class ChatStreamTool implements SmartLifecycle {
             if (step != null) {
                 step.thinking.append(delta);
             }
-            appendResult(msgId, EVENT_THINKING, delta);
+            appendResult(msgId, ChatStreamEventEnum.THINKING.getCode(), thinkingData(step, stepNo.get(), delta));
             snapshotIfDue(msgId, lastSnapshotAt, replyText, currentStep, context.requestTrace());
         };
         java.util.function.Consumer<String> onContent = delta -> {
@@ -616,7 +599,7 @@ public class ChatStreamTool implements SmartLifecycle {
                 step.content.append(delta);
             }
             replyText.append(delta);
-            appendResult(msgId, EVENT_MESSAGE, delta);
+            appendResult(msgId, ChatStreamEventEnum.MESSAGE.getCode(), delta);
             snapshotIfDue(msgId, lastSnapshotAt, replyText, currentStep, context.requestTrace());
         };
         ModelStepListener onModelStep = new ModelStepListener() {
@@ -636,10 +619,31 @@ public class ChatStreamTool implements SmartLifecycle {
                 }
                 String responseText = modelStep.content() == null ? "" : modelStep.content();
                 lastStepContent.set(responseText);
+                /* 用户已终止：即便模型刚好返回完整内容，事件也按 aborted 收敛 */
+                String status = context.cancelled().get()
+                        ? SessionEventStatusEnum.ABORTED.getCode()
+                        : SessionEventStatusEnum.SUCCESS.getCode();
                 sessionEventTool.finishModel(step.eventId,
                         modelLlmData(context.requestTrace().get(), modelStep.thinking(),
                                 modelResponse(modelStep.thinking(), responseText, modelStep.finishReason())),
-                        modelStep.usage(), modelStep.durationMs(), SessionEventStatusEnum.SUCCESS.getCode());
+                        modelStep.usage(), modelStep.durationMs(), status);
+                sessionStateTool.applyModel(sessionId, step.eventId, modelStep.usage(), modelStep.durationMs());
+            }
+
+            @Override
+            public void onStepError(ModelStep modelStep) {
+                StepBuffer step = currentStep.getAndSet(null);
+                if (step == null) {
+                    return;
+                }
+                /* 用户终止时收敛为 aborted，其余中断按 error；失败尝试的正文只保留在事件与指标中 */
+                String status = context.cancelled().get()
+                        ? SessionEventStatusEnum.ABORTED.getCode()
+                        : SessionEventStatusEnum.ERROR.getCode();
+                sessionEventTool.finishModel(step.eventId,
+                        modelLlmData(context.requestTrace().get(), modelStep.thinking(),
+                                modelResponse(modelStep.thinking(), modelStep.content(), modelStep.finishReason())),
+                        modelStep.usage(), modelStep.durationMs(), status);
                 sessionStateTool.applyModel(sessionId, step.eventId, modelStep.usage(), modelStep.durationMs());
             }
         };
@@ -654,7 +658,7 @@ public class ChatStreamTool implements SmartLifecycle {
                     sessionStateTool.applyTool(sessionId, ref.eventId, event.durationMs());
                 }
             }
-            appendResult(msgId, EVENT_TOOL, GSON.toJson(event));
+            appendResult(msgId, ChatStreamEventEnum.TOOL.getCode(), GSON.toJson(event));
         };
 
         // 5、执行生成：连续失败 5 次才终止，期间每次失败记录提示并自动重试
@@ -677,7 +681,7 @@ public class ChatStreamTool implements SmartLifecycle {
                 if (context.cancelled().get() || failures >= MAX_CONSECUTIVE_FAILURES) {
                     break;
                 }
-                /* 重试提示：落事件（供观测）+ 实时下发思考流，让用户看到正在重试 */
+                /* 重试提示：落 retry 事件（供观测）+ 按 retry 事件实时下发，让用户看到正在重试 */
                 appendRetryNotice(sessionId, msgId, stepNo.get(), failures, failure);
                 try {
                     Thread.sleep(RETRY_DELAY_MILLIS);
@@ -693,7 +697,7 @@ public class ChatStreamTool implements SmartLifecycle {
         // 6、清理运行上下文
         runContexts.remove(sessionId, context);
 
-        // 7、收尾当前模型步骤与工具进程（异常/终止时 onStepEnd 不会触发）
+        // 7、收尾当前模型步骤与工具进程（异常/终止未触发步骤回调时兜底）
         StepBuffer unfinished = currentStep.getAndSet(null);
         boolean cancelled = context.cancelled().get();
         String failureMessage = failure == null ? null
@@ -763,11 +767,11 @@ public class ChatStreamTool implements SmartLifecycle {
 
         // 9、下发会话状态与终态，避免客户端 SSE 阻塞等待
         try {
-            appendResult(msgId, EVENT_SESSION, sessionEventData(sessionId));
+            appendResult(msgId, ChatStreamEventEnum.SESSION.getCode(), sessionEventData(sessionId));
             if (failure != null && !cancelled) {
-                appendResult(msgId, EVENT_ERROR, failureMessage);
+                appendResult(msgId, ChatStreamEventEnum.ERROR.getCode(), failureMessage);
             }
-            appendResult(msgId, EVENT_DONE, "");
+            appendResult(msgId, ChatStreamEventEnum.DONE.getCode(), "");
         } catch (Throwable e) {
             logger.error("Chat 终态结果流写入失败, msgId={}, sessionId={}, err={}", msgId, sessionId, e.getMessage(), e);
         }
@@ -813,7 +817,7 @@ public class ChatStreamTool implements SmartLifecycle {
     }
 
     /**
-     * 追加重试提示：落 retry 事件（供观测）并实时下发思考流
+     * 追加重试提示：落 retry 事件（供观测）并按 retry 事件实时下发
      *
      * 写入失败只记录，不影响重试。
      */
@@ -824,7 +828,7 @@ public class ChatStreamTool implements SmartLifecycle {
                     .replace("{1}", failure.getMessage() != null ? failure.getMessage() : failure.toString());
             long retryEventId = sessionEventTool.appendRetry(sessionId, msgId, stepNo, retryNotice);
             sessionStateTool.applyWatermark(sessionId, retryEventId);
-            appendResult(msgId, EVENT_THINKING, retryNotice);
+            appendResult(msgId, ChatStreamEventEnum.RETRY.getCode(), noticeData(retryEventId, stepNo, retryNotice));
         } catch (Throwable e) {
             logger.warn("Chat 重试提示写入失败, msgId={}, sessionId={}, err={}", msgId, sessionId, e.getMessage());
         }
@@ -855,7 +859,7 @@ public class ChatStreamTool implements SmartLifecycle {
 
         // 2、完整终态（done/error）写入时：直接设置 TTL 并清理续期记录；
         long now = System.currentTimeMillis();
-        if (EVENT_DONE.equals(type) || EVENT_ERROR.equals(type)) {
+        if (ChatStreamEventEnum.DONE.getCode().equals(type) || ChatStreamEventEnum.ERROR.getCode().equals(type)) {
             stringRedisTemplate.expire(key, resultTtlSeconds, TimeUnit.SECONDS);
             resultExpireAt.remove(msgId);
             return;
@@ -907,10 +911,10 @@ public class ChatStreamTool implements SmartLifecycle {
         int errorCount = 0;
 
         // 3、下发结果流标识事件：客户端可据此订阅后续事件，或在断线/刷新后续传
-        sendEvent(emitter, EVENT_STREAM, String.valueOf(msgId), null, cancelled);
+        sendEvent(emitter, ChatStreamEventEnum.STREAM.getCode(), String.valueOf(msgId), null, cancelled);
         String sessionData = sessionEventDataByMessage(msgId);
         if (sessionData != null) {
-            sendEvent(emitter, EVENT_SESSION, sessionData, null, cancelled);
+            sendEvent(emitter, ChatStreamEventEnum.SESSION.getCode(), sessionData, null, cancelled);
         }
 
         // 4、循环读取结果流并转发 SSE
@@ -939,7 +943,7 @@ public class ChatStreamTool implements SmartLifecycle {
             // 4.2、无新条目时发送空闲心跳，防止网关/浏览器因长时间无数据断开
             if (records == null || records.isEmpty()) {
                 // 空闲心跳，防止网关/浏览器因长时间无数据断开
-                sendEvent(emitter, EVENT_PING, "ping", null, cancelled);
+                sendEvent(emitter, ChatStreamEventEnum.PING.getCode(), "ping", null, cancelled);
                 continue;
             }
 
@@ -952,7 +956,7 @@ public class ChatStreamTool implements SmartLifecycle {
                 sendEvent(emitter, type, data, fromId, cancelled);
 
                 // 4.4、终态事件（done/error）即结束转发
-                if (EVENT_DONE.equals(type) || EVENT_ERROR.equals(type)) {
+                if (ChatStreamEventEnum.DONE.getCode().equals(type) || ChatStreamEventEnum.ERROR.getCode().equals(type)) {
                     return;
                 }
             }
@@ -964,7 +968,7 @@ public class ChatStreamTool implements SmartLifecycle {
      */
     private void sendError(SseEmitter emitter, String msg) {
         try {
-            emitter.send(SseEmitter.event().name(EVENT_ERROR).data(msg == null ? "生成失败" : msg));
+            emitter.send(SseEmitter.event().name(ChatStreamEventEnum.ERROR.getCode()).data(msg == null ? "生成失败" : msg));
         } catch (Exception ignored) {
         }
         emitter.complete();
@@ -1068,16 +1072,17 @@ public class ChatStreamTool implements SmartLifecycle {
             shellTracker.cancel();
         }
         List<ToolBinding> tools = toolAssemblyTool.build(agent, shellTracker, visitorId);
-        // 上下文分项估算：系统提示词按字符估算，工具按数量粗估，剩余归入对话消息
+        // 上下文分项估算：系统提示词与工具定义按字符估算，历史消息与当前提问归入会话消息
         sessionStateTool.applyContextBreakdown(sessionId, estimateTokens(systemPrompt),
-                tools.size() * TOOL_DEFINITION_TOKENS_ESTIMATE);
+                tools.size() * TOOL_DEFINITION_TOKENS_ESTIMATE,
+                estimateTokens(joinMessages(history, content)));
 
-        // 2.4、RAG Advisor 装配：降级提示先写入思考流，并并入最终思考文本，保证刷新后一致
+        // 2.4、RAG Advisor 装配：降级提示作为 notice 事件实时下发，并并入最终思考文本，保证刷新后一致
         ContentTool.Advisors contentAdvisors = contentTool.buildAdvisors(agent);
         for (String notice : contentAdvisors.notices()) {
             long eventId = sessionEventTool.appendNotice(sessionId, msgId, 0, notice);
             sessionStateTool.applyWatermark(sessionId, eventId);
-            appendResult(msgId, EVENT_THINKING, notice);
+            appendResult(msgId, ChatStreamEventEnum.NOTICE.getCode(), noticeData(eventId, 0, notice));
         }
 
         // 3、harness 流式对话：增量回调写思考流与内容流，最终返回完整内容与思考文本
@@ -1205,6 +1210,28 @@ public class ChatStreamTool implements SmartLifecycle {
         return GSON.toJson(data);
     }
 
+    /**
+     * 思考增量负载：携带模型事件标识，前端按事件渲染（与落库 model 事件 1:1）
+     */
+    private static String thinkingData(StepBuffer step, int stepNo, String delta) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("eventId", step == null ? 0 : step.eventId);
+        data.put("stepNo", stepNo);
+        data.put("delta", delta == null ? "" : delta);
+        return GSON.toJson(data);
+    }
+
+    /**
+     * 提示类事件负载：携带事件标识，前端按事件渲染（与落库 notice/retry 事件 1:1）
+     */
+    private static String noticeData(long eventId, int stepNo, String text) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("eventId", eventId);
+        data.put("stepNo", stepNo);
+        data.put("text", text == null ? "" : text);
+        return GSON.toJson(data);
+    }
+
     // ==================== 执行过程片段（思考 / 工具 / 正文，按发生顺序） ====================
 
     /**
@@ -1225,6 +1252,24 @@ public class ChatStreamTool implements SmartLifecycle {
                     modelLlmData(requestTrace.get(), step.thinking.toString(),
                             modelResponse(step.thinking.toString(), step.content.toString(), null)));
         }
+    }
+
+    /**
+     * 会话消息文本：历史消息 + 当前提问，用于上下文消息分项估算
+     */
+    private static String joinMessages(ContentTool.History history, String content) {
+        StringBuilder text = new StringBuilder();
+        if (history.contents() != null) {
+            for (String item : history.contents()) {
+                if (item != null) {
+                    text.append(item).append('\n');
+                }
+            }
+        }
+        if (content != null) {
+            text.append(content);
+        }
+        return text.toString();
     }
 
     /**

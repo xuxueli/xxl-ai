@@ -22,6 +22,14 @@ public interface ModelStepListener {
     void onStepEnd(ModelStep step);
 
     /**
+     * 步骤失败：流式响应异常中断时触发，携带中断前已收到的思考、正文、用量与耗时
+     *
+     * @param step 该步骤的思考、正文、用量与耗时
+     */
+    default void onStepError(ModelStep step) {
+    }
+
+    /**
      * 模型步骤结果
      *
      * @param thinking   思考文本

@@ -758,24 +758,24 @@ async function resumeGenerating(msg: ChatMessage) {
   const token = ++activeToken
   if (sessionId != null) startReconcile(sessionId, token)
   try {
-    const outcome = await resumeMessage(
-      msg.id,
-      (chunk) => {
-        appendTextPart(msg, 'thinking', chunk)
+    const outcome = await resumeMessage(msg.id, {
+      onThinking: (chunk) => {
+        appendThinkingDelta(msg, chunk)
         if (activeToken === token) followBottom()
       },
-      (chunk) => {
+      onContent: (chunk) => {
         msg.content += chunk
         appendTextPart(msg, 'answer', chunk)
         if (activeToken === token) followBottom()
       },
-      (payload) => handleToolEvent(msg, payload),
-      undefined,
-      applySessionStatus,
-      (streamId) => {
+      onTool: (payload) => handleToolEvent(msg, payload),
+      onRetry: (text) => appendNoticeEvent(msg, text, true),
+      onNotice: (text) => appendNoticeEvent(msg, text, false),
+      onSession: applySessionStatus,
+      onStream: (streamId) => {
         msg.id = streamId
       }
-    )
+    })
     if (activeToken !== token) return
     if (outcome === 'timeout') {
       // 续传耗尽：让后端结算残留「生成中」消息，再延迟回读状态，避免永远运行中
@@ -806,6 +806,48 @@ function appendTextPart(msg: ChatMessage, type: 'thinking' | 'answer', chunk: st
     return
   }
   msg.parts.push(type === 'thinking' ? { type: 'thinking', text: chunk } : { type: 'answer', text: chunk })
+}
+
+/** 实时事件负载：思考 / 提示携带事件标识，保证渲染与落库事件 1:1 */
+interface LiveEventPayload {
+  eventId?: number
+  delta?: string
+  text?: string
+}
+
+/** 解析实时事件负载：非 JSON 视为旧版纯文本 */
+function parseLiveEvent(data: string): LiveEventPayload | null {
+  try {
+    const parsed = JSON.parse(data) as LiveEventPayload
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/** 思考增量：按 model 事件归并，事件切换即新起片段 */
+function appendThinkingDelta(msg: ChatMessage, data: string) {
+  const payload = parseLiveEvent(data)
+  if (!payload) {
+    appendTextPart(msg, 'thinking', data)
+    return
+  }
+  const chunk = payload.delta ?? ''
+  if (!chunk) return
+  const last = msg.parts[msg.parts.length - 1]
+  if (last && last.type === 'thinking' && last.eventId === payload.eventId) {
+    last.text += chunk
+    return
+  }
+  msg.parts.push({ type: 'thinking', text: chunk, eventId: payload.eventId })
+}
+
+/** 提示片段：retry / notice 一条事件对应一个片段，与落库事件重载后的渲染一致 */
+function appendNoticeEvent(msg: ChatMessage, data: string, retry: boolean) {
+  const payload = parseLiveEvent(data)
+  const text = payload ? payload.text ?? '' : data
+  if (!text) return
+  msg.parts.push({ type: 'notice', text, retry, scope: 'process', eventId: payload?.eventId })
 }
 
 /** 处理工具调用事件（JSON）：开始事件新增片段，结束事件回填状态与耗时 */
@@ -1060,22 +1102,25 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
   try {
     const outcome = await sendMessage(
       { uuid: uuid.value, visitorId: visitorId.value, sessionId, content, attachments: files },
-      (chunk) => {
-        // 经响应式代理累加思考过程，触发视图逐段更新
-        appendTextPart(assistantMsg, 'thinking', chunk)
-        if (activeToken === token) followBottom()
-      },
-      (chunk) => {
-        // 经响应式代理累加回复内容，触发视图逐段更新并按 Markdown 渲染
-        assistantMsg.content += chunk
-        appendTextPart(assistantMsg, 'answer', chunk)
-        if (activeToken === token) followBottom()
-      },
-      (payload) => handleToolEvent(assistantMsg, payload),
-      undefined,
-      applySessionStatus,
-      (streamId) => {
-        assistantMsg.id = streamId
+      {
+        onThinking: (chunk) => {
+          // 经响应式代理累加思考过程，触发视图逐段更新
+          appendThinkingDelta(assistantMsg, chunk)
+          if (activeToken === token) followBottom()
+        },
+        onContent: (chunk) => {
+          // 经响应式代理累加回复内容，触发视图逐段更新并按 Markdown 渲染
+          assistantMsg.content += chunk
+          appendTextPart(assistantMsg, 'answer', chunk)
+          if (activeToken === token) followBottom()
+        },
+        onTool: (payload) => handleToolEvent(assistantMsg, payload),
+        onRetry: (text) => appendNoticeEvent(assistantMsg, text, true),
+        onNotice: (text) => appendNoticeEvent(assistantMsg, text, false),
+        onSession: applySessionStatus,
+        onStream: (streamId) => {
+          assistantMsg.id = streamId
+        }
       }
     )
     if (activeToken !== token) return ok

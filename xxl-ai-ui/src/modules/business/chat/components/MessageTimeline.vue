@@ -120,6 +120,10 @@ const turnSummary = computed(() => {
 /** 切换过程明细的展开/收起 */
 function toggleProcess() {
   processOpen.value = !processOpen.value
+  /* 过程展开时，已展开的思考区同步吸底 */
+  if (processOpen.value) {
+    void nextTick(scrollOpenThinking)
+  }
 }
 
 /** 是否最后一段（用于流式尾段的活动标记） */
@@ -135,7 +139,12 @@ function thinkingExpanded(index: number): boolean {
 /** 切换指定思考片段：展开时自动收起其它步骤 */
 function toggleThinking(index: number) {
   const key = stepKey('thinking', index)
-  openStep.value = openStep.value === key ? '' : key
+  const opening = openStep.value !== key
+  openStep.value = opening ? key : ''
+  /* 展开完成态思考：渲染后直接吸底 */
+  if (opening) {
+    void nextTick(() => scrollThinkingToBottom(index))
+  }
 }
 
 /** 思考正文容器：索引 → 元素（生成中吸底用） */
@@ -153,6 +162,22 @@ function bindThinkingBody(index: number, el: Element | ComponentPublicInstance |
 function onThinkingScroll(index: number, event: Event) {
   const el = event.target as HTMLElement
   thinkingSticky.set(index, el.scrollHeight - el.scrollTop - el.clientHeight < 24)
+}
+
+/** 思考区吸底：展开后让用户直接看到最新内容 */
+function scrollThinkingToBottom(index: number) {
+  const el = thinkingBodies.get(index)
+  if (!el) return
+  el.scrollTop = el.scrollHeight
+  thinkingSticky.set(index, true)
+}
+
+/** 过程展开时，同步滚动当前已展开的思考区 */
+function scrollOpenThinking() {
+  const [kind, key] = openStep.value.split(':')
+  if (kind !== 'thinking') return
+  const index = Number(key)
+  if (Number.isFinite(index)) scrollThinkingToBottom(index)
 }
 
 /** 生成中思考区吸底：内容增长时始终展示最新一行（用户上翻时不打扰） */
@@ -607,23 +632,16 @@ function toolDuration(tool: ToolCallState): string {
 .step-notice {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-secondary);
+  gap: 6px;
+  color: var(--chat-text-tertiary);
   font-size: 13px;
   line-height: 1.6;
 }
 
-.step-notice.is-error {
-  background: var(--el-color-danger-light-9);
-  color: var(--el-color-danger);
-}
-
+/* 失败 / 重试提示：直接红色文字展示，不做整块底色，保证信息密度 */
+.step-notice.is-error,
 .step-notice.is-retry {
-  background: var(--el-color-warning-light-9);
-  color: var(--el-color-warning-dark-2);
+  color: var(--el-color-danger);
 }
 
 .notice-icon {

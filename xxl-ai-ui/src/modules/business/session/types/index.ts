@@ -16,8 +16,16 @@ export type SessionMessageStatus =
   | 'aborted'
   | 'truncated'
 
-/** 事件类型：模型步骤 / 工具调用 / 运行提示 / 失败重试 / 错误 */
-export type SessionEventType = 'model' | 'tool' | 'notice' | 'retry' | 'error'
+/** 事件类型：模型步骤 / 工具调用 / 运行提示 / 失败重试 / 错误（与后端 SessionEventTypeEnum 一致） */
+export const SESSION_EVENT_TYPE = {
+  MODEL: 'model',
+  TOOL: 'tool',
+  NOTICE: 'notice',
+  RETRY: 'retry',
+  ERROR: 'error'
+} as const
+
+export type SessionEventType = (typeof SESSION_EVENT_TYPE)[keyof typeof SESSION_EVENT_TYPE]
 
 /** 事件状态 */
 export type SessionEventStatus = 'running' | 'success' | 'error' | 'aborted'

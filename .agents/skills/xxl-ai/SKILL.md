@@ -143,7 +143,7 @@ business/harness
 ### 4.3 写入链路
 
 1. `openRound`：插入用户消息 + 助手占位，会话置 `running`，刷新 turns。
-2. 运行提示：RAG 降级等写 `notice` 事件，并实时下发思考流。
+2. 运行提示：RAG 降级等写 `notice` 事件，并按 `notice` 事件实时下发。
 3. 模型步骤：首次增量建 `model` 事件；思考写 `llm_data.reasoning`、原始响应写 `llm_data.response`；`finishReason` 结束该步并回填用量/耗时。
 4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。
 5. 终态：写消息终态 + `notice/retry/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
@@ -156,6 +156,7 @@ business/harness
 - 重试循环在 `ChatStreamTool#handleTask`：每次尝试重新装配上下文并重放工具调用，再调用 `LlmChatTool#chat`（与 Desk 的原上下文续写不同）；任何 `Throwable` 都进入重试，不做错误分类。
 - `failures` 是单轮局部连续计数：成功即结束本轮并置 `failure=null`，下一轮从 0 开始；达到 `MAX_CONSECUTIVE_FAILURES=5` 或用户取消才退出。
 - 每次失败：`closeFailedAttempt` 把未完成的模型步骤 / 工具事件收敛为 `error`/`aborted`，清理运行时工具进程，写 `retry` 事件（`chat_retry_notice`）并按 `retry` 事件实时下发；失败尝试正文从 `replyText` 截断，不进入最终消息，但保留在模型事件与指标中。
+- 失败步骤即回落库：`LlmChatTool` 在「无正文的中断」时同步回调 `ModelStepListener#onStepError`，由 `ChatStreamTool` 以 `error`（用户已终止时 `aborted`）收敛该 `model` 事件并回填已产生的思考 / 正文 / 用量；`closeFailedAttempt` 只兜底尚未关闭的步骤与工具。
 - 达到上限：写 `error` 事件（`chat_retry_final` 带次数与原因），消息 `error`、会话 `failed`，继续下发 `session` 与 `done/error` 并 ACK。
 - 用户终止：`cancel(sessionId)` 置 `RunContext.cancelled` → 中断生成线程 → 取消 shell 进程；重试循环检测到取消立即退出，按 `aborted` 写消息与 `notice` 事件，会话 `aborted`。无 `RunContext`（跨节点 / 重启）时由 `settle(sessionId)` 把 running 消息收敛为 `aborted`。
 - `finishReason` 分类：`COMPLETED/TRUNCATED` 为终止边界，`TOOL_CALL` 为正常中间结束，`FILTERED` 与供应商原始 `error/failed` 转异常重试，`OTHER/UNSPECIFIED` 放过；已收到终止边界后的流尾异常只记 `warn` 忽略，未完成前的异常才进入重试。
@@ -174,11 +175,12 @@ business/harness
 | 前端兜底对账 | 5s | `index.vue#startReconcile` | 后端已无 running 消息即断流并回读，防止永久等待 |
 | 终止请求 | 3 次，300/600ms | `index.vue#requestStop` | 失败提示后延迟回读，避免前后端状态不一致 |
 
-> 模型传输层细节（HTTP/1.1 ALPN、尾部异常忽略）见 4.5.1。
+> 模型传输层细节（HTTP/1.1 ALPN、尾部异常忽略、截断处理）见 4.5.1。
 
 ### 4.4 指标与快照
 
 - `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown`（分项估算：系统提示词 / 工具定义 / 会话与输出）。
+- 上下文已用：每次请求先按「系统提示词 + 工具定义 + 会话消息」估算写入，模型返回后再与供应商提示词 Token（input + cacheRead + cacheWrite）取较大值；供应商未上报用量（失败 / 中断）时保留估算，重建时也按模型事件取较大值，避免占用被清零。
 - 由 `SessionStateTool` 按事件增量投影；`lastEventId` 与事件最大 ID 不一致时按事件全量重建。
 - 模型事件在步骤开始时创建，ID 可能小于本轮工具事件；工具先结束会推进 `lastEventId`，因此 `applyModel` **不得**按 `lastEventId` 跳过模型统计，否则 steps/Token 会丢失。
 - 会话观测读取前调用 `ensureMetrics`，校验 `steps` 与 model 事件数、`turns` 与用户消息数、`lastEventId` 与最大事件 ID，不一致时全量重建。
@@ -189,21 +191,25 @@ business/harness
 | 事件 | 数据 | 说明 |
 |---|---|---|
 | `stream` | `msgId` | 助手消息 ID（结果流标识） |
-| `thinking` | 文本增量 | 思考过程 |
+| `thinking` | JSON | 思考过程增量（`eventId/stepNo/delta`），一个 `model` 事件聚合为一个片段 |
 | `message` | 文本增量 | 正文 |
+| `notice` | JSON | 运行提示（`eventId/stepNo/text`），一条 `notice` 事件一个片段 |
 | `tool` | JSON | 开始带 `label/args`，结束带 `result/details/durationMs`，状态 `running/success/error` |
-| `retry` | 文本 | 失败重试提示（与落库 `retry` 事件一致，实时展示为红色提示） |
+| `retry` | JSON | 失败重试提示（`eventId/stepNo/text`），一条 `retry` 事件一个片段 |
 | `session` | `{sessionId,status}` | 连接建立与终态各下发一次 |
 | `ping` | `ping` | 空闲心跳 |
 | `done/error` | 空 / 错误提示 | 终态 |
 
 > Redis 结果流只负责 SSE 增量与断线续传；DB 事件负责持久化与刷新后还原，两者不互相替代。
 
+- 事件名单一来源：SSE 用后端 `ChatStreamEventEnum` 与前端 `config/streamEvent.ts#CHAT_STREAM_EVENT`（两端一一对应）；落库事件类型用后端 `SessionEventTypeEnum` 与前端 `session/types#SESSION_EVENT_TYPE`；禁止在解析/渲染处写事件名字面量。
+- 前端解析入口 `useChatStream`：`sendMessage(payload, handlers)` / `resumeMessage(msgId, handlers)` 以 `ChatStreamHandlers` 对象承载思考 / 正文 / 工具 / retry / notice / session / stream 回调，禁止再扩成长参数列表。
+
 #### 4.5.1 模型流式传输
 
 - 模型请求超时统一 `2min`（`OpenAiChatOptions.timeout`），不再使用 spring-ai 默认 `60s`。
-- 尾部异常与真实失败区分：已收到 `finishReason` 后的流尾异常只记 `warn` 并忽略；未完成时记 `error` 并进入重试。
-- HTTP/1.1 通过 `Http11SslSocketFactory` 在 TLS ALPN 层只声明 `http/1.1`，规避 OpenAI 兼容网关的 HTTP/2 流重置。
+- 尾部异常与真实失败区分：已收到结束原因后的流尾异常只记 `warn` 并忽略；未收到任何结束原因但已产生正文的传输中断按 `truncated` 结束、不重试（明确失败结束原因如 `FILTERED` 仍重试）；其余未完成异常记 `error` 并进入重试。
+- HTTP/1.1 通过 `Http11SslSocketFactory` 在 TLS ALPN 层只声明 `http/1.1`，规避 OpenAI 兼容网关的 HTTP/2 流重置；工厂创建失败只记 `warn` 并回退默认 TLS 配置。
 
 ### 4.6 前端步骤展示（对齐 Desk）
 
@@ -213,8 +219,8 @@ business/harness
 - **来源**：`ToolCallState.source` 来自后端 `tool_data.source`（`builtin/mcp`）；旧数据缺失时才按工具名兜底推断。
 - **正文分层**：`model` 事件里的 response 正文是过程正文，映射为 `answer` 且 `processOnly: true`，只在过程展开时展示；最终正文只取 `message.content`，不由事件正文拼接。最后一条事件正文与最终正文同源时跳过（失败轮次除外，失败尝试正文保留在过程里）；最终失败提示由 `message.error` 单独追加为 `scope: 'final'`。
 - **提示分层**：`notice / retry / error` 事件映射为过程片段，`stepChatVisible` 控制是否展示；最终正文常驻，失败轮次额外展示最终错误提示。错误 / 重试提示使用纯红文字，不加整块底色。
-- **实时流**：思考 / 正文增量按相邻同类型片段合并，工具事件按 `id` upsert；`done/error` 后统一回读数据库，以落库消息与事件重建，避免本地分段与最终正文重复。
-- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考 / 工具折叠，中间正文直接 Markdown 展示；完成后过程默认折叠，同一轮思考 / 工具共用一个展开槽位；思考区展开与生成中吸底，用户上翻后暂停跟随。
+- **实时流**：过程片段与落库事件一一对应——`thinking` 按 `eventId`（model 事件）归并、`retry`/`notice` 按事件独立成段、工具事件按 `id` upsert，不同事件不合并；正文增量按相邻同类型片段合并。`done/error` 后统一回读数据库，以落库消息与事件重建，保证实时与刷新后渲染一致。
+- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考 / 工具折叠，中间正文直接 Markdown 展示；完成后过程默认折叠，同一轮思考 / 工具共用一个展开槽位；思考区生成中与完成后展开时均吸底（展开后直接看最新内容），用户上翻后暂停跟随。
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
@@ -247,7 +253,7 @@ business/harness
 - `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown{systemTokens,toolTokens,messageTokens}`。
 - 面板展示三组：会话统计（轮次 / 步数 / 模型用时 / 工具调用用时 / TPS）、Token 用量（总量 / 未缓存输入 / 缓存读取 / 输出 / 缓存命中）、上下文已用（已用 / 窗口 / 系统提示词 / 工具定义 / 会话与输出）。
 - TPS = `outputTokens / (modelMs / 1000)`；缓存命中 = `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)`。
-- 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionStateTool#applyContextBreakdown` 与 `applyModel` 维护，估算值归入「会话与输出」。
+- 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionStateTool#applyContextBreakdown` 与 `applyModel` 维护（消息分项 = 已用 - 系统提示词 - 工具定义），已用取请求组成估算与供应商提示词 Token 的较大值。
 - 观测 Tab 激活时 3s 轮询，切换 Tab / 关闭面板停止；无会话时显示「请选择会话」。
 
 ## 7. 供应商模型上下文窗口

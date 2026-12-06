@@ -8,6 +8,8 @@ import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -41,6 +43,8 @@ import java.util.function.Consumer;
  */
 @Component
 public class LlmChatTool {
+
+    private static final Logger logger = LoggerFactory.getLogger(LlmChatTool.class);
 
     /**
      * 思考过程元数据键（spring-ai OpenAI 推理模型 reason_content）
@@ -119,7 +123,7 @@ public class LlmChatTool {
         }
 
         // 流式对话并经回调输出：思考过程增量 / 回复内容增量
-        return stream(spec, onThinking, onContent, onModelStep);
+        return stream(sessionId, spec, onThinking, onContent, onModelStep);
     }
 
     /**
@@ -171,7 +175,8 @@ public class LlmChatTool {
      * 同步消费流式响应：回调抛出（如会话终止）或线程中断时由循环直接中断。
      * 增量仅判空、不判空白——模型会单独下发换行（如 "\n"），用 isNotBlank 会吞掉换行。
      */
-    private ChatText stream(ChatClient.ChatClientRequestSpec spec,
+    private ChatText stream(String sessionId,
+                            ChatClient.ChatClientRequestSpec spec,
                             Consumer<String> onThinking,
                             Consumer<String> onContent,
                             ModelStepListener onModelStep) {
@@ -194,6 +199,10 @@ public class LlmChatTool {
         boolean truncated = false;
         /* 是否已收到模型结束原因：用于忽略流尾连接异常，避免把完整响应误判为失败 */
         boolean completed = false;
+        /* 是否命中明确失败结束原因：即使已有正文也必须重试，不能按截断放过 */
+        boolean finishFailed = false;
+        /* 是否已收到任意结束原因：收到后中断不再视为「半截正文」，交由结束原因分类处理 */
+        boolean finishBoundary = false;
         StepState step = new StepState();
 
         // 逐条消费流式响应
@@ -211,9 +220,11 @@ public class LlmChatTool {
                         ? null : generation.getMetadata().getFinishReason();
                 /* 明确失败才转异常交上层重试；其余结束原因放过，仅终止边界可忽略流尾异常 */
                 if (StringTool.isNotBlank(finishReason)) {
+                    finishBoundary = true;
                     FinishReasonCategory category = generation.getMetadata().getFinishReasonCategory();
                     ChatFinishReasonEnum reason = ChatFinishReasonEnum.of(category);
                     if (ChatFinishReasonEnum.isFailure(finishReason, category)) {
+                        finishFailed = true;
                         throw new IllegalStateException(I18nUtil.getString("chat_finish_reason_failed")
                                 .replace("{0}", finishReason));
                     }
@@ -265,6 +276,7 @@ public class LlmChatTool {
 
                 // 响应结束边界：结算用量、步数与截断标记
                 if (StringTool.isNotBlank(finishReason)) {
+                    finishBoundary = true;
                     steps++;
                     step.finishReason = finishReason;
                     if (ChatFinishReasonEnum.of(generation.getMetadata().getFinishReasonCategory())
@@ -283,10 +295,29 @@ public class LlmChatTool {
                 }
             }
         } catch (RuntimeException e) {
-            if (!completed) {
+            if (finishFailed) {
+                /* 明确失败结束原因：无论是否已有正文都收敛步骤并交由上层重试 */
+                logger.error("Chat 流明确失败, sessionId={}, err={}", sessionId, e.getMessage(), e);
+                step.addUsage(pendingUsage);
+                step.fail(onModelStep);
+                throw e;
+            } else if (completed) {
+                // 已收到结束原因：忽略流尾异常，按完整响应处理
+                logger.warn("Chat 流已结束，忽略尾部异常, sessionId={}, err={}", sessionId, e.getMessage());
+                logger.debug("Chat 流尾部异常明细, sessionId={}", sessionId, e);
+            } else if (!finishBoundary && fullText.length() > 0) {
+                /* 未收到任何结束原因的传输中断：保留已生成内容，按截断结束，不整轮重试 */
+                truncated = true;
+                step.addUsage(pendingUsage);
+                logger.warn("Chat 流中断，按截断结束, sessionId={}, err={}", sessionId, e.getMessage());
+                logger.debug("Chat 流中断明细, sessionId={}", sessionId, e);
+            } else {
+                /* 明确失败、已过结束边界的中断或无正文的未完成：收尾步骤并交由上层重试 */
+                logger.error("Chat 流在完成前异常, sessionId={}, err={}", sessionId, e.getMessage(), e);
+                step.addUsage(pendingUsage);
+                step.fail(onModelStep);
                 throw e;
             }
-            // 已收到结束原因：忽略流尾连接异常，按完整响应处理
         }
 
         // 兜底：未上报 finishReason 的供应商，按有内容记 1 步
@@ -361,13 +392,31 @@ public class LlmChatTool {
                 start(listener);
             }
             if (listener != null) {
-                listener.onStepEnd(new ModelStepListener.ModelStep(
-                        thinking.toString(),
-                        content.toString(),
-                        finishReason,
-                        buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens),
-                        Math.max(System.currentTimeMillis() - startedAt, 0)));
+                listener.onStepEnd(result());
             }
+            reset();
+        }
+
+        private void fail(ModelStepListener listener) {
+            if (!active) {
+                return;
+            }
+            if (listener != null) {
+                listener.onStepError(result());
+            }
+            reset();
+        }
+
+        private ModelStepListener.ModelStep result() {
+            return new ModelStepListener.ModelStep(
+                    thinking.toString(),
+                    content.toString(),
+                    finishReason,
+                    buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens),
+                    Math.max(System.currentTimeMillis() - startedAt, 0));
+        }
+
+        private void reset() {
             active = false;
             startedAt = 0;
             thinking.setLength(0);
@@ -432,7 +481,7 @@ public class LlmChatTool {
 
         private String content;         /* 回复内容 */
         private String thinking;        /* 思考过程（推理模型，可为空） */
-        private boolean truncated;      /* 是否因输出长度上限被截断 */
+        private boolean truncated;      /* 是否被截断：输出长度上限或连接关闭 */
         private String usage;           /* 本轮 Token 用量（JSON，可空） */
         private int steps;              /* 本轮模型响应次数 */
 
