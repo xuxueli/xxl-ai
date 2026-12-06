@@ -579,7 +579,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 260px;
+  max-width: 320px;
   margin: 2px 0;
   padding: 3px 7px 3px 3px;
   border: 1px solid var(--el-border-color-lighter);
@@ -594,8 +594,6 @@ onBeforeUnmount(() => {
 
 .markdown-view :deep(.md-file-card:hover) {
   border-color: var(--el-color-primary-light-5);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
 }
 
 .markdown-view :deep(.md-file-badge) {
@@ -614,14 +612,30 @@ onBeforeUnmount(() => {
 }
 
 .markdown-view :deep(.md-file-name) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .markdown-view :deep(.md-file-action) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  color: var(--el-text-color-placeholder);
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  color: var(--el-text-color-regular);
+  font-size: 11px;
+  line-height: 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.markdown-view :deep(.md-file-action:hover) {
+  background: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
 }
 
 /* 任务列表复选框与文字对齐 */

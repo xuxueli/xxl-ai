@@ -52,7 +52,9 @@ public class ContentTool {
     private int historyLimit;
 
     /** 工作区文件交付约束：让助手输出可被前端渲染为文件卡片的 Markdown 链接 */
-    private static final String WORKSPACE_FILE_PROMPT = "\n\n引用或交付工作区文件时，请使用 Markdown 链接 [文件名](工作区相对路径)，例如 [报表.xlsx](tmp/报表.xlsx)，不要输出裸路径。";
+    private static final String WORKSPACE_FILE_PROMPT = "\n\n用户通过浏览器访问，无法打开服务器本地路径。"
+            + "交付工作区文件时，只写 Markdown 相对链接，如 [报表.xlsx](tmp/报表.xlsx)；"
+            + "禁止 file://、绝对路径和 /chat/file/... 地址，预览/下载由界面生成。";
 
     /**
      * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条
@@ -82,7 +84,7 @@ public class ContentTool {
     }
 
     /**
-     * 系统指令：Agent 配置的非空则用；开启记忆时按会话访客合并长期记忆
+     * 系统指令：Agent 配置 + 长期记忆 + 工作区文件交付约束
      *
      * 记忆注入失败（如查询异常）时降级为原始系统指令，保证对话主流程可用。
      */
@@ -90,19 +92,23 @@ public class ContentTool {
         String systemPrompt = StringTool.isNotBlank(agent.getSystemPrompt())
                 ? agent.getSystemPrompt().trim()
                 : "";
-        if (agent.getMemoryStatus() != 1) {
-            return appendFilePrompt(systemPrompt);
+        return mergeMemoryPrompt(agent, session, systemPrompt) + WORKSPACE_FILE_PROMPT;
+    }
+
+    /**
+     * 合并长期记忆：未开启、缺少访客或注入失败时原样返回
+     */
+    private String mergeMemoryPrompt(Agent agent, Session session, String systemPrompt) {
+        if (agent.getMemoryStatus() != 1 || session == null || StringTool.isBlank(session.getVisitorId())) {
+            return systemPrompt;
         }
         try {
-            if (session == null || StringTool.isBlank(session.getVisitorId())) {
-                return appendFilePrompt(systemPrompt);
-            }
             String memory = memoryTool.loadMemory(agent.getId(), session.getVisitorId());
-            return appendFilePrompt(memoryTool.mergePrompt(systemPrompt, memory));
+            return memoryTool.mergePrompt(systemPrompt, memory);
         } catch (Exception e) {
             logger.warn("长期记忆注入失败，已降级跳过, agentId={}, sessionId={}, err={}",
-                    agent.getId(), session == null ? null : session.getId(), e.getMessage());
-            return appendFilePrompt(systemPrompt);
+                    agent.getId(), session.getId(), e.getMessage());
+            return systemPrompt;
         }
     }
 
@@ -124,13 +130,6 @@ public class ContentTool {
         }
         builder.append("请按需使用文件工具读取，不要假设文件内容。");
         return builder.toString();
-    }
-
-    /**
-     * 追加工作区文件交付约束
-     */
-    private String appendFilePrompt(String systemPrompt) {
-        return (systemPrompt == null ? "" : systemPrompt) + WORKSPACE_FILE_PROMPT;
     }
 
     /**

@@ -22,6 +22,7 @@
     "refresh": "Refresh",
     "emptyData": "No data",
     "download": "Download",
+    "preview": "Preview",
     "downloading": "Downloading data, please wait",
     "downloadFail": "Failed to download the file, please contact the administrator!",
     "permiRequired": "Please set the permission label value",

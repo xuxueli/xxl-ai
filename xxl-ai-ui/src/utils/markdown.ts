@@ -358,7 +358,7 @@ function workspaceFileHref(href: string, base: string): string {
   return `${base}${encoded}`
 }
 
-/* 工作区文件链接 → 文件卡片：仅处理相对路径且扩展名属于工作区文件类型 */
+/* 工作区文件链接 → 文件卡片（预览 + 下载）：只处理工作区相对路径、扩展名受支持的文件 */
 function workspaceFileCard(token: Tokens.Link, base: string): string {
   if (!base) {
     return ''
@@ -368,25 +368,29 @@ function workspaceFileCard(token: Tokens.Link, base: string): string {
     || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
     return ''
   }
-  const cleanHref = href.split(/[?#]/)[0]
-  if (!cleanHref) {
+  const segments = href.split(/[?#]/)[0].split('/')
+  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
     return ''
   }
   const text = decodeFileName((token.text ?? '').trim())
   const name = text && fileKindOf(text) !== 'other'
     ? text
-    : decodeFileName(cleanHref.split('/').pop() ?? '')
+    : decodeFileName(segments[segments.length - 1] ?? '')
   if (!name || fileKindOf(name) === 'other') {
     return ''
   }
   const badge = extensionOf(name).replace(/^\./, '').toUpperCase().slice(0, 4) || 'FILE'
-  const url = workspaceFileHref(cleanHref, base)
+  const relative = segments.join('/')
+  const url = workspaceFileHref(relative, base)
+  const previewLabel = t('common.preview')
+  const downloadLabel = t('common.download')
   return (
-    `<a class="md-file-card" href="${escapeHtml(url)}" download="${escapeHtml(name)}" title="${escapeHtml(href)}" data-file-path="${escapeHtml(cleanHref)}">` +
+    `<span class="md-file-card" title="${escapeHtml(href)}" data-file-path="${escapeHtml(relative)}">` +
     `<span class="md-file-badge">${escapeHtml(badge)}</span>` +
     `<span class="md-file-name">${escapeHtml(name)}</span>` +
-    '<span class="md-file-action">↓</span>' +
-    '</a>'
+    `<a class="md-file-action" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(previewLabel)}">${escapeHtml(previewLabel)}</a>` +
+    `<a class="md-file-action" href="${escapeHtml(url)}" download="${escapeHtml(name)}" title="${escapeHtml(downloadLabel)}">${escapeHtml(downloadLabel)}</a>` +
+    '</span>'
   )
 }
 
