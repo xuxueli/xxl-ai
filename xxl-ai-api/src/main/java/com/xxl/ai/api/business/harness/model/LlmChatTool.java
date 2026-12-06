@@ -186,6 +186,10 @@ public class LlmChatTool {
         StringBuilder fullText = new StringBuilder();
         StringBuilder thinkText = new StringBuilder();
 
+        // 耗时与空闲观测：区分「整轮超时」与「长时间收不到数据」
+        long startedAt = System.currentTimeMillis();
+        long lastChunkAt = startedAt;
+
         // 思考过程增量计算：与上轮累积内容比较，取首现差异子串；无变化返回 null
         String prevReasoning = "";
 
@@ -207,6 +211,7 @@ public class LlmChatTool {
         // 逐条消费流式响应
         try {
             for (ChatResponse chatResponse : chatResponses.toIterable()) {
+                lastChunkAt = System.currentTimeMillis();
 
                 // 取用量：Spring AI 无用量时返回 EmptyUsage（非 null、各项为 0），只接受有效用量
                 Usage usage = chatResponse.getMetadata() == null ? null : chatResponse.getMetadata().getUsage();
@@ -290,25 +295,34 @@ public class LlmChatTool {
                 }
             }
         } catch (RuntimeException e) {
+            /* 中断观测：整轮耗时、距最后一条增量的空闲时长、根因，便于区分本地超时与链路断流 */
+            long now = System.currentTimeMillis();
+            long elapsedMs = now - startedAt;
+            long idleMs = now - lastChunkAt;
+            String rootCause = rootCauseMessage(e);
             if (finishFailed) {
                 /* 明确失败结束原因：无论是否已有正文都收敛步骤并交由上层重试 */
-                logger.error("Chat 流明确失败, sessionId={}, err={}", sessionId, e.getMessage(), e);
+                logger.error("Chat 流明确失败, sessionId={}, elapsedMs={}, idleMs={}, contentChars={}, err={}, rootCause={}",
+                        sessionId, elapsedMs, idleMs, fullText.length(), e.getMessage(), rootCause, e);
                 totals.absorb(step, pendingUsage);
                 step.fail(onModelStep);
                 throw e;
             } else if (completed) {
                 // 已收到结束原因：忽略流尾异常，按完整响应处理
-                logger.warn("Chat 流已结束，忽略尾部异常, sessionId={}, err={}", sessionId, e.getMessage());
+                logger.warn("Chat 流已结束，忽略尾部异常, sessionId={}, elapsedMs={}, idleMs={}, err={}, rootCause={}",
+                        sessionId, elapsedMs, idleMs, e.getMessage(), rootCause);
                 logger.debug("Chat 流尾部异常明细, sessionId={}", sessionId, e);
             } else if (!finishBoundary && fullText.length() > 0) {
                 /* 未收到任何结束原因的传输中断：保留已生成内容，按截断结束，不整轮重试 */
                 truncated = true;
                 totals.absorb(step, pendingUsage);
-                logger.warn("Chat 流中断，按截断结束, sessionId={}, err={}", sessionId, e.getMessage());
+                logger.warn("Chat 流中断，按截断结束, sessionId={}, elapsedMs={}, idleMs={}, contentChars={}, err={}, rootCause={}",
+                        sessionId, elapsedMs, idleMs, fullText.length(), e.getMessage(), rootCause);
                 logger.debug("Chat 流中断明细, sessionId={}", sessionId, e);
             } else {
                 /* 明确失败、已过结束边界的中断或无正文的未完成：收尾步骤并交由上层重试 */
-                logger.error("Chat 流在完成前异常, sessionId={}, err={}", sessionId, e.getMessage(), e);
+                logger.error("Chat 流在完成前异常, sessionId={}, elapsedMs={}, idleMs={}, contentChars={}, err={}, rootCause={}",
+                        sessionId, elapsedMs, idleMs, fullText.length(), e.getMessage(), rootCause, e);
                 totals.absorb(step, pendingUsage);
                 step.fail(onModelStep);
                 throw e;
@@ -494,6 +508,21 @@ public class LlmChatTool {
         usage.put("cacheRead", cacheReadTokens);
         usage.put("cacheWrite", cacheWriteTokens);
         return GSON.toJson(usage);
+    }
+
+    /**
+     * 异常链最深原因：SDK 常把真实网络错误包成 Stream failed，这里补出根因
+     */
+    private static String rootCauseMessage(Throwable failure) {
+        Throwable current = failure;
+        String message = null;
+        while (current != null) {
+            if (StringTool.isNotBlank(current.getMessage())) {
+                message = current.getMessage();
+            }
+            current = current.getCause();
+        }
+        return message;
     }
 
     /**

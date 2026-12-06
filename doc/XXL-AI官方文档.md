@@ -2113,6 +2113,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 9、【调整】Agent内置工具：调整为选填；
 - 10、【新增】会话导航轨：会话工作区支持会话导航轨，以刻度形式展示多轮会话，提升操作体验；
 - 11、【性能】首token耗时优化：优化Harness性能，禁用中间代理缓冲、保证首个事件立即下发，解决小概率下首token耗时长问题;
+- 12、【修复】Spring-AI 2.1默认60s超时覆盖问题修复；
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```
@@ -2135,6 +2136,7 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
   - 能力：负责身份、指令、记忆、模型、项目配置、任务编排、活动摘要；不负责Loop、工具执行；
 - 5、【ING】聊天区正文下的思考/工具过程：重构，一条Event对应一条记录，双边组件渲染对齐；
 - 6、【ING】Harness模块重构：双边组件逻辑重构收敛。
+- 7、【ING】云版交互及Loop全流程重构/标准化；
 
 
 ### TODO LIST

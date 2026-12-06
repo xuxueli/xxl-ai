@@ -751,11 +751,11 @@ public class ChatStreamTool implements SmartLifecycle {
                         SessionMessageStatusEnum.ERROR.getCode(), endedAt);
             } else {
                 if (chatText != null && chatText.isTruncated()) {
-                    /* 传输中断：正文只落异常提示，半截内容保留在模型事件中（与人工终止一致） */
+                    /* 传输中断：保留已生成正文，截断提示落 error 字段，避免半截内容被提示覆盖 */
                     String truncatedNotice = sessionResultTool.truncatedNotice();
                     long eventId = sessionEventTool.appendNotice(sessionId, msgId, stepNo.get(), truncatedNotice);
                     sessionStateTool.applyWatermark(sessionId, eventId);
-                    sessionResultTool.save(msgId, truncatedNotice, null,
+                    sessionResultTool.save(msgId, replyText.toString(), truncatedNotice,
                             SessionMessageStatusEnum.TRUNCATED.getCode(), endedAt);
                 } else {
                     /* 最终消息只取最后一次模型步骤的正文，避免把中间步骤过程汇总进消息 */

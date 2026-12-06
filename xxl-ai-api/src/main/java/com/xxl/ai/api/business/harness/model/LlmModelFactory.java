@@ -1,11 +1,15 @@
 package com.xxl.ai.api.business.harness.model;
 
+import com.openai.client.OpenAIClient;
+import com.openai.client.OpenAIClientImpl;
+import com.openai.core.ClientOptions;
 import com.openai.core.Timeout;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.tool.cache.CacheTool;
 import com.xxl.tool.cache.iface.Cache;
 import com.xxl.tool.core.StringTool;
 import com.xxl.tool.crypto.Sha256Tool;
+import io.micrometer.observation.ObservationRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
@@ -15,6 +19,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 import org.springframework.ai.openai.http.okhttp.OpenAiHttpClientBuilderCustomizer;
+import org.springframework.ai.openai.http.okhttp.SpringAiOpenAiHttpClient;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
@@ -60,6 +65,14 @@ public class LlmModelFactory {
     /** 单次请求总时长上限：兜底防止连接无限挂起，覆盖写大文件等长响应场景 */
     private static final Duration REQUEST_CALL_TIMEOUT = Duration.ofMinutes(10);
 
+    /** 请求超时策略：建连 / 空闲读 / 写 / 整轮分段控制，供对话客户端与 HTTP 客户端共用 */
+    private static final Timeout REQUEST_TIMEOUT_POLICY = Timeout.builder()
+            .connect(CONNECT_TIMEOUT)
+            .read(READ_IDLE_TIMEOUT)
+            .write(READ_IDLE_TIMEOUT)
+            .request(REQUEST_CALL_TIMEOUT)
+            .build();
+
     /** 对话模型缓存（supplierId:modelId:sessionId → 配置指纹 + ChatModel），5min 过期 */
     private final Cache<String, ChatModelEntry> chatModelCache = CacheTool.<String, ChatModelEntry>newLRUCache(CACHE_MAX)
             .expireAfterWrite(CACHE_EXPIRE)
@@ -94,7 +107,9 @@ public class LlmModelFactory {
             return entry.model;
         }
 
-        // build model and store
+        /**
+         * 构建对话模型配置Options
+         */
         OpenAiChatOptions options = OpenAiChatOptions.builder()
                 .baseUrl(normalizeBaseUrl(runtime.getBaseUrl()))
                 .apiKey(runtime.getApiKey())
@@ -106,14 +121,32 @@ public class LlmModelFactory {
                 .streamUsage(true)
                 .customHeaders(buildHeaders(runtime.getHeaders(), sessionId))
                 /*
-                 * 不在此设置超时：OpenAiChatOptions.timeout 会落到 openai-java 的 RequestOptions，
-                 * 最终被当作 OkHttp callTimeout（覆盖整段流式响应），长响应会被整段时长误杀。
-                 * 超时统一由 httpClientCustomizer 按「建连 / 空闲读 / 整轮上限」分别配置。
+                 * 不在此设置 timeout：OpenAiChatOptions.timeout 是单个时长，会退化成
+                 * read/write/call 同值，无法表达「空闲读 5min、整轮 10min」。
+                 * 超时统一由下方自建 OpenAIClient 的 ClientOptions.timeout 分段配置。
                  */
                 .build();
+
+        /*
+         * 构建对话模型客户端
+         *
+         * 自建 OpenAIClient：Spring AI 在 options.timeout 为空时使用 DEFAULT_TIMEOUT(60s)
+         * 构造 ClientOptions，并在每次请求时以 RequestOptions 覆盖 OkHttp 客户端上的超时，
+         * 因此仅靠 httpClientCustomizer 配置的时间不会生效。这里把分段 Timeout 写进
+         * ClientOptions，并关闭 SDK 自带重试，重试统一交给 ChatStreamTool 的连续失败链路。
+         */
+        ClientOptions.Builder clientOptionsBuilder = ClientOptions.builder()
+                .httpClient(buildHttpClient())
+                .baseUrl(normalizeBaseUrl(runtime.getBaseUrl()))
+                .apiKey(runtime.getApiKey())
+                .timeout(REQUEST_TIMEOUT_POLICY)
+                .maxRetries(0);
+        buildHeaders(runtime.getHeaders(), sessionId).forEach(clientOptionsBuilder::putHeader);
+        OpenAIClient openAiClient = new OpenAIClientImpl(clientOptionsBuilder.build());
         OpenAiChatModel model = OpenAiChatModel.builder()
+                .openAiClient(openAiClient)
+                .openAiClientAsync(openAiClient.async())
                 .options(options)
-                .httpClientBuilderCustomizer(httpClientCustomizer())
                 .build();
         chatModelCache.put(key, new ChatModelEntry(fingerprint, model));
 
@@ -156,23 +189,29 @@ public class LlmModelFactory {
     }
 
     /**
-     * 构建 HttpClient 定制器
+     * 构建对话 HTTP 客户端：分段超时 + User-Agent 覆盖
      *
-     * OkHttp 超时分成三段：建连、空闲读、整轮调用，避免用整段时长限制长流式响应；
-     * 以 OkHttp 拦截器覆盖请求 User-Agent，协议保持 OkHttp 默认（HTTPS 优先 ALPN 协商 h2，失败回退 http/1.1）。
+     * 超时同时写入 SpringAiOpenAiHttpClient 与 ClientOptions：前者供 OkHttp 建连使用，
+     * 后者在每次请求时作为 RequestOptions 下发，避免被 Spring AI 的默认 60s 覆盖。
+     */
+    private SpringAiOpenAiHttpClient buildHttpClient() {
+        SpringAiOpenAiHttpClient.Builder builder = SpringAiOpenAiHttpClient.builder()
+                .observationRegistry(ObservationRegistry.NOOP)
+                .timeout(REQUEST_TIMEOUT_POLICY);
+        httpClientCustomizer().customize(builder);
+        return builder.build();
+    }
+
+    /**
+     * 构建 HttpClient 定制器：仅覆盖 User-Agent，超时由 ClientOptions 统一控制
+     *
+     * 不在此设置超时：Spring AI 请求时会用 RequestOptions.timeout 覆盖 OkHttp 客户端超时。
      */
     private OpenAiHttpClientBuilderCustomizer httpClientCustomizer() {
-        return builder -> builder
-                .timeout(Timeout.builder()
-                        .connect(CONNECT_TIMEOUT)
-                        .read(READ_IDLE_TIMEOUT)
-                        .write(READ_IDLE_TIMEOUT)
-                        .request(REQUEST_CALL_TIMEOUT)
-                        .build())
-                .interceptor(chain -> chain.proceed(
-                        chain.request().newBuilder()
-                                .header("User-Agent", USER_AGENT)
-                                .build()));
+        return builder -> builder.interceptor(chain -> chain.proceed(
+                chain.request().newBuilder()
+                        .header("User-Agent", USER_AGENT)
+                        .build()));
     }
 
     /**

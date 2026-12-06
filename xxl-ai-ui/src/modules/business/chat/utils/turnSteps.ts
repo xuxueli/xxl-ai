@@ -260,7 +260,7 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
         if (!item.result) continue
         /* 末条事件正文与最终正文同源时跳过，避免展开后重复展示；失败轮次的失败尝试正文需保留在过程里 */
         if (item.id === lastAnswerId && message.content && message.status !== 'error'
-          && message.status !== 'truncated') {
+          && (message.status !== 'truncated' || message.content.endsWith(item.result))) {
           continue
         }
         parts.push({ type: 'answer', text: item.result, processOnly: true })
@@ -268,10 +268,10 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
       }
       /* 运行提示 / 重试 / 错误：与 Desk 一致，作为过程正文以颜色区分，不单独成行 */
       if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
-        /* 人工终止 / 传输中断：终态备注已作为最终正文落库，过程里不再重复展示 */
+        /* 人工终止 / 传输中断：终态备注已作为最终正文或 error 字段落库，过程里不再重复展示 */
         if (item.kind === 'notice'
-          && (message.status === 'aborted' || message.status === 'truncated')
-          && item.result === message.content) {
+          && ((message.status === 'aborted' && item.result === message.content)
+            || (message.status === 'truncated' && item.result === message.error))) {
           continue
         }
         if (item.result) {
@@ -292,9 +292,9 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
   if (message.content) {
     parts.push({ type: 'answer', text: message.content })
   }
-  /* 失败提示：消息自身 error 字段并入最终正文尾部，常驻展示（与 Desk 的失败正文一致） */
-  if (message.status === 'error' && message.error) {
-    parts.push({ type: 'answer', text: message.error, error: true })
+  /* 失败 / 截断提示：message.error 并入最终正文尾部，常驻展示；截断按普通文字、失败按错误色 */
+  if (message.error && (message.status === 'error' || message.status === 'truncated')) {
+    parts.push({ type: 'answer', text: message.error, error: message.status === 'error' })
   }
   return parts
 }

@@ -166,7 +166,7 @@ business/harness
 
 | 场景 | 默认 | 位置 | 行为 |
 |---|---|---|---|
-| 单次模型请求 | 建连 1min / 空闲读 5min / 整轮 10min | `LlmModelFactory`（OkHttp `Timeout`：connect / read / call） | 长流持续输出不会被整段时长误杀；超时按流异常进入判定：无正文重试，已有正文按截断收敛 |
+| 单次模型请求 | 建连 1min / 空闲读 5min / 整轮 10min | `LlmModelFactory`（自建 `OpenAIClient` 的 `ClientOptions.timeout`：connect / read / write / request） | 长流持续输出不会被整段时长误杀；超时按流异常进入判定：无正文重试，已有正文按截断收敛 |
 | SSE 连接 / 转发 | `xxl-ai.chat.stream.timeout=180000` | `ChatStreamTool#streamResult` | 到点停止转发（不伪造终态），由前端携断点续传 |
 | 结果流保留 | `xxl-ai.chat.stream.ttl=600s` | Redis 结果流 | 断线 / 刷新后的续传窗口 |
 | 生成超时结算 | 30min | `STALE_GENERATION_MILLIS` / `settleStale` | 打开或续传时仍 running 且超阈值 → `error`「生成超时」 |
@@ -207,7 +207,8 @@ business/harness
 
 #### 4.5.1 模型流式传输
 
-- 模型请求超时按「建连 1min / 空闲读 5min / 整轮 10min」分段落配置（`LlmModelFactory#httpClientCustomizer` 的 OkHttp `Timeout`）；不得改用 `OpenAiChatOptions.timeout`，它会落到 OkHttp `callTimeout` 覆盖整段流式响应，长响应会被整段时长误杀。
+- 模型请求超时按「建连 1min / 空闲读 5min / 整轮 10min」分段落配置，必须落在自建 `OpenAIClient` 的 `ClientOptions.timeout`（`LlmModelFactory#buildHttpClient` + `ClientOptions`），不能只依赖 `httpClientCustomizer`：Spring AI 在 `OpenAiChatOptions.timeout` 为空时用 `DEFAULT_TIMEOUT=60s` 构造 `ClientOptions`，请求时再以 `RequestOptions.timeout` 覆盖 OkHttp 客户端超时；也不能只设 `OpenAiChatOptions.timeout`，它会把 read / write / call 退化为同一个值。
+- SDK 自带重试关闭（`ClientOptions.maxRetries(0)`），重试统一交给 `ChatStreamTool#handleTask` 的连续失败链路，避免 SDK 重试与业务重试叠加放大请求次数。
 - 尾部异常与真实失败区分：已收到结束原因后的流尾异常只记 `warn` 并忽略；未收到任何结束原因但已产生正文的传输中断按 `truncated` 结束、不重试（明确失败结束原因如 `FILTERED` 仍重试）；其余未完成异常记 `error` 并进入重试。
 - 协议保持 OkHttp 默认：HTTPS 优先 ALPN 协商 `h2`，失败回退 `http/1.1`；不再强制 HTTP/1.1。
 - 流式用量：OpenAI 兼容协议默认不下发 usage，模型构建必须开启 `OpenAiChatOptions.streamUsage(true)`；usage 可能在结束原因后的独立块补发，步骤结算时需并入，否则 Token 用量恒为 0。
@@ -217,7 +218,7 @@ business/harness
 | 中断位置 | 当前行为 |
 |---|---|
 | 模型请求未产生正文（可含思考）即断 | 抛异常，由 `ChatStreamTool#handleTask` 连续 5 次重试 |
-| 模型已产生正文、未收到结束原因 | 按 `truncated` 收敛，**不自动续写**，避免重复执行工具 / 重复下发 SSE；消息正文只落 `chat_truncated_notice` 异常提示，半截正文保留在模型事件中 |
+| 模型已产生正文、未收到结束原因 | 按 `truncated` 收敛，**不自动续写**，避免重复执行工具 / 重复下发 SSE；消息正文保留半截正文，`chat_truncated_notice` 落 `error` 字段并在正文尾部展示，用户可手动继续 |
 | 模型已收到结束原因后断 | 只记 `warn` 并忽略尾部异常，按完整响应处理 |
 | 前端 SSE 断开 | 后端继续生成，结果留 Redis 600s；前端携 `msgId + lastEventId` 续传（最多 3 次） |
 | 后端 worker 崩溃 / 任务未 ACK | `reclaimTasks` 按 idle 回收；`settleStale` 30min 兜底；启动 `settleInterrupted` 收敛遗留运行态 |
