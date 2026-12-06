@@ -53,7 +53,7 @@ public class ContentTool {
 
     /** 工作区文件交付约束：让助手输出可被前端渲染为文件卡片的 Markdown 链接 */
     private static final String WORKSPACE_FILE_PROMPT = "\n\n用户通过浏览器访问，无法打开服务器本地路径。"
-            + "交付工作区文件时，只写 Markdown 相对链接，如 [报表.xlsx](tmp/报表.xlsx)；"
+            + "交付或引用工作区文件时，只写工作区相对路径：链接用 [文件名](tmp/报表.xlsx)，图片/音视频用 ![](tmp/图.png)；"
             + "禁止 file://、绝对路径和 /chat/file/... 地址，预览/下载由界面生成。";
 
     /**

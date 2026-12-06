@@ -358,29 +358,52 @@ function workspaceFileHref(href: string, base: string): string {
   return `${base}${encoded}`
 }
 
+/* 工作区相对路径规范化：去掉空段与 ./；含 .. 视为非法（交回原值/默认渲染） */
+function normalizeRelative(href: string): string {
+  const segments = href.split(/[?#]/)[0].split('/')
+  const result: string[] = []
+  for (const segment of segments) {
+    if (!segment || segment === '.') {
+      continue
+    }
+    if (segment === '..') {
+      return ''
+    }
+    result.push(segment)
+  }
+  return result.join('/')
+}
+
+/* 工作区相对资源（图片 / 音视频）→ 挂载地址；非工作区文件保持原样 */
+function workspaceResourceHref(href: string, base: string): string {
+  const relative = normalizeRelative(href)
+  if (!base || !relative || href.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(href)
+    || fileKindOf(relative) === 'other') {
+    return href
+  }
+  return workspaceFileHref(relative, base)
+}
 /* 工作区文件链接 → 文件卡片（预览 + 下载）：只处理工作区相对路径、扩展名受支持的文件 */
 function workspaceFileCard(token: Tokens.Link, base: string): string {
   if (!base) {
     return ''
   }
   const href = (token.href ?? '').trim()
-  if (!href || href.startsWith('#') || href.startsWith('/') || href.startsWith('//')
-    || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
+  if (!href || href.startsWith('#') || href.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
     return ''
   }
-  const segments = href.split(/[?#]/)[0].split('/')
-  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
+  const relative = normalizeRelative(href)
+  if (!relative) {
     return ''
   }
   const text = decodeFileName((token.text ?? '').trim())
   const name = text && fileKindOf(text) !== 'other'
     ? text
-    : decodeFileName(segments[segments.length - 1] ?? '')
+    : decodeFileName(relative.split('/').pop() ?? '')
   if (!name || fileKindOf(name) === 'other') {
     return ''
   }
   const badge = extensionOf(name).replace(/^\./, '').toUpperCase().slice(0, 4) || 'FILE'
-  const relative = segments.join('/')
   const url = workspaceFileHref(relative, base)
   const previewLabel = t('common.preview')
   const downloadLabel = t('common.download')
@@ -449,14 +472,15 @@ class MarkdownRenderer extends Renderer {
     return `<div class="md-table-wrap">${super.table(token)}</div>`
   }
 
-  /* 图片：音视频文件渲染原生播放器，图片补懒加载与异步解码 */
+  /* 图片：音视频文件渲染原生播放器，图片补懒加载与异步解码；工作区相对路径补挂载地址 */
   image({ href, title, text }: Tokens.Image): string {
-    const info = mediaInfoOf(href, [text ?? '', title ?? ''])
+    const src = workspaceResourceHref(href, this.fileLinkBase)
+    const info = mediaInfoOf(src, [text ?? '', title ?? ''])
     if (info) {
-      return mediaPlayer(info, href, text ?? '', title ?? '')
+      return mediaPlayer(info, src, text ?? '', title ?? '')
     }
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
-    return `<img class="md-image" src="${escapeHtml(href)}" alt="${escapeHtml(text ?? '')}"${titleAttr} loading="lazy" decoding="async">`
+    return `<img class="md-image" src="${escapeHtml(src)}" alt="${escapeHtml(text ?? '')}"${titleAttr} loading="lazy" decoding="async">`
   }
 
   /* 链接：平台播放页嵌入、媒体文件渲染播放器，其余外链新窗口打开 */
@@ -467,7 +491,7 @@ class MarkdownRenderer extends Renderer {
     }
     const info = mediaInfoOf(token.href, [token.text ?? '', token.title ?? ''])
     if (info) {
-      return mediaPlayer(info, token.href, token.text ?? '', token.title ?? '')
+      return mediaPlayer(info, workspaceResourceHref(token.href, this.fileLinkBase), token.text ?? '', token.title ?? '')
     }
     const fileCard = workspaceFileCard(token, this.fileLinkBase)
     if (fileCard) {
