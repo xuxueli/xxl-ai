@@ -79,7 +79,7 @@
                 <div class="file-editor-actions">
                   <el-radio-group v-if="isMarkdown" v-model="editorMode" size="small">
                     <el-radio-button value="edit">{{ t('business.skill.editMode') }}</el-radio-button>
-                    <el-radio-button value="preview">{{ t('business.skill.previewMode') }}</el-radio-button>
+                    <el-radio-button value="preview">{{ t('common.preview') }}</el-radio-button>
                   </el-radio-group>
                   <el-button type="primary" size="small" :loading="saving" v-hasPermi="['skill:default']" @click="handleSaveContent">
                     {{ t('business.skill.saveContent') }}

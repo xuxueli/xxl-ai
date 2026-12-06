@@ -151,8 +151,7 @@
     "imageUpload": {
       "typeError": "Incorrect file format, please upload a {0} image!",
       "uploading": "Uploading image, please wait...",
-      "fail": "Failed to upload image",
-      "preview": "Preview"
+      "fail": "Failed to upload image"
     },
     "excelImport": {
       "title": "Data Import",
@@ -394,7 +393,6 @@
       "renameInput": "Enter the new name",
       "saveContent": "Save Content",
       "editMode": "Edit",
-      "previewMode": "Preview",
       "selectFileTip": "Select a file on the left to edit",
       "dirTip": "Create files or subfolders under folder[{0}]",
       "newSuccess": "Created",

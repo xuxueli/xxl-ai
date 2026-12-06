@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.chat.model.dto.ChatSessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.vo.SessionConversation;
 import com.xxl.ai.api.business.session.service.SessionService;
+import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.sso.core.annotation.XxlSso;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
@@ -92,7 +93,7 @@ public class ChatSessionController {
         sessionService.ensureMetrics(sessionId);
         Session session = sessionService.load(sessionId);
         if (session == null) {
-            return Response.ofFail("会话不存在");
+            return Response.ofFail(I18nUtil.getString("chat_error_session_missing"));
         }
         return Response.ofSuccess(ChatSessionAdaptor.adapt(session));
     }

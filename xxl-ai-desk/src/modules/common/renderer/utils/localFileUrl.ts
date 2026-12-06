@@ -15,3 +15,16 @@ export function toLocalFileUrl(path: string): string {
     .join('/')
   return `desk-file://local${encoded}`
 }
+
+/* 本地文件协议 URL → 本地绝对路径：非法编码或非本协议返回空串 */
+export function fromLocalFileUrl(url: string): string {
+  const prefix = 'desk-file://local'
+  if (!url.startsWith(prefix)) {
+    return ''
+  }
+  try {
+    return decodeURIComponent(url.slice(prefix.length))
+  } catch {
+    return ''
+  }
+}

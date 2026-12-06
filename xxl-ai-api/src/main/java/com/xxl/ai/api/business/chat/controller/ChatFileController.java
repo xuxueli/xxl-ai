@@ -5,6 +5,7 @@ import com.xxl.ai.api.business.chat.model.dto.ChatFileEntryDTO;
 import com.xxl.ai.api.business.chat.service.ChatFileService;
 import com.xxl.ai.api.business.chat.service.ChatService;
 import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
+import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.sso.core.annotation.XxlSso;
 import com.xxl.tool.core.StringTool;
 import com.xxl.tool.response.Response;
@@ -84,10 +85,10 @@ public class ChatFileController {
      */
     private Agent requireAgent(String uuid, String visitorId) {
         if (StringTool.isBlank(uuid)) {
-            throw new IllegalArgumentException("Agent 标识无效");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_error_agent_invalid_addr"));
         }
         if (StringTool.isBlank(visitorId)) {
-            throw new IllegalArgumentException("访客标识无效");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_visitor_invalid"));
         }
         return chatService.requireReadyAgent(uuid);
     }

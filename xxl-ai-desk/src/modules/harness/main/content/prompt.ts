@@ -109,6 +109,11 @@ function toolUsageSection(sources: SystemPromptSources): string {
   return hasTools(sources) ? translate(sources.language, 'harness.prompt.toolUsage') : ''
 }
 
+/* 文件交付约束：仅在存在工具（内置 / 技能 / MCP）时下发，无工具会话不占用上下文 */
+function fileDeliverySection(sources: SystemPromptSources): string {
+  return hasTools(sources) ? translate(sources.language, 'harness.prompt.fileDelivery') : ''
+}
+
 /* 人机交互说明：工具关闭时不下发，避免模型调用不存在的工具 */
 function interactionSection(sources: SystemPromptSources): string {
   return sources.tools.interaction
@@ -125,6 +130,7 @@ const PROMPT_SECTIONS: PromptSection[] = [
   mcpSection,
   resourcePermissionSection,
   toolUsageSection,
+  fileDeliverySection,
   interactionSection
 ]
 

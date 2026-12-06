@@ -9,6 +9,7 @@ import com.xxl.ai.api.business.harness.loop.ChatStreamTool;
 import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.service.SessionService;
+import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.StringTool;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
@@ -61,7 +62,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     public Agent requireReadyAgent(String uuid) {
         if (StringTool.isBlank(uuid)) {
-            throw new IllegalArgumentException("访问地址无效");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_error_agent_invalid_addr"));
         }
         return checkReady(agentMapper.loadByUuid(uuid));
     }
@@ -79,10 +80,10 @@ public class ChatServiceImpl implements ChatService {
      */
     private Agent checkReady(Agent agent) {
         if (agent == null) {
-            throw new IllegalArgumentException("Agent 不存在或已删除");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_error_agent_missing"));
         }
         if (agent.getPublishStatus() != 1) {
-            throw new IllegalArgumentException("Agent 未发布，暂不可访问");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_error_agent_unpublished"));
         }
         return agent;
     }
@@ -95,7 +96,7 @@ public class ChatServiceImpl implements ChatService {
                            List<SessionAttachmentDTO> attachments) {
         try {
             if (StringTool.isBlank(content) && (attachments == null || attachments.isEmpty())) {
-                throw new IllegalArgumentException("请输入内容");
+                throw new IllegalArgumentException(I18nUtil.getString("chat_error_content_empty"));
             }
             Agent agent = requireReadyAgent(uuid);
             Session session = sessionService.require(agent.getId(), sessionId);
@@ -127,7 +128,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     public SseEmitter resume(long msgId, String lastEventId) {
         if (msgId <= 0) {
-            return chatStreamTool.error("无效的会话流标识");
+            return chatStreamTool.error(I18nUtil.getString("chat_error_stream_invalid"));
         }
         return chatStreamTool.open(msgId, lastEventId);
     }
@@ -138,7 +139,7 @@ public class ChatServiceImpl implements ChatService {
     @Override
     public Response<String> stop(long sessionId) {
         if (sessionId <= 0) {
-            return Response.ofFail("无效的会话标识");
+            return Response.ofFail(I18nUtil.getString("chat_error_session_invalid"));
         }
         boolean cancelled = chatStreamTool.cancel(sessionId);
         // 本节点无进行中生成（worker 重启/任务丢失/已卡死）：把残留的生成中消息结算为中断，避免永远运行中

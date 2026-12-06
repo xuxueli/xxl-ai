@@ -12,6 +12,7 @@ import com.xxl.ai.api.business.session.model.adaptor.SessionAttachmentAdaptor;
 import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
+import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
@@ -54,16 +55,6 @@ public class ContentTool {
     /** 工作区文件固定前缀：与前端 markdown 渲染规则保持一致 */
     private static final String WORKSPACE_FILE_SCHEME = "xxl-ai-desk-file://";
 
-    /** 工作区文件交付约束：所有工作区文件地址统一用固定前缀，前端替换为可访问地址 */
-    private static final String WORKSPACE_FILE_PROMPT = """
-
-            用户通过浏览器访问，无法打开服务器本地路径。工作区文件的任何地址统一用固定前缀 {file} + 工作区相对路径，按用途选择 Markdown 语法：
-            - 图片：![]({file}tmp/图.png)
-            - 其他文件：[文件名]({file}tmp/报表.xlsx)
-            - 音视频：[演示]({file}tmp/演示.mp4)
-            不要另加域名、file:// 或服务器绝对路径。"""
-            .replace("{file}", WORKSPACE_FILE_SCHEME);
-
     /**
      * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条
      */
@@ -100,7 +91,26 @@ public class ContentTool {
         String systemPrompt = StringTool.isNotBlank(agent.getSystemPrompt())
                 ? agent.getSystemPrompt().trim()
                 : "";
-        return mergeMemoryPrompt(agent, session, systemPrompt) + WORKSPACE_FILE_PROMPT;
+        return mergeMemoryPrompt(agent, session, systemPrompt) + fileDeliveryPrompt(agent);
+    }
+
+    /**
+     * 工作区文件交付约束：仅在有工具（内置 / 技能 / MCP）时下发
+     */
+    private String fileDeliveryPrompt(Agent agent) {
+        if (!hasTools(agent)) {
+            return "";
+        }
+        return I18nUtil.getString("chat_file_delivery_prompt").replace("{0}", WORKSPACE_FILE_SCHEME);
+    }
+
+    /**
+     * 是否存在可用工具：任一内置工具类型、技能或 MCP 即视为有工具
+     */
+    private boolean hasTools(Agent agent) {
+        return StringTool.isNotBlank(agent.getToolTypes())
+                || StringTool.isNotBlank(agent.getSkillIds())
+                || StringTool.isNotBlank(agent.getMcpIds());
     }
 
     /**
@@ -132,11 +142,11 @@ public class ContentTool {
         if (!text.isEmpty()) {
             builder.append("\n\n");
         }
-        builder.append("用户上传了以下工作区文件（相对工作区根目录）：\n");
+        builder.append(I18nUtil.getString("harness_file_attachments_title")).append("\n");
         for (SessionAttachmentDTO attachment : attachments) {
             builder.append("- ").append(attachment.getPath()).append("\n");
         }
-        builder.append("请按需使用文件工具读取，不要假设文件内容。");
+        builder.append(I18nUtil.getString("harness_file_attachments_hint"));
         return builder.toString();
     }
 
@@ -160,7 +170,8 @@ public class ContentTool {
                 // 单个知识库不可用（如向量库不可达）时降级：跳过 RAG，保证对话主流程可用
                 logger.warn("Agent 知识库 RAG 装配失败，已降级跳过, agentId={}, kbId={}, name={}, err={}",
                         agent.getId(), kbId, knowledgeBase.getName(), e.getMessage());
-                degradeNotices.add("【知识库降级】「" + knowledgeBase.getName() + "」检索服务不可用，本次对话已跳过 RAG 上下文。\n");
+                degradeNotices.add(I18nUtil.getString("harness_rag_degrade")
+                        .replace("{0}", knowledgeBase.getName()) + "\n");
             }
         }
         return new Advisors(advisorList, degradeNotices);

@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.chat.model.dto.ChatFileEntryDTO;
 import com.xxl.ai.api.business.chat.service.ChatFileService;
 import com.xxl.ai.api.business.harness.runtime.RuntimePathTool;
 import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
+import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
@@ -49,14 +50,15 @@ public class ChatFileServiceImpl implements ChatFileService {
     @Override
     public SessionAttachmentDTO upload(Agent agent, String visitorId, MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new IllegalArgumentException("上传文件为空");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_empty"));
         }
         if (file.getSize() > MAX_UPLOAD_BYTES) {
-            throw new IllegalArgumentException("单个文件不能超过 20MB");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_too_large")
+                    .replace("{0}", String.valueOf(MAX_UPLOAD_BYTES / 1024 / 1024)));
         }
         String name = sanitizeName(file.getOriginalFilename());
         if (!ChatFileKindEnum.of(name).uploadable()) {
-            throw new IllegalArgumentException("不支持该文件类型");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_unsupported"));
         }
 
         Path workspace = workspaceOf(agent, visitorId);
@@ -70,7 +72,7 @@ public class ChatFileServiceImpl implements ChatFileService {
             return attachmentOf(workspace, target);
         } catch (IOException e) {
             logger.warn("会话文件上传失败, agentId={}, name={}, err={}", agent.getId(), name, e.getMessage());
-            throw new IllegalStateException("文件上传失败");
+            throw new IllegalStateException(I18nUtil.getString("chat_file_error_upload_failed"));
         }
     }
 
@@ -80,17 +82,18 @@ public class ChatFileServiceImpl implements ChatFileService {
             return new ArrayList<>();
         }
         if (attachments.size() > MAX_ATTACHMENTS) {
-            throw new IllegalArgumentException("单条消息最多附加 " + MAX_ATTACHMENTS + " 个文件");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_attachment_limit")
+                    .replace("{0}", String.valueOf(MAX_ATTACHMENTS)));
         }
         Path workspace = workspaceOf(agent, visitorId);
         List<SessionAttachmentDTO> normalized = new ArrayList<>();
         for (SessionAttachmentDTO attachment : attachments) {
             if (attachment == null || StringTool.isBlank(attachment.getPath())) {
-                throw new IllegalArgumentException("附件路径无效");
+                throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_attachment_path"));
             }
             Path target = resolveExisting(workspace, attachment.getPath());
             if (!Files.isRegularFile(target)) {
-                throw new IllegalArgumentException("附件不存在或不是文件");
+                throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_attachment_missing"));
             }
             normalized.add(attachmentOf(workspace, target));
         }
@@ -102,16 +105,16 @@ public class ChatFileServiceImpl implements ChatFileService {
         Path workspace = workspaceOf(agent, visitorId);
         Path dir = resolveExisting(workspace, path);
         if (!Files.isDirectory(dir)) {
-            throw new IllegalArgumentException("目标不是目录");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_not_dir"));
         }
         List<Path> children;
         try (Stream<Path> stream = Files.list(dir)) {
             children = stream.limit(MAX_LIST_SIZE + 1L).toList();
         } catch (IOException e) {
-            throw new IllegalStateException("目录读取失败");
+            throw new IllegalStateException(I18nUtil.getString("chat_file_error_list_failed"));
         }
         if (children.size() > MAX_LIST_SIZE) {
-            throw new IllegalArgumentException("目录文件过多，请缩小查看范围");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_list_too_many"));
         }
         List<ChatFileEntryDTO> entries = new ArrayList<>();
         for (Path child : children) {
@@ -142,7 +145,7 @@ public class ChatFileServiceImpl implements ChatFileService {
         Path workspace = workspaceOf(agent, visitorId);
         Path target = resolveExisting(workspace, path);
         if (!Files.isRegularFile(target)) {
-            throw new IllegalArgumentException("目标不是文件");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_not_file"));
         }
         return target;
     }
@@ -156,12 +159,12 @@ public class ChatFileServiceImpl implements ChatFileService {
         Path target = workspace.resolve(path.replace('\\', '/')).normalize();
         Path tmpDir = workspace.resolve(TMP_DIR).normalize();
         if (!target.startsWith(tmpDir) || target.equals(tmpDir)) {
-            throw new IllegalArgumentException("仅可删除上传目录内的文件");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_delete_scope"));
         }
         try {
             Files.deleteIfExists(target);
         } catch (IOException e) {
-            throw new IllegalStateException("文件删除失败");
+            throw new IllegalStateException(I18nUtil.getString("chat_file_error_delete_failed"));
         }
     }
 
@@ -174,7 +177,7 @@ public class ChatFileServiceImpl implements ChatFileService {
             Files.createDirectories(workspace);
             return workspace.toRealPath();
         } catch (IOException e) {
-            throw new IllegalStateException("工作区不可用");
+            throw new IllegalStateException(I18nUtil.getString("chat_file_error_workspace"));
         }
     }
 
@@ -186,19 +189,19 @@ public class ChatFileServiceImpl implements ChatFileService {
                 ? workspace
                 : workspace.resolve(path.replace('\\', '/')).normalize();
         if (!target.startsWith(workspace)) {
-            throw new IllegalArgumentException("仅可访问工作区内的文件");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_outside"));
         }
         try {
             if (!Files.exists(target)) {
-                throw new IllegalArgumentException("文件不存在");
+                throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_missing"));
             }
             Path real = target.toRealPath();
             if (!real.startsWith(workspace)) {
-                throw new IllegalArgumentException("仅可访问工作区内的文件");
+                throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_outside"));
             }
             return real;
         } catch (IOException e) {
-            throw new IllegalArgumentException("文件不存在");
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_missing"));
         }
     }
 
@@ -221,7 +224,7 @@ public class ChatFileServiceImpl implements ChatFileService {
             attachment.setKind(ChatFileKindEnum.of(target.getFileName().toString()).getCode());
             return attachment;
         } catch (IOException e) {
-            throw new IllegalStateException("文件读取失败");
+            throw new IllegalStateException(I18nUtil.getString("chat_file_error_read_failed"));
         }
     }
 

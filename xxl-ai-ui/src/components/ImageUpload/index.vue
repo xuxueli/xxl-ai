@@ -43,7 +43,7 @@
     </div>
 
     <!-- 预览弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="t('components.imageUpload.preview')" width="800px" append-to-body>
+    <el-dialog v-model="dialogVisible" :title="t('common.preview')" width="800px" append-to-body>
       <img :src="dialogImageUrl" style="display: block; max-width: 100%; margin: 0 auto" />
     </el-dialog>
   </div>

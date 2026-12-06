@@ -151,8 +151,7 @@
     "imageUpload": {
       "typeError": "文件格式不正确，请上传{0}图片格式文件!",
       "uploading": "正在上传图片，请稍候...",
-      "fail": "上传图片失败",
-      "preview": "预览"
+      "fail": "上传图片失败"
     },
     "excelImport": {
       "title": "数据导入",
@@ -394,7 +393,6 @@
       "renameInput": "请输入新的名称",
       "saveContent": "保存内容",
       "editMode": "编辑",
-      "previewMode": "预览",
       "selectFileTip": "请选择左侧文件进行编辑",
       "dirTip": "目录[{0}]下可新建文件或子目录",
       "newSuccess": "新增成功",
