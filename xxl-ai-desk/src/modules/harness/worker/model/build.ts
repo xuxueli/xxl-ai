@@ -3,7 +3,7 @@
  * 含 BaseURL 归一化、{session} 请求头占位替换、本地/内网服务免 Key 兜底。
  */
 
-import type { Model, MutableModels } from '@earendil-works/pi-ai'
+import type { Model, MutableModels, ProviderStreams } from '@earendil-works/pi-ai'
 import { normalizeBaseUrl, USER_AGENT } from '@modules/common/shared/providerUrl'
 import { CONTEXT_WINDOW_DEFAULT, isReasoningModel } from '@modules/common/shared/model'
 import type { ProviderModelConfig } from '../../shared/protocol'
@@ -16,6 +16,20 @@ const SESSION_PLACEHOLDER = '{session}'
 
 /* 默认计费（供应商未提供时用零值占位，不影响本地对话） */
 const DEFAULT_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+
+/* 默认请求超时：统一 2 分钟，覆盖 Pi / OpenAI Node SDK 的 10 分钟默认值 */
+const DEFAULT_REQUEST_TIMEOUT_MS = 120_000
+
+/* 给 Pi API 注入默认超时：调用方显式传入时以调用方为准 */
+function withDefaultTimeout(api: ProviderStreams): ProviderStreams {
+  return {
+    ...api,
+    stream: (model, context, options) =>
+      api.stream(model, context, { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options }),
+    streamSimple: (model, context, options) =>
+      api.streamSimple(model, context, { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options })
+  }
+}
 
 /*
  * 解析请求Header：{session} 占位符按会话ID替换（语义同平台 LlmModelFactory）。
@@ -124,7 +138,7 @@ export async function buildModels(configs: ProviderModelConfig[]): Promise<Mutab
           }
         },
         models: list,
-        api: openAICompletionsApi()
+        api: withDefaultTimeout(openAICompletionsApi())
       })
     )
   }

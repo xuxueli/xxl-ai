@@ -2127,13 +2127,13 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 - 2、【ING】长程任务：Goal模式 方案；
   - 任务规划（定义）：任务目标 + 验收标准 + 动态规划步骤；
   - 任务执行（实例）：任务实例 + 当前步骤 + 进展；失败巡检，避免中断；循环检测，避免死循环；
-- 7、【ING】云本功能对齐：定时任务、权限模式 等、访客身份强化；
-- 8、【新增】Bot功能（Personal Agent）：
+- 3、【ING】云本功能对齐：定时任务、权限模式 等、访客身份强化；
+- 4、【新增】Bot功能（Personal Agent）：
   - 定位：拥有独立身份与长期记忆、可自主发起并持续执行任务，且行动受权限边界约束的个人助理实体。
   （区别：Agent 是“会什么”，Session 是“这一次”，Schedule 是“什么时候”，Bot/Personal Agent 是“谁在替你长期做事”。）
   - 模型：新增 desk_bot/desk_bot_message/desk_bot_task；
   - 能力：负责身份、指令、记忆、模型、项目配置、任务编排、活动摘要；不负责Loop、工具执行；
-
+- 5、【ING】聊天区正文下的思考/工具过程：重构，一条Event对应一条记录；
 
 ### TODO LIST
 - 1、Bot机器人：Super Agent 方案；桌面机器人，可在桌面悬浮窗中进行互动；体现工作状态，同步消息通知；

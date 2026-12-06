@@ -148,8 +148,33 @@ business/harness
 4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。
 5. 终态：写消息终态 + `notice/retry/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
 
-- **失败重试（对齐 Desk）**：所有异常统一重试，连续失败上限 5 次（首次 + 最多 4 次重试），间隔 3s；每次失败写 `retry` 事件并实时下发思考流，失败尝试的正文不进入最终消息；仅达到连续失败上限才落 `error` 终态并展示原因。
+- **失败重试（对齐 Desk）**：所有异常统一重试，连续失败上限 5 次（首次 + 最多 4 次重试），间隔 3s；每次失败写 `retry` 事件，并按 `retry` 事件实时下发；失败尝试的正文不进入最终消息；仅达到连续失败上限才落 `error` 终态并展示原因。
 - **无不可重试错误**：所有异常一律进入重试，不拆状态码 / 鉴权关键字；模型结束原因由 `ChatFinishReasonEnum` 按 Spring AI 标准分类判定，仅明确失败（`FILTERED`、供应商原始 `error/failed`）转异常，其余分类放过并视为终止边界。
+
+### 4.3.1 重试与终止判定
+
+- 重试循环在 `ChatStreamTool#handleTask`：每次尝试重新装配上下文并重放工具调用，再调用 `LlmChatTool#chat`（与 Desk 的原上下文续写不同）；任何 `Throwable` 都进入重试，不做错误分类。
+- `failures` 是单轮局部连续计数：成功即结束本轮并置 `failure=null`，下一轮从 0 开始；达到 `MAX_CONSECUTIVE_FAILURES=5` 或用户取消才退出。
+- 每次失败：`closeFailedAttempt` 把未完成的模型步骤 / 工具事件收敛为 `error`/`aborted`，清理运行时工具进程，写 `retry` 事件（`chat_retry_notice`）并按 `retry` 事件实时下发；失败尝试正文从 `replyText` 截断，不进入最终消息，但保留在模型事件与指标中。
+- 达到上限：写 `error` 事件（`chat_retry_final` 带次数与原因），消息 `error`、会话 `failed`，继续下发 `session` 与 `done/error` 并 ACK。
+- 用户终止：`cancel(sessionId)` 置 `RunContext.cancelled` → 中断生成线程 → 取消 shell 进程；重试循环检测到取消立即退出，按 `aborted` 写消息与 `notice` 事件，会话 `aborted`。无 `RunContext`（跨节点 / 重启）时由 `settle(sessionId)` 把 running 消息收敛为 `aborted`。
+- `finishReason` 分类：`COMPLETED/TRUNCATED` 为终止边界，`TOOL_CALL` 为正常中间结束，`FILTERED` 与供应商原始 `error/failed` 转异常重试，`OTHER/UNSPECIFIED` 放过；已收到终止边界后的流尾异常只记 `warn` 忽略，未完成前的异常才进入重试。
+- 启动结算 `settleInterrupted`：running 消息 → `error`、running 事件 → `aborted`、running 会话 → `failed`。
+
+### 4.3.2 超时与兜底
+
+| 场景 | 默认 | 位置 | 行为 |
+|---|---|---|---|
+| 单次模型请求 | 2min | `LlmModelFactory`（`OpenAiChatOptions.timeout`） | 覆盖 spring-ai 默认 60s；超时按流异常进入重试 |
+| SSE 连接 / 转发 | `xxl-ai.chat.stream.timeout=180000` | `ChatStreamTool#streamResult` | 到点停止转发（不伪造终态），由前端携断点续传 |
+| 结果流保留 | `xxl-ai.chat.stream.ttl=600s` | Redis 结果流 | 断线 / 刷新后的续传窗口 |
+| 生成超时结算 | 30min | `STALE_GENERATION_MILLIS` / `settleStale` | 打开或续传时仍 running 且超阈值 → `error`「生成超时」 |
+| 未 ACK 任务回收 | `streamTimeout + 60s` | `reclaimTasks` | worker 异常退出后按 idle 认领，避免任务丢失 |
+| 前端断点续传 | 3 次，500ms × attempt | `useChatStream#streamWithResume` | 无终态时携 `msgId + lastEventId` 续传，耗尽返回 `timeout` |
+| 前端兜底对账 | 5s | `index.vue#startReconcile` | 后端已无 running 消息即断流并回读，防止永久等待 |
+| 终止请求 | 3 次，300/600ms | `index.vue#requestStop` | 失败提示后延迟回读，避免前后端状态不一致 |
+
+> 模型传输层细节（HTTP/1.1 ALPN、尾部异常忽略）见 4.5.1。
 
 ### 4.4 指标与快照
 
@@ -167,26 +192,38 @@ business/harness
 | `thinking` | 文本增量 | 思考过程 |
 | `message` | 文本增量 | 正文 |
 | `tool` | JSON | 开始带 `label/args`，结束带 `result/details/durationMs`，状态 `running/success/error` |
+| `retry` | 文本 | 失败重试提示（与落库 `retry` 事件一致，实时展示为红色提示） |
 | `session` | `{sessionId,status}` | 连接建立与终态各下发一次 |
 | `ping` | `ping` | 空闲心跳 |
 | `done/error` | 空 / 错误提示 | 终态 |
 
 > Redis 结果流只负责 SSE 增量与断线续传；DB 事件负责持久化与刷新后还原，两者不互相替代。
 
+#### 4.5.1 模型流式传输
+
+- 模型请求超时统一 `2min`（`OpenAiChatOptions.timeout`），不再使用 spring-ai 默认 `60s`。
+- 尾部异常与真实失败区分：已收到 `finishReason` 后的流尾异常只记 `warn` 并忽略；未完成时记 `error` 并进入重试。
+- HTTP/1.1 通过 `Http11SslSocketFactory` 在 TLS ALPN 层只声明 `http/1.1`，规避 OpenAI 兼容网关的 HTTP/2 流重置。
+
 ### 4.6 前端步骤展示（对齐 Desk）
 
 - **两层模型**：`chat/types/step.ts` 定义 `Step / StepItem / StepKind / StepStatus / ToolSource`；`chat/utils/turnSteps.ts#buildMessageSteps` 把消息 + 事件构建为 `Step[]`（步骤 = 一次模型请求 + 其工具），再经 `partsOfSteps` 适配为 `MessagePart[]` 供时间线渲染。
+- **步骤**：`stepNo` 取事件值，缺失时顺延；步骤状态取 model / tool 事件状态，工具 `error` 会把步骤提升为 `error`；无事件但有 `message.content` 时兜底为 1 个回答步骤，保证失败轮次也能展示正文。
 - **注册表**：`chat/config/stepView.ts` 是唯一定义处（`STEP_VIEWS`、`resolveToolStepKind(source,name)`、`stepDetail`、`stepChatVisible`）；标题、图标、参数摘要、聊天可见性只在注册表维护。
 - **来源**：`ToolCallState.source` 来自后端 `tool_data.source`（`builtin/mcp`）；旧数据缺失时才按工具名兜底推断。
-- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考 / 工具折叠，中间正文直接 Markdown 展示；`notice` / `retry` / `error` 在过程内直接展示，最终正文常驻，由 `STEP_VIEWS.chatVisible` 控制。
+- **正文分层**：`model` 事件里的 response 正文是过程正文，映射为 `answer` 且 `processOnly: true`，只在过程展开时展示；最终正文只取 `message.content`，不由事件正文拼接。最后一条事件正文与最终正文同源时跳过（失败轮次除外，失败尝试正文保留在过程里）；最终失败提示由 `message.error` 单独追加为 `scope: 'final'`。
+- **提示分层**：`notice / retry / error` 事件映射为过程片段，`stepChatVisible` 控制是否展示；最终正文常驻，失败轮次额外展示最终错误提示。错误 / 重试提示使用纯红文字，不加整块底色。
+- **实时流**：思考 / 正文增量按相邻同类型片段合并，工具事件按 `id` upsert；`done/error` 后统一回读数据库，以落库消息与事件重建，避免本地分段与最终正文重复。
+- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考 / 工具折叠，中间正文直接 Markdown 展示；完成后过程默认折叠，同一轮思考 / 工具共用一个展开槽位；思考区展开与生成中吸底，用户上翻后暂停跟随。
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
 ### 4.7 前端终态收敛
 
-- `stream` 事件回填助手消息 ID；`done/error` 回读消息（含事件）；`timeout` 先 `stopStream` 再等待回读；`stopped` 本地置 `aborted` 后延迟回读。
+- `stream` 事件回填助手消息 ID；`done/error` 回读消息（含事件）；`timeout` 先 `stopStream` 再等待回读；`stopped` 本地置 `aborted` 后延迟回读（500ms）。
 - 终态后释放 reader；生成中每 5s 兜底对账，后端已无 running 消息时回读并断开残留流，防止页面一直等待。
-- 离开会话只断前台流并递增 token，后端继续生成；切换/卸载时清理对账定时器。
+- 断线续传最多 3 次（500ms × attempt），携带 `msgId + lastEventId`；耗尽按 `timeout` 处理，先请求后端结算再回读。
+- 离开会话只断前台流并递增 token，后端继续生成；切换 / 卸载时清理对账定时器。
 - 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。
 - 管理端会话明细特殊态：`MessageTimeline` 传 `collapsible-answer`，助手正文默认折叠为「查看正文」；摘要统一使用 `business.session.turn*`（「已完成 / 已中断，用时 X」），执行步骤仍默认折叠。管理端消息分页按时间倒序（最新在前），后端不得再对页内结果做 reverse。
 
@@ -605,7 +642,9 @@ if (role == ADMIN) {
 - [ ] 页面无硬编码中文（注释除外），`t('key')` 引用且 zh/en 文案已成对维护；通用词复用 `common.*`；语言默认 `zh` 并由后端基础配置同步。
 - [ ] 互动模块步骤展示由 `chat/types/step.ts` 定义模型、`chat/config/stepView.ts` 统一注册，组件不散落标题、图标与参数摘要。
 - [ ] 工具来源由后端 `tool_data.source` 显式提供（`builtin/mcp`），前端仅在旧数据缺失时兜底推断。
-- [ ] `notice` / `retry` / `error` 均在过程内直接展示，最终正文常驻，由 `STEP_VIEWS.chatVisible` 统一控制。
+- [ ] 最终正文只取 `message.content`；事件正文以 `processOnly` 过程片段展示，最后一条与最终正文同源时去重；无事件时兜底为回答步骤。
+- [ ] `notice` / `retry` / `error` 均在过程内直接展示，最终错误提示由 `message.error` 常驻；错误 / 重试使用纯红文字，不加整块底色。
+- [ ] 完成后过程默认折叠，思考 / 工具共用一个展开槽位；思考生成中吸底，用户上翻后暂停跟随。
 
 ### 15.5 菜单与权限
 
@@ -619,6 +658,10 @@ if (role == ADMIN) {
 - [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
 - [ ] 生成失败展示可读原因：error 事件补充供应商 / 模型上下文，前端 error 始终可见，事件缺失时回退 `message.error`；所有异常统一重试，连续失败达到 5 次才终止。
+- [ ] 重试计数为单轮连续失败：成功即结束本轮并清零，下一轮重新计数；用户终止不计失败终态。
+- [ ] 终止链路完整：取消标记 → 中断生成线程 → 回收工具进程；无运行上下文时由 `settle` 收敛残留 running 消息。
+- [ ] 超时矩阵生效：模型请求 2min、SSE 转发 180s、结果流 TTL 600s、生成超时结算 30min、前端续传 3 次 / 对账 5s。
+- [ ] 模型流尾部异常与真实失败区分：已到终止边界只记 `warn`，未完成才进入重试；失败步骤保留已收到的用量与耗时。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
 - [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
 - [ ] 文件内容只用挂载路由输出：resolver 调 `ChatFileService#resolve`，不自拼路径；文本类 `text/plain`，HTML / SVG 带 `CSP: sandbox`。

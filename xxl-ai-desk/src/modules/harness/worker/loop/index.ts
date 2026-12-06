@@ -62,8 +62,8 @@ export interface AgentRuntimeOptions {
   isAborted?: () => boolean
 }
 
-/* 单次请求超时（毫秒） */
-const REQUEST_TIMEOUT_MS = 30_000
+/* 单次请求超时（毫秒）：统一 2 分钟 */
+const REQUEST_TIMEOUT_MS = 120_000
 
 /* Agent 的 MCP 工具名集合：工具来源按集合判定，避免依赖工具名前缀 */
 const AGENT_MCP_TOOL_NAMES = new WeakMap<Agent, Set<string>>()

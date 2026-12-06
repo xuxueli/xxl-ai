@@ -256,7 +256,7 @@ modules/{module}/
 4. `usage` 事件实时写 `context_json`；成功模型事件更新步数 / Token。
 5. 失败提示 `appendTurnMessages` 写 error 事件；运行提示 `appendTurnNotice` 写 notice 事件。
 6. 删除用户消息删整轮；删除助手消息只删自身与事件；随后 `rebuildSessionMetrics`。
-7. 生成失败：所有异常统一重试，连续失败 5 次（首次 + 最多 4 次重试）后终止，间隔 3s；模型因 `length` 截断属正常续写，保持 `truncated` 且不计失败；每次重试写 `retry` 过程事件，不写入助手正文。
+7. 生成失败：所有异常统一重试，连续失败 5 次（首次 + 最多 4 次重试）后终止，间隔 3s；模型正常返回（非 error）即清零连续计数，`length` 截断属正常续写，保持 `truncated` 且不计失败；每次重试写 `retry` 过程事件，不写入助手正文。完整判定见 §3.1.1。
 
 历史重建：
 
@@ -288,6 +288,16 @@ modules/{module}/
 - 观测轨迹：`SessionConversationPanel.vue` 复用 `buildMessageSteps`，左侧消息 → 步骤 → 事件树，右侧详情。
 - 步骤 = 一次模型请求 + 其触发的工具；思考 / 回答 / 工具 / 提示 / 错误是步骤内事件。工具来源统一 `ToolSource = builtin | mcp`：运行时事件字段为 `toolSource`，步骤模型字段为 `source`。
 - 会话区展示：思考 / 工具折叠；中间正文直接 Markdown 展示；`notice / retry / error` 直接文本展示；最终正文常驻。`request / response / Token / 上下文` 只在会话观测展示。
+
+#### 2.3.1 会话区渲染（最终正文 / 过程正文 / 步骤）
+
+- **单一事件解析**：`buildMessageSteps(message, events)` 产出 `Step[]`；`messageMapping.ts#mapAssistant` 只把步骤适配为 `UiMessage.parts`，不得在组件或观测层另写一套事件解析。
+- **步骤**：`stepNo` 取事件值，缺失时顺延；步骤状态取 model / tool 事件状态，工具 `error` 会提升步骤为 `error`；无事件但有 `message.content` 时兜底为 1 个 answer 步骤。
+- **正文分层**：`model` 事件中的 response 正文映射为 `processOnly: true` 的文本片段，只在过程展开时展示；最终正文只取 `record.content`，不拼接事件正文。最后一条事件正文与最终正文同源时跳过（error / aborted 轮次除外，失败尝试正文保留在过程里）。
+- **提示分层**：落库回读时 `notice / retry / error` 事件统一映射为 `processOnly` 文本片段（retry / error 带标记），不进入最终正文；最终失败提示由 `markFailedPart` 标记，error / truncated 轮次常驻展示；aborted 且无任何片段时补 `runtime.abortNote`。
+- **实时流**：`renderer/store/stream.ts` 按 80ms 节流合并 delta / thinking 到相邻同类片段；`tool_start` 先 flush 再插入工具片段，`tool_end` 按 `toolCallId` 回填状态 / 结果 / 耗时；`retry` 以 `processOnly` 过程片段追加，`notice` 以带 error 标记的正文备注追加（非致命、本轮继续）；`error / done` 落定缓冲、清理 pending。
+- **折叠与吸底**：完成后过程默认折叠为耗时摘要；思考 / 工具共用一个展开槽位；思考生成中吸底，用户上翻后暂停跟随；最终正文常驻。
+- **展示注册表**：标题 / 图标 / 参数摘要只在 `config/stepView.ts`；工具来源取事件 `toolSource`，历史数据缺省时由 `details` 还原 MCP 展示名。
 
 ### 2.4 数据与级联（硬）
 
@@ -330,6 +340,30 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | Memory | `memory/trigger.ts` | `memory/generate.ts` | 记忆触发与生成 |
 | Mcp | `mcp/index.ts` | `mcp/` | MCP 连接生命周期与工具装配 |
 | Skill | `skill/index.ts` | `skill/tool.ts` | SKILL 索引注入与 `read_skill` |
+
+- Pi 模型请求超时统一 `2min`：主对话 `REQUEST_TIMEOUT_MS`、摘要 / 记忆 `timeoutMs`，并在 `worker/model/build.ts` 给 Pi API 注入默认 `timeoutMs`（调用方显式传入时以其为准）。
+
+#### 3.1.1 重试与终止判定
+
+- 重试循环在 `worker/loop/index.ts#runPrompt`：`agent.prompt` 抛异常或 `stopReason=error` 才计失败；连续失败上限 5（首次 + 最多 4 次重试），间隔 3s（`loop/retry.ts`）。重试以「继续」提示续写同一 Agent 上下文，已完成的工具结果不重放。
+- `failures` 是连续计数：模型正常返回（非 `error`，如 `length`）时清零；`length` 属正常截断续写，保持 `truncated`、不计失败。
+- 每次失败写 `retry` 事件（`sink({type:'retry'})` → 主进程 `appendTurnNotice`），只作过程片段；达到上限写 `error` 事件与可读原因，`stopReason=error`、会话 `failed`。
+- 成功 `stop` 直接 `done`；用户终止 `aborted` 追加终止备注；其余未知状态按 error 处理，不做「可重试 / 不可重试」分类。
+- 用户终止：`host.abortTurn` 置 `abortRequested` → 取消交互 → `abortAgent`（worker `abortedSessions` + `agent.abort`）；Loop 每轮迭代前检查 `isSessionAborted`，终止轮次不再展示 / 落库「调用失败」，`turn` 的 finally 写 `aborted` 状态与事件。
+- 会话单轮互斥：同一会话已有运行轮次时再次发送只下发 busy 提示，不落错误轮次。
+- 运行时进程退出：主进程把未结算运行统一结算为 `interrupted`（应用退出）或运行时异常；`turn` 落中断备注 / 失败提示，避免调用方永久挂起。
+- 消息状态归一：`aborted > error/errorMessage > length(truncated) > 有可见片段(success) / 否则 error`（`shared/messageStatus.ts`）。
+
+#### 3.1.2 超时与兜底
+
+| 场景 | 默认 | 位置 | 行为 |
+|---|---|---|---|
+| 主对话模型请求 | 2min | `loop/index.ts#REQUEST_TIMEOUT_MS` + `worker/model/build.ts` 默认注入 | 超时按请求异常进入连续重试 |
+| 摘要 / 记忆补全 | 2min（worker）；主进程 IPC 3min | `worker/session/summary.ts`、`worker/memory/generate.ts`、`host.GENERATE_REQUEST_TIMEOUT` | 失败只记日志 / 保留旧摘要，不阻断对话 |
+| MCP 请求 | 6min | `host.MCP_REQUEST_TIMEOUT` | 覆盖 stdio 首次下载依赖 |
+| Shell / Browser 工具 | 60s / 8s（≤30s） | `worker/tool/shell.ts`、`browser/tools.ts` | 工具自身超时，不进入对话重试 |
+| 流式草稿落库 | 3s | `loop/turn.ts#DRAFT_PERSIST_INTERVAL` | 长回复中途异常仍可恢复已输出内容 |
+| 应用退出 | 6s 进程退出等待 | `host.disposeRuntime` | 未完成运行按 interrupted 结算 |
 
 ### 3.2 会话属性与提示词（硬）
 
@@ -543,6 +577,11 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 持久化：`getDb()` 唯一出口；`schema` / `ddl` 成对并聚合；删除手动级联并清理运行时。
 - [ ] 会话模型：`desk_message` 只存用户输入 + 最终输出；事件只挂助手消息；指标 / 上下文写入 JSON；历史可由事件重建。
 - [ ] 指标：轮次发送即 +1；模型响应成功才计步；Token / 耗时 / 上下文按步骤更新；`lastEventId` 水位可触发重建。
+- [ ] 渲染分层：最终正文只取 `record.content`；事件正文 / notice / retry / error 以 `processOnly` 过程片段展示；最后一条事件正文与最终正文同源时去重。
+- [ ] 步骤：`buildMessageSteps` 唯一解析；思考 / 工具折叠且共用一个展开槽位；工具按 `toolCallId` 回填；最终正文常驻。
+- [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
+- [ ] 终止：`abortRequested` → 取消交互 → `agent.abort`；Loop 每轮检查 `isSessionAborted`；进程退出按 interrupted / 运行时异常结算。
+- [ ] 超时：主对话 2min；摘要 / 记忆 2~3min；MCP 6min；Shell 60s、Browser 8~30s；草稿 3s 落库。
 - [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；只按保留期清理 `llm_data.request`。
 - [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
 - [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
