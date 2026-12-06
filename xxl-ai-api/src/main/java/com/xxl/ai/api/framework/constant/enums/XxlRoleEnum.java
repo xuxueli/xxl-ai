@@ -104,7 +104,7 @@ public enum XxlRoleEnum {
 
         // 供应商
         resources.add(res(6, 0, "供应商模型", ResourceTypeEnum.MENU, "supplier:default", "/supplier", "server", 600));
-        resources.add(resHidden(61, 0, "供应商模型", ResourceTypeEnum.MENU, "supplier:default", "/supplier/model", "", 601));
+        resources.add(resHidden(61, 0, "模型列表", ResourceTypeEnum.MENU, "supplier:default", "/supplier/model", "", 601));
 
         // 系统管理（仅管理员）
         if (role == ADMIN) {

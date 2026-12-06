@@ -57,24 +57,24 @@
       <!-- SKILL 列表 -->
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
-        <el-table-column :label="t('common.id')" align="center" prop="id" width="80" />
-        <el-table-column :label="t('business.skill.name')" align="center" prop="name" min-width="150" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('common.id')" align="left" prop="id" width="80" />
+        <el-table-column :label="t('business.skill.name')" align="left" prop="name" min-width="150" :show-overflow-tooltip="true" />
         <el-table-column
           :label="t('business.skill.description')"
-          align="center"
+          align="left"
           prop="description"
           min-width="240"
           :show-overflow-tooltip="{ popperClass: 'skill-desc-tooltip' }"
         />
-        <el-table-column :label="t('business.skill.version')" align="center" prop="version" width="90" />
-        <el-table-column :label="t('common.status')" align="center" width="90">
+        <el-table-column :label="t('business.skill.version')" align="left" prop="version" width="90" />
+        <el-table-column :label="t('common.status')" align="left" width="90">
           <template #default="scope">
             <el-tag :type="scope.row.status === 0 ? 'success' : 'danger'">
               {{ scope.row.status === 0 ? t('common.normal') : t('common.disabled') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.operation')" align="center" width="220" class-name="small-padding fixed-width">
+        <el-table-column :label="t('common.operation')" align="left" width="220" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-button link type="primary" icon="FolderOpened" @click="goContent(scope.row)" v-hasPermi="['skill:default']">{{
               t('business.skill.contentManage')

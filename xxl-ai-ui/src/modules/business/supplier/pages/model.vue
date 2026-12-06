@@ -54,8 +54,8 @@
       <!-- 模型列表 -->
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
-        <el-table-column :label="t('business.supplier.modelName')" align="center" prop="name" min-width="110" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.supplier.modelCode')" align="center" prop="model" min-width="120" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.supplier.modelName')" align="left" prop="name" min-width="110" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.supplier.modelCode')" align="left" prop="model" min-width="120" :show-overflow-tooltip="true" />
         <el-table-column :label="t('business.supplier.modelType')" align="center" width="130">
           <template #default="scope">
             <el-tag>{{ enumTitle(modelTypeOptions, scope.row.type) }}</el-tag>

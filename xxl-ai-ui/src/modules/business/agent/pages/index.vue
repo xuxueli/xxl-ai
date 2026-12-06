@@ -46,17 +46,17 @@
       <!-- Agent 列表 -->
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column :label="t('common.id')" prop="id" align="center" width="80" />
-        <el-table-column :label="t('business.agent.name')" align="center" prop="name" min-width="130" show-overflow-tooltip />
-        <el-table-column :label="t('business.agent.intro')" align="center" prop="intro" min-width="200" show-overflow-tooltip />
-        <el-table-column :label="t('business.agent.modelSupplier')" align="center" prop="modelSupplierName" min-width="140" show-overflow-tooltip />
-        <el-table-column :label="t('business.agent.model')" align="center" prop="modelName" min-width="150" show-overflow-tooltip />
-        <el-table-column :label="t('business.agent.publishStatus')" align="center" width="90">
+        <el-table-column :label="t('common.id')" prop="id" align="left" width="80" />
+        <el-table-column :label="t('business.agent.name')" align="left" prop="name" min-width="130" show-overflow-tooltip />
+        <el-table-column :label="t('business.agent.intro')" align="left" prop="intro" min-width="200" show-overflow-tooltip />
+        <el-table-column :label="t('business.agent.modelSupplier')" align="left" prop="modelSupplierName" min-width="140" show-overflow-tooltip />
+        <el-table-column :label="t('business.agent.model')" align="left" prop="modelName" min-width="150" show-overflow-tooltip />
+        <el-table-column :label="t('business.agent.publishStatus')" align="left" width="90">
           <template #default="scope">
             <el-switch v-model="scope.row.publishStatus" :active-value="1" :inactive-value="0" @change="handlePublishChange(scope.row)" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('business.agent.accessUrl')" align="center" width="110" show-overflow-tooltip>
+        <el-table-column :label="t('business.agent.accessUrl')" align="left" width="110" show-overflow-tooltip>
           <template #default="scope">
             <el-link v-if="scope.row.publishStatus === 1 && scope.row.uuid" type="primary" underline="always" @click="openAgentUrl(scope.row.uuid)">
               {{ t('business.agent.gotoAgent') }}
@@ -64,7 +64,7 @@
             <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.operation')" align="center" width="160" class-name="small-padding fixed-width">
+        <el-table-column :label="t('common.operation')" align="left" width="160" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-button link type="primary" icon="Edit" @click="openEditForm(scope.row)" v-hasPermi="['agent:default']">{{ t('common.modify') }}</el-button>
             <el-button link type="primary" icon="Delete" @click="removeAgent(scope.row)" v-hasPermi="['agent:default']">{{ t('common.delete') }}</el-button>

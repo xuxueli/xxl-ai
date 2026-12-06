@@ -50,24 +50,24 @@
       <!-- MCP 列表 -->
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
-        <el-table-column :label="t('common.id')" align="center" prop="id" width="80" />
-        <el-table-column :label="t('business.mcp.name')" align="center" prop="name" min-width="130" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.mcp.type')" align="center" min-width="150">
+        <el-table-column :label="t('common.id')" align="left" prop="id" width="80" />
+        <el-table-column :label="t('business.mcp.name')" align="left" prop="name" min-width="130" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.mcp.type')" align="left" min-width="150">
           <template #default="scope">
             <el-tag>{{ enumTitle(mcpTypeOptions, scope.row.type) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('business.mcp.url')" align="center" min-width="170" :show-overflow-tooltip="true">
+        <el-table-column :label="t('business.mcp.url')" align="left" min-width="170" :show-overflow-tooltip="true">
           <template #default="scope">{{ displayUrl(scope.row) || '-' }}</template>
         </el-table-column>
-        <el-table-column :label="t('common.status')" align="center" width="110">
+        <el-table-column :label="t('common.status')" align="left" width="110">
           <template #default="scope">
             <el-tag :type="scope.row.status === 0 ? 'success' : 'danger'">
               {{ scope.row.status === 0 ? t('common.normal') : t('common.disabled') }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.operation')" align="center" width="240" min-width="240" class-name="small-padding fixed-width">
+        <el-table-column :label="t('common.operation')" align="left" width="240" min-width="240" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-button link type="primary" icon="Connection" @click="testConnection(scope.row)" v-hasPermi="['mcp:default']">{{
               t('business.mcp.test')
@@ -188,10 +188,10 @@
             max-height="340"
             class="mt8"
           >
-            <el-table-column type="index" label="#" width="55" align="center" />
-            <el-table-column :label="t('business.mcp.testToolName')" prop="name" min-width="140" align="center" :show-overflow-tooltip="true" />
-            <el-table-column :label="t('business.mcp.testToolTitle')" prop="title" min-width="110" align="center" :show-overflow-tooltip="true" />
-            <el-table-column :label="t('business.mcp.testToolDesc')" prop="description" min-width="220" align="center" :show-overflow-tooltip="true" />
+            <el-table-column type="index" label="#" width="55" align="left" />
+            <el-table-column :label="t('business.mcp.testToolName')" prop="name" min-width="140" align="left" :show-overflow-tooltip="true" />
+            <el-table-column :label="t('business.mcp.testToolTitle')" prop="title" min-width="110" align="left" :show-overflow-tooltip="true" />
+            <el-table-column :label="t('business.mcp.testToolDesc')" prop="description" min-width="220" align="left" :show-overflow-tooltip="true" />
           </el-table>
           <el-empty v-else :description="t('business.mcp.testNoTool')" :image-size="60" />
         </template>
