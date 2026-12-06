@@ -2137,6 +2137,7 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 - 5、【ING】聊天区正文下的思考/工具过程：重构，一条Event对应一条记录，双边组件渲染对齐；
 - 6、【ING】Harness模块重构：双边组件逻辑重构收敛。
 - 7、【ING】云版重构：会话区渲染 & Loop逻辑重构；
+- 8、【ING】容器加速：当前容器无Node环境，MCP加载慢，计划容器预装Node环境，提升MCP加载速度；
 
 
 ### TODO LIST
