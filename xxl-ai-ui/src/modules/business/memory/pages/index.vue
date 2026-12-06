@@ -1,6 +1,6 @@
 <!--
   Memory（长期记忆）
-  按业务空间查看 Agent×访客 的长期记忆（Agent/访客ID 过滤）；「查看记忆」右侧抽屉展示 Markdown 正文，「修改」弹框编辑记忆正文
+  按业务空间查看 Agent×访客 的长期记忆（Agent/访客ID 过滤）；「查看记忆」右侧抽屉展示 Markdown 正文，「修改」右侧抽屉编辑记忆正文
 -->
 <template>
   <div class="app-container">
@@ -118,9 +118,17 @@
       </div>
     </el-drawer>
 
-    <!-- 修改记忆对话框 -->
-    <el-dialog :title="formState.title" v-model="formState.visible" width="1000px" append-to-body :close-on-click-modal="false" @closed="resetForm">
-      <el-form ref="formRef" :model="formState.form" :rules="formState.rules" label-width="90px">
+    <!-- 修改记忆抽屉 -->
+    <el-drawer
+      v-model="formState.visible"
+      class="memory-edit-drawer"
+      :title="formState.title"
+      size="760px"
+      append-to-body
+      :close-on-click-modal="false"
+      @closed="resetForm"
+    >
+      <el-form ref="formRef" :model="formState.form" :rules="formState.rules" label-width="90px" class="memory-edit-form">
         <el-form-item :label="t('business.memory.content')" prop="content">
           <el-input
             v-model="formState.form.content"
@@ -137,7 +145,7 @@
           <el-button @click="closeForm">{{ t('modal.cancelButton') }}</el-button>
         </div>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -368,9 +376,40 @@ getList()
   word-break: break-word;
 }
 
-/* 记忆正文输入框：与知识库文档修改保持一致（超高时内部滚动，弹框高度一致） */
+/* 修改记忆抽屉：正文输入框撑满抽屉内容区 */
+:global(.memory-edit-drawer .el-drawer__body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.memory-edit-form {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.memory-edit-form :deep(.el-form-item) {
+  flex: 1;
+  min-height: 0;
+}
+
+.memory-edit-form :deep(.el-form-item__content) {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.memory-content-input,
+.memory-content-input :deep(.el-textarea) {
+  height: 100%;
+}
+
 .memory-content-input :deep(.el-textarea__inner) {
-  max-height: 52vh;
+  height: 100%;
+  max-height: none;
   overflow-y: auto;
+  resize: none;
 }
 </style>

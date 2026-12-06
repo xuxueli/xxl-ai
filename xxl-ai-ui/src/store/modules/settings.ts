@@ -201,11 +201,12 @@ const useSettingsStore = defineStore('settings', {
     setMenuTitle(menuTitle: string) {
       this.menuTitle = menuTitle
 
-      // 联动变更：修改 document.title
+      // 联动变更：修改 document.title（品牌名｜系统标题）
+      const systemTitle = defaultSettings.brandName + '｜' + t('app.title')
       if (this.dynamicTitle) {
-        document.title = this.menuTitle + ' - ' + t('app.title')
+        document.title = this.menuTitle + ' - ' + systemTitle
       } else {
-        document.title = t('app.title')
+        document.title = systemTitle
       }
     },
     /**

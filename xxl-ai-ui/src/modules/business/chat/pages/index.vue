@@ -60,8 +60,11 @@
           </span>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item :command="'copyVisitor'" :disabled="!visitorId">
+              <el-dropdown-item :command="'visitorInfo'" :disabled="!visitorId">
                 {{ t('business.chat.visitorInfo') }}
+              </el-dropdown-item>
+              <el-dropdown-item :command="'about'">
+                {{ t('business.chat.about') }}
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -273,6 +276,33 @@
       </div>
     </div>
 
+    <!-- 访客信息弹框：展示当前访客标识 -->
+    <el-dialog v-model="visitorDialogVisible" :title="t('business.chat.visitorInfo')" width="520px" append-to-body>
+      <el-descriptions :column="1" border>
+        <el-descriptions-item :label="t('business.chat.visitorId')">
+          <span class="visitor-id">{{ visitorId }}</span>
+        </el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button icon="CopyDocument" @click="copyVisitorId">{{ t('common.copy') }}</el-button>
+        <el-button type="primary" @click="visitorDialogVisible = false">{{ t('modal.confirmButton') }}</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 关于弹框：平台介绍（与管理端帮助中心一致） -->
+    <el-dialog v-model="aboutDialogVisible" :title="t('business.chat.about')" width="720px" append-to-body>
+      <div class="about-card">
+        <h2>{{ brandName }}｜{{ t('app.title') }}</h2>
+        <p>{{ t('help.intro') }}</p>
+        <div class="about-actions">
+          <el-button plain icon="Cloudy" @click="openExternal(GITHUB_URL)">{{ t('help.github') }}</el-button>
+          <el-button plain icon="HomeFilled" @click="openExternal(DOCS_URL)">{{ t('help.docs') }}</el-button>
+        </div>
+        <el-divider />
+        <p class="about-footer">Powered by <b>{{ brandName }}</b> v{{ version }}</p>
+      </div>
+    </el-dialog>
+
     <!-- 会话附件选择：支持多选，选择后立即上传到工作区 tmp -->
     <input
       ref="fileInputRef"
@@ -287,6 +317,7 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
+import defaultSettings from '@/default-settings'
 import logo from '@/assets/images/logo.png'
 import { useRoute, useRouter } from 'vue-router'
 import { chatApi } from '../api'
@@ -321,6 +352,12 @@ const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
 const uuid = ref<string>(String(route.params.uuid || ''))
 const visitorId = ref<string>('')
+const visitorDialogVisible = ref(false)
+const aboutDialogVisible = ref(false)
+/** 平台外链（与管理端帮助中心一致） */
+const GITHUB_URL = 'https://github.com/xuxueli/xxl-ai'
+const DOCS_URL = 'https://www.xuxueli.com/xxl-ai/'
+const { brandName, version } = defaultSettings
 const agent = ref<AgentChatInfo>()
 
 const sessionList = ref<Session[]>([])
@@ -1127,12 +1164,26 @@ async function requestStop(sessionId: number): Promise<boolean> {
 
 // ---------------------- 访客信息 ----------------------
 
-/** 访客下拉：复制访客信息并提示 */
-async function handleVisitorCommand() {
+/** 访客下拉命令：查看访客信息 / 关于平台 */
+function handleVisitorCommand(command: string) {
+  if (command === 'visitorInfo') {
+    if (!visitorId.value) return
+    visitorDialogVisible.value = true
+  } else if (command === 'about') {
+    aboutDialogVisible.value = true
+  }
+}
+
+/** 复制访客标识 */
+async function copyVisitorId() {
   if (!visitorId.value) return
-  const tip = t('business.chat.visitorIdTip', [visitorId.value])
-  await copyText(tip)
+  await copyText(visitorId.value)
   modal.msgSuccess(t('business.chat.copySuccess'))
+}
+
+/** 打开外部链接 */
+function openExternal(url: string) {
+  window.open(url, '_blank')
 }
 
 // ---------------------- 会话消息 ----------------------
@@ -2136,5 +2187,39 @@ onBeforeUnmount(() => {
   .chat-new-sub {
     font-size: 15px;
   }
+}
+
+/* 访客信息弹框：访客标识 */
+.visitor-id {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  word-break: break-all;
+  color: var(--ac-text);
+}
+
+/* 关于弹框：平台介绍 */
+.about-card {
+  color: var(--ac-text-regular);
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 20px;
+    font-weight: 400;
+    color: var(--ac-text);
+  }
+
+  p {
+    margin: 0 0 14px;
+    line-height: 1.7;
+  }
+}
+
+.about-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.about-footer {
+  font-size: 13px;
+  color: var(--ac-text-secondary);
 }
 </style>
