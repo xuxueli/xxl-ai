@@ -25,6 +25,8 @@ public class SessionResultTool {
 
     /** 人工终止提示文案 key */
     private static final String TERMINATED_NOTICE_KEY = "chat_terminated_notice";
+    /** 传输中断提示文案 key */
+    private static final String TRUNCATED_NOTICE_KEY = "chat_truncated_notice";
     /** 生成失败提示文案 key */
     private static final String FAILED_NOTICE_KEY = "chat_failed_notice";
 
@@ -56,6 +58,13 @@ public class SessionResultTool {
      */
     public String terminatedNotice() {
         return I18nUtil.getString(TERMINATED_NOTICE_KEY);
+    }
+
+    /**
+     * 传输中断提示文案（已产生正文但未收到结束原因的截断轮次）
+     */
+    public String truncatedNotice() {
+        return I18nUtil.getString(TRUNCATED_NOTICE_KEY);
     }
 
     /**

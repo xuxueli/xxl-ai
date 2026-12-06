@@ -259,7 +259,8 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
       if (item.kind === 'answer') {
         if (!item.result) continue
         /* 末条事件正文与最终正文同源时跳过，避免展开后重复展示；失败轮次的失败尝试正文需保留在过程里 */
-        if (item.id === lastAnswerId && message.content && message.status !== 'error') {
+        if (item.id === lastAnswerId && message.content && message.status !== 'error'
+          && message.status !== 'truncated') {
           continue
         }
         parts.push({ type: 'answer', text: item.result, processOnly: true })
@@ -267,8 +268,10 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
       }
       /* 运行提示 / 重试 / 错误：与 Desk 一致，作为过程正文以颜色区分，不单独成行 */
       if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
-        /* 人工终止：终止备注已作为最终正文落库，过程里不再重复展示 */
-        if (item.kind === 'notice' && message.status === 'aborted' && item.result === message.content) {
+        /* 人工终止 / 传输中断：终态备注已作为最终正文落库，过程里不再重复展示 */
+        if (item.kind === 'notice'
+          && (message.status === 'aborted' || message.status === 'truncated')
+          && item.result === message.content) {
           continue
         }
         if (item.result) {

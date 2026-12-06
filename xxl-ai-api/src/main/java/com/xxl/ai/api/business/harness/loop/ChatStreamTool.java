@@ -750,15 +750,22 @@ public class ChatStreamTool implements SmartLifecycle {
                 sessionResultTool.save(msgId, replyText.toString(), failureMessage,
                         SessionMessageStatusEnum.ERROR.getCode(), endedAt);
             } else {
-                String status = chatText != null && chatText.isTruncated()
-                        ? SessionMessageStatusEnum.TRUNCATED.getCode()
-                        : SessionMessageStatusEnum.SUCCESS.getCode();
-                /* 最终消息只取最后一次模型步骤的正文，避免把中间步骤过程汇总进消息 */
-                String finalContent = lastStepContent.get();
-                if (finalContent == null || finalContent.isEmpty()) {
-                    finalContent = replyText.toString();
+                if (chatText != null && chatText.isTruncated()) {
+                    /* 传输中断：正文只落异常提示，半截内容保留在模型事件中（与人工终止一致） */
+                    String truncatedNotice = sessionResultTool.truncatedNotice();
+                    long eventId = sessionEventTool.appendNotice(sessionId, msgId, stepNo.get(), truncatedNotice);
+                    sessionStateTool.applyWatermark(sessionId, eventId);
+                    sessionResultTool.save(msgId, truncatedNotice, null,
+                            SessionMessageStatusEnum.TRUNCATED.getCode(), endedAt);
+                } else {
+                    /* 最终消息只取最后一次模型步骤的正文，避免把中间步骤过程汇总进消息 */
+                    String finalContent = lastStepContent.get();
+                    if (finalContent == null || finalContent.isEmpty()) {
+                        finalContent = replyText.toString();
+                    }
+                    sessionResultTool.save(msgId, finalContent, null,
+                            SessionMessageStatusEnum.SUCCESS.getCode(), endedAt);
                 }
-                sessionResultTool.save(msgId, finalContent, null, status, endedAt);
             }
         } catch (Throwable e) {
             // 消息终态写入失败时也要继续下发 done，避免前端占位永远停留在运行中

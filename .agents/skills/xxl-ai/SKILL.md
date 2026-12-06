@@ -217,7 +217,7 @@ business/harness
 | 中断位置 | 当前行为 |
 |---|---|
 | 模型请求未产生正文（可含思考）即断 | 抛异常，由 `ChatStreamTool#handleTask` 连续 5 次重试 |
-| 模型已产生正文、未收到结束原因 | 按 `truncated` 收敛，**不自动续写**，避免重复执行工具 / 重复下发 SSE |
+| 模型已产生正文、未收到结束原因 | 按 `truncated` 收敛，**不自动续写**，避免重复执行工具 / 重复下发 SSE；消息正文只落 `chat_truncated_notice` 异常提示，半截正文保留在模型事件中 |
 | 模型已收到结束原因后断 | 只记 `warn` 并忽略尾部异常，按完整响应处理 |
 | 前端 SSE 断开 | 后端继续生成，结果留 Redis 600s；前端携 `msgId + lastEventId` 续传（最多 3 次） |
 | 后端 worker 崩溃 / 任务未 ACK | `reclaimTasks` 按 idle 回收；`settleStale` 30min 兜底；启动 `settleInterrupted` 收敛遗留运行态 |
