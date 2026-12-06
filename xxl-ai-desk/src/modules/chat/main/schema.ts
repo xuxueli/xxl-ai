@@ -62,7 +62,7 @@ export const messageEventTable = sqliteTable('desk_message_event', {
   llmData: text('llm_data').notNull().default('{}'),
   toolData: text('tool_data').notNull().default('{}'),
   tokenData: text('token_data').notNull().default('{}'),
-  content: text('content').notNull().default(''),
+  notice: text('notice').notNull().default(''),
   error: text('error').notNull().default(''),
   durationMs: integer('duration_ms').notNull().default(0),
   startedAt: text('started_at').notNull().default(''),

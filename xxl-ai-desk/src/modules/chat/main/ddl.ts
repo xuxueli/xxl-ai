@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS desk_message_event (
   llm_data      TEXT NOT NULL DEFAULT '{}',
   tool_data     TEXT NOT NULL DEFAULT '{}',
   token_data    TEXT NOT NULL DEFAULT '{}',
-  content       TEXT NOT NULL DEFAULT '',
+  notice        TEXT NOT NULL DEFAULT '',
   error         TEXT NOT NULL DEFAULT '',
   duration_ms   INTEGER NOT NULL DEFAULT 0,
   started_at    TEXT NOT NULL DEFAULT '',

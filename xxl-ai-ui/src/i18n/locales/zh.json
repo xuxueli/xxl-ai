@@ -539,6 +539,7 @@
         "thinking": "推理思考",
         "answer": "回答",
         "notice": "运行提示",
+        "retry": "重试提示",
         "error": "错误"
       },
       "turnRunning": "运行中，用时 {0}",

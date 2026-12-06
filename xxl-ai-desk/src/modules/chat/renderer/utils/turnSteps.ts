@@ -18,17 +18,6 @@ import type {
   StoredMessageEvent
 } from '@modules/chat/shared'
 
-/* 原始内容片段 */
-interface RawPart {
-  type?: string
-  text?: string
-  thinking?: string
-  redacted?: boolean
-  id?: string
-  name?: string
-  arguments?: unknown
-}
-
 /* 模型请求数据 */
 interface LlmData {
   providerId?: number
@@ -36,13 +25,13 @@ interface LlmData {
   httpStatus?: number
   request?: string
   response?: string
+  reasoning?: string
   contextWindow?: number
   contextBreakdown?: unknown
 }
 
 /* 工具事件数据 */
 interface ToolData {
-  toolCallId?: string
   toolName?: string
   toolSource?: string
   toolLabel?: string
@@ -59,6 +48,21 @@ function parseJson<T>(value: string): T | null {
   } catch {
     return null
   }
+}
+
+/* Pi 原始响应 → 正文：只取 text 内容块 */
+function responseText(value: string | undefined): string {
+  if (!value) {
+    return ''
+  }
+  const raw = parseJson<{ content?: Array<{ type?: string; text?: string }> }>(value)
+  if (!Array.isArray(raw?.content)) {
+    return ''
+  }
+  return raw.content
+    .filter((part) => part.type === 'text')
+    .map((part) => part.text ?? '')
+    .join('')
 }
 
 /* ISO 时间 → 毫秒 */
@@ -110,7 +114,6 @@ function telemetryOf(event: { llmData: string; tokenData: string }): StepTelemet
 export function buildMessageSteps(message: StoredMessage, events: StoredMessageEvent[]): Step[] {
   const turnId = message.parentMessageId || message.id
   const steps = new Map<number, Step>()
-  const toolItems = new Map<string, StepItem>()
 
   /* 取得或创建步骤：优先使用事件 stepNo，缺失时接在已有步骤之后 */
   const ensureStep = (rawNo: number): Step => {
@@ -146,48 +149,28 @@ export function buildMessageSteps(message: StoredMessage, events: StoredMessageE
       step.endedAt = toTimestamp(event.endedAt)
       step.durationMs = event.durationMs
       step.telemetry = telemetryOf(event)
-      const llm = parseJson<{ response?: unknown }>(event.llmData)
-      const raw =
-        typeof llm?.response === 'string' ? parseJson<{ content?: RawPart[] }>(llm.response) : null
-      for (const part of raw?.content ?? []) {
-        if (part.type === 'thinking' && !part.redacted && part.thinking) {
-          pushItem(step, {
-            kind: 'thinking',
-            status: step.status,
-            result: part.thinking,
-            startedAt: step.startedAt,
-            endedAt: step.endedAt,
-            durationMs: step.durationMs
-          })
-          continue
-        }
-        if (part.type === 'text' && part.text) {
-          pushItem(step, {
-            kind: 'answer',
-            status: step.status,
-            result: part.text,
-            startedAt: step.startedAt,
-            endedAt: step.endedAt,
-            durationMs: step.durationMs
-          })
-          continue
-        }
-        if (part.type === 'toolCall') {
-          const toolName = part.name ?? ''
-          const item = pushItem(step, {
-            kind: resolveToolStepKind(
-              toolName.startsWith('mcp_') ? 'mcp' : 'builtin',
-              toolName
-            ),
-            status: 'running',
-            toolName,
-            args: part.arguments,
-            startedAt: step.startedAt
-          })
-          if (part.id) {
-            toolItems.set(part.id, item)
-          }
-        }
+      /* 模型事件：reasoning 存思考，response 为 Pi 原始响应 */
+      const llm = parseJson<LlmData>(event.llmData)
+      if (llm?.reasoning) {
+        pushItem(step, {
+          kind: 'thinking',
+          status: step.status,
+          result: llm.reasoning,
+          startedAt: step.startedAt,
+          endedAt: step.endedAt,
+          durationMs: step.durationMs
+        })
+      }
+      const response = responseText(llm?.response)
+      if (response) {
+        pushItem(step, {
+          kind: 'answer',
+          status: step.status,
+          result: response,
+          startedAt: step.startedAt,
+          endedAt: step.endedAt,
+          durationMs: step.durationMs
+        })
       }
       continue
     }
@@ -212,28 +195,28 @@ export function buildMessageSteps(message: StoredMessage, events: StoredMessageE
         durationMs: event.durationMs,
         endedAt: toTimestamp(event.endedAt)
       }
-      const target = tool.toolCallId ? toolItems.get(tool.toolCallId) : undefined
-      if (target) {
-        Object.assign(target, patch)
-      } else {
-        pushItem(step, {
-          ...patch,
-          args: tool.args,
-          startedAt: toTimestamp(event.startedAt)
-        })
-      }
+      pushItem(step, {
+        ...patch,
+        args: tool.args,
+        startedAt: toTimestamp(event.startedAt)
+      })
       if (patch.status === 'error') {
         step.status = 'error'
       }
       continue
     }
 
-    /* 运行提示 / 错误 */
+    /* 运行提示 / 重试 / 错误 */
     const step = ensureStep(event.stepNo)
     pushItem(step, {
-      kind: event.eventType === 'error' ? 'error' : 'notice',
+      kind:
+        event.eventType === 'error'
+          ? 'error'
+          : event.eventType === 'retry'
+            ? 'retry'
+            : 'notice',
       status: stepStatus(event.status),
-      result: event.content || event.error,
+      result: event.eventType === 'error' ? event.error : event.notice,
       startedAt: toTimestamp(event.startedAt),
       endedAt: toTimestamp(event.endedAt),
       durationMs: event.durationMs

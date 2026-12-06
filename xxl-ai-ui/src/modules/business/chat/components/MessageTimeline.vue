@@ -37,7 +37,10 @@ function stepKey(kind: 'thinking' | 'tool', key: number | string): string {
 const lastProcessIndex = computed(() => {
   const parts = props.message.parts
   for (let index = parts.length - 1; index >= 0; index--) {
-    if (parts[index].type !== 'answer') return index
+    const part = parts[index]
+    /* 最终失败提示属于消息自身内容，不计入过程明细 */
+    if (part.type === 'notice' && part.scope === 'final') continue
+    if (part.type !== 'answer' || part.processOnly) return index
   }
   return -1
 })
@@ -72,11 +75,19 @@ const turnDuration = computed(() => {
   return formatTurnDuration(endedAt - startedAt)
 })
 
-/** 是否存在执行过程片段（思考/工具）；仅正文的轮次无需折叠 */
-const hasProcess = computed(() => props.message.parts.some((part) => part.type !== 'answer'))
+/** 是否存在执行过程片段（思考/工具/过程正文/过程提示）；仅最终正文与最终失败提示无需折叠 */
+const hasProcess = computed(() =>
+  props.message.parts.some(
+    (part) =>
+      (part.type !== 'answer' || part.processOnly) &&
+      !(part.type === 'notice' && part.scope === 'final')
+  )
+)
 
 /** 是否存在正文 */
-const hasAnswer = computed(() => props.message.parts.some((part) => part.type === 'answer'))
+const hasAnswer = computed(() =>
+  props.message.parts.some((part) => part.type === 'answer' && !part.processOnly)
+)
 
 
 
@@ -251,17 +262,21 @@ function toolDuration(tool: ToolCallState): string {
 
       <!-- 提示片段：运行提示 / 失败原因 -->
       <div
-        v-else-if="part.type === 'notice' && (processVisible || part.error || message.failed)"
+        v-else-if="part.type === 'notice' && (part.scope === 'final' || processVisible)"
         class="step step-notice"
-        :class="{ 'is-error': part.error || message.failed }"
+        :class="{ 'is-error': part.error, 'is-retry': part.retry }"
       >
-        <el-icon class="notice-icon"><Warning v-if="part.error || message.failed" /><InfoFilled v-else /></el-icon>
+        <el-icon class="notice-icon">
+          <RefreshRight v-if="part.retry" />
+          <Warning v-else-if="part.error" />
+          <InfoFilled v-else />
+        </el-icon>
         <span class="notice-text">{{ part.text }}</span>
       </div>
 
       <!-- 正文片段：公开页直接展示；管理端在正文折叠区向下展开 -->
       <div
-        v-else-if="part.type === 'answer' && !collapsibleAnswer"
+        v-else-if="part.type === 'answer' && !collapsibleAnswer && (!part.processOnly || processVisible)"
         class="step step-text"
         :class="{ 'is-error': message.failed && isLastPart(index) }"
       >
@@ -289,7 +304,7 @@ function toolDuration(tool: ToolCallState): string {
       <div v-if="answerOpen" class="admin-answer">
         <template v-for="(part, index) in message.parts" :key="`answer-${index}`">
           <div
-            v-if="part.type === 'answer'"
+            v-if="part.type === 'answer' && !part.processOnly"
             class="step step-text"
             :class="{ 'is-error': message.failed && isLastPart(index) }"
           >
@@ -320,7 +335,7 @@ function toolDuration(tool: ToolCallState): string {
 
 /* 轮次摘要行：折叠时底部细线区分答复正文；展开时细线移到过程明细之后 */
 .turn-summary-row {
-  padding-bottom: 8px;
+  padding-bottom: 10px;
 }
 
 .turn-summary-row.with-divider {
@@ -330,7 +345,7 @@ function toolDuration(tool: ToolCallState): string {
 /* 过程明细与答复正文的分隔线 */
 .process-divider {
   height: 1px;
-  margin: 2px 0;
+  margin: 6px 0 12px;
   background: var(--chat-border);
 }
 
@@ -604,6 +619,11 @@ function toolDuration(tool: ToolCallState): string {
 .step-notice.is-error {
   background: var(--el-color-danger-light-9);
   color: var(--el-color-danger);
+}
+
+.step-notice.is-retry {
+  background: var(--el-color-warning-light-9);
+  color: var(--el-color-warning-dark-2);
 }
 
 .notice-icon {

@@ -54,7 +54,8 @@ public class SessionAdaptor {
         dto.setEventType(event.getEventType());
         dto.setStatus(event.getStatus());
         dto.setStepNo(event.getStepNo());
-        dto.setContent(event.getContent());
+        dto.setNotice(event.getNotice());
+        dto.setError(event.getError());
         dto.setLlmData(event.getLlmData());
         dto.setToolData(event.getToolData());
         dto.setTokenData(event.getTokenData());

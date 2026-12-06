@@ -539,6 +539,7 @@
         "thinking": "Reasoning",
         "answer": "Answer",
         "notice": "Notice",
+        "retry": "Retry",
         "error": "Error"
       },
       "turnRunning": "Running for {0}",

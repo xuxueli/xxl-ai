@@ -37,7 +37,15 @@ export function appendPart(message: UiMessage, part: MessagePart): void {
         last.type !== 'text' ||
         part.type !== 'text' ||
         Boolean(last.error) === Boolean(part.error)
-      if (sameError) {
+      const sameScope =
+        last.type !== 'text' ||
+        part.type !== 'text' ||
+        Boolean(last.processOnly) === Boolean(part.processOnly)
+      const sameRetry =
+        last.type !== 'text' ||
+        part.type !== 'text' ||
+        Boolean(last.retry) === Boolean(part.retry)
+      if (sameError && sameScope && sameRetry) {
         last.text += part.text
         return
       }
@@ -46,10 +54,10 @@ export function appendPart(message: UiMessage, part: MessagePart): void {
   message.parts.push(part)
 }
 
-/* 回填助手消息正文 */
+/* 回填助手消息正文：只拼接最终正文，processOnly 事件片段不进入消息内容 */
 export function refreshContent(message: UiMessage): void {
   message.content = message.parts
-    .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
+    .filter((part): part is { type: 'text'; text: string } => part.type === 'text' && !part.processOnly)
     .map((part) => part.text)
     .join('\n\n')
 }
@@ -109,19 +117,43 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
     status: running ? '' : (record.status as MessageStatus | ''),
     pending: running
   }
-  for (const step of buildMessageSteps(record, events)) {
+  const steps = buildMessageSteps(record, events)
+  /* 最后一条事件正文由 record.content 提供，避免与最终正文重复 */
+  let lastAnswerId = ''
+  for (const step of steps) {
+    for (const item of step.items) {
+      if (item.kind === 'answer') lastAnswerId = item.id
+    }
+  }
+  for (const step of steps) {
     for (const item of step.items) {
       if (item.kind === 'thinking' && item.result) {
         appendPart(message, { type: 'thinking', text: item.result })
         continue
       }
-      if (item.kind === 'answer' && item.result) {
-        appendPart(message, { type: 'text', text: item.result })
+      /* 事件正文属于执行过程：展开时展示，最终正文只取 record.content */
+      if (item.kind === 'answer') {
+        if (!item.result) continue
+        if (
+          item.id === lastAnswerId &&
+          record.content &&
+          record.status !== 'error' &&
+          record.status !== 'aborted'
+        ) {
+          continue
+        }
+        appendPart(message, { type: 'text', text: item.result, processOnly: true })
         continue
       }
-      if (item.kind === 'notice' || item.kind === 'error') {
+      if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
         if (item.result) {
-          appendPart(message, { type: 'text', text: item.result, error: item.kind === 'error' })
+          appendPart(message, {
+            type: 'text',
+            text: item.result,
+            error: item.kind === 'error',
+            retry: item.kind === 'retry',
+            processOnly: true
+          })
         }
         continue
       }
@@ -130,7 +162,8 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
       }
     }
   }
-  if (message.parts.length === 0 && record.content) {
+  /* 最终正文：只使用消息自身内容，事件正文不参与拼接 */
+  if (record.content) {
     appendPart(message, {
       type: 'text',
       text: record.content,

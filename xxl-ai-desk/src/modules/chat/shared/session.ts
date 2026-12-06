@@ -119,18 +119,20 @@ export interface StoredMessage {
   updateTime: string
 }
 
-/* 消息执行事件：模型请求 / 工具调用 / 通知 / 错误 */
+/* 消息执行事件：模型请求 / 工具调用 / 通知 / 重试 / 错误 */
 export interface StoredMessageEvent {
   id: number
   sessionId: number
   messageId: number
-  eventType: 'model' | 'tool' | 'notice' | 'error'
+  eventType: 'model' | 'tool' | 'notice' | 'retry' | 'error'
   status: StepStatus
   stepNo: number
   llmData: string
   toolData: string
   tokenData: string
-  content: string
+  /* 运行提示 / 重试文本 */
+  notice: string
+  /* 错误文本 */
   error: string
   durationMs: number
   startedAt: string

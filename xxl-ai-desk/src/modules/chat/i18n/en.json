@@ -101,6 +101,7 @@
       "thinking": "Thinking",
       "answer": "Answer",
       "notice": "Notice",
+      "retry": "Retry",
       "error": "Error"
     },
     "toolArgs": "Arguments",

@@ -30,12 +30,7 @@ import {
   markRuntimePrompt,
   toolResultText
 } from './message'
-import {
-  isNonRetryable,
-  MAX_REQUEST_RETRIES,
-  RETRY_DELAY_MS,
-  sleep
-} from './retry'
+import { MAX_CONSECUTIVE_FAILURES, RETRY_DELAY_MS, sleep } from './retry'
 
 
 /* 创建/获取会话 Agent 所需的运行时配置 */
@@ -327,14 +322,17 @@ export async function runPrompt(
         failures = 0
       }
 
+      /* 长度截断属于正常续写：保留 truncated，不计失败、不标记错误 */
+      if (!thrown && reason === 'length') {
+        continue
+      }
+
       /* 所有异常统一按 error 处理：正文备注原因 + 连续重试 5 次 */
       const detail = thrown
         ? (thrown as Error)?.message || String(thrown)
-        : reason === 'length'
-          ? tr('runtime.truncated')
-          : reason === 'error'
-            ? last?.errorMessage || tr('runtime.modelError')
-            : tr('runtime.unknownState', [reason || 'unknown'])
+        : reason === 'error'
+          ? last?.errorMessage || tr('runtime.modelError')
+          : tr('runtime.unknownState', [reason || 'unknown'])
 
       /* 当前助手消息标记为 error，并写入可读原因 */
       if (!thrown && last) {
@@ -342,29 +340,21 @@ export async function runPrompt(
         last.errorMessage = detail
       }
 
-      /* 不可重试错误（401/402/403/404）：直接结束 */
-      if (!thrown && isNonRetryable(detail)) {
-        const note = `\n\n${tr('runtime.nonRetryable', [detail])}`
+      failures += 1
+      const final = failures >= MAX_CONSECUTIVE_FAILURES
+      const note = final
+        ? `\n\n${tr('runtime.final', [MAX_CONSECUTIVE_FAILURES, detail])}`
+        : `\n\n${tr('runtime.retry', [failures, detail])}`
+
+      if (final) {
+        /* 终态失败才写入助手正文并下发 error */
         appendAssistantNote(agent, note, !thrown, 'error')
         sink({ type: 'error', message: note })
         return takeNew()
       }
 
-      failures += 1
-      const appendToLast = !thrown
-      const final = failures > MAX_REQUEST_RETRIES
-      const note = final
-        ? `\n\n${tr('runtime.final', [MAX_REQUEST_RETRIES + 1, detail])}`
-        : `\n\n${tr('runtime.retry', [failures, detail])}`
-      appendAssistantNote(agent, note, appendToLast, 'error')
-
-      if (final) {
-        sink({ type: 'error', message: note })
-        return takeNew()
-      }
-
-      /* 非致命异常：界面标记错误备注，本轮继续 */
-      sink({ type: 'notice', message: note })
+      /* 非致命异常：只下发重试事件，由主进程落库为 retry 过程片段 */
+      sink({ type: 'retry', message: note.trim() })
       if (thrown && !hasUserText(agent, text)) {
         first = true
       }

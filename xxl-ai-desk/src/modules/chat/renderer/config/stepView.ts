@@ -22,8 +22,9 @@ interface StepViewMeta {
 export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   thinking: { titleKey: 'chat.step.thinking', icon: 'Cpu', chatVisible: true },
   answer: { titleKey: 'chat.step.answer', icon: 'ChatLineRound', chatVisible: true },
-  notice: { titleKey: 'chat.step.notice', icon: 'InfoFilled', chatVisible: false },
-  error: { titleKey: 'chat.step.error', icon: 'CircleClose', chatVisible: false },
+  notice: { titleKey: 'chat.step.notice', icon: 'InfoFilled', chatVisible: true },
+  retry: { titleKey: 'chat.step.retry', icon: 'RefreshRight', chatVisible: true },
+  error: { titleKey: 'chat.step.error', icon: 'CircleClose', chatVisible: true },
   mcpTool: { titleKey: 'chat.tool.mcp', icon: 'Connection', chatVisible: true },
   skillLoad: { titleKey: 'chat.tool.readSkill', icon: 'Reading', chatVisible: true },
   runCommand: { titleKey: 'chat.tool.command', icon: 'Monitor', chatVisible: true },

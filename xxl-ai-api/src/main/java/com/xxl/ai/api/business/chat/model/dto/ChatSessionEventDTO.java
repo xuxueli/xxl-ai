@@ -10,10 +10,11 @@ public class ChatSessionEventDTO {
     private long id;            /* 事件ID */
     private long sessionId;     /* 会话ID */
     private long messageId;     /* 消息ID */
-    private String eventType;   /* 事件类型：model/tool/notice/error */
+    private String eventType;   /* 事件类型：model/tool/notice/retry/error */
     private String status;      /* 事件状态 */
     private int stepNo;         /* 步骤号 */
-    private String content;     /* 思考/提示/错误文本 */
+    private String notice;      /* notice/retry 提示文本 */
+    private String error;       /* error 错误文本 */
     private String llmData;     /* 模型步骤数据（JSON） */
     private String toolData;    /* 工具调用数据（JSON） */
     private String tokenData;   /* Token 数据（JSON） */
@@ -71,12 +72,20 @@ public class ChatSessionEventDTO {
         this.stepNo = stepNo;
     }
 
-    public String getContent() {
-        return content;
+    public String getNotice() {
+        return notice;
     }
 
-    public void setContent(String content) {
-        this.content = content;
+    public void setNotice(String notice) {
+        this.notice = notice;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public void setError(String error) {
+        this.error = error;
     }
 
     public String getLlmData() {

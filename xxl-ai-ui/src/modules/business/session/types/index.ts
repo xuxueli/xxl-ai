@@ -16,8 +16,8 @@ export type SessionMessageStatus =
   | 'aborted'
   | 'truncated'
 
-/** 事件类型：模型步骤 / 工具调用 / 运行提示 / 错误 */
-export type SessionEventType = 'model' | 'tool' | 'notice' | 'error'
+/** 事件类型：模型步骤 / 工具调用 / 运行提示 / 失败重试 / 错误 */
+export type SessionEventType = 'model' | 'tool' | 'notice' | 'retry' | 'error'
 
 /** 事件状态 */
 export type SessionEventStatus = 'running' | 'success' | 'error' | 'aborted'
@@ -100,8 +100,10 @@ export interface SessionEvent {
   status: SessionEventStatus
   /** 模型步骤号 */
   stepNo: number
-  /** 思考 / 提示 / 错误文本 */
-  content?: string
+  /** notice / retry 提示文本 */
+  notice?: string
+  /** error 错误文本 */
+  error?: string
   /** 模型步骤数据（JSON） */
   llmData?: string
   /** 工具调用数据（JSON） */

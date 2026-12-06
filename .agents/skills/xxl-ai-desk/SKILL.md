@@ -241,10 +241,11 @@ modules/{module}/
 
 `desk_message_event`：
 
-- `event_type`: `model | tool | notice | error`。
+- `event_type`: `model | tool | notice | retry | error`。
 - `status`: `running | success | error | aborted | skipped | denied`。
 - `step_no`: 一轮内逻辑模型步骤；只有真实模型响应计步。
-- `llm_data`: 模型请求 / 响应 / 上下文；`tool_data`: 工具结果；`token_data`: Token 分项。
+- `notice`: `notice` / `retry` 提示文本；`error`: `error` 错误文本。
+- `llm_data`: 模型请求 / 思考 / 原始响应 / 上下文；`tool_data`: 工具结果；`token_data`: Token 分项。
 - 事件只属于助手消息；运行提示通过 `appendTurnNotice` 附着到最新步骤，不单独计步。
 
 写入规则：
@@ -255,10 +256,12 @@ modules/{module}/
 4. `usage` 事件实时写 `context_json`；成功模型事件更新步数 / Token。
 5. 失败提示 `appendTurnMessages` 写 error 事件；运行提示 `appendTurnNotice` 写 notice 事件。
 6. 删除用户消息删整轮；删除助手消息只删自身与事件；随后 `rebuildSessionMetrics`。
+7. 生成失败：所有异常统一重试，连续失败 5 次（首次 + 最多 4 次重试）后终止，间隔 3s；模型因 `length` 截断属正常续写，保持 `truncated` 且不计失败；每次重试写 `retry` 过程事件，不写入助手正文。
 
 历史重建：
 
 - 用户消息来自 `desk_message`；助手响应与工具结果来自 `desk_message_event`。
+- 模型事件 `llm_data.reasoning` 存思考、`llm_data.response` 存 Pi 原始 assistant 消息；历史直接复用原始响应。
 - `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有请求体 `llm_data.request` 可按保留期清理。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`。
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
@@ -284,6 +287,7 @@ modules/{module}/
 - 聊天时间线：`messageMapping.ts` 只把 `Step[]` 适配为 `UiMessage.parts`，不得再写第二套事件解析。
 - 观测轨迹：`SessionConversationPanel.vue` 复用 `buildMessageSteps`，左侧消息 → 步骤 → 事件树，右侧详情。
 - 步骤 = 一次模型请求 + 其触发的工具；思考 / 回答 / 工具 / 提示 / 错误是步骤内事件。工具来源统一 `ToolSource = builtin | mcp`：运行时事件字段为 `toolSource`，步骤模型字段为 `source`。
+- 会话区展示：思考 / 工具折叠；中间正文直接 Markdown 展示；`notice / retry / error` 直接文本展示；最终正文常驻。`request / response / Token / 上下文` 只在会话观测展示。
 
 ### 2.4 数据与级联（硬）
 

@@ -19,7 +19,6 @@ public interface SessionEventMapper {
 
     /** 模型步骤结束回填 */
     int updateModel(@Param("id") long id,
-                    @Param("content") String content,
                     @Param("llmData") String llmData,
                     @Param("tokenData") String tokenData,
                     @Param("durationMs") long durationMs,
@@ -28,7 +27,6 @@ public interface SessionEventMapper {
 
     /** 模型步骤生成中快照（不改状态） */
     int updateSnapshot(@Param("id") long id,
-                       @Param("content") String content,
                        @Param("llmData") String llmData);
 
     /** 工具调用结束回填 */

@@ -15,7 +15,7 @@ interface StepViewMeta {
   titleKey: I18nKey
   /** 图标组件名（Element Plus 图标已全局注册） */
   icon: string
-  /** 是否在聊天时间线展示（notice/error 可配置隐藏） */
+  /** 是否在聊天时间线展示 */
   chatVisible: boolean
 }
 
@@ -23,8 +23,9 @@ interface StepViewMeta {
 const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   thinking: { titleKey: 'business.chat.step.thinking', icon: 'Cpu', chatVisible: true },
   answer: { titleKey: 'business.chat.step.answer', icon: 'ChatLineRound', chatVisible: true },
-  notice: { titleKey: 'business.chat.step.notice', icon: 'InfoFilled', chatVisible: false },
-  error: { titleKey: 'business.chat.step.error', icon: 'CircleClose', chatVisible: false },
+  notice: { titleKey: 'business.chat.step.notice', icon: 'InfoFilled', chatVisible: true },
+  retry: { titleKey: 'business.chat.step.retry', icon: 'RefreshRight', chatVisible: true },
+  error: { titleKey: 'business.chat.step.error', icon: 'CircleClose', chatVisible: true },
   mcpTool: { titleKey: 'business.chat.tool.mcp', icon: 'Connection', chatVisible: true },
   skillLoad: { titleKey: 'business.chat.tool.readSkill', icon: 'Reading', chatVisible: true },
   runCommand: { titleKey: 'business.chat.tool.command', icon: 'Monitor', chatVisible: true },

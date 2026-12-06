@@ -10,7 +10,8 @@
 		<result column="event_type" property="eventType" />
 		<result column="status" property="status" />
 		<result column="step_no" property="stepNo" />
-		<result column="content" property="content" />
+		<result column="notice" property="notice" />
+		<result column="error" property="error" />
 		<result column="llm_data" property="llmData" />
 		<result column="tool_data" property="toolData" />
 		<result column="token_data" property="tokenData" />
@@ -28,7 +29,8 @@
 		t.event_type,
 		t.status,
 		t.step_no,
-		t.content,
+		t.notice,
+		t.error,
 		t.llm_data,
 		t.tool_data,
 		t.token_data,
@@ -41,18 +43,17 @@
 
 	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.SessionEvent" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_session_event (
-			session_id, message_id, event_type, status, step_no, content,
+			session_id, message_id, event_type, status, step_no, notice, error,
 			llm_data, tool_data, token_data, duration_ms, started_at, ended_at, add_time, update_time
 		) VALUES (
-			 #{sessionId}, #{messageId}, #{eventType}, #{status}, #{stepNo}, #{content},
+			 #{sessionId}, #{messageId}, #{eventType}, #{status}, #{stepNo}, #{notice}, #{error},
 			 #{llmData}, #{toolData}, #{tokenData}, #{durationMs}, #{startedAt}, #{endedAt}, NOW(), NOW()
 		 );
 	</insert>
 
 	<update id="updateModel" parameterType="java.util.HashMap" >
 		UPDATE xxl_ai_session_event
-		SET content = #{content},
-			llm_data = #{llmData},
+		SET llm_data = #{llmData},
 			token_data = #{tokenData},
 			duration_ms = #{durationMs},
 			status = #{status},
@@ -63,8 +64,7 @@
 
 	<update id="updateSnapshot" parameterType="java.util.HashMap" >
 		UPDATE xxl_ai_session_event
-		SET content = #{content},
-			llm_data = #{llmData},
+		SET llm_data = #{llmData},
 			update_time = NOW()
 		WHERE id = #{id}
 	</update>

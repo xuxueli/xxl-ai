@@ -135,7 +135,12 @@ export interface HarnessSessionStore {
   ): number
   replaceTurnMessages(sessionId: number, turnId: number, messages: HarnessTurnMessage[]): void
   appendTurnMessages(sessionId: number, turnId: number, messages: HarnessTurnMessage[]): void
-  appendTurnNotice(sessionId: number, turnId: number, text: string): void
+  appendTurnNotice(
+    sessionId: number,
+    turnId: number,
+    text: string,
+    eventType?: 'notice' | 'retry'
+  ): void
   updateSessionStatus(sessionId: number, status: SessionStatus): void
   updateSessionTitle(sessionId: number, title: string): void
   saveContextUsage(

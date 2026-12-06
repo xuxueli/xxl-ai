@@ -151,7 +151,7 @@ function toEventDTO(row: EventRow): StoredMessageEvent {
     llmData: row.llmData,
     toolData: row.toolData,
     tokenData: row.tokenData,
-    content: row.content,
+    notice: row.notice,
     error: row.error,
     durationMs: row.durationMs,
     startedAt: row.startedAt,
@@ -410,6 +410,7 @@ function historyOfEvent(event: EventRow, messageId: number): HistoryMessage | nu
     if (!response) {
       return null
     }
+    /* 原始响应即 Pi assistant 消息，历史直接复用 */
     const raw = parseJson<{ content?: Array<{ type?: string; text?: string }> }>(response)
     const content = Array.isArray(raw?.content)
       ? raw.content
@@ -439,7 +440,7 @@ function historyOfEvent(event: EventRow, messageId: number): HistoryMessage | nu
     if (!toolCallId) {
       return null
     }
-    const result = String(tool?.result ?? event.content ?? '')
+    const result = String(tool?.result ?? '')
     return {
       id: event.id,
       sessionId: event.sessionId,
@@ -695,7 +696,15 @@ export interface TurnMessageInput {
 /* 原始消息结构 */
 interface RawMessage {
   role?: string
-  content?: Array<{ type?: string; text?: string; id?: string; name?: string; arguments?: unknown }>
+  content?: Array<{
+    type?: string
+    text?: string
+    thinking?: string
+    redacted?: boolean
+    id?: string
+    name?: string
+    arguments?: unknown
+  }>
   stopReason?: string
   errorMessage?: string
   toolCallId?: string
@@ -707,6 +716,14 @@ interface RawMessage {
   timestamp?: number
   /* 模型请求 trace：仅用于落库 llm_data，不进入模型历史 */
   requestTrace?: unknown
+}
+
+/* 思考文本：只取未脱敏的 thinking 块，写入 llm_data.reasoning */
+function reasoningOf(raw: RawMessage): string {
+  return (raw.content ?? [])
+    .filter((part) => part.type === 'thinking' && !part.redacted)
+    .map((part) => part.thinking ?? '')
+    .join('')
 }
 
 /* 安全解析 */
@@ -800,7 +817,8 @@ function upsertModelEvent(
     request?: unknown
     contextBreakdown?: unknown
   } | null
-  /* response 中剔除仅用于展示的请求 trace，避免重复落库 */
+  /* llm_data 保留原始请求 / 原始响应，reasoning 单独提供 */
+  const reasoning = reasoningOf(raw)
   const responseRaw = parseRaw(message.data)
   if (responseRaw) {
     delete (responseRaw as Record<string, unknown>).requestTrace
@@ -811,6 +829,7 @@ function upsertModelEvent(
     modelId: typeof trace?.modelId === 'string' ? trace.modelId : '',
     httpStatus: 0,
     request: typeof trace?.request === 'string' ? trace.request : '',
+    reasoning,
     response,
     contextWindow: Number(trace?.contextWindow) || 0,
     contextBreakdown: trace?.contextBreakdown ?? null
@@ -929,7 +948,6 @@ function upsertToolEvent(
       .set({
         status: raw.isError ? 'error' : 'success',
         toolData,
-        content: message.content,
         durationMs,
         endedAt,
         updateTime: now
@@ -946,7 +964,6 @@ function upsertToolEvent(
       status: raw.isError ? 'error' : 'success',
       stepNo,
       toolData,
-      content: message.content,
       durationMs,
       startedAt,
       endedAt,
@@ -1181,8 +1198,7 @@ export function appendTurnMessages(
         messageId: assistant.id,
         eventType: 'error',
         status: status === 'aborted' ? 'aborted' : 'error',
-        content: appended,
-        error: raw?.errorMessage ?? '',
+        error: appended || raw?.errorMessage || '',
         endedAt: now,
         addTime: now,
         updateTime: now
@@ -1194,8 +1210,13 @@ export function appendTurnMessages(
   emitSessionMetrics(sessionId)
 }
 
-/* 追加运行提示：附着在最新模型步骤下，不单独计步 */
-export function appendTurnNotice(sessionId: number, turnId: number, text: string): void {
+/* 追加运行提示 / 重试提示：附着在最新模型步骤下，不单独计步 */
+export function appendTurnNotice(
+  sessionId: number,
+  turnId: number,
+  text: string,
+  eventType: 'notice' | 'retry' = 'notice'
+): void {
   if (!sessionId || !turnId || !text.trim()) {
     return
   }
@@ -1222,10 +1243,10 @@ export function appendTurnNotice(sessionId: number, turnId: number, text: string
       .values({
         sessionId,
         messageId: assistant.id,
-        eventType: 'notice',
+        eventType,
         status: 'success',
         stepNo,
-        content: text,
+        notice: text,
         startedAt: now,
         endedAt: now,
         addTime: now,

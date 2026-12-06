@@ -37,11 +37,12 @@ function stepKey(kind: 'thinking' | 'tool', key: number | string): string {
   return `${kind}:${key}`
 }
 
-/* 最后一个非正文片段下标：完成后用于把分隔线放在过程明细与答复正文之间 */
+/* 最后一个过程片段下标：完成后用于把分隔线放在过程明细与答复正文之间 */
 const lastProcessIndex = computed(() => {
   const parts = props.message.parts
   for (let index = parts.length - 1; index >= 0; index--) {
-    if (parts[index].type !== 'text') {
+    const part = parts[index]
+    if (part.type !== 'text' || part.processOnly) {
       return index
     }
   }
@@ -79,7 +80,9 @@ const turnDuration = computed(() => {
 })
 
 /* 是否存在执行过程片段（思考/工具）；仅正文的轮次无需折叠 */
-const hasProcess = computed(() => props.message.parts.some((part) => part.type !== 'text'))
+const hasProcess = computed(() =>
+  props.message.parts.some((part) => part.type !== 'text' || part.processOnly)
+)
 
 /* 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
 const processOpen = ref(false)
@@ -298,9 +301,9 @@ function toolDetailsText(tool: ToolCallState): string {
 
       <!-- 正文片段：独立渲染块按内容缓存，仅该片段变化时重新解析与消毒 -->
       <MarkdownBlock
-        v-else-if="part.type === 'text'"
+        v-else-if="part.type === 'text' && (!part.processOnly || processVisible)"
         class="step step-text"
-        :class="{ 'is-error': part.error || (message.error && isLastPart(index)) }"
+        :class="{ 'is-error': part.error || (message.error && isLastPart(index)), 'is-retry': part.retry }"
         :content="part.text"
         :base-dir="baseDir"
       />
@@ -334,7 +337,7 @@ function toolDetailsText(tool: ToolCallState): string {
 
 /* 轮次摘要行：折叠时底部细线区分答复正文；展开时细线移到过程明细之后 */
 .turn-summary-row {
-  padding-bottom: 8px;
+  padding-bottom: 10px;
 }
 
 .turn-summary-row.with-divider {
@@ -344,7 +347,7 @@ function toolDetailsText(tool: ToolCallState): string {
 /* 过程明细与答复正文的分隔线：只在过程展开且后面还有正文时出现 */
 .process-divider {
   height: 1px;
-  margin: 2px 0;
+  margin: 6px 0 12px;
   background: var(--desk-border);
 }
 
@@ -531,6 +534,10 @@ function toolDetailsText(tool: ToolCallState): string {
 
 .markdown-body.is-error {
   color: var(--desk-danger);
+}
+
+.markdown-body.is-retry {
+  color: var(--desk-warning);
 }
 
 /* 生成中的尾部活动指示：小三点 + 文案，常驻直至本轮结束 */

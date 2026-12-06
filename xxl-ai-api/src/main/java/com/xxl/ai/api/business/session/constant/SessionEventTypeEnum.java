@@ -13,6 +13,8 @@ public enum SessionEventTypeEnum {
     TOOL("tool"),
     /** 运行提示（RAG 降级、终止提示） */
     NOTICE("notice"),
+    /** 失败重试提示 */
+    RETRY("retry"),
     /** 失败提示 */
     ERROR("error");
 

@@ -30,12 +30,11 @@ export interface ToolCallState {
 
 /*
  * 助手消息的有序片段：思考 / 正文 / 工具调用。
- * 按模型实际发生顺序记录（思考 → 工具 → 正文 交错），据此渲染成"执行过程"，
- * 避免把所有思考、工具堆在一起再用最终结果一次性吐出。
+ * processOnly 片段来自执行事件，只在过程展开时展示，不进入最终消息正文。
  */
 export type MessagePart =
   | { type: 'thinking'; text: string }
-  | { type: 'text'; text: string; error?: boolean }
+  | { type: 'text'; text: string; error?: boolean; retry?: boolean; processOnly?: boolean }
   | { type: 'tool'; tool: ToolCallState }
 
 /* 对话消息（UI 渲染用） */

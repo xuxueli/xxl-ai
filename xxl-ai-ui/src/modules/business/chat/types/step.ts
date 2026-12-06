@@ -6,11 +6,12 @@
 /** 工具来源：内置工具（含技能）/ MCP 工具 */
 export type ToolSource = 'builtin' | 'mcp'
 
-/** 步骤类型：思考 / 回答 / 提示 / 错误 + 内置工具 + MCP */
+/** 步骤类型：思考 / 回答 / 提示 / 重试 / 错误 + 内置工具 + MCP */
 export const STEP_KINDS = [
   'thinking',
   'answer',
   'notice',
+  'retry',
   'error',
   'mcpTool',
   'skillLoad',
@@ -28,8 +29,8 @@ export const STEP_KINDS = [
 
 export type StepKind = (typeof STEP_KINDS)[number]
 
-/** 工具类步骤（排除思考/回答/提示/错误） */
-export type ToolStepKind = Exclude<StepKind, 'thinking' | 'answer' | 'notice' | 'error'>
+/** 工具类步骤（排除思考/回答/提示/重试/错误） */
+export type ToolStepKind = Exclude<StepKind, 'thinking' | 'answer' | 'notice' | 'retry' | 'error'>
 
 /** 步骤状态 */
 export type StepStatus = 'running' | 'success' | 'error' | 'aborted'

@@ -12,10 +12,11 @@ public class SessionEvent {
     private long id;            /* 事件ID（同时作为指标水位） */
     private long sessionId;     /* 会话ID */
     private long messageId;     /* 所属助手消息ID */
-    private String eventType;   /* 事件类型：model/tool/notice/error */
+    private String eventType;   /* 事件类型：model/tool/notice/retry/error */
     private String status;      /* 事件状态：running/success/error/aborted */
     private int stepNo;         /* 一轮内逻辑模型步骤（仅真实模型响应计步） */
-    private String content;     /* model=思考文本；notice/error=提示或错误文本 */
+    private String notice;      /* notice/retry 提示文本 */
+    private String error;       /* error 错误文本 */
     private String llmData;     /* 模型步骤数据（JSON） */
     private String toolData;    /* 工具调用数据（JSON） */
     private String tokenData;   /* Token 数据（JSON） */
@@ -73,12 +74,20 @@ public class SessionEvent {
         this.stepNo = stepNo;
     }
 
-    public String getContent() {
-        return content;
+    public String getNotice() {
+        return notice;
     }
 
-    public void setContent(String content) {
-        this.content = content;
+    public void setNotice(String notice) {
+        this.notice = notice;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public void setError(String error) {
+        this.error = error;
     }
 
     public String getLlmData() {

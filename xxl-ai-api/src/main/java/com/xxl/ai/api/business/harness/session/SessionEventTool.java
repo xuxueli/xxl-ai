@@ -33,13 +33,14 @@ public class SessionEventTool {
     /**
      * 模型步骤开始
      */
-    public long startModel(long sessionId, long messageId, int stepNo) {
+    public long startModel(long sessionId, long messageId, int stepNo, String llmData) {
         SessionEvent event = new SessionEvent();
         event.setSessionId(sessionId);
         event.setMessageId(messageId);
         event.setEventType(SessionEventTypeEnum.MODEL.getCode());
         event.setStatus(SessionEventStatusEnum.RUNNING.getCode());
         event.setStepNo(stepNo);
+        event.setLlmData(llmData);
         event.setStartedAt(new Date());
         sessionEventMapper.insert(event);
         return event.getId();
@@ -48,9 +49,9 @@ public class SessionEventTool {
     /**
      * 模型步骤生成中快照（不改状态）
      */
-    public void snapshotModel(long eventId, String thinking, String response) {
+    public void snapshotModel(long eventId, String llmData) {
         try {
-            sessionEventMapper.updateSnapshot(eventId, nullSafe(thinking), llmData(response));
+            sessionEventMapper.updateSnapshot(eventId, llmData);
         } catch (Exception ignored) {
             // 快照失败不影响生成主流程
         }
@@ -59,9 +60,9 @@ public class SessionEventTool {
     /**
      * 模型步骤结束
      */
-    public void finishModel(long eventId, String thinking, String response,
+    public void finishModel(long eventId, String llmData,
                             String tokenData, long durationMs, String status) {
-        sessionEventMapper.updateModel(eventId, nullSafe(thinking), llmData(response),
+        sessionEventMapper.updateModel(eventId, llmData,
                 tokenData, Math.max(durationMs, 0), status, new Date());
     }
 
@@ -101,6 +102,14 @@ public class SessionEventTool {
     }
 
     /**
+     * 失败重试提示
+     */
+    public long appendRetry(long sessionId, long messageId, int stepNo, String content) {
+        return appendText(sessionId, messageId, stepNo, SessionEventTypeEnum.RETRY,
+                SessionEventStatusEnum.SUCCESS, content);
+    }
+
+    /**
      * 失败提示
      */
     public long appendError(long sessionId, long messageId, int stepNo, String content) {
@@ -129,28 +138,24 @@ public class SessionEventTool {
      * 写入文本类事件（notice / error）
      */
     private long appendText(long sessionId, long messageId, int stepNo,
-                            SessionEventTypeEnum type, SessionEventStatusEnum status, String content) {
+                            SessionEventTypeEnum type, SessionEventStatusEnum status,
+                            String content) {
         SessionEvent event = new SessionEvent();
         event.setSessionId(sessionId);
         event.setMessageId(messageId);
         event.setEventType(type.getCode());
         event.setStatus(status.getCode());
         event.setStepNo(stepNo);
-        event.setContent(nullSafe(content));
+        if (SessionEventTypeEnum.ERROR == type) {
+            event.setError(nullSafe(content));
+        } else {
+            event.setNotice(nullSafe(content));
+        }
         Date now = new Date();
         event.setStartedAt(now);
         event.setEndedAt(now);
         sessionEventMapper.insert(event);
         return event.getId();
-    }
-
-    /**
-     * 模型步骤数据 JSON
-     */
-    private static String llmData(String response) {
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("response", nullSafe(response));
-        return GSON.toJson(data);
     }
 
     /**

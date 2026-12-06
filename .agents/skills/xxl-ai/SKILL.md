@@ -122,7 +122,7 @@ business/harness
 |---|---|---|
 | `xxl_ai_session` | 会话属性 + 状态 + `metrics_json/context_json` | `status` 实时落库，不由消息状态派生 |
 | `xxl_ai_session_message` | 用户输入 / 助手最终输出 | 用户 `parent_message_id=0`；助手指向本轮用户消息 |
-| `xxl_ai_session_event` | 模型步骤 / 工具 / 提示 / 错误 | 只挂助手消息；`model` 存思考与 `llm_data.response`，`tool` 存 `tool_data` |
+| `xxl_ai_session_event` | 模型步骤 / 工具 / 提示 / 重试 / 错误 | 只挂助手消息；`model` 存 `llm_data.reasoning` 与 `llm_data.response`，`tool` 存 `tool_data`，`notice/retry` 存 `notice`，`error` 存 `error` |
 
 - 历史上下文只读 Message 正文；事件只服务展示、指标与后续观测，不作为历史重建源。
 - `tool_data` 显式携带 `source`（`builtin/mcp`），由工具装配方写入，渲染层不再按工具名推断来源。
@@ -144,9 +144,12 @@ business/harness
 
 1. `openRound`：插入用户消息 + 助手占位，会话置 `running`，刷新 turns。
 2. 运行提示：RAG 降级等写 `notice` 事件，并实时下发思考流。
-3. 模型步骤：首次增量建 `model` 事件；思考写 `content`、正文写 `llm_data.response`；`finishReason` 结束该步并回填用量/耗时。
+3. 模型步骤：首次增量建 `model` 事件；思考写 `llm_data.reasoning`、原始响应写 `llm_data.response`；`finishReason` 结束该步并回填用量/耗时。
 4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。
-5. 终态：写消息终态 + `notice/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
+5. 终态：写消息终态 + `notice/retry/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
+
+- **失败重试（对齐 Desk）**：所有异常统一重试，连续失败上限 5 次（首次 + 最多 4 次重试），间隔 3s；每次失败写 `retry` 事件并实时下发思考流，失败尝试的正文不进入最终消息；仅达到连续失败上限才落 `error` 终态并展示原因。
+- **无不可重试错误**：所有异常一律进入重试，不拆状态码 / 鉴权关键字；模型结束原因由 `ChatFinishReasonEnum` 按 Spring AI 标准分类判定，仅明确失败（`FILTERED`、供应商原始 `error/failed`）转异常，其余分类放过并视为终止边界。
 
 ### 4.4 指标与快照
 
@@ -175,7 +178,7 @@ business/harness
 - **两层模型**：`chat/types/step.ts` 定义 `Step / StepItem / StepKind / StepStatus / ToolSource`；`chat/utils/turnSteps.ts#buildMessageSteps` 把消息 + 事件构建为 `Step[]`（步骤 = 一次模型请求 + 其工具），再经 `partsOfSteps` 适配为 `MessagePart[]` 供时间线渲染。
 - **注册表**：`chat/config/stepView.ts` 是唯一定义处（`STEP_VIEWS`、`resolveToolStepKind(source,name)`、`stepDetail`、`stepChatVisible`）；标题、图标、参数摘要、聊天可见性只在注册表维护。
 - **来源**：`ToolCallState.source` 来自后端 `tool_data.source`（`builtin/mcp`）；旧数据缺失时才按工具名兜底推断。
-- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考/工具按步骤顺序，`answer` 统一在过程之后且始终展示；`notice/error` 由 `STEP_VIEWS.chatVisible` 控制（默认隐藏）。
+- **渲染**：`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考 / 工具折叠，中间正文直接 Markdown 展示；`notice` / `retry` / `error` 在过程内直接展示，最终正文常驻，由 `STEP_VIEWS.chatVisible` 控制。
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
@@ -602,7 +605,7 @@ if (role == ADMIN) {
 - [ ] 页面无硬编码中文（注释除外），`t('key')` 引用且 zh/en 文案已成对维护；通用词复用 `common.*`；语言默认 `zh` 并由后端基础配置同步。
 - [ ] 互动模块步骤展示由 `chat/types/step.ts` 定义模型、`chat/config/stepView.ts` 统一注册，组件不散落标题、图标与参数摘要。
 - [ ] 工具来源由后端 `tool_data.source` 显式提供（`builtin/mcp`），前端仅在旧数据缺失时兜底推断。
-- [ ] `notice/error` 通过 `STEP_VIEWS.chatVisible` 控制聊天时间线可见性。
+- [ ] `notice` / `retry` / `error` 均在过程内直接展示，最终正文常驻，由 `STEP_VIEWS.chatVisible` 统一控制。
 
 ### 15.5 菜单与权限
 
@@ -613,8 +616,9 @@ if (role == ADMIN) {
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
 - [ ] 会话状态实时落 `xxl_ai_session.status`；消息状态由 `xxl_ai_session_message.status` 表达；前端忙碌态由 `pending = status === 'running'` 派生，无并行发送/运行标记。
-- [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/error）；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
+- [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
+- [ ] 生成失败展示可读原因：error 事件补充供应商 / 模型上下文，前端 error 始终可见，事件缺失时回退 `message.error`；所有异常统一重试，连续失败达到 5 次才终止。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
 - [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
 - [ ] 文件内容只用挂载路由输出：resolver 调 `ChatFileService#resolve`，不自拼路径；文本类 `text/plain`，HTML / SVG 带 `CSP: sandbox`。

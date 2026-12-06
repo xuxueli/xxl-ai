@@ -261,9 +261,9 @@ export async function runTurn(
       /* 上下文按步骤落库：usage 事件即更新会话快照 */
       store.saveContextUsage(sessionId, event.used, event.window, breakdown)
     }
-    /* 运行提示落库：会话观测按步骤展示，不单独计步 */
-    if (event.type === 'notice' && turnId) {
-      store.appendTurnNotice(sessionId, turnId, event.message)
+    /* 运行提示 / 重试提示落库：会话观测按步骤展示，不单独计步 */
+    if ((event.type === 'notice' || event.type === 'retry') && turnId) {
+      store.appendTurnNotice(sessionId, turnId, event.message, event.type)
     }
     /* 用户已终止：错误事件转成正常结束，避免弹出「调用失败」 */
     if (event.type === 'error' && abortRequested.has(sessionId)) {

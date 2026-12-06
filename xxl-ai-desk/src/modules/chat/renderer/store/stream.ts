@@ -220,6 +220,22 @@ export function createChatStream(context: ChatStreamContext) {
         }
         break
       }
+      case 'retry': {
+        /* 失败重试：作为过程片段展示，不进入最终正文 */
+        flushBuffers(sessionId)
+        const assistant = streamAssistant(sessionId)
+        const note = event.message ?? ''
+        if (assistant && note) {
+          appendPart(assistant, {
+            type: 'text',
+            text: note,
+            retry: true,
+            processOnly: true
+          })
+          refreshContent(assistant)
+        }
+        break
+      }
       case 'error': {
         flushBuffers(sessionId)
         const assistant = streamAssistant(sessionId)

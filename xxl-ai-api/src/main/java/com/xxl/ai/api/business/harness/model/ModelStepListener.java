@@ -29,7 +29,8 @@ public interface ModelStepListener {
      * @param usage      Token 用量 JSON（可空）
      * @param durationMs 耗时（毫秒）
      */
-    record ModelStep(String thinking, String content, String usage, long durationMs) {
+    record ModelStep(String thinking, String content, String finishReason,
+                     String usage, long durationMs) {
     }
 
 }

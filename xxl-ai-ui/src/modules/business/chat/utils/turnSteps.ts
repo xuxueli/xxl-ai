@@ -42,6 +42,18 @@ function parseObject(value?: string): Record<string, unknown> | null {
   }
 }
 
+/** 完整响应 → 正文：只取 text 内容块 */
+function responseText(value: unknown): string {
+  if (typeof value !== 'string' || !value) return ''
+  const parsed = parseObject(value)
+  const blocks = parsed?.content
+  if (!Array.isArray(blocks)) return ''
+  return blocks
+    .filter((block) => (block as { type?: string })?.type === 'text')
+    .map((block) => String((block as { text?: unknown }).text ?? ''))
+    .join('')
+}
+
 /** 工具来源：优先事件字段，旧数据按工具名推断 */
 function resolveToolSource(value: unknown, toolName: string): ToolSource {
   if (value === 'mcp') return 'mcp'
@@ -49,15 +61,15 @@ function resolveToolSource(value: unknown, toolName: string): ToolSource {
   return toolName.includes('__') ? 'mcp' : 'builtin'
 }
 
-/** 追加文本片段：与上一段同类型则合并，保持思考/正文连续 */
-function appendText(parts: MessagePart[], type: 'thinking' | 'answer', text: string) {
+/** 追加思考片段：与上一段思考连续则合并 */
+function appendThinking(parts: MessagePart[], text: string) {
   if (!text) return
   const last = parts[parts.length - 1]
-  if (last && last.type === type) {
+  if (last && last.type === 'thinking') {
     last.text += text
     return
   }
-  parts.push({ type, text })
+  parts.push({ type: 'thinking', text })
 }
 
 /** StepItem → 工具渲染片段 */
@@ -115,17 +127,19 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       step.startedAt = toTimestamp(event.startedAt) || step.startedAt
       step.endedAt = toTimestamp(event.endedAt)
       step.durationMs = event.durationMs
-      if (event.content) {
+      const llm = parseObject(event.llmData)
+      const reasoning = typeof llm?.reasoning === 'string' ? llm.reasoning : ''
+      if (reasoning) {
         pushItem(step, {
           kind: 'thinking',
           status: step.status,
-          result: event.content,
+          result: reasoning,
           startedAt: step.startedAt,
           endedAt: step.endedAt,
           durationMs: step.durationMs
         })
       }
-      const response = String(parseObject(event.llmData)?.response ?? '')
+      const response = responseText(llm?.response)
       if (response) {
         const list = answers.get(step.stepNo) ?? []
         list.push(response)
@@ -162,10 +176,15 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
     }
 
     const step = ensureStep(event.stepNo)
+    const kind = event.eventType === 'error'
+      ? 'error'
+      : event.eventType === 'retry'
+        ? 'retry'
+        : 'notice'
     pushItem(step, {
-      kind: event.eventType === 'error' ? 'error' : 'notice',
+      kind,
       status: stepStatus(event.status),
-      result: event.content ?? '',
+      result: kind === 'error' ? event.error ?? '' : event.notice ?? '',
       startedAt: toTimestamp(event.startedAt),
       endedAt: toTimestamp(event.endedAt),
       durationMs: event.durationMs
@@ -209,35 +228,61 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
 }
 
 /**
- * Step[] → 聊天时间线片段：notice/error 由 STEP_VIEWS.chatVisible 控制是否展示
+ * Step[] → 聊天时间线片段：
+ *   - 过程片段（思考 / 工具 / 提示 / 重试 / 错误）来自事件；
+ *   - 最终正文只取 message.content，不把事件正文汇总进消息；
+ *   - 事件片段在过程折叠时隐藏，最终失败提示单独展示。
  */
 export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePart[] {
   const parts: MessagePart[] = []
+  /* 最后一条事件正文由 message.content 提供，避免与最终正文重复 */
+  let lastAnswerId = ''
+  for (const step of steps) {
+    for (const item of step.items) {
+      if (item.kind === 'answer') lastAnswerId = item.id
+    }
+  }
   for (const step of steps) {
     for (const item of step.items) {
       if (!stepChatVisible(item.kind)) {
         continue
       }
       if (item.kind === 'thinking') {
-        appendText(parts, 'thinking', item.result ?? '')
+        appendThinking(parts, item.result ?? '')
         continue
       }
+      /* 事件正文属于执行过程：展开时展示，最终正文只取 message.content */
       if (item.kind === 'answer') {
-        appendText(parts, 'answer', item.result ?? '')
+        if (!item.result) continue
+        /* 末条事件正文与最终正文同源时跳过，避免展开后重复展示；失败轮次的失败尝试正文需保留在过程里 */
+        if (item.id === lastAnswerId && message.content && message.status !== 'error') {
+          continue
+        }
+        parts.push({ type: 'answer', text: item.result, processOnly: true })
         continue
       }
-      if (item.kind === 'notice' || item.kind === 'error') {
+      if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
         if (item.result) {
-          parts.push({ type: 'notice', text: item.result, error: item.kind === 'error' })
+          parts.push({
+            type: 'notice',
+            text: item.result,
+            error: item.kind === 'error',
+            retry: item.kind === 'retry',
+            scope: 'process'
+          })
         }
         continue
       }
       parts.push(toolPart(item))
     }
   }
-  // 兜底：事件缺失但消息正文存在
-  if (parts.length === 0 && message.content) {
-    appendText(parts, 'answer', message.content)
+  /* 最终正文：只使用消息自身内容，事件正文不参与拼接 */
+  if (message.content) {
+    parts.push({ type: 'answer', text: message.content })
+  }
+  /* 失败提示：消息自身 error 字段作为最终提示，避免只在过程里可见 */
+  if (message.status === 'error' && message.error) {
+    parts.push({ type: 'notice', text: message.error, error: true, scope: 'final' })
   }
   return parts
 }
