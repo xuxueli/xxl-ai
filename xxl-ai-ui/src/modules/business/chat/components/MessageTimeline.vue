@@ -38,8 +38,6 @@ const lastProcessIndex = computed(() => {
   const parts = props.message.parts
   for (let index = parts.length - 1; index >= 0; index--) {
     const part = parts[index]
-    /* 最终失败提示属于消息自身内容，不计入过程明细 */
-    if (part.type === 'notice' && part.scope === 'final') continue
     if (part.type !== 'answer' || part.processOnly) return index
   }
   return -1
@@ -75,13 +73,9 @@ const turnDuration = computed(() => {
   return formatTurnDuration(endedAt - startedAt)
 })
 
-/** 是否存在执行过程片段（思考/工具/过程正文/过程提示）；仅最终正文与最终失败提示无需折叠 */
+/** 是否存在执行过程片段（思考 / 工具 / 过程正文 / 提示）；仅有最终正文时无需折叠 */
 const hasProcess = computed(() =>
-  props.message.parts.some(
-    (part) =>
-      (part.type !== 'answer' || part.processOnly) &&
-      !(part.type === 'notice' && part.scope === 'final')
-  )
+  props.message.parts.some((part) => part.type !== 'answer' || part.processOnly)
 )
 
 /** 是否存在正文 */
@@ -285,25 +279,11 @@ function toolDuration(tool: ToolCallState): string {
         </div>
       </div>
 
-      <!-- 提示片段：运行提示 / 失败原因 -->
-      <div
-        v-else-if="part.type === 'notice' && (part.scope === 'final' || processVisible)"
-        class="step step-notice"
-        :class="{ 'is-error': part.error, 'is-retry': part.retry }"
-      >
-        <el-icon class="notice-icon">
-          <RefreshRight v-if="part.retry" />
-          <Warning v-else-if="part.error" />
-          <InfoFilled v-else />
-        </el-icon>
-        <span class="notice-text">{{ part.text }}</span>
-      </div>
-
       <!-- 正文片段：公开页直接展示；管理端在正文折叠区向下展开 -->
       <div
         v-else-if="part.type === 'answer' && !collapsibleAnswer && (!part.processOnly || processVisible)"
         class="step step-text"
-        :class="{ 'is-error': message.failed && isLastPart(index) }"
+        :class="{ 'is-error': part.error || (message.failed && isLastPart(index)), 'is-retry': part.retry }"
       >
         <MarkdownView :content="part.text" :file-link-base="fileLinkBase" />
       </div>
@@ -331,7 +311,7 @@ function toolDuration(tool: ToolCallState): string {
           <div
             v-if="part.type === 'answer' && !part.processOnly"
             class="step step-text"
-            :class="{ 'is-error': message.failed && isLastPart(index) }"
+            :class="{ 'is-error': part.error || (message.failed && isLastPart(index)), 'is-retry': part.retry }"
           >
             <MarkdownView :content="part.text" :file-link-base="fileLinkBase" />
           </div>
@@ -568,8 +548,15 @@ function toolDuration(tool: ToolCallState): string {
   font-size: var(--chat-font-base);
 }
 
-.step-text.is-error {
+/* 提示 / 重试 / 错误：与 Desk 一致，只用文字颜色区分，不单独成行、不加图标 */
+.step-text.is-error,
+.step-text.is-error :deep(.markdown-content) {
   color: var(--el-color-danger);
+}
+
+.step-text.is-retry,
+.step-text.is-retry :deep(.markdown-content) {
+  color: var(--el-color-warning);
 }
 
 /* 生成中的尾部活动指示 */
@@ -629,28 +616,4 @@ function toolDuration(tool: ToolCallState): string {
   }
 }
 
-.step-notice {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  color: var(--chat-text-tertiary);
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-/* 失败 / 重试提示：直接红色文字展示，不做整块底色，保证信息密度 */
-.step-notice.is-error,
-.step-notice.is-retry {
-  color: var(--el-color-danger);
-}
-
-.notice-icon {
-  margin-top: 2px;
-  flex: none;
-}
-
-.notice-text {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
 </style>

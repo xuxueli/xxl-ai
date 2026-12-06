@@ -842,12 +842,17 @@ function appendThinkingDelta(msg: ChatMessage, data: string) {
   msg.parts.push({ type: 'thinking', text: chunk, eventId: payload.eventId })
 }
 
-/** 提示片段：retry / notice 一条事件对应一个片段，与落库事件重载后的渲染一致 */
+/** 提示片段：与落库事件一致，作为过程正文追加；retry 用警告色，其余提示按普通过程文字展示 */
 function appendNoticeEvent(msg: ChatMessage, data: string, retry: boolean) {
   const payload = parseLiveEvent(data)
   const text = payload ? payload.text ?? '' : data
   if (!text) return
-  msg.parts.push({ type: 'notice', text, retry, scope: 'process', eventId: payload?.eventId })
+  const last = msg.parts[msg.parts.length - 1]
+  if (last && last.type === 'answer' && last.processOnly && !last.error && Boolean(last.retry) === retry) {
+    last.text += text
+    return
+  }
+  msg.parts.push({ type: 'answer', text, processOnly: true, retry })
 }
 
 /** 处理工具调用事件（JSON）：开始事件新增片段，结束事件回填状态与耗时 */

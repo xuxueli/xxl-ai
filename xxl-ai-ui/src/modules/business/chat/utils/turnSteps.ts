@@ -235,7 +235,7 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
  * Step[] → 聊天时间线片段：
  *   - 过程片段（思考 / 工具 / 提示 / 重试 / 错误）来自事件；
  *   - 最终正文只取 message.content，不把事件正文汇总进消息；
- *   - 事件片段在过程折叠时隐藏，最终失败提示单独展示。
+ *   - 事件片段在过程折叠时隐藏；提示 / 重试 / 错误按颜色区分，最终失败提示常驻正文。
  */
 export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePart[] {
   const parts: MessagePart[] = []
@@ -265,15 +265,19 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
         parts.push({ type: 'answer', text: item.result, processOnly: true })
         continue
       }
+      /* 运行提示 / 重试 / 错误：与 Desk 一致，作为过程正文以颜色区分，不单独成行 */
       if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
+        /* 人工终止：终止备注已作为最终正文落库，过程里不再重复展示 */
+        if (item.kind === 'notice' && message.status === 'aborted' && item.result === message.content) {
+          continue
+        }
         if (item.result) {
           parts.push({
-            type: 'notice',
+            type: 'answer',
             text: item.result,
+            processOnly: true,
             error: item.kind === 'error',
-            retry: item.kind === 'retry',
-            scope: 'process',
-            eventId: item.eventId
+            retry: item.kind === 'retry'
           })
         }
         continue
@@ -285,9 +289,9 @@ export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePar
   if (message.content) {
     parts.push({ type: 'answer', text: message.content })
   }
-  /* 失败提示：消息自身 error 字段作为最终提示，避免只在过程里可见 */
+  /* 失败提示：消息自身 error 字段并入最终正文尾部，常驻展示（与 Desk 的失败正文一致） */
   if (message.status === 'error' && message.error) {
-    parts.push({ type: 'notice', text: message.error, error: true, scope: 'final' })
+    parts.push({ type: 'answer', text: message.error, error: true })
   }
   return parts
 }

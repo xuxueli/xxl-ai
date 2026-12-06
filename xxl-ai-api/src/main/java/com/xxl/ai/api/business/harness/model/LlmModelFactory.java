@@ -54,8 +54,8 @@ public class LlmModelFactory {
     /** 建连超时：沿用 OkHttp 默认值，避免供应商网关握手长时间挂起 */
     private static final Duration CONNECT_TIMEOUT = Duration.ofMinutes(1);
 
-    /** 空闲读超时：连续 2min 收不到数据才判定超时，长流只要持续输出就不会被中断 */
-    private static final Duration READ_IDLE_TIMEOUT = Duration.ofMinutes(2);
+    /** 空闲读超时：连续 5min 收不到数据才判定超时，长流只要持续输出就不会被中断 */
+    private static final Duration READ_IDLE_TIMEOUT = Duration.ofMinutes(5);
 
     /** 单次请求总时长上限：兜底防止连接无限挂起，覆盖写大文件等长响应场景 */
     private static final Duration REQUEST_CALL_TIMEOUT = Duration.ofMinutes(10);
@@ -99,6 +99,11 @@ public class LlmModelFactory {
                 .baseUrl(normalizeBaseUrl(runtime.getBaseUrl()))
                 .apiKey(runtime.getApiKey())
                 .model(runtime.getModelName())
+                /*
+                 * 流式响应默认不返回用量；开启后供应商会在响应结束后补发 usage 块，
+                 * 否则会话观测的 Token 用量始终为 0。
+                 */
+                .streamUsage(true)
                 .customHeaders(buildHeaders(runtime.getHeaders(), sessionId))
                 /*
                  * 不在此设置超时：OpenAiChatOptions.timeout 会落到 openai-java 的 RequestOptions，

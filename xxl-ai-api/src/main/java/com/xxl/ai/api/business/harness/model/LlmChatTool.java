@@ -191,10 +191,7 @@ public class LlmChatTool {
 
         // 用量与步数：按模型响应（finishReason 边界）归并 usage，累计本轮步数
         Usage pendingUsage = null;
-        int promptTokens = 0;
-        int completionTokens = 0;
-        long cacheReadTokens = 0;
-        long cacheWriteTokens = 0;
+        UsageTotals totals = new UsageTotals();
         int steps = 0;
         boolean truncated = false;
         /* 是否已收到模型结束原因：用于忽略流尾连接异常，避免把完整响应误判为失败 */
@@ -203,15 +200,18 @@ public class LlmChatTool {
         boolean finishFailed = false;
         /* 是否已收到任意结束原因：收到后中断不再视为「半截正文」，交由结束原因分类处理 */
         boolean finishBoundary = false;
+        /* 当前步骤已收到结束原因：等待可能尾随的 usage 块后再结算 */
+        boolean stepFinished = false;
         StepState step = new StepState();
 
         // 逐条消费流式响应
         try {
             for (ChatResponse chatResponse : chatResponses.toIterable()) {
 
-                // 先取用量：部分供应商在最后一个 chunk 才下发 usage
-                if (chatResponse.getMetadata() != null && chatResponse.getMetadata().getUsage() != null) {
-                    pendingUsage = chatResponse.getMetadata().getUsage();
+                // 取用量：Spring AI 无用量时返回 EmptyUsage（非 null、各项为 0），只接受有效用量
+                Usage usage = chatResponse.getMetadata() == null ? null : chatResponse.getMetadata().getUsage();
+                if (hasUsage(usage)) {
+                    pendingUsage = usage;
                 }
 
                 // 获取生成结果（包含思考过程与回复内容）
@@ -235,17 +235,18 @@ public class LlmChatTool {
                     if (StringTool.isNotBlank(finishReason)) {
                         steps++;
                         step.finishReason = finishReason;
-                        step.addUsage(pendingUsage);
-                        if (pendingUsage != null) {
-                            promptTokens += nullSafe(pendingUsage.getPromptTokens());
-                            completionTokens += nullSafe(pendingUsage.getCompletionTokens());
-                            cacheReadTokens += nullSafe(pendingUsage.getCacheReadInputTokens());
-                            cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
-                            pendingUsage = null;
-                        }
-                        step.end(onModelStep);
+                        totals.absorb(step, pendingUsage);
+                        pendingUsage = null;
+                        stepFinished = true;
                     }
                     continue;
+                }
+                /* 上一轮已结束又来新内容：先结算上一轮，再开启新步骤 */
+                if (stepFinished) {
+                    totals.absorb(step, pendingUsage);
+                    pendingUsage = null;
+                    step.end(onModelStep);
+                    stepFinished = false;
                 }
                 Message output = generation.getOutput();
                 Object reasoningObj = output.getMetadata().get(KEY_REASONING);
@@ -283,22 +284,16 @@ public class LlmChatTool {
                             == ChatFinishReasonEnum.TRUNCATED) {
                         truncated = true;
                     }
-                    step.addUsage(pendingUsage);
-                    if (pendingUsage != null) {
-                        promptTokens += nullSafe(pendingUsage.getPromptTokens());
-                        completionTokens += nullSafe(pendingUsage.getCompletionTokens());
-                        cacheReadTokens += nullSafe(pendingUsage.getCacheReadInputTokens());
-                        cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
-                        pendingUsage = null;
-                    }
-                    step.end(onModelStep);
+                    totals.absorb(step, pendingUsage);
+                    pendingUsage = null;
+                    stepFinished = true;
                 }
             }
         } catch (RuntimeException e) {
             if (finishFailed) {
                 /* 明确失败结束原因：无论是否已有正文都收敛步骤并交由上层重试 */
                 logger.error("Chat 流明确失败, sessionId={}, err={}", sessionId, e.getMessage(), e);
-                step.addUsage(pendingUsage);
+                totals.absorb(step, pendingUsage);
                 step.fail(onModelStep);
                 throw e;
             } else if (completed) {
@@ -308,34 +303,35 @@ public class LlmChatTool {
             } else if (!finishBoundary && fullText.length() > 0) {
                 /* 未收到任何结束原因的传输中断：保留已生成内容，按截断结束，不整轮重试 */
                 truncated = true;
-                step.addUsage(pendingUsage);
+                totals.absorb(step, pendingUsage);
                 logger.warn("Chat 流中断，按截断结束, sessionId={}, err={}", sessionId, e.getMessage());
                 logger.debug("Chat 流中断明细, sessionId={}", sessionId, e);
             } else {
                 /* 明确失败、已过结束边界的中断或无正文的未完成：收尾步骤并交由上层重试 */
                 logger.error("Chat 流在完成前异常, sessionId={}, err={}", sessionId, e.getMessage(), e);
-                step.addUsage(pendingUsage);
+                totals.absorb(step, pendingUsage);
                 step.fail(onModelStep);
                 throw e;
             }
         }
 
-        // 兜底：未上报 finishReason 的供应商，按有内容记 1 步
-        if (step.active()) {
-            steps++;
+        /*
+         * 尾随 usage 块：Spring AI 工具轮次会把上一轮累计用量补发在结束后的 usage-only 响应里，
+         * 必须并入当前步骤后再结算，否则步骤用量会丢失（表现为 Token 全 0）。
+         */
+        totals.absorb(step, pendingUsage);
+        pendingUsage = null;
+        if (step.active() || stepFinished) {
+            // 兜底：未上报 finishReason 的供应商，按有内容记 1 步
+            if (!stepFinished) {
+                steps++;
+            }
             step.end(onModelStep);
         }
         if (steps == 0 && (fullText.length() > 0 || thinkText.length() > 0)) {
             steps = 1;
         }
-        // 未结算的尾部用量
-        if (pendingUsage != null) {
-            promptTokens += nullSafe(pendingUsage.getPromptTokens());
-            completionTokens += nullSafe(pendingUsage.getCompletionTokens());
-            cacheReadTokens += nullSafe(pendingUsage.getCacheReadInputTokens());
-            cacheWriteTokens += nullSafe(pendingUsage.getCacheWriteInputTokens());
-        }
-        String usage = buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens);
+        String usage = totals.toJson();
         return new ChatText(fullText.toString(), thinkText.toString(), truncated, usage, steps);
     }
 
@@ -431,6 +427,41 @@ public class LlmChatTool {
     }
 
     /**
+     * 整轮用量合计：同时累加到当前步骤与整轮汇总，保证步骤事件与 ChatText 口径一致
+     */
+    private static final class UsageTotals {
+
+        private int promptTokens;
+        private int completionTokens;
+        private long cacheReadTokens;
+        private long cacheWriteTokens;
+
+        private void absorb(StepState step, Usage usage) {
+            if (usage == null) {
+                return;
+            }
+            promptTokens += nullSafe(usage.getPromptTokens());
+            completionTokens += nullSafe(usage.getCompletionTokens());
+            cacheReadTokens += nullSafe(usage.getCacheReadInputTokens());
+            cacheWriteTokens += nullSafe(usage.getCacheWriteInputTokens());
+            step.addUsage(usage);
+        }
+
+        private String toJson() {
+            return buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens);
+        }
+
+    }
+
+    /**
+     * 是否为有效用量：Spring AI 无用量时返回 EmptyUsage（非 null、各项为 0）
+     */
+    private static boolean hasUsage(Usage usage) {
+        return usage != null
+                && nullSafe(usage.getPromptTokens()) + nullSafe(usage.getCompletionTokens()) > 0;
+    }
+
+    /**
      * 用量整数读取：空值按 0
      */
     private static int nullSafe(Integer value) {
@@ -446,14 +477,18 @@ public class LlmChatTool {
 
     /**
      * 本轮用量汇总为 JSON（无用量返回 null）
+     * <p>
+     * 供应商上报的 promptTokens 已包含缓存读写部分，「未缓存输入」需扣除缓存命中 / 写入。
      */
     private static String buildUsage(int promptTokens, int completionTokens, long cacheReadTokens, long cacheWriteTokens) {
         int totalTokens = promptTokens + completionTokens;
         if (totalTokens <= 0) {
             return null;
         }
+        long cachedTokens = Math.min((long) promptTokens, cacheReadTokens + cacheWriteTokens);
+        long inputTokens = Math.max((long) promptTokens - cachedTokens, 0);
         Map<String, Object> usage = new LinkedHashMap<>();
-        usage.put("input", promptTokens);
+        usage.put("input", inputTokens);
         usage.put("output", completionTokens);
         usage.put("totalTokens", totalTokens);
         usage.put("cacheRead", cacheReadTokens);

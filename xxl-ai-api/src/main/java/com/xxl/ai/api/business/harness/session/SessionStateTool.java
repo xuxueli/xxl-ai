@@ -108,7 +108,6 @@ public class SessionStateTool {
         SessionMetrics metrics = SessionMetrics.parse(session.getMetricsJson());
         // 模型事件在步骤开始时创建，ID 可能小于本轮工具事件；
         // 工具先结束会推进 lastEventId，因此这里不能按水位跳过模型统计。
-        SessionContext context = SessionContext.parse(session.getContextJson());
         long[] tokens = parseTokens(tokenData);
 
         metrics.setSteps(metrics.getSteps() + 1);
@@ -119,13 +118,9 @@ public class SessionStateTool {
         metrics.setOutputTokens(metrics.getOutputTokens() + tokens[3]);
         metrics.setTotalTokens(metrics.getTotalTokens() + tokens[4]);
         metrics.setLastEventId(Math.max(metrics.getLastEventId(), eventId));
-        // 上下文已用取「供应商上报的提示词 Token」与「请求组成估算」的较大值：
-        // 供应商未上报用量（失败请求 / 流中断）时保留估算值，避免占用被清零
-        long promptTokens = tokens[0] + tokens[1] + tokens[2];
-        context.setUsed((int) Math.max(context.getUsed(), promptTokens));
-        refreshBreakdown(context);
-
-        sessionMapper.updateMetrics(sessionId, metrics.toJson(), context.toJson());
+        // 上下文占用只认 applyContextBreakdown 的请求组成估算：
+        // 供应商上报的是本轮工具轮次的累计用量，用于计费，不代表当前上下文规模
+        sessionMapper.updateMetrics(sessionId, metrics.toJson(), contextJson(session));
     }
 
     /**
@@ -220,11 +215,10 @@ public class SessionStateTool {
         }
         SessionMetrics metrics = SessionMetrics.empty();
         SessionContext context = SessionContext.empty();
-        // 重建只重算 Token 用量，保留模型上下文窗口与分项配置
+        // 重建只重算 Token 用量，保留模型上下文窗口、分项与最近一次请求组成估算
         SessionContext previousContext = SessionContext.parse(session.getContextJson());
         context.setWindow(previousContext.getWindow());
         context.setBreakdown(previousContext.getBreakdown());
-        /* 供应商未上报用量的失败步骤不参与上下文占用，保留最近一次请求组成估算 */
         context.setUsed(previousContext.getUsed());
         List<SessionEvent> events = sessionEventMapper.listBySessionId(sessionId);
         for (SessionEvent event : events) {
@@ -237,7 +231,6 @@ public class SessionStateTool {
                 metrics.setCacheWriteTokens(metrics.getCacheWriteTokens() + tokens[2]);
                 metrics.setOutputTokens(metrics.getOutputTokens() + tokens[3]);
                 metrics.setTotalTokens(metrics.getTotalTokens() + tokens[4]);
-                context.setUsed((int) Math.max(context.getUsed(), tokens[0] + tokens[1] + tokens[2]));
             } else if (SessionEventTypeEnum.TOOL.getCode().equals(event.getEventType())) {
                 metrics.setToolMs(metrics.getToolMs() + Math.max(event.getDurationMs(), 0));
             }

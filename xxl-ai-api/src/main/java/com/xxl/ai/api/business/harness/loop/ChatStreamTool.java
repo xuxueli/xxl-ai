@@ -407,7 +407,11 @@ public class ChatStreamTool implements SmartLifecycle {
                 : sessionEventTool.appendNotice(sessionId, msg.getId(), 0, notice);
         sessionStateTool.applyWatermark(sessionId, noticeEventId);
         String error = SessionMessageStatusEnum.ERROR.equals(messageStatus) ? notice : null;
-        sessionResultTool.save(msg.getId(), msg.getContent(), error, messageStatus.getCode(), new Date());
+        /* 人工终止：正文直接写终止备注（与 Desk 一致），生成中的半截正文不进入消息正文 */
+        String content = SessionMessageStatusEnum.ABORTED.equals(messageStatus)
+                ? notice
+                : msg.getContent();
+        sessionResultTool.save(msg.getId(), content, error, messageStatus.getCode(), new Date());
         sessionStateTool.settle(sessionId, sessionStatus);
     }
 
@@ -731,15 +735,17 @@ public class ChatStreamTool implements SmartLifecycle {
         Date endedAt = new Date();
         try {
             if (cancelled) {
+                String terminatedNotice = sessionResultTool.terminatedNotice();
                 long eventId = sessionEventTool.appendNotice(sessionId, msgId, stepNo.get(),
-                        sessionResultTool.terminatedNotice());
+                        terminatedNotice);
                 sessionStateTool.applyWatermark(sessionId, eventId);
-                sessionResultTool.save(msgId, replyText.toString(), null,
+                /* 正文直接写终止备注，生成中的半截正文不进入消息正文（与 Desk 一致） */
+                sessionResultTool.save(msgId, terminatedNotice, null,
                         SessionMessageStatusEnum.ABORTED.getCode(), endedAt);
             } else if (failure != null) {
                 logger.error("Chat 生成失败, msgId={}, sessionId={}, err={}", msgId, sessionId, failureMessage, failure);
-                long eventId = sessionEventTool.appendError(sessionId, msgId, stepNo.get(),
-                        sessionResultTool.failedNotice(failureMessage));
+                /* 终态失败文案已由 chat_retry_final 生成（含 [异常] 前缀），不再套一层通用失败提示 */
+                long eventId = sessionEventTool.appendError(sessionId, msgId, stepNo.get(), failureMessage);
                 sessionStateTool.applyWatermark(sessionId, eventId);
                 sessionResultTool.save(msgId, replyText.toString(), failureMessage,
                         SessionMessageStatusEnum.ERROR.getCode(), endedAt);
