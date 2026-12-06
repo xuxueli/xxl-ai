@@ -11,7 +11,7 @@ import markedKatex from 'marked-katex-extension'
 import hljs from 'highlight.js/lib/common'
 import DOMPurify from 'dompurify'
 import { t } from '@/i18n'
-import { extensionOf, fileKindOf } from '@/utils/fileTypes'
+import { extensionOf } from '@/utils/fileTypes'
 
 /* 单块代码高亮长度上限：超过则跳过着色，避免超大代码块卡顿 */
 const MAX_HIGHLIGHT_LENGTH = 20000
@@ -332,20 +332,14 @@ function embedPlayer(embedSrc: string, label: string): string {
   )
 }
 
-/* URL 片段 → 展示文件名：非法转义时按原样返回 */
-function decodeFileName(segment: string): string {
-  try {
-    return decodeURIComponent(segment)
-  } catch {
-    return segment
-  }
-}
+/* ==================== 工作区文件地址 ==================== */
 
-/* 相对文件链接 → 工作区文件地址：去掉 query/hash，先解码再逐段编码；
-   分隔符必须保留，整段编码会变成 %2F 被 Tomcat 拒绝 */
-function workspaceFileHref(href: string, base: string): string {
-  const clean = href.split(/[?#]/)[0]
-  const encoded = clean
+/* 模型输出的工作区文件固定前缀：前端替换为可访问地址 */
+const WORKSPACE_FILE_SCHEME = 'xxl-ai-desk-file://'
+
+/* 逐段解码再编码：保留分隔符，避免已编码路径二次编码 */
+function encodePath(path: string): string {
+  return path
     .split('/')
     .map((segment) => {
       try {
@@ -355,56 +349,78 @@ function workspaceFileHref(href: string, base: string): string {
       }
     })
     .join('/')
-  return `${base}${encoded}`
 }
 
-/* 工作区相对路径规范化：去掉空段与 ./；含 .. 视为非法（交回原值/默认渲染） */
-function normalizeRelative(href: string): string {
-  const segments = href.split(/[?#]/)[0].split('/')
-  const result: string[] = []
-  for (const segment of segments) {
+/* 解码失败时按原样返回（文件名/链接文本） */
+function decodeFileName(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+/* 固定前缀 → 工作区相对路径：去掉空段与 ./，含 .. 或非前缀返回空串 */
+function workspaceRelativeOf(href: string): string {
+  if (!href.startsWith(WORKSPACE_FILE_SCHEME)) {
+    return ''
+  }
+  const segments: string[] = []
+  for (const segment of href.slice(WORKSPACE_FILE_SCHEME.length).split(/[?#]/)[0].split('/')) {
     if (!segment || segment === '.') {
       continue
     }
     if (segment === '..') {
       return ''
     }
-    result.push(segment)
+    segments.push(segment)
   }
-  return result.join('/')
+  return segments.join('/')
 }
 
-/* 工作区相对资源（图片 / 音视频）→ 挂载地址；非工作区文件保持原样 */
-function workspaceResourceHref(href: string, base: string): string {
-  const relative = normalizeRelative(href)
-  if (!base || !relative || href.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(href)
-    || fileKindOf(relative) === 'other') {
-    return href
-  }
-  return workspaceFileHref(relative, base)
+/* 固定前缀 → 可访问地址；非前缀或缺少 base 时返回空串 */
+function workspaceUrlOf(href: string, base: string): string {
+  const relative = workspaceRelativeOf(href)
+  return relative && base ? `${base}${encodePath(relative)}` : ''
 }
-/* 工作区文件链接 → 文件卡片（预览 + 下载）：只处理工作区相对路径、扩展名受支持的文件 */
+
+/* 原始 HTML 属性中的固定前缀 → 可访问地址（仅带引号的 src / href / poster / srcset） */
+function rewriteWorkspaceHtml(html: string, base: string): string {
+  if (!base || !html.includes(WORKSPACE_FILE_SCHEME)) {
+    return html
+  }
+  const rewrite = (value: string): string => workspaceUrlOf(value, base) || value
+  return html
+    .replace(/(\b(?:src|href|poster)\s*=\s*)(["'])([\s\S]*?)\2/gi,
+      (_match, prefix: string, quote: string, value: string) => `${prefix}${quote}${rewrite(value)}${quote}`)
+    .replace(/(\bsrcset\s*=\s*)(["'])([\s\S]*?)\2/gi, (_match, prefix: string, quote: string, value: string) => {
+      const rewritten = value
+        .split(',')
+        .map((item) => {
+          const [url, ...descriptor] = item.trim().split(/\s+/)
+          return [rewrite(url ?? ''), ...descriptor].join(' ')
+        })
+        .join(', ')
+      return `${prefix}${quote}${rewritten}${quote}`
+    })
+}
+
+/* 固定前缀链接 → 文件卡片（预览 + 下载） */
 function workspaceFileCard(token: Tokens.Link, base: string): string {
-  if (!base) {
-    return ''
-  }
   const href = (token.href ?? '').trim()
-  if (!href || href.startsWith('#') || href.startsWith('/') || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
-    return ''
-  }
-  const relative = normalizeRelative(href)
-  if (!relative) {
+  const relative = workspaceRelativeOf(href)
+  if (!relative || !base) {
     return ''
   }
   const text = decodeFileName((token.text ?? '').trim())
-  const name = text && fileKindOf(text) !== 'other'
+  const name = text && extensionOf(text)
     ? text
     : decodeFileName(relative.split('/').pop() ?? '')
-  if (!name || fileKindOf(name) === 'other') {
+  if (!name) {
     return ''
   }
+  const url = `${base}${encodePath(relative)}`
   const badge = extensionOf(name).replace(/^\./, '').toUpperCase().slice(0, 4) || 'FILE'
-  const url = workspaceFileHref(relative, base)
   const previewLabel = t('common.preview')
   const downloadLabel = t('common.download')
   return (
@@ -420,7 +436,7 @@ function workspaceFileCard(token: Tokens.Link, base: string): string {
 /* 渲染增强：代码块高亮/复制、表格横向滚动、远程媒体播放器、工作区文件卡片 */
 class MarkdownRenderer extends Renderer {
 
-  /* 文件卡片下载地址前缀：为空时不转换相对文件链接 */
+  /* 工作区文件挂载地址前缀：为空时不转换固定前缀地址 */
   private readonly fileLinkBase: string
 
   constructor(fileLinkBase = '') {
@@ -474,13 +490,18 @@ class MarkdownRenderer extends Renderer {
 
   /* 图片：音视频文件渲染原生播放器，图片补懒加载与异步解码；工作区相对路径补挂载地址 */
   image({ href, title, text }: Tokens.Image): string {
-    const src = workspaceResourceHref(href, this.fileLinkBase)
+    const src = workspaceUrlOf(href, this.fileLinkBase) || href
     const info = mediaInfoOf(src, [text ?? '', title ?? ''])
     if (info) {
       return mediaPlayer(info, src, text ?? '', title ?? '')
     }
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
     return `<img class="md-image" src="${escapeHtml(src)}" alt="${escapeHtml(text ?? '')}"${titleAttr} loading="lazy" decoding="async">`
+  }
+
+  /* 原始 HTML：属性里的工作区固定前缀统一转成可访问地址 */
+  html({ text }: Tokens.HTML | Tokens.Tag): string {
+    return rewriteWorkspaceHtml(text, this.fileLinkBase)
   }
 
   /* 链接：平台播放页嵌入、媒体文件渲染播放器，其余外链新窗口打开 */
@@ -491,7 +512,7 @@ class MarkdownRenderer extends Renderer {
     }
     const info = mediaInfoOf(token.href, [token.text ?? '', token.title ?? ''])
     if (info) {
-      return mediaPlayer(info, workspaceResourceHref(token.href, this.fileLinkBase), token.text ?? '', token.title ?? '')
+      return mediaPlayer(info, workspaceUrlOf(token.href, this.fileLinkBase) || token.href, token.text ?? '', token.title ?? '')
     }
     const fileCard = workspaceFileCard(token, this.fileLinkBase)
     if (fileCard) {

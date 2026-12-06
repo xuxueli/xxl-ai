@@ -260,7 +260,8 @@ md.core.ruler.push('workspace_file_card', (state) => {
         `<span class="md-file-card" data-file-path="${escapeHtml(path)}" data-file-name="${escapeHtml(name)}">` +
         `<span class="md-file-card-badge">${badge}</span>` +
         `<span class="md-file-card-name">${escapeHtml(label)}</span>` +
-        `<span class="md-file-card-action">${escapeHtml(t('common.download'))}</span>` +
+        `<span class="md-file-card-action" data-file-action="preview">${escapeHtml(t('common.preview'))}</span>` +
+        `<span class="md-file-card-action" data-file-action="download">${escapeHtml(t('common.download'))}</span>` +
         '</span>'
       const cardToken = new state.Token('html_inline', '', 0)
       cardToken.content = card

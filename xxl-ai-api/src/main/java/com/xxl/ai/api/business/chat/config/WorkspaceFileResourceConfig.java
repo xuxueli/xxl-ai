@@ -84,6 +84,7 @@ public class WorkspaceFileResourceConfig {
     public SimpleUrlHandlerMapping workspaceFileHandlerMapping(ResourceHttpRequestHandler workspaceFileRequestHandler) {
         SimpleUrlHandlerMapping mapping = new SimpleUrlHandlerMapping();
         mapping.setUrlMap(Map.of(URL_MAPPING, workspaceFileRequestHandler));
+        /* 低于注解控制器、高于 Boot 默认静态资源（LOWEST_PRECEDENCE - 1） */
         mapping.setOrder(Ordered.LOWEST_PRECEDENCE - 2);
         mapping.setInterceptors(new WorkspaceFileHeaderInterceptor());
         return mapping;

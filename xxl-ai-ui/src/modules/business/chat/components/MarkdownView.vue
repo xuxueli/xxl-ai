@@ -34,7 +34,7 @@ import type Hls from 'hls.js'
 
 const props = defineProps<{ content: string; fileLinkBase?: string }>()
 
-/** 渲染结果（按内容缓存，流式刷新不重复解析）；fileLinkBase 存在时把工作区文件链接渲染为卡片 */
+/** 渲染结果（按内容缓存，流式刷新不重复解析）；fileLinkBase 存在时把固定前缀地址转换为挂载地址 */
 const html = computed(() => renderMarkdown(props.content, { fileLinkBase: props.fileLinkBase }))
 
 /** 渲染容器：HLS 挂载与错误兜底的根节点 */
@@ -574,26 +574,24 @@ onBeforeUnmount(() => {
   color: var(--chat-text-tertiary);
 }
 
-/* 工作区文件卡片：类型徽标 + 文件名 + 下载标识 */
+/* 工作区文件卡片：对齐 Desk 文件卡片（圆角 6 / 行高 22 / 徽标 4） */
 .markdown-view :deep(.md-file-card) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   max-width: 320px;
-  margin: 2px 0;
+  margin: 0;
   padding: 3px 7px 3px 3px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 7px;
-  background: var(--el-fill-color-lighter);
-  color: var(--el-text-color-regular);
-  font-size: 12px;
-  line-height: 16px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  /* 与 Desk 的 segment-bg 一致：品牌色 12% 混入内容底色 */
+  background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
+  color: var(--el-text-color-secondary);
+  font-size: var(--el-font-size-extra-small);
+  line-height: 22px;
   text-decoration: none;
+  cursor: default;
   vertical-align: middle;
-}
-
-.markdown-view :deep(.md-file-card:hover) {
-  border-color: var(--el-color-primary-light-5);
 }
 
 .markdown-view :deep(.md-file-badge) {
@@ -604,7 +602,7 @@ onBeforeUnmount(() => {
   min-width: 22px;
   height: 22px;
   padding: 0 3px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--el-bg-color);
   color: var(--el-text-color-secondary);
   font-size: 10px;
@@ -614,27 +612,23 @@ onBeforeUnmount(() => {
 .markdown-view :deep(.md-file-name) {
   min-width: 0;
   overflow: hidden;
+  color: var(--el-text-color-primary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* 操作为文字链接：颜色更深 + 下划线，整卡不可点击 */
 .markdown-view :deep(.md-file-action) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   flex-shrink: 0;
-  padding: 1px 7px;
-  border-radius: 4px;
-  background: var(--el-fill-color);
   color: var(--el-text-color-regular);
   font-size: 11px;
-  line-height: 16px;
-  text-decoration: none;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   white-space: nowrap;
+  cursor: pointer;
 }
 
 .markdown-view :deep(.md-file-action:hover) {
-  background: var(--el-color-primary-light-8);
   color: var(--el-color-primary);
 }
 

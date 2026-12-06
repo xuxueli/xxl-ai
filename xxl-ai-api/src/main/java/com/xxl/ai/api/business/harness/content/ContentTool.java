@@ -51,10 +51,18 @@ public class ContentTool {
     @Value("${xxl-ai.chat.history.limit}")
     private int historyLimit;
 
-    /** 工作区文件交付约束：让助手输出可被前端渲染为文件卡片的 Markdown 链接 */
-    private static final String WORKSPACE_FILE_PROMPT = "\n\n用户通过浏览器访问，无法打开服务器本地路径。"
-            + "交付或引用工作区文件时，只写工作区相对路径：链接用 [文件名](tmp/报表.xlsx)，图片/音视频用 ![](tmp/图.png)；"
-            + "禁止 file://、绝对路径和 /chat/file/... 地址，预览/下载由界面生成。";
+    /** 工作区文件固定前缀：与前端 markdown 渲染规则保持一致 */
+    private static final String WORKSPACE_FILE_SCHEME = "xxl-ai-desk-file://";
+
+    /** 工作区文件交付约束：所有工作区文件地址统一用固定前缀，前端替换为可访问地址 */
+    private static final String WORKSPACE_FILE_PROMPT = """
+
+            用户通过浏览器访问，无法打开服务器本地路径。工作区文件的任何地址统一用固定前缀 {file} + 工作区相对路径，按用途选择 Markdown 语法：
+            - 图片：![]({file}tmp/图.png)
+            - 其他文件：[文件名]({file}tmp/报表.xlsx)
+            - 音视频：[演示]({file}tmp/演示.mp4)
+            不要另加域名、file:// 或服务器绝对路径。"""
+            .replace("{file}", WORKSPACE_FILE_SCHEME);
 
     /**
      * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条

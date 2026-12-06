@@ -19,6 +19,7 @@
     "copied": "Copied",
     "copyFailed": "Copy failed, please retry",
     "download": "Download",
+    "preview": "Preview",
     "upload": "Upload",
     "duration": {
       "hour": "{0}h {1}m",

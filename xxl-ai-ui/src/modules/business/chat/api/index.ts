@@ -11,14 +11,9 @@ import type { Session, SessionAttachment, SessionMessage } from '@/modules/busin
 
 const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
 
-/**
- * 工作区文件接口路径：路径式 URL，页面内的相对样式 / 脚本按原目录解析
- *
- * 逐段编码，避免整段编码把分隔符转成 %2F 被服务端拒绝。
- */
-function workspaceFilePath(uuid: string, visitorId: string, path: string): string {
-  const segments = path.split('/').map(encodeURIComponent).join('/')
-  return `/chat/file/${encodeURIComponent(uuid)}/${encodeURIComponent(visitorId)}/${segments}`
+/** 工作区文件挂载地址前缀：{BASE}/chat/file/{uuid}/{visitorId}/ */
+function buildWorkspaceFileBase(uuid: string, visitorId: string): string {
+  return `${BASE}/chat/file/${encodeURIComponent(uuid)}/${encodeURIComponent(visitorId)}/`
 }
 
 /** 公开对话 API，调用方式：chatApi.sendStream(...) */
@@ -193,8 +188,15 @@ export const chatApi = {
    *
    * 服务端按真实类型返回文件，展示还是下载由调用方决定。
    */
+  workspaceFileBase(uuid: string, visitorId: string): string {
+    return buildWorkspaceFileBase(uuid, visitorId)
+  },
+
+  /**
+   * 工作区文件访问地址：逐段编码，避免整段编码把分隔符转成 %2F 被服务端拒绝
+   */
   workspaceFileUrl(uuid: string, visitorId: string, path: string): string {
-    return `${BASE}${workspaceFilePath(uuid, visitorId, path)}`
+    return buildWorkspaceFileBase(uuid, visitorId) + path.split('/').map(encodeURIComponent).join('/')
   },
 
   /**

@@ -19,6 +19,7 @@
     "copied": "已复制",
     "copyFailed": "复制失败，请重试",
     "download": "下载",
+    "preview": "预览",
     "upload": "上传",
     "duration": {
       "hour": "{0}小时{1}分",

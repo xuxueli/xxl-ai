@@ -454,13 +454,7 @@ body.resizing-vertical {
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
   line-height: 22px;
-  cursor: pointer;
   vertical-align: middle;
-}
-
-.markdown-body .md-file-card:hover {
-  border-color: var(--desk-border-strong);
-  background: var(--desk-primary-soft);
 }
 
 .markdown-body .md-file-card-badge {
@@ -488,12 +482,15 @@ body.resizing-vertical {
 
 .markdown-body .md-file-card-action {
   flex-shrink: 0;
-  color: var(--desk-text-tertiary);
+  color: var(--desk-text-secondary);
   font-size: var(--desk-font-2xs);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
 
-.markdown-body .md-file-card:hover .md-file-card-action {
-  color: var(--desk-text);
+.markdown-body .md-file-card-action:hover {
+  color: var(--desk-primary);
 }
 
 .markdown-body h1,

@@ -177,10 +177,12 @@ business/harness
 
 - 工作区：`{xxl-ai.runtime.root}/space_{spaceId}/projects/agent_{agentId}/user_{visitorId}/`；会话上传固定落 `<workspace>/tmp`。
 - 消息附件：`xxl_ai_session_message.attachments_json` 只存 `name/path/size/kind`，`path` 为工作区相对路径（如 `tmp/报表.xlsx`），禁止存服务器绝对路径；模型上下文路径块由 `ContentTool#buildUserContent` 统一生成，不写回消息正文。
-- 文件接口：`ChatFileController` 只保留 `/chat/file/upload|list|delete`；文件内容由 `WorkspaceFileResourceConfig` 挂载 `/chat/file/{uuid}/{visitorId}/{path}`（Spring 静态资源处理器 + 自定义 resolver），Range / 缓存 / MIME 由框架负责，展示还是下载由请求方决定。
-- 挂载层只保留两条响应约定：文本类（html/css/js/json/xml 之外）统一 `text/plain`，HTML / SVG 追加 `CSP: sandbox`；工作区边界与真实文件校验仍由 `ChatFileService#resolve` 负责，resolver 不自拼路径。
-- 路径式 URL 必须逐段编码（前端 `workspaceFileUrl` / Markdown 文件卡片），整段 `encodeURIComponent` 会把 `/` 转成 `%2F` 被 Tomcat 拒绝。
-- Markdown 文件卡片只认「工作区相对路径 + 已知文件类型」：前端用 `fileLinkBase` 拼一次挂载地址；卡片给预览（新标签打开）与下载（`download` 属性）两个入口，绝对路径 / `file://` / 其它链接保持原样。
+- 文件接口：`ChatFileController` 只保留 `/chat/file/upload|list|delete`；文件内容由 `business/chat/config/WorkspaceFileResourceConfig` 挂载 `/chat/file/{uuid}/{visitorId}/{path}`（`ResourceHttpRequestHandler` + 自定义 `PathResourceResolver`），Range / ETag / MIME / 缓存交给框架。
+- 挂载层职责：resolver 只拆 URL 段，工作区边界与真实文件校验调 `ChatFileService#resolve`，禁止自拼路径；文本类（html/css/js/json/xml 之外）统一 `text/plain`，HTML / SVG 追加 `CSP: sandbox`，所有响应带 `nosniff` 与 `ACAO: *`。
+- 前端地址：`chatApi.workspaceFileBase / workspaceFileUrl` 统一拼挂载地址；Markdown 只认固定前缀 `xxl-ai-desk-file://`，由 `utils/markdown.ts` 替换为挂载地址，覆盖 `image` / `link` 与原始 HTML 的 `src/href/poster/srcset`。
+- 交付约定：`ContentTool#WORKSPACE_FILE_PROMPT` 固定前缀约定（任何工作区文件都用该前缀），模型不接触真实域名；文件卡片给预览（新标签打开）与下载（`download`）两个入口。
+- 路径式 URL 必须逐段编码（`chatApi.workspaceFileUrl` / Markdown 地址转换），整段 `encodeURIComponent` 会把 `/` 转成 `%2F` 被 Tomcat 拒绝。
+- 文件 Tab 文本预览走 `fetch` + `Range` 取前 10MB，不依赖后端文本 JSON 接口；不可预览类型（office 等）提示下载。
 - 工具面板位于会话页右侧：顶部栏横跨对话区与工具面板，左侧会话列表保持整页 100% 高度；面板默认 50% 宽，支持拖拽、双击间隔栏还原、放大 / 还原；文件树与右侧预览的间隔条双击还原默认 240px。
 - 文件 Tab 顶部工具栏占据整行：文件树展开 / 折叠（方框 + 分隔线 + 左右箭头）、相对路径面包屑、文件体积、新页面打开、下载；文件树默认展开，折叠时开关图标保留浅色背景。
 - 文件 Tab 激活时每 3s 静默刷新根目录、已展开目录与当前文件内容；切到其它 Tab / 关闭面板 / 组件卸载立即停止；音视频播放不得被轮询强制重置。
@@ -308,6 +310,7 @@ SQL 脚本：`{business}-table.sql`
 | `DemoMapper.xml` | `resources/mapper/business/demo/DemoMapper.xml` | resultMap 显式映射；`add_time/update_time` 用 `NOW()` |
 | `DemoService.java` / `DemoServiceImpl.java` | `java/.../business/demo/service/(impl/)` | 方法顺序 `pageList/load/insert/delete/update` |
 | `DemoController.java` | `java/.../business/demo/controller/DemoController.java` | `@RestController @RequestMapping("/demo")`，全 `@XxlSso` |
+| `XxxConfig.java`（按需） | `java/.../business/{module}/config/XxxConfig.java` | 资源挂载 / 拦截器等 Web 装配，只注册不写业务（如 `chat/config/WorkspaceFileResourceConfig`） |
 
 **直生入口**：按下方「后端落位清单」六文件骨架（controller/service/service_impl/mapper/mapper.xml/entity）直接产出准确等价代码与落位路径。
 
@@ -598,6 +601,9 @@ if (role == ADMIN) {
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
 - [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
+- [ ] 文件内容只用挂载路由输出：resolver 调 `ChatFileService#resolve`，不自拼路径；文本类 `text/plain`，HTML / SVG 带 `CSP: sandbox`。
+- [ ] Markdown 只认固定前缀 `xxl-ai-desk-file://`（链接 / 图片 / 原始 HTML 属性），由前端替换为挂载地址；卡片给预览与下载两个入口。
+- [ ] `ContentTool#WORKSPACE_FILE_PROMPT` 使用固定前缀，不注入真实域名；路径式地址逐段编码。
 - [ ] 工具面板顶部栏横跨对话区，左侧会话列表整页高度；文件树默认展开、3s 刷新仅在文件 Tab 激活时运行。
 - [ ] 会话观测读取 `metrics/context`，展示 TPS、缓存命中与上下文分项；轮询仅观测 Tab 激活时运行。
 - [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型 `0/2` 可用于会话，嵌入仍为 `1`。
@@ -616,5 +622,5 @@ if (role == ADMIN) {
 - 枚举与文案：`xxl-ai-ui/src/composables/useEnumOption.ts`、`xxl-ai-ui/src/i18n/locales/{zh,en}.json`
 - 菜单 / 权限注册模板：见上文「菜单 / 权限注册（枚举资源，替代原资源表）」，按 `res()/ResourceTypeEnum` 追加即注册，无需改数据库与路由。
 - 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/types/step.ts`、`config/stepView.ts`、`composables/useToolView.ts`、`utils/turnSteps.ts`、`components/MessageTimeline.vue`。
-- 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`src/utils/fileTypes.ts`。
+- 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,config/WorkspaceFileResourceConfig,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`xxl-ai-ui/src/utils/{fileTypes,markdown}.ts`。
 - 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionStateTool.java`、`business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum}.java`。

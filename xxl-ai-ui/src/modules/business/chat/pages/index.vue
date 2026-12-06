@@ -388,11 +388,10 @@ watch(draftKey, (key, previous) => {
   clearAttachments()
 })
 
-/** 文件下载地址前缀：用于把助手 Markdown 中的工作区相对路径渲染为文件卡片 */
-const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
+/** 工作区文件地址前缀：用于把助手 Markdown 中的固定前缀地址渲染为文件卡片 */
 const fileLinkBase = computed(() => {
   if (!uuid.value || !visitorId.value) return ''
-  return `${BASE}/chat/file/${encodeURIComponent(uuid.value)}/${encodeURIComponent(visitorId.value)}/`
+  return chatApi.workspaceFileBase(uuid.value, visitorId.value)
 })
 
 /** 单个附件下载地址 */
