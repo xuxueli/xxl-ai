@@ -8,7 +8,7 @@
 export type MediaKind = 'video' | 'audio'
 
 /* 工作区文件分类：用于文件卡片图标与展示 */
-export type FileKind = 'image' | 'text' | 'markdown' | 'pdf' | 'word' | 'excel' | 'ppt' | 'other'
+export type FileKind = 'image' | 'audio' | 'video' | 'text' | 'markdown' | 'pdf' | 'word' | 'excel' | 'ppt' | 'other'
 
 /* 工作区文件引用：上传结果、消息附件与 Markdown 文件卡片共用 */
 export interface WorkspaceFile {
@@ -46,6 +46,7 @@ const MEDIA_TYPES: Record<string, { kind: MediaKind; mime: string }> = {
   '.webm': { kind: 'video', mime: 'video/webm' },
   '.ogv': { kind: 'video', mime: 'video/ogg' },
   '.mov': { kind: 'video', mime: 'video/quicktime' },
+  '.mkv': { kind: 'video', mime: 'video/x-matroska' },
   '.mp3': { kind: 'audio', mime: 'audio/mpeg' },
   '.wav': { kind: 'audio', mime: 'audio/wav' },
   '.ogg': { kind: 'audio', mime: 'audio/ogg' },
@@ -108,6 +109,8 @@ const TEXT_EXTENSIONS = [
 /* 工作区文件分类 → 扩展名单一来源：分类判定与上传允许列表共用 */
 export const FILE_KIND_EXTENSIONS: Record<Exclude<FileKind, 'other'>, string[]> = {
   image: IMAGE_EXTENSIONS,
+  audio: Object.keys(MEDIA_TYPES).filter((extension) => MEDIA_TYPES[extension].kind === 'audio'),
+  video: Object.keys(MEDIA_TYPES).filter((extension) => MEDIA_TYPES[extension].kind === 'video'),
   markdown: ['.md', '.markdown'],
   text: TEXT_EXTENSIONS,
   pdf: ['.pdf'],

@@ -9,7 +9,7 @@ import taskLists from 'markdown-it-task-lists'
 import footnote from 'markdown-it-footnote'
 import { t } from '@modules/common/renderer/i18n'
 import { mediaKindOf } from '@modules/common/shared/fileTypes'
-import { toLocalFileUrl } from '@modules/common/renderer/utils/localFileUrl'
+import { toLocalFileUrl, fromLocalFileUrl } from '@modules/common/renderer/utils/localFileUrl'
 import { sanitizeMarkdown } from '@modules/common/renderer/components/MarkdownBlock/sanitize'
 import {
   escapeHtml,
@@ -140,6 +140,10 @@ function normalizeImageSrc(src: string, baseDir?: string): string {
   if (/^(?:https?:|data:|blob:)/i.test(value)) {
     return value
   }
+  /* 已归一化的本地协议地址不再二次处理 */
+  if (/^desk-file:/i.test(value)) {
+    return value
+  }
   /* 协议相对地址按 https 处理 */
   if (value.startsWith('//')) {
     return `https:${value}`
@@ -264,6 +268,11 @@ md.core.ruler.push('workspace_file_card', (state) => {
 /* 本地文件链接归一为绝对路径：相对路径按基准目录解析；无法解析返回空串 */
 function resolveLocalPath(href: string, baseDir = ''): string {
   let value = safeDecode(href)
+  /* 已转换过的本地协议地址直接还原绝对路径 */
+  const localPath = fromLocalFileUrl(value)
+  if (localPath) {
+    return localPath
+  }
   if (/^file:\/\//i.test(value)) {
     value = safeDecode(value.replace(/^file:\/\//i, ''))
   }

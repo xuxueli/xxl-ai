@@ -252,7 +252,7 @@ modules/{module}/
 ### 2.2.1 会话文件与附件（硬）
 
 - 上传只走主进程系统对话框：`api.fs.upload(projectId)` → 复制到 `<project>/tmp`；同名生成 `name (1).ext`，不覆盖已有文件；上传源路径不得由渲染层传入。
-- 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生；文件域只选择允许的分类子集，不另维护扩展名清单。
+- 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生（当前含图片 / 音频 / 视频 / 文本 · Markdown / PDF / Office，与云版一致）；文件域只选择允许的分类子集，不另维护扩展名清单。
 - `WorkspaceFile { name, path, size, kind }` 由 `common/shared/fileTypes.ts` 单一定义；Harness / chat / file 只引用，不另建附件 DTO。
 - 用户消息附件存 `desk_message.attachments_json`；消息正文保持用户原始输入，模型历史所需的工作区相对路径块只在 `chat/main/sessionService.ts#buildHistory` 单点生成。
 - 附件发送前由 `chat/main/sessionService.ts#validateSessionAttachments` 校验：位于会话项目根目录内、真实文件；`kind` 在主进程按扩展名重算，不信任渲染层。

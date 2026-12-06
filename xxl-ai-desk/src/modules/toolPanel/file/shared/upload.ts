@@ -1,13 +1,13 @@
 /*
  * 会话上传允许的文件类型：由工作区文件分类派生，系统文件选择框 filters 与主进程校验共用。
- * 只收录图片、文本 / Markdown、PDF 与常见办公文档，避免把任意二进制文件复制进工作区。
+ * 与云版保持一致：图片、音频、视频、文本 / Markdown、PDF 与常见办公文档。
  * @author xuxueli 2026-12-06
  */
 
 import { FILE_KIND_EXTENSIONS } from '@modules/common/shared/fileTypes'
 
-/* 上传允许的分类：视频 / 音频 / 字幕不在会话附件范围内 */
-const UPLOAD_KINDS = ['image', 'text', 'markdown', 'pdf', 'word', 'excel', 'ppt'] as const
+/* 上传允许的分类 */
+const UPLOAD_KINDS = ['image', 'audio', 'video', 'text', 'markdown', 'pdf', 'word', 'excel', 'ppt'] as const
 
 /* 不带点的扩展名列表（Electron dialog filters 使用） */
 export const UPLOAD_EXTENSIONS = UPLOAD_KINDS.flatMap((kind) =>
