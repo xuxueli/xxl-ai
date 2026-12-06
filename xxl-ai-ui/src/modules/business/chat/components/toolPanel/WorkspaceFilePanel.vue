@@ -6,7 +6,9 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { chatApi } from '../../api'
 import { downloadChatFile } from '../../utils/file'
+import { copyText } from '@/utils/clipboard'
 import { formatFileSize, isTextName } from '@/utils/fileTypes'
+import modal from '@/utils/modal'
 import WorkspaceFileNode from './WorkspaceFileNode.vue'
 import WorkspaceFileViewer from './WorkspaceFileViewer.vue'
 import type { WorkspaceFileContent, WorkspaceFileEntry } from '../../types'
@@ -56,6 +58,30 @@ function downloadSelected(): void {
   if (!selected.value) return
   const url = chatApi.downloadWorkspaceFileUrl(props.uuid, props.visitorId, selected.value.path)
   void downloadChatFile(url, selected.value.name)
+}
+
+/** 复制当前选中文件的工作区相对路径 */
+async function copySelectedPath(): Promise<void> {
+  if (!selected.value) return
+  const copied = await copyText(selected.value.path)
+  if (copied) {
+    modal.msgSuccess(t('business.chat.copySuccess'))
+  } else {
+    modal.msgError(t('business.chat.copyFailed'))
+  }
+}
+
+/** 快捷键复制：Cmd/Ctrl + C 复制选中文件的工作区相对路径，输入框与文本选区交回浏览器 */
+function handleKeydown(event: KeyboardEvent): void {
+  if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
+  if (event.key.toLowerCase() !== 'c') return
+  const target = event.target
+  if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) return
+  // 存在文本选区时保留浏览器默认复制行为
+  if (window.getSelection()?.toString()) return
+  if (!selected.value) return
+  event.preventDefault()
+  void copySelectedPath()
 }
 
 /** 根目录与子目录缓存 */
@@ -275,14 +301,16 @@ watch(() => props.refreshToken, () => {
   void refresh()
 })
 
-/** 文件 Tab 打开时启动 3s 刷新，切到其它 Tab / 卸载时停止 */
+/** 文件 Tab 打开时启动 3s 刷新与复制快捷键，切到其它 Tab / 卸载时停止 */
 watch(
   () => props.active,
   (active) => {
     if (active === false) {
       stopPolling()
+      document.removeEventListener('keydown', handleKeydown)
     } else {
       startPolling()
+      document.addEventListener('keydown', handleKeydown)
     }
   },
   { immediate: true }
@@ -290,6 +318,7 @@ watch(
 
 onBeforeUnmount(() => {
   stopPolling()
+  document.removeEventListener('keydown', handleKeydown)
   document.removeEventListener('mousemove', handleResize)
   document.removeEventListener('mouseup', stopResize)
 })
