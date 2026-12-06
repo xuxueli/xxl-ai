@@ -2136,7 +2136,7 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
   - 能力：负责身份、指令、记忆、模型、项目配置、任务编排、活动摘要；不负责Loop、工具执行；
 - 5、【ING】聊天区正文下的思考/工具过程：重构，一条Event对应一条记录，双边组件渲染对齐；
 - 6、【ING】Harness模块重构：双边组件逻辑重构收敛。
-- 7、【ING】云版交互及Loop全流程重构/标准化；
+- 7、【ING】云版重构：会话区渲染 & Loop逻辑重构；
 
 
 ### TODO LIST
