@@ -177,8 +177,9 @@ business/harness
 
 - 工作区：`{xxl-ai.runtime.root}/space_{spaceId}/projects/agent_{agentId}/user_{visitorId}/`；会话上传固定落 `<workspace>/tmp`。
 - 消息附件：`xxl_ai_session_message.attachments_json` 只存 `name/path/size/kind`，`path` 为工作区相对路径（如 `tmp/报表.xlsx`），禁止存服务器绝对路径；模型上下文路径块由 `ContentTool#buildUserContent` 统一生成，不写回消息正文。
-- 文件接口统一在 `business/chat` 的 `ChatFileController`：`/chat/file/upload|list|content|preview|media|view|download|delete`；上传、发送前、下载前均需重新校验工作区边界与真实文件。
-- 文件类型白名单 / MIME / 默认文件分类以 `ChatFileKindEnum` 与前端 `src/utils/fileTypes.ts` 为单一来源；音视频走 `/chat/file/media` 并支持 HTTP Range。
+- 文件接口：`ChatFileController` 只保留 `/chat/file/upload|list|delete`；文件内容由 `WorkspaceFileResourceConfig` 挂载 `/chat/file/{uuid}/{visitorId}/{path}`（Spring 静态资源处理器 + 自定义 resolver），Range / 缓存 / MIME 由框架负责，展示还是下载由请求方决定。
+- 挂载层只保留两条响应约定：文本类（html/css/js/json/xml 之外）统一 `text/plain`，HTML / SVG 追加 `CSP: sandbox`；工作区边界与真实文件校验仍由 `ChatFileService#resolve` 负责，resolver 不自拼路径。
+- 路径式 URL 必须逐段编码（前端 `workspaceFileUrl` / Markdown 文件卡片），整段 `encodeURIComponent` 会把 `/` 转成 `%2F` 被 Tomcat 拒绝。
 - 工具面板位于会话页右侧：顶部栏横跨对话区与工具面板，左侧会话列表保持整页 100% 高度；面板默认 50% 宽，支持拖拽、双击间隔栏还原、放大 / 还原；文件树与右侧预览的间隔条双击还原默认 240px。
 - 文件 Tab 顶部工具栏占据整行：文件树展开 / 折叠（方框 + 分隔线 + 左右箭头）、相对路径面包屑、文件体积、新页面打开、下载；文件树默认展开，折叠时开关图标保留浅色背景。
 - 文件 Tab 激活时每 3s 静默刷新根目录、已展开目录与当前文件内容；切到其它 Tab / 关闭面板 / 组件卸载立即停止；音视频播放不得被轮询强制重置。

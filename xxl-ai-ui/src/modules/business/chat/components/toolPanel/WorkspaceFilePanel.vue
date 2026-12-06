@@ -7,11 +7,16 @@ import { t } from '@/i18n'
 import { chatApi } from '../../api'
 import { downloadChatFile } from '../../utils/file'
 import { copyText } from '@/utils/clipboard'
-import { formatFileSize, isTextName } from '@/utils/fileTypes'
+import { formatFileSize, fileKindOf, isTextName } from '@/utils/fileTypes'
 import modal from '@/utils/modal'
 import WorkspaceFileNode from './WorkspaceFileNode.vue'
 import WorkspaceFileViewer from './WorkspaceFileViewer.vue'
 import type { WorkspaceFileContent, WorkspaceFileEntry } from '../../types'
+
+/** 文本预览上限：超出时用 Range 只取前段，避免整段文件进内存 */
+const TEXT_PREVIEW_MAX_BYTES = 10 * 1024 * 1024
+/** 浏览器可直接打开的预览类型：其余类型提示下载 */
+const PREVIEWABLE_KINDS = new Set(['image', 'audio', 'video', 'pdf', 'text', 'markdown'])
 
 const props = defineProps<{
   uuid: string
@@ -46,17 +51,22 @@ function toggleTree(): void {
   treeCollapsed.value = !treeCollapsed.value
 }
 
-/** 新页面打开当前文件 */
+/** 新页面打开当前文件：浏览器可预览的直接打开，其余提示下载 */
 function openInNewPage(): void {
   if (!selected.value) return
-  const url = chatApi.viewWorkspaceFileUrl(props.uuid, props.visitorId, selected.value.path)
+  const kind = fileKindOf(selected.value.name)
+  if (!PREVIEWABLE_KINDS.has(kind)) {
+    modal.msgWarning(t('business.chat.toolPanel.unsupportedPreview', [kind]))
+    return
+  }
+  const url = chatApi.workspaceFileUrl(props.uuid, props.visitorId, selected.value.path)
   window.open(url, '_blank', 'noopener,noreferrer')
 }
 
-/** 下载当前文件 */
+/** 下载当前文件：任何类型都下载文件 */
 function downloadSelected(): void {
   if (!selected.value) return
-  const url = chatApi.downloadWorkspaceFileUrl(props.uuid, props.visitorId, selected.value.path)
+  const url = chatApi.workspaceFileUrl(props.uuid, props.visitorId, selected.value.path)
   void downloadChatFile(url, selected.value.name)
 }
 
@@ -151,6 +161,27 @@ async function toggleDir(entry: WorkspaceFileEntry): Promise<void> {
   }
 }
 
+/** 读取文本内容：超过上限时带 Range 只取前段，返回查看器所需结构 */
+async function loadTextContent(entry: WorkspaceFileEntry): Promise<WorkspaceFileContent> {
+  const url = chatApi.workspaceFileUrl(props.uuid, props.visitorId, entry.path)
+  const truncated = entry.size > TEXT_PREVIEW_MAX_BYTES
+  const response = await fetch(url, {
+    cache: 'no-store',
+    headers: truncated ? { Range: `bytes=0-${TEXT_PREVIEW_MAX_BYTES - 1}` } : undefined
+  })
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`)
+  }
+  return {
+    name: entry.name,
+    path: entry.path,
+    size: entry.size,
+    content: await response.text(),
+    truncated,
+    binary: false
+  }
+}
+
 /** 选中文件：文本 / Markdown 读取内容，其他类型由查看器直接展示或下载 */
 async function selectFile(entry: WorkspaceFileEntry): Promise<void> {
   selected.value = entry
@@ -159,8 +190,7 @@ async function selectFile(entry: WorkspaceFileEntry): Promise<void> {
   if (!isTextName(entry.name)) return
   contentLoading.value = true
   try {
-    const response = await chatApi.readWorkspaceFile(props.uuid, props.visitorId, entry.path)
-    content.value = response.data
+    content.value = await loadTextContent(entry)
   } catch {
     contentError.value = t('business.chat.toolPanel.loadFail')
   } finally {
@@ -207,10 +237,10 @@ async function silentRefresh(): Promise<void> {
     selected.value = latest
     if (isTextName(current.name)) {
       try {
-        const response = await chatApi.readWorkspaceFile(props.uuid, props.visitorId, current.path)
+        const loaded = await loadTextContent(latest)
         // 读取期间切换了文件：丢弃过期响应
         if (selected.value?.path === current.path) {
-          content.value = response.data
+          content.value = loaded
           contentError.value = ''
         }
       } catch {

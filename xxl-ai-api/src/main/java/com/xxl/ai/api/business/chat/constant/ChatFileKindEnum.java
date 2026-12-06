@@ -62,45 +62,6 @@ public enum ChatFileKindEnum {
     }
 
     /**
-     * 按扩展名取 MIME：下载兜底 application/octet-stream，图片预览使用精确类型
-     */
-    public static String mimeOf(String name) {
-        String extension = extensionOf(name);
-        return switch (extension) {
-            case ".png" -> "image/png";
-            case ".apng" -> "image/apng";
-            case ".jpg", ".jpeg" -> "image/jpeg";
-            case ".gif" -> "image/gif";
-            case ".webp" -> "image/webp";
-            case ".avif" -> "image/avif";
-            case ".bmp" -> "image/bmp";
-            case ".ico" -> "image/x-icon";
-            case ".svg" -> "image/svg+xml";
-            case ".mp3" -> "audio/mpeg";
-            case ".wav" -> "audio/wav";
-            case ".ogg", ".oga", ".opus" -> "audio/ogg";
-            case ".weba" -> "audio/webm";
-            case ".m4a", ".m4b" -> "audio/mp4";
-            case ".aac" -> "audio/aac";
-            case ".flac" -> "audio/flac";
-            case ".mp4", ".m4v" -> "video/mp4";
-            case ".webm" -> "video/webm";
-            case ".ogv" -> "video/ogg";
-            case ".mov" -> "video/quicktime";
-            case ".mkv" -> "video/x-matroska";
-            case ".md", ".markdown" -> "text/markdown; charset=UTF-8";
-            case ".pdf" -> "application/pdf";
-            case ".doc" -> "application/msword";
-            case ".docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-            case ".xls" -> "application/vnd.ms-excel";
-            case ".xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            case ".ppt" -> "application/vnd.ms-powerpoint";
-            case ".pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-            default -> of(name) == TEXT ? "text/plain; charset=UTF-8" : "application/octet-stream";
-        };
-    }
-
-    /**
      * 取小写扩展名（含点）
      */
     public static String extensionOf(String name) {

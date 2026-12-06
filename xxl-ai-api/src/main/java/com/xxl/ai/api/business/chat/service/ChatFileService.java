@@ -1,7 +1,6 @@
 package com.xxl.ai.api.business.chat.service;
 
 import com.xxl.ai.api.business.agent.model.entity.Agent;
-import com.xxl.ai.api.business.chat.model.dto.ChatFileContentDTO;
 import com.xxl.ai.api.business.chat.model.dto.ChatFileEntryDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import org.springframework.web.multipart.MultipartFile;
@@ -13,7 +12,7 @@ import java.util.List;
  * 公开会话文件 Service（Agent×访客工作区）
  *
  * 上传落到 {@code <workspace>/tmp}；发送前按工作区相对路径重新校验附件；
- * 文件树 / 内容 / 图片预览 / 下载均限定在当前 Agent×访客工作区内。
+ * 文件树 / 文件解析 / 删除均限定在当前 Agent×访客工作区内。
  *
  * @author xxl-ai 2026-12-06
  */
@@ -35,24 +34,13 @@ public interface ChatFileService {
     List<ChatFileEntryDTO> list(Agent agent, String visitorId, String path);
 
     /**
-     * 读取文本内容（超限截断、二进制判定）
+     * 解析工作区内的真实文件路径（工作区边界与真实文件已校验）
      */
-    ChatFileContentDTO content(Agent agent, String visitorId, String path);
-
-    /**
-     * 解析可下载 / 可预览的文件资源（工作区边界与真实路径已校验）
-     */
-    FileResource resource(Agent agent, String visitorId, String path);
+    Path resolve(Agent agent, String visitorId, String path);
 
     /**
      * 删除待发送附件：只允许删除 tmp 目录下的文件
      */
     void delete(Agent agent, String visitorId, String path);
-
-    /**
-     * 文件资源：真实路径、文件名与 MIME
-     */
-    record FileResource(Path path, String name, String contentType) {
-    }
 
 }

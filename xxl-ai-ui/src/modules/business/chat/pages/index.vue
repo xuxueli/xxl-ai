@@ -392,12 +392,12 @@ watch(draftKey, (key, previous) => {
 const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
 const fileLinkBase = computed(() => {
   if (!uuid.value || !visitorId.value) return ''
-  return `${BASE}/chat/file/download?uuid=${encodeURIComponent(uuid.value)}&visitorId=${encodeURIComponent(visitorId.value)}&path=`
+  return `${BASE}/chat/file/${encodeURIComponent(uuid.value)}/${encodeURIComponent(visitorId.value)}/`
 })
 
 /** 单个附件下载地址 */
 function fileDownloadUrl(file: SessionAttachment): string {
-  return chatApi.downloadWorkspaceFileUrl(uuid.value, visitorId.value, file.path)
+  return chatApi.workspaceFileUrl(uuid.value, visitorId.value, file.path)
 }
 /** 仅在「创建会话 / 建立流」的短暂窗口置位，之后由消息状态派生忙碌态 */
 const submitting = ref(false)
@@ -1343,10 +1343,12 @@ function smoothScrollBottom(el: HTMLElement) {
 
 // ---------------------- 页面初始化 ----------------------
 
-/** 视口跨断点时同步折叠态：进入移动端自动折叠并展示遮罩，回到 PC 端自动展开 */
+/** 视口跨断点时同步折叠态：进入移动端折叠左侧会话并收起右侧工具面板，回到 PC 端展开左侧会话 */
 function handleViewportChange(event: MediaQueryListEvent) {
   isMobile.value = event.matches
+  // 移动端默认折叠两侧面板：左侧会话滑出、右侧工具面板关闭，避免遮挡正文
   collapsed.value = event.matches
+  if (event.matches) toolPanelVisible.value = false
 }
 
 onMounted(() => {

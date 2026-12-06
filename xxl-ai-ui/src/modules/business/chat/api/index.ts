@@ -6,10 +6,20 @@
  */
 import { request } from '@/utils/request'
 import type { Response } from '@/types'
-import type { AgentChatInfo, WorkspaceFileContent, WorkspaceFileEntry } from '../types'
+import type { AgentChatInfo, WorkspaceFileEntry } from '../types'
 import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
 
 const BASE = import.meta.env.VITE_APP_BASE_API ?? ''
+
+/**
+ * 工作区文件接口路径：路径式 URL，页面内的相对样式 / 脚本按原目录解析
+ *
+ * 逐段编码，避免整段编码把分隔符转成 %2F 被服务端拒绝。
+ */
+function workspaceFilePath(uuid: string, visitorId: string, path: string): string {
+  const segments = path.split('/').map(encodeURIComponent).join('/')
+  return `/chat/file/${encodeURIComponent(uuid)}/${encodeURIComponent(visitorId)}/${segments}`
+}
 
 /** 公开对话 API，调用方式：chatApi.sendStream(...) */
 export const chatApi = {
@@ -179,42 +189,12 @@ export const chatApi = {
   },
 
   /**
-   * 工作区文本文件内容（只读预览）
+   * 工作区文件访问地址（相对站点根，含 BASE，供 img / video / 新标签页 / 下载使用）
+   *
+   * 服务端按真实类型返回文件，展示还是下载由调用方决定。
    */
-  readWorkspaceFile(uuid: string, visitorId: string, path: string): Promise<Response<WorkspaceFileContent>> {
-    return request({
-      url: '/chat/file/content',
-      method: 'get',
-      params: { uuid, visitorId, path }
-    })
-  },
-
-  /**
-   * 图片内联预览地址
-   */
-  previewWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
-    return `${BASE}/chat/file/preview?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
-  },
-
-  /**
-   * 音频 / 视频流式播放地址（支持 Range）
-   */
-  mediaWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
-    return `${BASE}/chat/file/media?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
-  },
-
-  /**
-   * 浏览器新页面打开地址
-   */
-  viewWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
-    return `${BASE}/chat/file/view?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
-  },
-
-  /**
-   * 文件下载地址
-   */
-  downloadWorkspaceFileUrl(uuid: string, visitorId: string, path: string): string {
-    return `${BASE}/chat/file/download?${new URLSearchParams({ uuid, visitorId, path }).toString()}`
+  workspaceFileUrl(uuid: string, visitorId: string, path: string): string {
+    return `${BASE}${workspaceFilePath(uuid, visitorId, path)}`
   },
 
   /**

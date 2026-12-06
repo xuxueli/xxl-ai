@@ -2,7 +2,6 @@ package com.xxl.ai.api.business.chat.service.impl;
 
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.chat.constant.ChatFileKindEnum;
-import com.xxl.ai.api.business.chat.model.dto.ChatFileContentDTO;
 import com.xxl.ai.api.business.chat.model.dto.ChatFileEntryDTO;
 import com.xxl.ai.api.business.chat.service.ChatFileService;
 import com.xxl.ai.api.business.harness.runtime.RuntimePathTool;
@@ -17,7 +16,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -40,8 +38,6 @@ public class ChatFileServiceImpl implements ChatFileService {
     private static final long MAX_UPLOAD_BYTES = 20 * 1024 * 1024L;
     /** 单轮消息附件数量上限 */
     private static final int MAX_ATTACHMENTS = 10;
-    /** 文本预览读取上限 */
-    private static final long MAX_TEXT_BYTES = 10 * 1024 * 1024L;
     /** 单目录返回上限，避免一次拉取过多文件 */
     private static final int MAX_LIST_SIZE = 500;
     /** 上传目录名 */
@@ -142,49 +138,13 @@ public class ChatFileServiceImpl implements ChatFileService {
     }
 
     @Override
-    public ChatFileContentDTO content(Agent agent, String visitorId, String path) {
+    public Path resolve(Agent agent, String visitorId, String path) {
         Path workspace = workspaceOf(agent, visitorId);
         Path target = resolveExisting(workspace, path);
         if (!Files.isRegularFile(target)) {
             throw new IllegalArgumentException("目标不是文件");
         }
-        try {
-            long size = Files.size(target);
-            long readSize = Math.min(size, MAX_TEXT_BYTES);
-            byte[] bytes = new byte[(int) readSize];
-            try (InputStream inputStream = Files.newInputStream(target)) {
-                int offset = 0;
-                while (offset < bytes.length) {
-                    int read = inputStream.read(bytes, offset, bytes.length - offset);
-                    if (read < 0) {
-                        break;
-                    }
-                    offset += read;
-                }
-            }
-            boolean binary = containsNull(bytes);
-            ChatFileContentDTO dto = new ChatFileContentDTO();
-            dto.setName(target.getFileName().toString());
-            dto.setPath(relativeOf(workspace, target));
-            dto.setSize(size);
-            dto.setTruncated(size > MAX_TEXT_BYTES);
-            dto.setBinary(binary);
-            dto.setContent(binary ? "" : new String(bytes, StandardCharsets.UTF_8));
-            return dto;
-        } catch (IOException e) {
-            throw new IllegalStateException("文件读取失败");
-        }
-    }
-
-    @Override
-    public FileResource resource(Agent agent, String visitorId, String path) {
-        Path workspace = workspaceOf(agent, visitorId);
-        Path target = resolveExisting(workspace, path);
-        if (!Files.isRegularFile(target)) {
-            throw new IllegalArgumentException("目标不是文件");
-        }
-        String name = target.getFileName().toString();
-        return new FileResource(target, name, ChatFileKindEnum.mimeOf(name));
+        return target;
     }
 
     @Override
@@ -301,18 +261,6 @@ public class ChatFileServiceImpl implements ChatFileService {
             extension = extension.substring(0, 20);
         }
         return base + extension;
-    }
-
-    /**
-     * 是否含 NUL 字节：判定为二进制
-     */
-    private boolean containsNull(byte[] bytes) {
-        for (byte value : bytes) {
-            if (value == 0) {
-                return true;
-            }
-        }
-        return false;
     }
 
 }

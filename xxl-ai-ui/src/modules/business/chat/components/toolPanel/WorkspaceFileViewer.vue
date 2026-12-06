@@ -39,18 +39,11 @@ const isText = computed(() => (props.file ? isTextName(props.file.name) : false)
 const isAudio = computed(() => (props.file ? isAudioName(props.file.name) : false))
 const isVideo = computed(() => (props.file ? isVideoName(props.file.name) : false))
 
-/** 图片内联预览地址 */
+/** 内联预览地址（图片 / 音视频同一入口，服务端按真实类型返回文件） */
 const previewUrl = computed(() => {
   if (!props.file) return ''
-  const url = chatApi.previewWorkspaceFileUrl(props.uuid, props.visitorId, props.file.path)
-  return props.version ? `${url}&_v=${props.version}` : url
-})
-
-/** 音视频播放地址（服务端支持 Range） */
-const mediaUrl = computed(() => {
-  if (!props.file) return ''
-  const url = chatApi.mediaWorkspaceFileUrl(props.uuid, props.visitorId, props.file.path)
-  return props.version ? `${url}&_v=${props.version}` : url
+  const url = chatApi.workspaceFileUrl(props.uuid, props.visitorId, props.file.path)
+  return props.version ? `${url}?v=${props.version}` : url
 })
 </script>
 
@@ -66,10 +59,10 @@ const mediaUrl = computed(() => {
         <img :src="previewUrl" :alt="file.name" />
       </div>
       <div v-else-if="isVideo" class="viewer-media">
-        <video :src="mediaUrl" controls playsinline preload="metadata"></video>
+        <video :src="previewUrl" controls playsinline preload="metadata"></video>
       </div>
       <div v-else-if="isAudio" class="viewer-media">
-        <audio :src="mediaUrl" controls preload="metadata"></audio>
+        <audio :src="previewUrl" controls preload="metadata"></audio>
       </div>
       <div v-else-if="isMarkdown && content" class="viewer-markdown">
         <div v-if="content.truncated" class="viewer-banner">{{ t('business.chat.toolPanel.truncated') }}</div>
