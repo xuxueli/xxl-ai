@@ -7,6 +7,21 @@ description: 在 XXL-AI 本地版（xxl-ai-desk，Electron + Vue3 + Pi + SQLite/
 
 Desk 是 **Electron + Vue3 + Pi + SQLite/Drizzle** 的三进程桌面应用。本 Skill 只适用于本地版；云版加载 `xxl-ai` Skill。
 
+本 Skill 是 `AGENTS.md` 的落地手册：`AGENTS.md` 负责跨模式通用原则，本文件只补充 Desk 的架构、落位与校验；两者冲突时以 `AGENTS.md` 为准。
+
+## 0. 规范基石（遵循 AGENTS.md）
+
+每次加载本 Skill 先确认已遵守下列底线，再进入具体章节。
+
+| 维度 | 要求 |
+|---|---|
+| 沟通与注释 | 中文沟通、中文注释；文件顶部一行职责 + 空行 + `@author 作者 yyyy-mm-dd`；方法用 `/* */`，属性注释右侧 `/* */` 垂直对齐；无死代码与调试残留。 |
+| 设计原则 | DRY（同一逻辑出现第三次才抽象）、KISS（最直接实现，不预建接口/工厂/配置/包装）、单一职责（一个文件/方法/组件只有一个变更理由）、同类场景同一套方案。 |
+| 变更边界 | 先回答再动手；最小变更；单一数据源；先核对本 Skill 的硬约束再动手；需要回退时完整撤回文件、导入与分支并全仓搜索残留。 |
+| 依赖与提交 | `package.json` 版本精确固定（禁 `^` `~` `*` / 区间），升级同步 lock；只提交任务相关文件，不提交 `dist` / `node_modules` 等产物。 |
+| 国际化 | 用户可见文案一律 `t()`，禁止硬编码中文；`common/shared/i18n/locales` 放公共词条、`modules/{module}/i18n` 放领域词条；zh/en 成对；插值用 `t(key, [...])` / `t(key, {...})`；语言由配置决定，不支持运行时切换。 |
+| 验收 | 以第 7 章「校验清单」为准；设计原则不过，其余项视为未通过。 |
+
 ## 1. 架构与边界
 
 ### 1.1 三进程
@@ -29,7 +44,7 @@ Renderer ──preload（DeskApi）──▶ Main ──utilityProcess──▶ 
 src/
 ├── modules/
 │   ├── common/
-│   │   ├── shared/                   # 跨进程纯 TS：contracts / fileTypes / model / resourcePermission / providerUrl / runtimeLog / appInfo / i18n
+│   │   ├── shared/                   # 跨进程纯 TS：contracts/ / fileTypes / model / resourcePermission / providerUrl / runtimeLog / appInfo / i18n
 │   │   ├── main/                     # 主进程基础设施：db(getDb) / config/paths / utils / ipc
 │   │   └── renderer/                 # 渲染公共：api(window.desk) / components / composables / config / styles / types / utils / i18n
 │   ├── platform/                     # 系统外壳 / 更新 / 运行时环境 / 本地文件协议
@@ -39,7 +54,7 @@ src/
 │   │   ├── preload/                  # DeskApi 片段
 │   │   └── renderer/                 # store / stream / messageMapping / turnSteps / config/stepView / components
 │   ├── harness/                      # Agent 运行唯一归属（9 组件）
-│   │   ├── shared/                   # protocol / ports / event / interaction / session / provider / content/history
+│   │   ├── shared/                   # protocol / ports / event / interaction / session / messageStatus / provider / content/history
 │   │   ├── main/                     # loop / content / session / runtime / model / memory / mcp / skill
 │   │   ├── worker/                   # entry / loop / content / session / tool / runtime / model / memory / mcp / skill
 │   │   └── i18n/                     # 领域词条
@@ -54,7 +69,7 @@ src/
 │   │   └── tool/                     # 内置工具产品目录（只读白名单，仅 renderer）
 │   ├── appCenter/
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
-│   │   └── apps/{appId}/             # 内置应用（note = 笔记）
+│   │   └── apps/{appId}/             # 内置应用（note = 笔记、toolbox = 工具箱）
 │   ├── toolPanel/
 │   │   ├── toolPanel/                # 分组主体（Tab / 宽度 / 宿主 / 会话级 UI 状态）
 │   │   ├── file/                     # 文件树与内容
@@ -70,7 +85,7 @@ src/
 └── renderer/src/
     ├── main.ts · App.vue · env.d.ts
     └── shell/                        # 应用外壳
-        ├── layout/                   # Navbar / Sidebar / AppMain / PanelResizer
+        ├── layout/                   # Navbar / Sidebar / AppMain / PanelResizer + usePanelWidths / useViewportWidth
         ├── router/index.ts           # 路由组合根：装配各模块 pages
         ├── config/nav.ts             # 板块 / 子菜单 / 入口路径
         ├── composables/              # useAppBootstrap / useSessionLifecycle / useQuickAction
@@ -133,7 +148,7 @@ modules/{module}/
 模块特例：
 
 - `chat`：`main` 增加 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 增加 `metrics.ts`、`step.ts`；`renderer` 增加 `config/stepView.ts`、`utils/turnSteps.ts`。
-- `harness`：固定 9 组件；`worker/tool` 按 `fs / shell / browser / skill / interaction` 分组，工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
+- `harness`：固定 9 组件；`worker/tool` 按 `fs / shell / browser / skill / interaction` 分组（skill 组实现在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
 - `toolPanel/observation`：不建 trace 表；会话轨迹读 `desk_message` + `desk_message_event`，只保留摘要 IPC。
 
@@ -252,7 +267,7 @@ modules/{module}/
 ### 2.2.1 会话文件与附件（硬）
 
 - 上传只走主进程系统对话框：`api.fs.upload(projectId)` → 复制到 `<project>/tmp`；同名生成 `name (1).ext`，不覆盖已有文件；上传源路径不得由渲染层传入。
-- 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生（当前含图片 / 音频 / 视频 / 文本 · Markdown / PDF / Office，与云版一致）；文件域只选择允许的分类子集，不另维护扩展名清单。
+- 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生（图片 / 音频 / 视频 / 文本 · Markdown / PDF / Office，与云版一致）；文件域只选择允许的分类子集，不另维护扩展名清单。
 - `WorkspaceFile { name, path, size, kind }` 由 `common/shared/fileTypes.ts` 单一定义；Harness / chat / file 只引用，不另建附件 DTO。
 - 用户消息附件存 `desk_message.attachments_json`；消息正文保持用户原始输入，模型历史所需的工作区相对路径块只在 `chat/main/sessionService.ts#buildHistory` 单点生成。
 - 附件发送前由 `chat/main/sessionService.ts#validateSessionAttachments` 校验：位于会话项目根目录内、真实文件；`kind` 在主进程按扩展名重算，不信任渲染层。
@@ -416,7 +431,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 注册表 `appCenter/shared/registry.ts`；安装 / 启用 / 配置走 `desk_app_setting`；安装即默认启用，卸载后重装同样默认启用。
 - 我的应用与市场共用卡片与 `useAppActions.ts`；差异只在数据范围。
 - 卡片固定：左下启用开关 + 打开，右下设置 + 安装 / 卸载；一卡最多一个主按钮，卸载用次级危险样式。
-- 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts`。
+- 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts`；现有 `note`（笔记）与 `toolbox`（工具箱），`official-account` 为建设中状态。
 - 应用设置面板：appCenter 注册表 + `shell/appSettings.ts` 按 `appId` 登记；禁止反向依赖。
 - 笔记复用 `DirectoryWatcher`（非递归 + 50ms 去抖）；页面负责 `bindWatcher/unbindWatcher`，退出 `dispose`。
 - 笔记工具栏左右两段；宽度不足才出现「更多」；文章目录右侧可关闭，帮助为弹窗。

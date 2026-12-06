@@ -1,45 +1,57 @@
 ---
 name: xxl-ai
-description: 在 XXL-AI 前后端分离模式（xxl-ai-api 端口 8080 + xxl-ai-ui 端口 3000，Element Plus + TypeScript）下新增或改造业务模块。当任务涉及修改 xxl-ai-api/src/main/java/com/xxl/ai/api/business、平台菜单/权限注册（xxl-ai-api 下 framework/constant/enums/XxlRoleEnum.java）或 xxl-ai-ui/src/modules 时加载本技能。
+description: 在 XXL-AI 前后端分离模式（xxl-ai-api 端口 8080 + xxl-ai-ui 端口 3000，Element Plus + TypeScript）下新增或改造业务模块时加载；覆盖 business/harness 边界、对话运行时、会话文件与观测、建表 → 后端 → 前端 → 菜单权限 → 验证全流程。触发位置：xxl-ai-api 的 business 包、framework/constant/enums/XxlRoleEnum.java，或 xxl-ai-ui/src/modules。
 ---
 
 # XXL-AI · 前后端分离模式开发 Skill
 
-目标：把 XXL-AI 的 `xxl-ai-api` + `xxl-ai-ui` 当作脚手架，规范、快速地新增/改造一个业务模块。本 Skill 覆盖「建表 → 后端 → 前端 → 菜单/权限 → 验证」全流程，含落位清单、代码骨架与校验清单。
+把 `xxl-ai-api` + `xxl-ai-ui` 当作脚手架，规范、快速地新增或改造业务模块。本 Skill 是 `AGENTS.md` 的落地手册：`AGENTS.md` 负责跨模式通用原则，本文件只补充前后端分离模式的流程、结构、落位与校验；两者冲突时以 `AGENTS.md` 为准。
 
-## 何时使用
+适用：前端 Vue3（Element Plus + TS）；新增带列表页的标准 CRUD；或只做后端接口而不动前端（取第 10 章）。
 
-- 前后端分离，前端是 Vue3（Element Plus + TS）。
-- 需要新增一个带列表页的业务模块（标准 CRUD）。
-- 只需要动后端接口而不动前端时，同样适用（取「后端落位」一节）。
+## 0. 规范基石（遵循 AGENTS.md）
 
-## 前置：工程结构速览
+每次加载本 Skill 先确认已遵守下列底线，再进入具体章节。
 
-```
+| 维度 | 要求 |
+|---|---|
+| 沟通与注释 | 中文沟通、中文注释；文件顶部一行职责 + 空行 + `@author 作者 yyyy-mm-dd`；方法用 `/* */`，属性注释右侧 `/* */` 垂直对齐；无死代码与调试残留。 |
+| 设计原则 | DRY（同一逻辑出现第三次才抽象）、KISS（最直接实现，不预建接口/工厂/配置/包装）、单一职责（一个文件/方法/组件只有一个变更理由）、同类场景同一套方案。 |
+| 变更边界 | 先回答再动手；最小变更；单一数据源；先核对本 Skill 的硬约束再动手；需要回退时完整撤回文件、导入与分支并全仓搜索残留。 |
+| 依赖与提交 | `package.json` / `pom.xml` 版本精确固定（禁 `^` `~` `*` / 区间），升级同步 lock；只提交任务相关文件，不提交 `target` / `dist` / `node_modules`。 |
+| 国际化 | 用户可见文案一律 `t()`，禁止硬编码中文；zh/en 成对；插值用 `t(key, [...])` / `t(key, {...})`；语言由配置决定，不支持运行时切换（默认 `zh`，由后端基础配置经 `setLang` 同步）。 |
+| 验收 | 以第 15 章「校验清单」为准；设计原则不过，其余项视为未通过。 |
+
+## 1. 工程结构速览
+
+```text
 xxl-ai-api/src/main
-├── java/com/xxl/ai/api/framework/         ← 平台内置：controller/{system,base}、service(+impl)、mapper、
-│                                            model/{entity,dto,adaptor}、constant/{enums,consts}、
-│                                            web/{xxlsso,xxllog,error}、annotation/config/util
-├── java/com/xxl/ai/api/business/{module}/ ← 新增业务（功能完备；同名业务一级化，多业务按 {module}/{business} 聚合）
-├── java/com/xxl/ai/api/business/harness/  ← 运行时支撑层（llm/chat/rag/mcp/skill/supplier），无 controller
-├── resources/mapper/framework/…           ← 平台 Mapper XML
-└── resources/mapper/business/{module}/    ← 业务 Mapper XML（按模块平铺，文件名标识业务）
+├── java/com/xxl/ai/api/framework/         平台内置：controller/{system,base}、service(+impl)、mapper、
+│                                          model/{entity,dto,adaptor}、constant/{enums,consts}、
+│                                          web/{xxlsso,xxllog,error}、annotation/config/util
+├── java/com/xxl/ai/api/business/{module}/ 业务模块（功能完备；同名业务一级化，多业务按 {module}/{business} 聚合）
+├── java/com/xxl/ai/api/business/harness/  运行时支撑层（loop/content/session/tool/runtime/model/memory/mcp/skill/rag），无 controller
+├── resources/mapper/framework/…           平台 Mapper XML
+└── resources/mapper/business/{module}/    业务 Mapper XML（按模块平铺，文件名标识业务）
+
 xxl-ai-ui/src
-├── modules/framework/{domain}/{module}/   ← 平台内置模块（auth/system/dashboard/…，pages+api+types 同模块聚合）
-├── modules/business/{module}/             ← 业务模块（pages/ + api/ + types/；共享件可加 components/、composables/；
-│                                            互动模块可加 config/、utils/，如 chat 的步骤注册表与事件构建）
-└── types/index.ts                         ← 全局基础类型（Response/PageModel/PageQuery…）
+├── modules/framework/{domain}/{module}/   平台内置模块（auth/system/dashboard/help/common；pages+api+types 同模块聚合）
+├── modules/business/{module}/             业务模块（pages/ + api/ + types/；共享件可加 components/、composables/；
+│                                          互动模块可加 config/、utils/，如 chat 的步骤注册表与事件构建）
+├── i18n/locales/{zh,en}.json              文案单一来源（按域节点分区）
+└── types/index.ts                         全局基础类型（Response/PageModel/PageQuery…）
 ```
 
-> 🔒 business / harness 边界见下文「business / harness 边界」；命名、注释、依赖版本见 `AGENTS.md`「通用约定」。
+- 后端业务现有模块：`agent / chat / knowledge / mcp / memory / session / skill / space / supplier / tool`；`harness` 为运行时支撑层。
+- 前端业务现有模块：`agent / chat / knowledge / mcp / memory / session / skill / space / supplier / tool`；知识库按 `knowledge/{base,doc}` 多业务聚合。
+- 命名、注释、依赖版本见第 0 章，不再重复。
 
-## 环境与命令
+## 2. 环境与命令
 
 前置：JDK 17+、Maven 3.6+、Node 22+、MySQL 8、Redis（RAG 向量化另需 Milvus）。
 
 ```bash
-# 初始化数据库：执行 doc/db/tables_xxl_ai.sql（连接字符集要求见「标准流程」的 SQL 执行规范）
-
+# 初始化数据库：执行 doc/db/tables_xxl_ai.sql（字符集要求见 8.1）
 # 本地启动（连接配置见 xxl-ai-api/src/main/resources/application.properties，默认 admin/123456）
 cd xxl-ai-api && mvn spring-boot:run      # 8080
 cd xxl-ai-ui && npm i && npm run dev      # 3000（代理 /api → 8080）
@@ -55,19 +67,21 @@ cd docker && docker compose up -d --build              # 或起 docker 栈
 - 前端为 **Hash 路由**（`/#/xxx`），无需服务端回退；生产 `VITE_APP_BASE_API` 为空、接口在根路径。
 - `xxl-ai-api` / `xxl-ai-sample` 的 Dockerfile 均为 `ADD target/*.jar`：compose 构建前必须完成模块打包，只跑 `-pl xxl-ai-api` 会让 sample 镜像报 `lstat .../target: no such file`。
 
-## business / harness 边界
+## 3. 分层边界（business / harness）
+
+### 3.1 边界判定
 
 | 层 | 职责 | 边界 |
 |---|---|---|
 | `business/{module}` | 业务编排（校验、空间归属、状态回写、DTO 组装）+ 全部对外入口 | 自带 controller，路径 `/{module}[/{business}]` |
-| `business/harness` | 运行时能力（模型构建/对话执行、对话生成 worker + 队列/结果流/SSE、MCP、RAG、技能沙箱、供应商探测） | **不定义任何 `@RestController`**、不校验空间归属、不新增元数据表 |
+| `business/harness` | 运行时能力（模型构建/对话执行、对话 worker + 队列/结果流/SSE、MCP、RAG、技能沙箱、供应商探测） | **不定义任何 `@RestController`**、不校验空间归属、不新增元数据表 |
 
-```
+```text
 business/harness
 ├── loop      ChatStreamTool（任务队列 + 生成消费 + 结果流 + SSE 转发）
 ├── content   ContentTool（历史裁剪、系统指令 + 记忆、RAG Advisor 装配）
 ├── session   SessionResultTool（消息回填）+ SessionEventTool（事件写入）+ SessionStateTool（状态/指标）
-├── tool      ToolAssemblyTool（MCP + Skill + 运行时沙箱工具装配）
+├── tool      ToolAssemblyTool（MCP + Skill + 运行时沙箱工具装配）+ BuiltinToolCatalog（内置工具目录）
 ├── runtime   RuntimePathTool、RuntimeToolFactory、SkillShellTracker（工作区隔离与执行沙箱）
 ├── model     LlmModelFactory、LlmChatTool、SupplierApiTool（模型构建/调用、供应商探测）
 ├── memory    MemoryTool、MemoryArchiveTool（长期记忆注入与归档）
@@ -76,7 +90,7 @@ business/harness
 └── rag       RagTool（云版扩展：向量化/检索/清理/Advisor）
 ```
 
-判定一句话：是业务编排（校验归属、读写业务状态、组装返回）→ `business/{module}` 的 Service；只是它调用的底层能力（HTTP、SDK、模型、向量库、进程沙箱、SSE/队列）→ `harness`。
+一句话判定：业务编排（校验归属、读写业务状态、组装返回）→ `business/{module}` 的 Service；只是它调用的底层能力（HTTP、SDK、模型、向量库、进程沙箱、SSE/队列）→ `harness`。
 
 - **单向依赖**：业务 Service/Controller 直接注入 harness 工具类。示例：`AgentServiceImpl`→`RuntimeToolFactory#evictAgent`、`SkillServiceImpl`→`SkillSyncTool#evict`、`KnowledgeDocServiceImpl`/`KnowledgeBaseServiceImpl`→`RagTool`、`SupplierServiceImpl`→`SupplierApiTool`、`McpServiceImpl`→`McpClientTool`、`ChatService`→`ChatStreamTool`。
 - **允许反向读元数据**：harness 可按 ID 经 business 的 Mapper/Service 读配置，但不把 CRUD 挪进 harness。
@@ -84,25 +98,25 @@ business/harness
 - **命名**：harness 内新增能力优先 `XxxTool` / `XxxClient` / `XxxFactory`。
 - **例外**：`harness/loop/ChatStreamTool` 按 uuid 复校 Agent 并回填消息，属对话域运行时的既定行为。运行时接口 URL 保持不变，前端 `api/` 无需改动。
 
-### SKILL 上传约定（云版）
+### 3.2 SKILL 上传约定
 
 - 入口：`SkillController#upload` → `SkillServiceImpl#upload`，临时目录由 `harness/skill/SkillPathTool#skillUploadDir(spaceId)` 提供；解析、校验、落库均在 `business/skill`，不把上传业务挪进 harness。
 - 仅支持 `.zip`（≤20MB）；先落 `{space}/tmp/skills/upload/{uuid}/`，解析完成后清理。Zip 内条目 ≤1000、单文件解压 ≤5MB、解压文本总量 ≤50MB。
 - 一个 Zip 可包含多个技能根：取全部 `SKILL.md` 所在目录，排除祖先根后逐个导入。
-- `SKILL.md` frontmatter 使用 SnakeYAML（`org.yaml:snakeyaml`，`SafeConstructor`）解析；`name` 必填（字母/数字/中划线、≤100），`description` 可为空，`version` 可选默认 `1.0`。
+- `SKILL.md` frontmatter 使用 SnakeYAML（`org.yaml:snakeyaml`，`SafeConstructor`）解析；`name` 必填（字母/数字/中划线、≤100），`description` 可空（≤500，超长截断），`version` 可选（≤20，默认 `1.0`）。
 - 存在二进制、非 UTF-8、超 5MB 或非法路径文件时，汇总明细并整包失败；包内或当前空间同名 SKILL 也整包失败，禁止自动追加后缀。
 - 写入 `xxl_ai_skill` / `xxl_ai_skill_file` 必须在一个事务内完成，先完成全部解析与校验再落库。
 
-### Agent 内置工具类型约定（云版）
+### 3.3 Agent 内置工具类型
 
 - `xxl_ai_agent.tool_types` 存逗号分隔的内置工具类型集合（选填，未选择时为 NULL），参考 `kb_ids / mcp_ids / skill_ids` 的存储方式；实体为 `String`，DTO 为 `List<String>`。
-- 新增工具类型只扩展类型集合与 `BuiltinToolCatalog`，禁止再为每个类型新增 `xxx_tool_status` 列。
-- 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关。
-- 内置工具展示名跨端统一：`Glob` 显示「查找文件」，`Grep` 显示「检索文件内容」；工具标识保持运行时真实名称，禁止为统一展示重命名注册工具。
+- 新增工具类型只扩展类型集合、`harness/tool/BuiltinToolCatalog`（展示目录）与 `RuntimeToolFactory`（实际装配），禁止再为每个类型新增 `xxx_tool_status` 列。
+- 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关；`BuiltinToolCatalog` 只供「扩展中心 → 内置工具」在线查看，不参与执行。
+- 工具标识保持运行时真实名称（`Read/Write/Edit/Glob/Grep/ListDirectory/Bash/...`）；展示名跨端统一（`Glob` → 查找文件，`Grep` → 检索文件内容），禁止为统一展示重命名注册工具。
 
-### 对话运行时约定（云版）
+## 4. 对话运行时
 
-#### 1. 数据模型（三实体）
+### 4.1 数据模型（三实体）
 
 | 表 | 职责 | 关键约束 |
 |---|---|---|
@@ -114,7 +128,7 @@ business/harness
 - `tool_data` 显式携带 `source`（`builtin/mcp`），由工具装配方写入，渲染层不再按工具名推断来源。
 - 删除用户消息时按 `parent_message_id` 连带删除助手回复与全部事件，并重建指标。
 
-#### 2. 状态机
+### 4.2 状态机
 
 | 维度 | 枚举 | 落点/消费 |
 |---|---|---|
@@ -126,15 +140,15 @@ business/harness
 - 开轮置会话 `running`；终态按本轮结果落 `completed/failed/aborted`；仍存在 running 消息时保持 `running`。
 - 启动结算与超时兜底：遗留 running 消息 → `error`、running 事件 → `aborted`、running 会话 → `failed`。
 
-#### 3. 写入链路
+### 4.3 写入链路
 
 1. `openRound`：插入用户消息 + 助手占位，会话置 `running`，刷新 turns。
 2. 运行提示：RAG 降级等写 `notice` 事件，并实时下发思考流。
 3. 模型步骤：首次增量建 `model` 事件；思考写 `content`、正文写 `llm_data.response`；`finishReason` 结束该步并回填用量/耗时。
 4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。
-5. 终态：写消息终态 + `notice/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免“消息已落库但前端一直运行中”。
+5. 终态：写消息终态 + `notice/error` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
 
-#### 4. 指标与快照
+### 4.4 指标与快照
 
 - `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown`（分项估算：系统提示词 / 工具定义 / 会话与输出）。
 - 由 `SessionStateTool` 按事件增量投影；`lastEventId` 与事件最大 ID 不一致时按事件全量重建。
@@ -142,7 +156,7 @@ business/harness
 - 会话观测读取前调用 `ensureMetrics`，校验 `steps` 与 model 事件数、`turns` 与用户消息数、`lastEventId` 与最大事件 ID，不一致时全量重建。
 - 模型步骤/工具结束回写事件；正文与步骤按 3s 节流回写快照。
 
-#### 5. SSE 协议
+### 4.5 SSE 协议
 
 | 事件 | 数据 | 说明 |
 |---|---|---|
@@ -156,7 +170,7 @@ business/harness
 
 > Redis 结果流只负责 SSE 增量与断线续传；DB 事件负责持久化与刷新后还原，两者不互相替代。
 
-#### 6. 前端步骤展示（对齐 Desk）
+### 4.6 前端步骤展示（对齐 Desk）
 
 - **两层模型**：`chat/types/step.ts` 定义 `Step / StepItem / StepKind / StepStatus / ToolSource`；`chat/utils/turnSteps.ts#buildMessageSteps` 把消息 + 事件构建为 `Step[]`（步骤 = 一次模型请求 + 其工具），再经 `partsOfSteps` 适配为 `MessagePart[]` 供时间线渲染。
 - **注册表**：`chat/config/stepView.ts` 是唯一定义处（`STEP_VIEWS`、`resolveToolStepKind(source,name)`、`stepDetail`、`stepChatVisible`）；标题、图标、参数摘要、聊天可见性只在注册表维护。
@@ -165,15 +179,15 @@ business/harness
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
-#### 7. 前端终态收敛
+### 4.7 前端终态收敛
 
 - `stream` 事件回填助手消息 ID；`done/error` 回读消息（含事件）；`timeout` 先 `stopStream` 再等待回读；`stopped` 本地置 `aborted` 后延迟回读。
 - 终态后释放 reader；生成中每 5s 兜底对账，后端已无 running 消息时回读并断开残留流，防止页面一直等待。
 - 离开会话只断前台流并递增 token，后端继续生成；切换/卸载时清理对账定时器。
 - 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。
-- 管理端会话明细特殊态：`MessageTimeline` 传 `collapsible-answer`，助手正文默认折叠为「查看正文」；摘要统一使用 `business.session.turn*`（「已完成 / 已中断，耗时 X」），执行步骤仍默认折叠。管理端消息分页按时间倒序（最新在前），后端不得再对页内结果做 reverse。
+- 管理端会话明细特殊态：`MessageTimeline` 传 `collapsible-answer`，助手正文默认折叠为「查看正文」；摘要统一使用 `business.session.turn*`（「已完成 / 已中断，用时 X」），执行步骤仍默认折叠。管理端消息分页按时间倒序（最新在前），后端不得再对页内结果做 reverse。
 
-### 会话文件与工具面板（云版）
+## 5. 会话文件与工具面板
 
 - 工作区：`{xxl-ai.runtime.root}/space_{spaceId}/projects/agent_{agentId}/user_{visitorId}/`；会话上传固定落 `<workspace>/tmp`。
 - 消息附件：`xxl_ai_session_message.attachments_json` 只存 `name/path/size/kind`，`path` 为工作区相对路径（如 `tmp/报表.xlsx`），禁止存服务器绝对路径；模型上下文路径块由 `ContentTool#buildUserContent` 统一生成，不写回消息正文。
@@ -187,7 +201,7 @@ business/harness
 - 文件 Tab 顶部工具栏占据整行：文件树展开 / 折叠（方框 + 分隔线 + 左右箭头）、相对路径面包屑、文件体积、新页面打开、下载；文件树默认展开，折叠时开关图标保留浅色背景。
 - 文件 Tab 激活时每 3s 静默刷新根目录、已展开目录与当前文件内容；切到其它 Tab / 关闭面板 / 组件卸载立即停止；音视频播放不得被轮询强制重置。
 
-### 会话观测（云版）
+## 6. 会话观测
 
 - 数据接口：`GET /chat/session/detail?sessionId=...`，返回 `ChatSessionDTO.metrics` 与 `.context`；公开访问与其它 `/chat/session/*` 一致。
 - `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown{systemTokens,toolTokens,messageTokens}`。
@@ -196,43 +210,45 @@ business/harness
 - 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionStateTool#applyContextBreakdown` 与 `applyModel` 维护，估算值归入「会话与输出」。
 - 观测 Tab 激活时 3s 轮询，切换 Tab / 关闭面板停止；无会话时显示「请选择会话」。
 
-### 供应商模型上下文窗口（云版）
+## 7. 供应商模型上下文窗口
 
-- `xxl_ai_supplier_model.context_window` 默认 `1000000`；空值 / 非法值保存时回退默认值，后端以 `SupplierModelConstant` 为单一来源。
+- `xxl_ai_supplier_model.context_window` 默认 `1000000`；空值 / 非法值保存时回退默认值，后端以 `SupplierModelConstant#contextWindowOrDefault` 为单一来源。
 - 模型类型编码保持历史兼容：`0-对话、1-嵌入`，扩展 `2-通用、3-文生图`；会话 / Agent 可选类型为 `0/2`，由 `ModelTypeEnum#isChat` 判断。
 - 前端 `SupplierModel` 维护 `contextWindow`；表格展示上下文窗口，编辑表单留空即使用默认值并展示默认值提示。
 
-## 标准流程
+## 8. 标准流程
 
-0. **需求落盘（先建立）**：先按「需求落盘（xxl-ai-spec）」一节在项目根 `xxl-ai-spec/{yyyyMMdd}-{business}/` 创建需求子目录，随后确认的需求结论、方案、SQL 全部落入该目录（见下文专属章节）。
+0. **需求落盘（先建立）**：按第 9 章在项目根 `xxl-ai-spec/{yyyyMMdd}-{business}/` 创建需求子目录，随后确认的需求结论、方案、SQL 全部落入该目录。
 1. **需求确认（第一步，必须）**：接到任务先不写代码，主动向用户确认需求细节，用户确认后再执行。至少确认：模块与业务命名（`{module}/{business}`）及目录归属；核心字段、状态/枚举下拉、是否需文件上传/富文本等特殊组件；页面形态（标准 CRUD / 详情页 / 多页签，仅动后端时则不动前端）；菜单+按钮+角色授权是否一并处理；验证范围与启动端口（api 8080 / vue 3000）。确认结果即时回填到子目录 `方案.md`。
-2. **建表**：按「数据库约定」建 `xxl_ai_*` 表，SQL 脚本写入该需求子目录（如 `{business}-table.sql`、`{business}-init.sql`）。
-3. **生成或手写代码**：平台内置代码生成器已下线，缺省由 AI 按模板直生等价代码落位（后端 6 件套 + 前端 vue3 文件），落位细则见下方「后端落位清单 / 前端落位清单」。
+2. **建表**：按第 11 章建 `xxl_ai_*` 表，SQL 脚本写入该需求子目录（如 `{business}-table.sql`、`{business}-init.sql`）。
+3. **生成或手写代码**：平台内置代码生成器已下线，缺省由 AI 按模板直生等价代码落位（后端 6 件套 + 前端 vue3 文件），落位细则见第 10 / 12 章。
 4. **落位**：业务一级化——后端 Java 落 `business/{module}`（同名业务；多业务模块在模块下再分 `{business}`），Mapper XML 落 `resources/mapper/business/{module}/`；前端业务模块聚合落 `modules/business/{module}/`（pages/index.vue + api/index.ts + types/index.ts）。
 5. **菜单/权限**：在 `XxlRoleEnum#buildRoleResources` 对应角色分支追加菜单(type=1)；页面按钮 `v-hasPermi` 复用菜单权限标识（需按钮级细粒度时再追加 type=2 按钮资源）。
-6. **验证**：按「校验清单」分组执行（先设计原则，再后端 / 前端 / 权限 / 边界，最后联调）；起 `xxl-ai-api`(8080) + `xxl-ai-ui`(3000，代理 /api→8080)，确认菜单可见、CRUD 可用、权限生效；验证结果回填 `方案.md`。
+6. **验证**：按第 15 章分组执行（先设计原则，再后端 / 前端 / 权限 / 边界，最后联调）；起 `xxl-ai-api`(8080) + `xxl-ai-ui`(3000，代理 /api→8080)，确认菜单可见、CRUD 可用、权限生效；验证结果回填 `方案.md`。
 
-> ⚠️ **SQL 执行规范（强制，防乱码）**：写/执行任何含中文的 SQL（建表、菜单/权限初始化、联调造测试数据 INSERT 等）前，必须确保连接字符集为 utf8mb4，否则中文 `COMMENT`/表名/`INSERT` 数据落库会乱码。本项目 MySQL 跑在 docker 容器（容器名 `xxl-ai-mysql`，docker-compose 定义），服务端已配置 utf8mb4，但 CLIENT 侧 CLI 默认连接字符集是 **latin1**，必须显式指定 utf8mb4，例如：
+### 8.1 SQL 执行规范（强制，防乱码）
+
+写/执行任何含中文的 SQL（建表、菜单/权限初始化、联调造测试数据 INSERT 等）前，必须确保连接字符集为 utf8mb4，否则中文 `COMMENT`/表名/`INSERT` 数据落库会乱码。本项目 MySQL 跑在 docker 容器（容器名 `xxl-ai-mysql`，docker-compose 定义），服务端已配置 utf8mb4，但 CLIENT 侧 CLI 默认连接字符集是 **latin1**，必须显式指定 utf8mb4：
 
 ```bash
-# docker 容器内执行（容器名 xxl-ai-mysql，密码见 docker/.env 的 MYSQL_ROOT_PASSWORD）
+# docker 容器内执行（密码见 docker/.env 的 MYSQL_ROOT_PASSWORD）
 docker exec -i xxl-ai-mysql mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" xxl_ai < xxx.sql
 
 # 宿主机 mysql 客户端执行
 mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3306 -uroot -p xxl_ai < xxx.sql
 ```
 
-## 需求落盘（xxl-ai-spec）
+## 9. 需求落盘（xxl-ai-spec）
 
 每个需求在项目根目录 `xxl-ai-spec/` 下生成一个需求子目录，把执行中产出的「方案 + SQL」沉淀其中，便于追溯与复用：
 
 1. **目录命名**：`xxl-ai-spec/{yyyyMMdd}-{business}/`（同日多个需求用业务名区分，如 `20260830-product`）。
-2. **方案**：`方案.md`，一份完整开发方案文档，须覆盖「需求相关 / 数据库设计 / 菜单·授权 / 后端改造 / 前端改造 / 验证结果」六大块，按下方「plan.md 模板」生成骨架后随实现同步回填；
+2. **方案**：`方案.md`，一份完整开发方案文档，须覆盖「需求相关 / 数据库设计 / 菜单·授权 / 后端改造 / 前端改造 / 验证结果」六大块，按下方模板生成骨架后随实现同步回填。
 3. **SQL**：建表 SQL 与菜单/权限 SQL 一并落盘（如 `{business}-table.sql`、`{business}-init.sql`），作为本需求专属脚本；如需进总库初始化，再同步一份到 `doc/db/`。
 
 执行全程保持该目录与实现同步：先建目录落方案骨架 → 建表写 SQL → 落位实现 → 验证后回填结论。
 
-### plan.md 模板
+### 9.1 方案模板
 
 ```markdown
 # {业务名}开发方案（{module}/{business}）
@@ -267,7 +283,7 @@ SQL 脚本：`{business}-table.sql`
 ## 三、菜单 / 授权
 - 菜单（type=1）：`{名称}` permission=`{module}:default`（同名业务）或 `{module}:{business}`（多业务） url=`/{module}` 或 `/{module}/{business}`，在 `XxlRoleEnum#buildRoleResources` 对应角色分支追加
 - 按钮：默认复用所属菜单权限标识（`{module}:default` / `{module}:{business}`），前端 `v-hasPermi` 直接引用，无需单独注册；仅当需要按钮级细粒度管控时再追加 type=2 资源
-- 授权：在 `buildRoleResources` 对应角色分支（如 `if (role == XxlRoleEnum.ADMIN)`）追加即对该角色可见，无需数据库授权
+- 授权：在 `buildRoleResources` 对应角色分支（如 `if (role == ADMIN)`）追加即对该角色可见，无需数据库授权
 - 落盘：`{business}-init.sql`（仅建表/种子数据；菜单走枚举注册）
 
 ## 四、后端改造
@@ -299,7 +315,7 @@ SQL 脚本：`{business}-table.sql`
 - [ ] 变更记录（本次改动时间与说明）
 ```
 
-## 后端落位清单（6 件套）
+## 10. 后端落位清单（6 件套）
 
 以业务 `Demo`、模块 `demo` 为例，包名 `com.xxl.ai.api.business.demo`（同名业务一级化）：
 
@@ -312,8 +328,6 @@ SQL 脚本：`{business}-table.sql`
 | `DemoController.java` | `java/.../business/demo/controller/DemoController.java` | `@RestController @RequestMapping("/demo")`，全 `@XxlSso` |
 | `XxxConfig.java`（按需） | `java/.../business/{module}/config/XxxConfig.java` | 资源挂载 / 拦截器等 Web 装配，只注册不写业务（如 `chat/config/WorkspaceFileResourceConfig`） |
 
-**直生入口**：按下方「后端落位清单」六文件骨架（controller/service/service_impl/mapper/mapper.xml/entity）直接产出准确等价代码与落位路径。
-
 后端要点：
 
 - Controller 分页方法签名：`int offset(默认0)`、`int pagesize(默认10)` + 查询参数，返回 `Response<PageModel<XxxDTO/Entity>>`。
@@ -322,15 +336,15 @@ SQL 脚本：`{business}-table.sql`
 - DTO 时间展示转字符串（`DateTool.formatDateTime`），用 Adaptor 完成 entity→dto。
 - 接口路径**全小写**：`/{module}/pageList|load|insert|delete|update`（多业务模块为 `/{module}/{business}/...`）。**参数通道约定**：结构化实体与集合（insert/update 的 DTO、delete 的 `List<Long>`）一律走 JSON 请求体（后端 `@RequestBody`、前端 `data`）；仅简单标量、分页与查询条件走 URL 参数（后端 `@RequestParam`、前端 `params`）。
 
-## 数据库约定
+## 11. 数据库约定
 
 - 表名前缀 `xxl_ai_`；字段下划线命名，Java 属性驼峰。
 - 公共字段 `id`（自增主键）、`add_time`、`update_time`；状态字段 `TINYINT`（0 正常 / 1 停用类）。
-- 唯一索引 `i_` 前缀；字段一律 `COMMENT`；枚举取值不建表，优先用框架枚举（见「枚举下拉」）。
+- 唯一索引 `i_` 前缀；字段一律 `COMMENT`；枚举取值不建表，优先用框架枚举（见第 14 章）。
 - 状态类下拉优先选择框/单选；`add_time` / `update_time` 写入用 `NOW()`。
 - 所有 `.sql` 首行含 `SET NAMES utf8mb4;`。
 
-## 前端落位清单（3 文件）
+## 12. 前端落位清单（3 文件）
 
 > 标准 CRUD 固定 3 文件；互动型模块（如 chat）在同一模块内按需增加 `components/`、`composables/`、`config/`、`utils/`，不拆独立模块、不做 barrel 登记。
 
@@ -342,9 +356,9 @@ SQL 脚本：`{business}-table.sql`
 
 页面（列表页及其内联弹窗，拆分子页如 `model.vue`、`doc.vue` 也放 `pages/`）放 `pages/`，接口放 `api/`，类型放 `types/`，三者同模块聚合、无 barrel 登记；全局基础类型（Response/PageModel/EnumOption/TableState/FormState）统一从 `@/types` 引用。「框架」内置模块在 `modules/framework/`，业务禁止混入。
 
-**i18n 落位**：通用规则见 `AGENTS.md`「国际化」；本节只规定本模式落位：文案 key 统一维护在 `src/i18n/locales/{zh,en}.json` **单一文件**内（按域名节点分区，如 `business.*`；`app` 前置 → 公共组 `common`/`modal`/`request`/`layout`/`components` → 平台业务组 `auth`/`system`/`dashboard`/`help`/`error` → 常规业务模块），zh/en 成对补。
+**i18n 落位**：文案 key 统一维护在 `src/i18n/locales/{zh,en}.json` 单一文件内（按域名节点分区，如 `business.*`；`app` 前置 → 公共组 `common`/`modal`/`request`/`layout`/`components` → 平台业务组 `auth`/`system`/`dashboard`/`help`/`error` → 常规业务模块），zh/en 成对补；语言由 `i18n/index.ts` 的 `DEFAULT_LANG` 决定，经后端基础配置 `setLang` 同步。
 
-### types：`types/index.ts`
+### 12.1 types：`types/index.ts`
 
 固定三类导出：
 
@@ -358,7 +372,7 @@ SQL 脚本：`{business}-table.sql`
 - 多实体模块（供应商 + 供应商模型、知识库 + 文档）在各自 `types` 内分别定义，不共用一个 Form。
 - 字段注释写清含义与枚举取值；状态字段统一 `0-正常、1-停用`。
 
-### api：`api/index.ts`
+### 12.2 api：`api/index.ts`
 
 | 规则 | 说明 |
 |---|---|
@@ -388,7 +402,7 @@ export const demoApi = {
 
 禁止在页面内自行拼 `offset/pagesize`；无 `/load` 的平台模块（用户、Agent）用列表行回填，不补假接口。
 
-### Vue 约定
+### 12.3 Vue 约定
 
 - 组件 import 名与模板标签统一 PascalCase（`import UserViewDrawer` ↔ `<UserViewDrawer>`）。
 - 模板固定按「搜索栏 → 操作按钮 → 数据列表 → 分页 → 新增或修改对话框」五区排列，区块注释保留。
@@ -404,7 +418,7 @@ export const demoApi = {
 
 标准范本：`src/modules/framework/system/config/{types,api,pages}`；用户页 `src/modules/framework/system/user/pages/index.vue` 覆盖状态切换、重置密码、空间授权等扩展场景。
 
-### index.vue 骨架（script 四区，template 五区略）
+### 12.4 index.vue 骨架（script 四区）
 
 ```ts
 <script setup lang="ts">
@@ -533,13 +547,13 @@ getList()
 - 列表首列展示数据库主键，文案 `common.id`；只有真实行号列（拖拽排序、导入结果）才用 `common.serialNo`。
 - 从 `response.data.data / response.data.total` 取值；`finally` 复位 loading。
 
-## 菜单 / 权限注册（枚举资源，替代原资源表）
+## 13. 菜单 / 权限注册（枚举资源）
 
 平台菜单/按钮已下线 `xxl_ai_resource`/`xxl_ai_role_res`，改为在 `framework/constant/enums/XxlRoleEnum.java#buildRoleResources(role)` 中按角色装配 `Resource` 项注册（公共区段各角色共享，角色专属项放入对应 `if (role == ...)` 分支）：
 
 ```java
 // 菜单（type=1：url 同时充当路由 path 与 modules/ 组件定位 key；permission 即按钮权限标识）
-resources.add(res(7, 2, "Demo管理", ResourceTypeEnum.MENU, "demo:demo", "/demo/demo", "", 210));
+resources.add(res(7, 0, "Demo管理", ResourceTypeEnum.MENU, "demo:demo", "/demo/demo", "", 210));
 
 // 仅某角色可见：放入对应角色分支
 if (role == ADMIN) {
@@ -547,21 +561,23 @@ if (role == ADMIN) {
 }
 ```
 
-要点：资源 id 全局唯一、parentId 指向父目录/菜单；在 `buildRoleResources` 中追加（公共区段或角色分支）即对对应角色可见。业务页面按钮默认用菜单 permission（`{module}:default` / `{module}:{business}`）做 `v-hasPermi`，无需单独注册按钮资源；仅当需要按钮级细粒度时，再追加 type=2 资源（`ResourceTypeEnum.BUTTOM`，parentId 指向所属菜单）。页面由 `loadView` 按 `url` 自动映射，**无需改路由**；平台内置枚举/资源一律不动 `business` 包。
+要点：
 
-> 菜单下发保持「后端纯业务数据 + 前端适配路由」：后端 `/getMenus` 只返回 `MenuVO`（id/parentId/name/type/url/icon/order/visible/children），前端 `store/modules/routes.ts#adaptMenusToRoutes` 负责 Layout/ParentView/InnerLink 与 `meta.menuType` 适配；禁止再引入 `RouterVo`/`MetaVo` 之类携带前端路由语义的 DTO。
+- 资源 id 全局唯一、parentId 指向父目录/菜单；`res(id, parentId, name, type, permission, url, icon, order)` 与 `resHidden(...)` 为私有构建方法，用于侧栏隐藏但仍需下发路由的页面。
+- 在 `buildRoleResources` 中追加（公共区段或角色分支）即对对应角色可见。
+- 业务页面按钮默认用菜单 permission（`{module}:default` / `{module}:{business}`）做 `v-hasPermi`，无需单独注册按钮资源；仅当需要按钮级细粒度时，再追加 type=2 资源（`ResourceTypeEnum.BUTTOM`，parentId 指向所属菜单）。
+- 页面由 `loadView` 按 `url` 自动映射，**无需改路由**；平台内置枚举/资源一律不动 `business` 包。
+- 菜单下发保持「后端纯业务数据 + 前端适配路由」：后端 `/getMenus` 只返回 `MenuVO`（id/parentId/name/type/url/icon/order/visible/children），前端 `store/modules/routes.ts#adaptMenusToRoutes` 负责 Layout/ParentView/InnerLink 与 `meta.menuType` 适配；禁止再引入 `RouterVo`/`MetaVo` 之类携带前端路由语义的 DTO。
 
-页面文件 `src/modules/business/{module}/pages/index.vue` 建好后前端 `loadView` 自动映射，**无需改路由**。
-
-## 枚举下拉（可选）
+## 14. 枚举下拉（可选）
 
 业务模块枚举（含下拉）统一放 `business/{module}/{business}/enums`，实现 `EnumTool.IEnum(getCode/getTitle)`；`framework/constant/enums` 仅保留平台内置枚举，业务代码一律不侵入。后端 `/system/dict/loadEnumItem` 动态扫描 `com.xxl.ai` 根包内包含 IEnum 枚举的包（一次扫描后缓存），按枚举名解析；前端 `useEnumOption('XxxEnum')` 自动取 `{code,title}`（实现见 `src/composables/useEnumOption.ts`）。
 
-## 校验清单
+## 15. 校验清单
 
 **顺序固定：先过「设计原则」，再按分组核对实现细节。设计原则不过，其余项一律视为未通过。**
 
-### 设计原则（必查，对应 `AGENTS.md` §三）
+### 15.1 设计原则（对应第 0 章）
 
 - [ ] **DRY**：同一段逻辑出现第三次才抽公共实现；不存在为「将来复用」预建的抽象层。
 - [ ] **KISS**：实现最直接，无假想需求；未新增非必要的接口 / 工厂 / 配置项 / 包装函数 / 扩展点。
@@ -569,30 +585,30 @@ if (role == ADMIN) {
 - [ ] **同类场景同一套方案**：优先复用已有工具 / 组件 / 模板；若另起一套，已说明旧方案为何不适用。
 - [ ] 反向自查：本改动既无过度设计（抽象 / 分层 / 配置多余），也无重复实现（同一职责多处代码）。
 
-### 需求与落盘
+### 15.2 需求与落盘
 
 - [ ] 需求子目录 `xxl-ai-spec/{yyyyMMdd}-{business}/` 已创建，`方案.md`（六大块齐全）+ SQL 已落盘并同步。
 
-### 后端与数据库
+### 15.3 后端与数据库
 
 - [ ] `xxl-ai-api` 下 `mvn -q compile` 通过。
 - [ ] Controller 全 `@XxlSso`，方法顺序 `pageList/load/insert/delete/update`，分页 `offset/pagesize`，XML resultMap + `NOW()`，校验 `Response.ofFail`。
 - [ ] 防乱码：所有 `.sql` 首行有 `SET NAMES utf8mb4;`；执行连接字符集为 utf8mb4。
 
-### 前端与 i18n
+### 15.4 前端与 i18n
 
 - [ ] types 三件齐（实体 / Query / Form `Pick`），同模块聚合、无 barrel 登记；api 以 `{business}Api` 导出并在 `pageList` 内转换 `offset/pagesize`。
 - [ ] 列表页模板五区 + script 四区齐全，`ref` 收敛为 `queryParams/table/formState`；`FORM_DEFAULTS` + `@closed` 重置；删除按名称/条数确认；枚举文案走 `enumTitle`。
-- [ ] 页面无硬编码中文（注释除外），`t('key')` 引用且 zh/en 文案已成对维护；通用词复用 `common.*`；语言配置取 `default-settings.ts` 的 `language`。
+- [ ] 页面无硬编码中文（注释除外），`t('key')` 引用且 zh/en 文案已成对维护；通用词复用 `common.*`；语言默认 `zh` 并由后端基础配置同步。
 - [ ] 互动模块步骤展示由 `chat/types/step.ts` 定义模型、`chat/config/stepView.ts` 统一注册，组件不散落标题、图标与参数摘要。
 - [ ] 工具来源由后端 `tool_data.source` 显式提供（`builtin/mcp`），前端仅在旧数据缺失时兜底推断。
 - [ ] `notice/error` 通过 `STEP_VIEWS.chatVisible` 控制聊天时间线可见性。
 
-### 菜单与权限
+### 15.5 菜单与权限
 
 - [ ] 菜单在 `XxlRoleEnum` 已注册；按钮 `v-hasPermi` 复用菜单权限标识（`{module}:default` / `{module}:{business}`）。
 
-### 边界与运行时
+### 15.6 边界与运行时
 
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
@@ -609,18 +625,18 @@ if (role == ADMIN) {
 - [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型 `0/2` 可用于会话，嵌入仍为 `1`。
 - [ ] 管理端会话明细按时间倒序分页，助手正文默认折叠为「查看正文」，摘要耗时来自消息 startedAt/endedAt。
 
-### 联调与交付
+### 15.7 联调与交付
 
-- [ ] 注释与命名符合 `AGENTS.md`「通用约定」；无死代码 / 调试残留 / 测试数据。
+- [ ] 注释与命名符合第 0 章；无死代码 / 调试残留 / 测试数据。
 - [ ] 联调：菜单可见、列表 / 新增 / 修改 / 删除 / 搜索可用、权限失效项按钮隐藏、空参数后端友好提示。
 
-## 参考文件（绝对路径）
+## 16. 参考实现
 
 - 列表页标准范本：`xxl-ai-ui/src/modules/framework/system/config/pages/index.vue`
 - 列表页扩展场景：`xxl-ai-ui/src/modules/framework/system/user/pages/index.vue`（状态切换 / 重置密码 / 空间授权）
 - API / 类型样例：`xxl-ai-ui/src/modules/framework/system/config/{api,types}/index.ts`
 - 枚举与文案：`xxl-ai-ui/src/composables/useEnumOption.ts`、`xxl-ai-ui/src/i18n/locales/{zh,en}.json`
-- 菜单 / 权限注册模板：见上文「菜单 / 权限注册（枚举资源，替代原资源表）」，按 `res()/ResourceTypeEnum` 追加即注册，无需改数据库与路由。
-- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/types/step.ts`、`config/stepView.ts`、`composables/useToolView.ts`、`utils/turnSteps.ts`、`components/MessageTimeline.vue`。
-- 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,config/WorkspaceFileResourceConfig,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`xxl-ai-ui/src/utils/{fileTypes,markdown}.ts`。
-- 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionStateTool.java`、`business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum}.java`。
+- 菜单 / 权限注册：`xxl-ai-api/.../framework/constant/enums/XxlRoleEnum.java`
+- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/{types/step.ts,config/stepView.ts,composables/useToolView.ts,utils/turnSteps.ts,components/MessageTimeline.vue}`
+- 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,config/WorkspaceFileResourceConfig,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`xxl-ai-ui/src/utils/{fileTypes,markdown}.ts`
+- 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionStateTool.java`、`xxl-ai-api/.../business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum}.java`
