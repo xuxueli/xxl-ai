@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.filter.Filter.Expression;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
@@ -327,9 +328,21 @@ public class RagTool {
      */
     private MilvusVectorStore buildVectorStore(KnowledgeBase kb, SupplierRuntime runtime, String fingerprint) {
         long baseId = kb.getId();
-        MilvusVectorStore store = MilvusVectorStore.builder(getMilvusClient(), llmModelFactory.buildEmbeddingModel(runtime))
+        EmbeddingModel embeddingModel = llmModelFactory.buildEmbeddingModel(runtime);
+        // 显式指定向量维度：dimensions() 内部会真实发起一次嵌入请求，此处只取一次；探测失败或结果无效直接抛出，避免上游静默回退默认维度、拖到写入期才报维度不匹配
+        int dimensions;
+        try {
+            dimensions = embeddingModel.dimensions();
+        } catch (Exception e) {
+            throw new IllegalStateException("嵌入模型维度探测失败, collection=" + collectionName(baseId), e);
+        }
+        if (dimensions <= 0) {
+            throw new IllegalStateException("嵌入模型维度探测结果无效, collection=" + collectionName(baseId) + ", dimensions=" + dimensions);
+        }
+        MilvusVectorStore store = MilvusVectorStore.builder(getMilvusClient(), embeddingModel)
                 .databaseName(database)
                 .collectionName(collectionName(baseId))
+                .embeddingDimension(dimensions)
                 .metricType(MetricType.COSINE)
                 .indexType(IndexType.FLAT)
                 .initializeSchema(true)
