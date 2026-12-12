@@ -10,8 +10,7 @@ export function sessionKeyOf(sessionId: number | null | undefined): string {
   return sessionId ? String(sessionId) : DRAFT_SESSION_KEY
 }
 
-/* 持久化键前缀与结构版本 */
-export const STORAGE_PREFIX = 'desk:toolPanel:'
+/* 持久化结构版本（键前缀统一由 common/renderer/config/storageKeys 提供） */
 export const STORAGE_VERSION = 1
 
 /* 工具面板当前 Tab */

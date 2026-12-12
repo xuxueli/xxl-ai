@@ -3,13 +3,12 @@
  * @author xuxueli 2026-10-25
  */
 
-/* 本地存储键名（渲染进程 UI 状态，不入库） */
-const STORAGE_KEY = 'desk-last-session-id'
+import { STORAGE_KEYS } from '@modules/common/renderer/config/storageKeys'
 
 /* 读取最近打开的会话 id（无记录或读写异常时返回 0） */
 export function readLastSessionId(): number {
   try {
-    return Number(localStorage.getItem(STORAGE_KEY)) || 0
+    return Number(localStorage.getItem(STORAGE_KEYS.lastSessionId)) || 0
   } catch {
     return 0
   }
@@ -21,7 +20,7 @@ export function writeLastSessionId(id: number): void {
     return
   }
   try {
-    localStorage.setItem(STORAGE_KEY, String(id))
+    localStorage.setItem(STORAGE_KEYS.lastSessionId, String(id))
   } catch {
     /* 存储不可用时忽略，启动时回落到最近更新的会话 */
   }
@@ -33,7 +32,7 @@ export function clearLastSessionId(id: number): void {
     return
   }
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    localStorage.removeItem(STORAGE_KEYS.lastSessionId)
   } catch {
     /* 存储不可用时忽略 */
   }

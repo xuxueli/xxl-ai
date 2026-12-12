@@ -8,6 +8,7 @@ import { defineStore } from 'pinia'
 import { ElMessage } from 'element-plus'
 import { api } from '@modules/common/renderer/api'
 import { LAYOUT } from '@modules/common/renderer/config/layout'
+import { STORAGE_KEYS } from '@modules/common/renderer/config/storageKeys'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
 import type {
@@ -39,9 +40,6 @@ const EMPTY_SETTINGS: NoteSettings = {
   imageDir: ''
 }
 
-/* 界面偏好存储键 */
-const UI_KEY = 'desk-note-ui'
-
 /* 界面偏好 */
 interface NoteUiState {
   mode: NoteMode
@@ -59,7 +57,7 @@ const DEFAULT_UI: NoteUiState = {
 /* 读取界面偏好：缺失或结构非法时整体回落默认 */
 function readUi(): NoteUiState {
   try {
-    const raw = localStorage.getItem(UI_KEY)
+    const raw = localStorage.getItem(STORAGE_KEYS.noteUi)
     if (!raw) {
       return { ...DEFAULT_UI }
     }
@@ -239,7 +237,7 @@ export const useNoteStore = defineStore('note', () => {
   /* 持久化界面偏好 */
   watch([mode, treeCollapsed, treeWidth], () => {
     localStorage.setItem(
-      UI_KEY,
+      STORAGE_KEYS.noteUi,
       JSON.stringify({
         mode: mode.value,
         treeCollapsed: treeCollapsed.value,
