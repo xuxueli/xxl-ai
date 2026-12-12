@@ -796,9 +796,18 @@ public class ChatTool implements SmartLifecycle {
 
         // 3、harness 流式对话：增量回调写思考流与内容流，最终返回完整内容与思考文本
         try {
-            return llmChatTool.chat(runtime, systemPrompt, history.roles(), history.contents(),
-                    content, tools, ragAdvisors.advisors(), "xxl-ai-session-" + sessionId,
-                    onThinking, onContent, onToolCall, onModelStep);
+            return llmChatTool.chat(runtime,
+                    systemPrompt,
+                    history.roles(),
+                    history.contents(),
+                    content,
+                    tools,
+                    ragAdvisors.advisors(),
+                    "xxl-ai-session-" + sessionId,
+                    onThinking,
+                    onContent,
+                    onToolCall,
+                    onModelStep);
         } catch (Exception e) {
             // 补充供应商与模型上下文，避免只向用户暴露底层异常
             throw new IllegalStateException(describeFailure(agent, runtime, e), e);

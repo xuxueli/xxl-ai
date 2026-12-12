@@ -67,7 +67,7 @@ public class LlmChatTool {
      * @param contentList    历史消息内容（与 roleList 平行）
      * @param content        当前用户消息
      * @param tools          已装配的工具（ToolCallback / @Tool 对象，可为空）
-     * @param advisorList    已装配的对话 Advisor（可为空）
+     * @param advisorList    已装配的 Advisor（可为空）
      * @param sessionId      会话标识（Header {session} 占位替换）
      * @param onThinking     思考过程增量回调（可空）
      * @param onContent      回复内容增量回调（可空）
@@ -88,17 +88,17 @@ public class LlmChatTool {
                          ToolCallListener onToolCall,
                          ModelStepListener onModelStep) {
 
-        // 创建 ChatClient（spring-ai）
+        // 1、创建 ChatClient（spring-ai）
         ChatClient chatClient = llmModelFactory.chatClient(runtime, sessionId);
 
-        // 消息装配：系统指令 + 历史（角色与内容平行列表）+ 当前用户消息
+        // 2、消息装配：系统指令 + 历史（角色与内容平行列表）+ 当前用户消息
         ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
                 .messages(buildMessages(systemPrompt, roleList, contentList, content));
 
-        // 工具轮次分界：工具开始执行说明上一轮模型响应已结束，后续正文属于下一轮
+        // 3、工具轮次分界：工具开始执行说明上一轮模型响应已结束，后续正文属于下一轮
         AtomicBoolean toolRoundBoundary = new AtomicBoolean(false);
 
-        // 附加工具（ToolCallback / ToolCallbackProvider / @Tool 对象）：
+        // 4、附加工具（ToolCallback / ToolCallbackProvider / @Tool 对象）：
         // 需要轨迹时逐个归一为 ToolCallback 并包装，旁路回传执行事件；否则沿用 ChatClient 原生装配
         if (tools != null && !tools.isEmpty()) {
             if (onToolCall != null) {
@@ -120,12 +120,12 @@ public class LlmChatTool {
             }
         }
 
-        // 附加对话 Advisor
+        // 5、附加 Advisor（可为空）：Advisor 由调用方装配，统一传入
         if (advisorList != null && !advisorList.isEmpty()) {
             spec = spec.advisors(advisorList);
         }
 
-        // 流式对话并经回调输出：思考过程增量 / 回复内容增量
+        // 6、流式对话并经回调输出：思考过程增量 / 回复内容增量
         return stream(sessionId, spec, onThinking, onContent, onModelStep, toolRoundBoundary);
     }
 
@@ -178,6 +178,14 @@ public class LlmChatTool {
      * <p>
      * 同步消费流式响应：回调抛出（如会话终止）或线程中断时由循环直接中断。
      * 增量仅判空、不判空白——模型会单独下发换行（如 "\n"），用 isNotBlank 会吞掉换行。
+     *
+     * @param sessionId         会话标识（Header {session} 占位替换）
+     * @param spec              流式对话请求规格
+     * @param onThinking        思考过程增量回调
+     * @param onContent         回复内容增量回调
+     * @param onModelStep       模型步骤回调
+     * @param toolRoundBoundary 工具调用轮次边界标识
+     * @return 生成的完整聊天文本
      */
     private ChatText stream(String sessionId,
                             ChatClient.ChatClientRequestSpec spec,
@@ -200,6 +208,7 @@ public class LlmChatTool {
 
         // 步骤结算：当前步骤、待归并用量与步数统一由 StepCycle 维护，避免各分支各自计数
         StepCycle cycle = new StepCycle();
+        // 是否被截断：模型响应中明确标记截断或传输中断未收到结束原因
         boolean truncated = false;
         /* 是否已收到模型结束原因：用于忽略流尾连接异常，避免把完整响应误判为失败 */
         boolean completed = false;
@@ -213,49 +222,59 @@ public class LlmChatTool {
             for (ChatResponse chatResponse : chatResponses.toIterable()) {
                 lastChunkAt = System.currentTimeMillis();
 
-                // 工具开始执行：上一轮模型响应结束，结算为该步骤，后续内容进入新步骤
+                // 1、设置工具轮次边界标识，供后续步骤结束时判断
                 if (toolRoundBoundary != null && toolRoundBoundary.getAndSet(false)) {
                     cycle.closeToolRound(onModelStep);
                     prevReasoning = "";
                 }
 
-                // 取用量：Spring AI 无用量时返回 EmptyUsage（非 null、各项为 0），只接受有效用量
+                // 2、归并用量：当前步骤 + 整轮汇总，保证步骤事件与 ChatText 口径一致
                 Usage usage = chatResponse.getMetadata() == null ? null : chatResponse.getMetadata().getUsage();
                 cycle.pending(usage);
 
-                // 获取生成结果（包含思考过程与回复内容）
+                // 3、获取生成结果（包含思考过程与回复内容）
                 Generation generation = chatResponse.getResult();
                 String finishReason = generation == null || generation.getMetadata() == null
-                        ? null : generation.getMetadata().getFinishReason();
-                /* 明确失败才转异常交上层重试；其余结束原因放过，仅终止边界可忽略流尾异常 */
+                        ? null
+                        : generation.getMetadata().getFinishReason();
+
+                // 3.1、收到结束原因
                 if (StringTool.isNotBlank(finishReason)) {
+                    // 标记已收到结束原因，供后续步骤结束时判断
                     finishBoundary = true;
                     FinishReasonCategory category = generation.getMetadata().getFinishReasonCategory();
                     ChatFinishReasonEnum reason = ChatFinishReasonEnum.of(category);
+
+                    // 明确失败结束原因：抛异常交上层重试
                     if (ChatFinishReasonEnum.isFailure(finishReason, category)) {
                         finishFailed = true;
-                        throw new IllegalStateException(I18nUtil.getString("chat_finish_reason_failed")
-                                .replace("{0}", finishReason));
+                        throw new IllegalStateException(I18nUtil.getString("chat_finish_reason_failed").replace("{0}", finishReason));
                     }
+
+                    // 明确终止边界：如模型发起工具调用属于正常中间结束，后续仍会继续请求
                     completed = reason.isTerminal();
                 }
+
+                // 3.2、生成结果为空或无输出：仅记录结束原因并继续循环，避免空输出导致步骤结束异常
                 if (generation == null || generation.getOutput() == null) {
-                    // 无生成结果但已到一个响应边界：计步并归并用量（步骤暂不关闭，等待可能的尾随 usage）
                     if (StringTool.isNotBlank(finishReason)) {
                         cycle.markFinished(finishReason);
                     }
                     continue;
                 }
 
-                /* 上一轮已结束又来新内容：先关闭上一轮（含尾随用量），再开启新步骤 */
+                // 3.3、当前步骤结束：若上一轮已结束则结束步骤并开启新步骤，保证每轮模型响应都对应一个步骤
                 if (cycle.finished()) {
                     cycle.end(onModelStep);
                 }
+
+                // 4、增量输出：
+                // 4.1、思考过程增量输出：
                 Message output = generation.getOutput();
                 Object reasoningObj = output.getMetadata().get(KEY_REASONING);
                 String reasoning = reasoningObj instanceof String value ? value : null;
 
-                // 思考过程增量输出
+                // 计算与上轮累积内容的差异子串，若有则回调
                 String delta = computeReasoningDelta(prevReasoning, reasoning);
                 if (StringTool.isNotEmpty(delta)) {
                     cycle.step().start(onModelStep);
@@ -267,7 +286,7 @@ public class LlmChatTool {
                     }
                 }
 
-                // 回复内容增量输出
+                // 4.2、回复内容增量输出
                 String chunk = output.getText();
                 if (StringTool.isNotEmpty(chunk)) {
                     cycle.step().start(onModelStep);
@@ -278,14 +297,14 @@ public class LlmChatTool {
                     }
                 }
 
-                // 工具调用也是模型响应的一部分：随步骤落库，供会话轨迹查看完整返回
+                // 4.3、工具调用增量输出：工具调用也是模型响应的一部分，随步骤落库，供会话轨迹查看完整返回
                 List<AssistantMessage.ToolCall> toolCalls = output instanceof AssistantMessage assistant
                         ? assistant.getToolCalls() : List.of();
                 if (!toolCalls.isEmpty()) {
                     cycle.step().addToolCalls(toolCalls);
                 }
 
-                // 响应结束边界：记录截断标记并结算用量与步数
+                // 5、响应结束边界：记录截断标记并结束用量与步数
                 if (StringTool.isNotBlank(finishReason)) {
                     finishBoundary = true;
                     if (ChatFinishReasonEnum.of(generation.getMetadata().getFinishReasonCategory())
@@ -296,31 +315,33 @@ public class LlmChatTool {
                 }
             }
         } catch (RuntimeException e) {
-            /* 中断观测：整轮耗时、距最后一条增量的空闲时长、根因，便于区分本地超时与链路断流 */
+            // 1、整轮耗时：从开始到异常抛出
             long now = System.currentTimeMillis();
-            long elapsedMs = now - startedAt;
-            long idleMs = now - lastChunkAt;
+            long elapsedMs = now - startedAt;   // 整轮耗时
+            long idleMs = now - lastChunkAt;    // 最后一次增量输出到异常抛出的空闲耗时
             String rootCause = rootCauseMessage(e);
+
+            // 2、异常处理：
             if (finishFailed) {
-                /* 明确失败结束原因：无论是否已有正文都收敛步骤并交由上层重试 */
+                // 2.1、明确失败结束原因：无论是否已有正文都收敛步骤并交由上层重试
                 logger.error("Chat 流明确失败, sessionId={}, elapsedMs={}, idleMs={}, contentChars={}, err={}, rootCause={}",
                         sessionId, elapsedMs, idleMs, fullText.length(), e.getMessage(), rootCause, e);
                 cycle.fail(onModelStep);
                 throw e;
             } else if (completed) {
-                // 已收到结束原因：忽略流尾异常，按完整响应处理
+                // 2.2、已收到结束原因：忽略流尾异常，按完整响应处理
                 logger.warn("Chat 流已结束，忽略尾部异常, sessionId={}, elapsedMs={}, idleMs={}, err={}, rootCause={}",
                         sessionId, elapsedMs, idleMs, e.getMessage(), rootCause);
                 logger.debug("Chat 流尾部异常明细, sessionId={}", sessionId, e);
             } else if (!finishBoundary && fullText.length() > 0) {
-                /* 未收到任何结束原因的传输中断：保留已生成内容，按截断结束，不整轮重试 */
+                // 2.3、未收到任何结束原因的传输中断：保留已生成内容，按截断结束，不整轮重试
                 truncated = true;
                 cycle.absorb();
                 logger.warn("Chat 流中断，按截断结束, sessionId={}, elapsedMs={}, idleMs={}, contentChars={}, err={}, rootCause={}",
                         sessionId, elapsedMs, idleMs, fullText.length(), e.getMessage(), rootCause);
                 logger.debug("Chat 流中断明细, sessionId={}", sessionId, e);
             } else {
-                /* 明确失败、已过结束边界的中断或无正文的未完成：收尾步骤并交由上层重试 */
+                // 2.4、整轮未完成：无正文或已过结束边界的中断，收尾步骤并交由上层重试
                 logger.error("Chat 流在完成前异常, sessionId={}, elapsedMs={}, idleMs={}, contentChars={}, err={}, rootCause={}",
                         sessionId, elapsedMs, idleMs, fullText.length(), e.getMessage(), rootCause, e);
                 cycle.fail(onModelStep);
@@ -329,12 +350,15 @@ public class LlmChatTool {
         }
 
         /*
-         * 尾随 usage 块：Spring AI 工具轮次会把上一轮累计用量补发在结束后的 usage-only 响应里，
-         * 必须并入当前步骤后再结算，否则步骤用量会丢失（表现为 Token 全 0）。
+         * usage处理：若有尾随 usage 则归并到当前步骤，保证步骤事件与 ChatText 口径一致
+         *  - Spring AI 工具轮次会把上一轮累计用量补发在结束后的 usage-only 响应里，
+         *  - 必须并入当前步骤后再结束，否则步骤用量会丢失（表现为 Token 全 0）。
          */
         cycle.settleTail(onModelStep);
         cycle.ensureStep(fullText.length() > 0 || thinkText.length() > 0);
         String usage = cycle.usageJson();
+
+        // 返回完整聊天文本：正文 + 思考过程 + 截断标记 + 用量 + 步数
         return new ChatText(fullText.toString(), thinkText.toString(), truncated, usage, cycle.steps());
     }
 
