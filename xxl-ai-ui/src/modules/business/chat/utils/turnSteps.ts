@@ -48,7 +48,8 @@ function responseText(value: unknown): string {
 
 /** 工具来源：由事件字段显式提供 */
 function resolveToolSource(value: unknown): ToolSource {
-  return value === 'mcp' ? 'mcp' : 'builtin'
+  if (value === 'mcp' || value === 'rag') return value
+  return 'builtin'
 }
 
 /** 模型事件 → 步骤技术信息（会话轨迹展示） */
@@ -65,6 +66,11 @@ function telemetryOf(event: SessionEvent): StepTelemetry | undefined {
     contextBreakdown: llm?.contextBreakdown,
     tokens: tokens ?? undefined
   }
+}
+
+/** 步骤内展示顺序：知识库检索（模型请求前）优先，其余保持事件顺序 */
+function stepItemOrder(item: StepItem): number {
+  return item.kind === 'ragSearch' ? 0 : 1
 }
 
 /** 追加步骤内事件，返回新建事件（落库构建与实时流共用） */
@@ -188,6 +194,14 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
     })
   }
 
+  /*
+   * 知识库检索发生在模型请求前，但模型事件先于检索事件落库；
+   * 同一步骤内固定把检索排在最前，保证刷新前后顺序一致。
+   */
+  for (const step of steps) {
+    step.items.sort((a, b) => stepItemOrder(a) - stepItemOrder(b))
+  }
+
   /* 最终正文来源：成功 / 截断 / 失败（进程中断保留半截正文）取最后一个模型步骤的正文 */
   const hasFinalBody = message.status === 'success' || message.status === 'truncated' || message.status === 'error'
   if (hasFinalBody && message.content && lastModelStepNo > 0) {
@@ -230,9 +244,9 @@ function parseLivePayload(data: string): LiveTextPayload | null {
   return parseObject(data) as LiveTextPayload | null
 }
 
-/** 步骤内是否已发生工具调用 */
-function hasTool(step: Step): boolean {
-  return step.items.some((item) => isToolKind(item.kind))
+/** 步骤内是否已发生轮次分界工具（知识库检索发生在模型请求前，不作为轮次分界） */
+function hasRoundTool(step: Step): boolean {
+  return step.items.some((item) => isToolKind(item.kind) && item.kind !== 'ragSearch')
 }
 
 /** 最后一个步骤 */
@@ -292,7 +306,7 @@ export function applyThinking(turn: ChatMessage, data: string) {
   if (!step) {
     const last = lastStep(turn)
     /* 已有工具调用的步骤不再接收新的思考，说明已进入下一次模型请求 */
-    step = last && !hasTool(last) ? last : createStep(turn, stepNo > 0 ? stepNo : nextStepNo(turn))
+    step = last && !hasRoundTool(last) ? last : createStep(turn, stepNo > 0 ? stepNo : nextStepNo(turn))
   }
   const existing = step.items.find((item) => item.kind === 'thinking' && item.eventId === eventId)
   if (existing) {
@@ -314,7 +328,7 @@ export function applyThinking(turn: ChatMessage, data: string) {
 export function appendContent(turn: ChatMessage, text: string) {
   if (!text) return
   let step = lastStep(turn)
-  if (!step || hasTool(step)) {
+  if (!step || hasRoundTool(step)) {
     step = createStep(turn, nextStepNo(turn))
   }
   let item = step.items.find((item) => item.kind === 'answer')
@@ -354,7 +368,10 @@ export function applyTool(turn: ChatMessage, data: string) {
   }
   /* 没有开始事件的结束事件直接忽略，避免产生重复工具片段 */
   if (payload.status !== 'running') return
-  const step = lastStep(turn) ?? createStep(turn, nextStepNo(turn))
+  /* 优先按事件携带的步骤号归属：知识库检索在模型请求前发生，不能挂到上一步 */
+  const step = payload.stepNo
+    ? turn.steps.find((item) => item.stepNo === payload.stepNo) ?? createStep(turn, payload.stepNo)
+    : lastStep(turn) ?? createStep(turn, nextStepNo(turn))
   /* 工具调用说明此前正文只是过程，不进入最终正文 */
   demoteFinal(turn)
   turn.content = ''

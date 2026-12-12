@@ -574,6 +574,7 @@
         "killCommand": "停止命令",
         "readSkill": "读取技能",
         "mcp": "MCP 工具",
+        "knowledge": "查询知识库",
         "generic": "调用工具"
       },
       "scrollToBottom": "回到底部",

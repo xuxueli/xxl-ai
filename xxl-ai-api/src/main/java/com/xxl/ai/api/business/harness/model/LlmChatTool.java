@@ -174,6 +174,7 @@ public class LlmChatTool {
 
     /**
      * 流式对话并经回调输出：思考过程增量 / 回复内容增量
+     *
      * <p>
      * 同步消费流式响应：回调抛出（如会话终止）或线程中断时由循环直接中断。
      * 增量仅判空、不判空白——模型会单独下发换行（如 "\n"），用 isNotBlank 会吞掉换行。
@@ -245,6 +246,7 @@ public class LlmChatTool {
                     }
                     continue;
                 }
+
                 /* 上一轮已结束又来新内容：先关闭上一轮（含尾随用量），再开启新步骤 */
                 if (cycle.finished()) {
                     cycle.end(onModelStep);
@@ -274,6 +276,13 @@ public class LlmChatTool {
                     if (onContent != null) {
                         onContent.accept(chunk);
                     }
+                }
+
+                // 工具调用也是模型响应的一部分：随步骤落库，供会话轨迹查看完整返回
+                List<AssistantMessage.ToolCall> toolCalls = output instanceof AssistantMessage assistant
+                        ? assistant.getToolCalls() : List.of();
+                if (!toolCalls.isEmpty()) {
+                    cycle.step().addToolCalls(toolCalls);
                 }
 
                 // 响应结束边界：记录截断标记并结算用量与步数
@@ -338,6 +347,8 @@ public class LlmChatTool {
         private long startedAt;
         private final StringBuilder thinking = new StringBuilder();
         private final StringBuilder content = new StringBuilder();
+        /* 工具调用按 id 去重：流式响应可能分块到达 */
+        private final Map<String, AssistantMessage.ToolCall> toolCalls = new LinkedHashMap<>();
         private String finishReason;
         private int promptTokens;
         private int completionTokens;
@@ -365,6 +376,20 @@ public class LlmChatTool {
 
         private void addContent(String delta) {
             content.append(delta);
+        }
+
+        private void addToolCalls(List<AssistantMessage.ToolCall> calls) {
+            for (AssistantMessage.ToolCall call : calls) {
+                toolCalls.putIfAbsent(call.id(), call);
+            }
+        }
+
+        private List<ModelStepListener.ModelToolCall> modelToolCalls() {
+            List<ModelStepListener.ModelToolCall> list = new ArrayList<>(toolCalls.size());
+            for (AssistantMessage.ToolCall call : toolCalls.values()) {
+                list.add(new ModelStepListener.ModelToolCall(call.id(), call.name(), call.arguments()));
+            }
+            return list;
         }
 
         private void addUsage(Usage usage) {
@@ -401,6 +426,7 @@ public class LlmChatTool {
             return new ModelStepListener.ModelStep(
                     thinking.toString(),
                     content.toString(),
+                    modelToolCalls(),
                     finishReason,
                     buildUsage(promptTokens, completionTokens, cacheReadTokens, cacheWriteTokens),
                     Math.max(System.currentTimeMillis() - startedAt, 0));
@@ -411,6 +437,7 @@ public class LlmChatTool {
             startedAt = 0;
             thinking.setLength(0);
             content.setLength(0);
+            toolCalls.clear();
             finishReason = null;
             promptTokens = 0;
             completionTokens = 0;

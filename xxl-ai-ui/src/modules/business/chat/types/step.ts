@@ -5,10 +5,10 @@
  *   - 步骤内事件 = 思考 / 回答 / 工具 / 提示 / 重试 / 错误。
  */
 
-/** 工具来源：内置工具（含技能）/ MCP 工具 */
-export type ToolSource = 'builtin' | 'mcp'
+/** 工具来源：内置工具（含技能）/ MCP 工具 / 知识库检索 */
+export type ToolSource = 'builtin' | 'mcp' | 'rag'
 
-/** 步骤类型：思考 / 回答 / 提示 / 重试 / 错误 + 内置工具 + MCP */
+/** 步骤类型：思考 / 回答 / 提示 / 重试 / 错误 + 内置工具 + MCP + 知识库 */
 export const STEP_KINDS = [
   'thinking',
   'answer',
@@ -26,6 +26,7 @@ export const STEP_KINDS = [
   'fileList',
   'fileGlob',
   'fileSearch',
+  'ragSearch',
   'unknownTool'
 ] as const
 

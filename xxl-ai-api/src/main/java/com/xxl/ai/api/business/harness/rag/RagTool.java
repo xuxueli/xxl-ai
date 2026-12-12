@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.harness.rag;
 
 import com.xxl.ai.api.business.harness.model.LlmModelFactory;
+import com.xxl.ai.api.business.harness.tool.ToolCallListener;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeDocMapper;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
@@ -270,16 +271,24 @@ public abstract class RagTool {
     /**
      * 为知识库构建 RAG Advisor（QuestionAnswerAdvisor，检索上下文自动注入系统提示）
      *
+     * @param listener 工具轨迹监听器（可空）：非空时把检索过程作为知识库事件回传
      * @return RAG Advisor；知识库未配置嵌入模型时返回 null
      */
-    public Advisor buildRagAdvisor(KnowledgeBase kb) {
+    public Advisor buildRagAdvisor(KnowledgeBase kb, ToolCallListener listener) {
+        // 解析知识库向量存储
         VectorStore vectorStore = resolveVectorStore(kb);
         if (vectorStore == null) {
             return null;
         }
-        return QuestionAnswerAdvisor.builder(vectorStore)
+        // 构建 QuestionAnswerAdvisor，检索上下文自动注入系统提示
+        QuestionAnswerAdvisor advisor = QuestionAnswerAdvisor.builder(vectorStore)
                 .searchRequest(SearchRequest.builder().topK(defaultTopK(kb)).build())
                 .build();
+        if (listener == null) {
+            return advisor;
+        }
+        // 包装为 RagTraceAdvisor，检索过程作为知识库事件回传
+        return new RagTraceAdvisor(advisor, kb.getName(), listener);
     }
 
     // ==================== 内部实现（嵌入模型 / 向量存储 / 分片） ====================

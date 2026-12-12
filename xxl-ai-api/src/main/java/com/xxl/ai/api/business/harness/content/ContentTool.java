@@ -4,6 +4,7 @@ import com.xxl.ai.api.business.agent.enums.ResourcePermissionEnum;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.harness.memory.MemoryTool;
 import com.xxl.ai.api.business.harness.rag.RagTool;
+import com.xxl.ai.api.business.harness.tool.ToolCallListener;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
 import com.xxl.ai.api.business.session.constant.SessionConstant;
@@ -188,8 +189,13 @@ public class ContentTool {
 
     /**
      * RAG Advisor：按 Agent 绑定的知识库逐个装配（单库失败降级跳过，不影响其余知识库与对话主流程）
+     *
+     * @param agent Agent 实体：用于获取绑定的知识库列表
+     * @param listener 工具轨迹监听器（可空）：非空时知识库检索作为独立事件展示
+     *
+     * @return Advisors 装配结果：Advisor 列表与降级提示
      */
-    public Advisors buildRagAdvisors(Agent agent) {
+    public Advisors buildRagAdvisors(Agent agent, ToolCallListener listener) {
         List<Advisor> advisorList = new ArrayList<>();
         List<String> degradeNotices = new ArrayList<>();
 
@@ -204,7 +210,7 @@ public class ContentTool {
 
             // 构建 RAG Advisor
             try {
-                Advisor advisor = ragTool.buildRagAdvisor(knowledgeBase);
+                Advisor advisor = ragTool.buildRagAdvisor(knowledgeBase, listener);
                 if (advisor != null) {
                     advisorList.add(advisor);
                 }

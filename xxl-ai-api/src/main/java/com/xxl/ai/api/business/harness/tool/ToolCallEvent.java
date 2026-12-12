@@ -22,6 +22,8 @@ public record ToolCallEvent(String id,
     public static final String SOURCE_BUILTIN = "builtin";
     /** 调用来源：MCP 工具 */
     public static final String SOURCE_MCP = "mcp";
+    /** 调用来源：知识库检索（RAG 上下文装配） */
+    public static final String SOURCE_RAG = "rag";
 
     /** 调用状态：执行中 */
     public static final String STATUS_RUNNING = "running";

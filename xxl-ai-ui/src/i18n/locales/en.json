@@ -574,6 +574,7 @@
         "killCommand": "Stop command",
         "readSkill": "Read skill",
         "mcp": "MCP tool",
+        "knowledge": "Query knowledge base",
         "generic": "Tool call"
       },
       "scrollToBottom": "Back to bottom",

@@ -56,6 +56,8 @@ export interface ToolCallPayload {
   id: string
   name: string
   source?: ToolSource
+  /** 所属步骤号：后端按模型步骤归属事件 */
+  stepNo?: number
   status: ToolCallStatus
   label?: string
   args?: string

@@ -249,6 +249,7 @@ function toolDuration(item: StepItem): string {
         <button class="step-head" @click="toggleItem(item)">
           <el-icon class="step-icon"><component :is="toolViewOf(item)?.icon" /></el-icon>
           <span class="step-label">{{ toolViewOf(item)?.title }}</span>
+          <span v-if="toolViewOf(item)?.separator" class="tool-separator">{{ toolViewOf(item)?.separator }}</span>
           <span v-if="toolViewOf(item)?.detail" class="tool-detail">{{ toolViewOf(item)?.detail }}</span>
           <span class="tool-state">
             <el-icon v-if="item.status === 'running'" class="spin"><Loading /></el-icon>
@@ -411,6 +412,12 @@ function toolDuration(item: StepItem): string {
 .step-label {
   flex-shrink: 0;
   font-weight: 500;
+}
+
+/* 工具标题与摘要分隔符 */
+.step-tool .tool-separator {
+  flex-shrink: 0;
+  color: var(--chat-text-tertiary);
 }
 
 /* 工具参数摘要 */

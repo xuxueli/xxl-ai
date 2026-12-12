@@ -1,5 +1,7 @@
 package com.xxl.ai.api.business.harness.model;
 
+import java.util.List;
+
 /**
  * 模型步骤监听器（harness 运行时观测）
  *
@@ -34,11 +36,23 @@ public interface ModelStepListener {
      *
      * @param thinking   思考文本
      * @param content    正文文本
+     * @param toolCalls  模型返回的工具调用（完整响应的一部分）
+     * @param finishReason 结束原因
      * @param usage      Token 用量 JSON（可空）
      * @param durationMs 耗时（毫秒）
      */
-    record ModelStep(String thinking, String content, String finishReason,
-                     String usage, long durationMs) {
+    record ModelStep(String thinking, String content, List<ModelToolCall> toolCalls,
+                     String finishReason, String usage, long durationMs) {
+    }
+
+    /**
+     * 模型返回的工具调用
+     *
+     * @param id        调用标识
+     * @param name      工具名
+     * @param arguments 调用入参（JSON 文本）
+     */
+    record ModelToolCall(String id, String name, String arguments) {
     }
 
 }

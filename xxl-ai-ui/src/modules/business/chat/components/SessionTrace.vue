@@ -55,11 +55,12 @@ function preview(text: string | undefined, max = 42): string {
 
 /** 事件标签：类型标题 + 工具参数摘要 */
 function itemLabel(item: StepItem): string {
-  const { title, detail } = toolView(item)
+  const { title, separator, detail } = toolView(item)
   if (!isToolKind(item.kind)) {
     return item.result ? `${title} · ${preview(item.result)}` : title
   }
-  return detail ? `${title} ${detail}` : title
+  if (!detail) return title
+  return `${title} ${separator ? `${separator} ` : ''}${detail}`
 }
 
 /** 消息节点 */

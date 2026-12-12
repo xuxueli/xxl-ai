@@ -1,6 +1,5 @@
 package com.xxl.ai.api.business.harness.loop;
 
-import com.google.gson.Gson;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.chat.service.ChatService;
 import com.xxl.ai.api.business.harness.content.ContentTool;
@@ -70,7 +69,6 @@ public class ChatTool implements SmartLifecycle {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatTool.class);
 
-    private static final Gson GSON = new Gson();
 
     /** 数据快照最小间隔（毫秒）：文本流式期间节流回写，兼顾恢复能力与写库压力 */
     private static final long SNAPSHOT_INTERVAL_MILLIS = 3000;
@@ -412,6 +410,7 @@ public class ChatTool implements SmartLifecycle {
         Map<String, ToolRef> toolRefs = new HashMap<>();
         long[] lastSnapshotAt = {System.currentTimeMillis()};
 
+        // 4.1、增量回调：思考
         java.util.function.Consumer<String> onThinking = delta -> {
             StepBuffer step = currentStep.get();
             if (step != null) {
@@ -420,6 +419,7 @@ public class ChatTool implements SmartLifecycle {
             chatSseMessageQueueTool.writeMessage(msgId, ChatEventEnum.THINKING.getCode(), ChatEventCodec.thinkingData(step == null ? 0 : step.eventId, stepNo.get(), delta));
             snapshotIfDue(msgId, lastSnapshotAt, currentStep, context.requestTrace());
         };
+        // 4.2、增量回调：正文
         java.util.function.Consumer<String> onContent = delta -> {
             StepBuffer step = currentStep.get();
             if (step != null) {
@@ -429,6 +429,7 @@ public class ChatTool implements SmartLifecycle {
             chatSseMessageQueueTool.writeMessage(msgId, ChatEventEnum.MESSAGE.getCode(), delta);
             snapshotIfDue(msgId, lastSnapshotAt, currentStep, context.requestTrace());
         };
+        // 4.3、增量回调：模型步骤（思考/正文/工具）生命周期
         ModelStepListener onModelStep = new ModelStepListener() {
             @Override
             public void onStepStart() {
@@ -438,7 +439,11 @@ public class ChatTool implements SmartLifecycle {
                 }
                 int step = stepNo.incrementAndGet();
                 long eventId = sessionTool.startModelEvent(sessionId, msgId, step,
-                        ChatEventCodec.modelLlmData(context.requestTrace().get(), "", ChatEventCodec.modelResponse("", "", null)));
+                        ChatEventCodec.modelLlmData(context.requestTrace().get(),
+                                "",
+                                ChatEventCodec.modelResponse("", "", null, null)
+                        )
+                );
                 currentStep.set(new StepBuffer(eventId));
             }
 
@@ -458,9 +463,13 @@ public class ChatTool implements SmartLifecycle {
                 /* 工具轮次在工具开始时已确定模型响应结束时刻，避免把工具执行耗时计入模型步骤 */
                 long duration = stepDuration(step, modelStep.durationMs());
                 sessionTool.finishModelEvent(step.eventId,
-                        ChatEventCodec.modelLlmData(context.requestTrace().get(), modelStep.thinking(),
-                                ChatEventCodec.modelResponse(modelStep.thinking(), responseText, modelStep.finishReason())),
-                        modelStep.usage(), duration, status);
+                        ChatEventCodec.modelLlmData(context.requestTrace().get(),
+                                modelStep.thinking(),
+                                ChatEventCodec.modelResponse(modelStep.thinking(), responseText, modelStep.toolCalls(), modelStep.finishReason())
+                        ),
+                        modelStep.usage(),
+                        duration,
+                        status);
                 sessionTool.applySessionModelEvent(sessionId, step.eventId, modelStep.usage(), duration);
                 lastBoundaryAt[0] = System.currentTimeMillis();
             }
@@ -477,13 +486,16 @@ public class ChatTool implements SmartLifecycle {
                         : SessionEventStatusEnum.ERROR.getCode();
                 long duration = stepDuration(step, modelStep.durationMs());
                 sessionTool.finishModelEvent(step.eventId,
-                        ChatEventCodec.modelLlmData(context.requestTrace().get(), modelStep.thinking(),
-                                ChatEventCodec.modelResponse(modelStep.thinking(), modelStep.content(), modelStep.finishReason())),
+                        ChatEventCodec.modelLlmData(context.requestTrace().get(),
+                                modelStep.thinking(),
+                                ChatEventCodec.modelResponse(modelStep.thinking(), modelStep.content(), modelStep.toolCalls(), modelStep.finishReason())
+                        ),
                         modelStep.usage(), duration, status);
                 sessionTool.applySessionModelEvent(sessionId, step.eventId, modelStep.usage(), duration);
                 lastBoundaryAt[0] = System.currentTimeMillis();
             }
         };
+        // 4.4、增量回调：工具调用生命周期
         ToolCallListener onToolCall = event -> {
             if (ToolCallEvent.STATUS_RUNNING.equals(event.status())) {
                 /* 工具轮次无正文时也先开启模型步骤：工具归属于发起它的模型请求，避免空步骤 */
@@ -495,9 +507,9 @@ public class ChatTool implements SmartLifecycle {
                         opened.startedAt = lastBoundaryAt[0];
                     }
                 }
-                /* 工具开始执行即模型响应结束：步骤耗时只统计模型请求 */
+                /* 工具开始执行即模型响应结束：步骤耗时只统计模型请求；知识库检索发生在模型请求前，不截断步骤 */
                 StepBuffer step = currentStep.get();
-                if (step != null && step.endedAt == null) {
+                if (step != null && step.endedAt == null && !ToolCallEvent.SOURCE_RAG.equals(event.source())) {
                     step.endedAt = System.currentTimeMillis();
                 }
                 long eventId = sessionTool.startToolEvent(sessionId, msgId, stepNo.get(), event);
@@ -510,7 +522,9 @@ public class ChatTool implements SmartLifecycle {
                 }
                 lastBoundaryAt[0] = System.currentTimeMillis();
             }
-            chatSseMessageQueueTool.writeMessage(msgId, ChatEventEnum.TOOL.getCode(), GSON.toJson(event));
+            chatSseMessageQueueTool.writeMessage(msgId,
+                    ChatEventEnum.TOOL.getCode(),
+                    ChatEventCodec.toolEventData(stepNo.get(), event));
         };
 
         // 5、执行生成：连续失败 5 次才终止，期间每次失败记录提示并自动重试
@@ -573,8 +587,10 @@ public class ChatTool implements SmartLifecycle {
                 long unfinishedDuration = stepDuration(unfinished,
                         System.currentTimeMillis() - unfinished.startedAt);
                 sessionTool.finishModelEvent(unfinished.eventId,
-                        ChatEventCodec.modelLlmData(context.requestTrace().get(), unfinished.thinking.toString(),
-                                ChatEventCodec.modelResponse(unfinished.thinking.toString(), unfinished.content.toString(), null)),
+                        ChatEventCodec.modelLlmData(context.requestTrace().get(),
+                                unfinished.thinking.toString(),
+                                ChatEventCodec.modelResponse(unfinished.thinking.toString(), unfinished.content.toString(), null, null)
+                        ),
                         null, unfinishedDuration, stepStatus);
                 if (!cancelled) {
                     sessionTool.applySessionWatermark(sessionId, unfinished.eventId);
@@ -658,8 +674,10 @@ public class ChatTool implements SmartLifecycle {
         try {
             if (failedStep != null) {
                 sessionTool.finishModelEvent(failedStep.eventId,
-                        ChatEventCodec.modelLlmData(context.requestTrace().get(), failedStep.thinking.toString(),
-                                ChatEventCodec.modelResponse(failedStep.thinking.toString(), failedStep.content.toString(), null)),
+                        ChatEventCodec.modelLlmData(context.requestTrace().get(),
+                                failedStep.thinking.toString(),
+                                ChatEventCodec.modelResponse(failedStep.thinking.toString(), failedStep.content.toString(), null, null)
+                        ),
                         null, stepDuration(failedStep, System.currentTimeMillis() - failedStep.startedAt),
                         cancelled ? SessionEventStatusEnum.ABORTED.getCode()
                                 : SessionEventStatusEnum.ERROR.getCode());
@@ -769,7 +787,7 @@ public class ChatTool implements SmartLifecycle {
                 estimateTokens(joinMessages(history, content)));
 
         // 2.4、RAG Advisor 装配：降级提示作为 notice 事件实时下发，并并入最终思考文本，保证刷新后一致
-        ContentTool.Advisors ragAdvisors = contentTool.buildRagAdvisors(agent);
+        ContentTool.Advisors ragAdvisors = contentTool.buildRagAdvisors(agent, onToolCall);
         for (String notice : ragAdvisors.notices()) {
             long eventId = sessionTool.appendNoticeEvent(sessionId, msgId, 0, notice);
             sessionTool.applySessionWatermark(sessionId, eventId);
@@ -846,8 +864,11 @@ public class ChatTool implements SmartLifecycle {
             /* 快照只写当前步骤正文：中间步骤的过程正文不进入消息正文 */
             sessionTool.snapshotMessage(msgId, step.content.toString());
             sessionTool.snapshotModelEvent(step.eventId,
-                    ChatEventCodec.modelLlmData(requestTrace.get(), step.thinking.toString(),
-                            ChatEventCodec.modelResponse(step.thinking.toString(), step.content.toString(), null)));
+                    ChatEventCodec.modelLlmData(requestTrace.get(),
+                            step.thinking.toString(),
+                            ChatEventCodec.modelResponse(step.thinking.toString(), step.content.toString(), null, null)
+                    )
+            );
         }
     }
 

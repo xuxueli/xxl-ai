@@ -2,7 +2,7 @@
  * 工具调用展示视图：统一委托步骤注册表，标题 / 图标 / 参数摘要只维护一份。
  */
 
-import { stepDetail, stepIcon, stepTitle } from '../config/stepView'
+import { stepDetail, stepIcon, stepSeparator, stepTitle } from '../config/stepView'
 import type { StepItem } from '../types'
 
 /** 工具展示视图 */
@@ -11,6 +11,8 @@ export interface ToolView {
   icon: string
   /** 本地化动作标题 */
   title: string
+  /** 标题与摘要之间的分隔符（知识库检索用「·」，与 MCP 展示一致） */
+  separator: string
   /** 关键参数摘要 */
   detail: string
 }
@@ -35,6 +37,7 @@ export function toolView(item: StepItem): ToolView {
   return {
     icon: stepIcon(item.kind),
     title: stepTitle(item.kind),
+    separator: stepSeparator(item.kind),
     detail: stepDetail(item.kind, args, item.toolLabel, item.toolName)
   }
 }
