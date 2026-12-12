@@ -11,6 +11,8 @@ import { t } from '@modules/common/renderer/i18n'
 const props = defineProps<{
   /* 当前会话 key（真实会话 id 或草稿 key） */
   sessionId: string
+  /* 是否为当前激活会话面板 */
+  active?: boolean
   /* 当前项目根目录 */
   root?: string
   /* 当前项目名称 */
@@ -51,6 +53,7 @@ const { panel, focused, toolWidth, resetPanelWidth } = usePanelWidths(
         <ToolPanel
           :key="props.sessionId"
           :session-id="props.sessionId"
+          :active="props.active === true"
           :root="props.root"
           :project-name="props.projectName"
           :project-id="props.projectId"

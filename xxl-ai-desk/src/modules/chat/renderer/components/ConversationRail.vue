@@ -17,6 +17,8 @@ const props = defineProps<{
   messages: UiMessage[]
   /* 消息滚动容器（测量与跳转目标） */
   scrollEl: HTMLElement | null
+  /* 是否为当前激活会话：隐藏时暂停测量 */
+  active?: boolean
 }>()
 
 /* 轮次刻度：用户提问为起点，top 为相对滚动内容顶部的像素位置 */
@@ -147,6 +149,10 @@ function updateActive(): void {
 /* 测量轮次在内容中的位置（rAF 合并，避免滚动 / 流式期间高频布局读取） */
 function measure(): void {
   measureFrame = 0
+  /* 隐藏会话不测量：面板保持挂载但不可见，测量结果没有意义 */
+  if (props.active === false) {
+    return
+  }
   const el = props.scrollEl
   if (!el) {
     return
@@ -162,11 +168,12 @@ function measure(): void {
   updateActive()
 }
 
-/* 调度一次测量 */
+/* 调度一次测量（隐藏会话不调度） */
 function scheduleMeasure(): void {
-  if (!measureFrame) {
-    measureFrame = requestAnimationFrame(measure)
+  if (props.active === false || measureFrame) {
+    return
   }
+  measureFrame = requestAnimationFrame(measure)
 }
 
 /* 按指针位置找到最近的刻度：刻度组居中、等距排列 */
@@ -281,6 +288,21 @@ watch(
   { immediate: true }
 )
 watch(() => props.messages.length, scheduleMeasure)
+
+/* 激活时补一次测量；隐藏时取消待执行的帧 */
+watch(
+  () => props.active,
+  (active) => {
+    if (active) {
+      scheduleMeasure()
+      return
+    }
+    if (measureFrame) {
+      cancelAnimationFrame(measureFrame)
+      measureFrame = 0
+    }
+  }
+)
 
 onBeforeUnmount(() => {
   if (measureFrame) {

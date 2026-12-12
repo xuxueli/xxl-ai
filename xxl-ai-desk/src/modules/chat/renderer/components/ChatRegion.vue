@@ -16,11 +16,21 @@ import { useChatStore } from '@modules/chat/renderer'
 import { useProviderStore } from '@modules/settings/provider/renderer'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
-import { sessionKeyOf } from '@modules/toolPanel/toolPanel/renderer'
 import { useChatUiStore } from '@modules/chat/renderer/store/ui'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
 import type { ResourcePermission, WorkspaceFile } from '@modules/chat/shared'
+
+const props = defineProps<{
+  /* 面板所属会话 id（0 为新建对话草稿） */
+  sessionId: number
+  /* 会话 key（真实会话 id 字符串或草稿 key） */
+  sessionKey: string
+  /* 是否为当前激活会话：仅激活面板展示输入区与交互 */
+  active: boolean
+  /* 会话所属项目根目录：用于解析 Markdown 相对图片路径 */
+  projectRoot?: string
+}>()
 
 const router = useRouter()
 const settings = useSettingsStore()
@@ -30,10 +40,25 @@ const project = useProjectStore()
 const agent = useAgentStore()
 const chatUi = useChatUiStore()
 
-/* 当前会话 key：真实会话 id；新建对话草稿态使用固定 key */
-const sessionKey = computed(() => sessionKeyOf(chat.currentId))
-/* 当前会话的对话 UI 切片（草稿、滚动位置） */
-const chatUiState = computed(() => chatUi.sliceOf(sessionKey.value))
+/* 当前面板所属会话的消息列表 */
+const messages = computed(() => chat.messagesOf(props.sessionId))
+/* 当前面板所属会话的对话 UI 切片（草稿、附件、滚动位置） */
+const chatUiState = computed(() => chatUi.sliceOf(props.sessionKey))
+/* 输入草稿：经 store 写入，按会话持久化 */
+const draft = computed({
+  get: () => chatUiState.value.draft,
+  set: (value: string) => chatUi.setDraft(props.sessionKey, value)
+})
+/* 待发送附件：经 store 写入，切换会话后保留 */
+const attachments = computed({
+  get: () => chatUiState.value.attachments,
+  set: (value: WorkspaceFile[]) => chatUi.setAttachments(props.sessionKey, value)
+})
+/* 当前面板所属会话的待响应交互 */
+const interaction = computed(() => chat.interactionOf(props.sessionId))
+const interactionCount = computed(() => chat.interactionCountOf(props.sessionId))
+/* 当前面板所属会话是否正在生成 */
+const streaming = computed(() => chat.streamingOf(props.sessionId))
 
 /* 自定义背景图样式：仅设置背景图时注入，未设置保持默认内容底色 */
 const backgroundStyle = computed(() => {
@@ -51,11 +76,11 @@ const scrollRef = ref<HTMLElement | null>(null)
 const composerRef = ref()
 
 /* 是否有消息、是否具备对话条件（存在启用的供应商） */
-const hasMessages = computed(() => chat.messages.length > 0)
+const hasMessages = computed(() => messages.value.length > 0)
 const canChat = computed(() => provider.enabledProviders.length > 0)
 /* 会话载入中：启动恢复或消息加载期间保持加载态，避免闪出「新建对话」空态 */
 const loadingMessages = computed(
-  () => (chat.bootstrapping || chat.loading) && !hasMessages
+  () => (chat.loadingOf(props.sessionId) || chat.bootstrapping) && !hasMessages.value
 )
 
 let scrollFrame = 0
@@ -74,7 +99,7 @@ function flushScrollTop(): void {
     scrollWriteTimer = null
   }
   if (scrollRef.value) {
-    chatUi.setScrollTop(sessionKey.value, scrollRef.value.scrollTop)
+    chatUi.setScrollTop(props.sessionKey, scrollRef.value.scrollTop)
   }
 }
 
@@ -145,7 +170,7 @@ async function restoreScrollAfterRender(): Promise<void> {
  * 流式推进仅在贴近底部时跟随，用户上翻后不强拉到底。
  */
 const streamSignature = computed(() => {
-  const last = chat.messages[chat.messages.length - 1]
+  const last = messages.value[messages.value.length - 1]
   if (!last) {
     return '0'
   }
@@ -155,47 +180,70 @@ const streamSignature = computed(() => {
       ? (lastPart.tool.result?.length ?? 0)
       : lastPart.text.length
     : 0
-  return `${chat.messages.length}|${last.parts.length}|${last.content.length}|${tail}`
+  return `${messages.value.length}|${last.parts.length}|${last.content.length}|${tail}`
 })
 
-/* 新消息（用户提问 / 新增回复）：强制吸底 */
+/* 新消息（用户提问 / 新增回复）：仅当前激活面板强制吸底 */
 watch(
-  () => chat.messages.length,
-  () => scrollToBottom(true)
+  () => messages.value.length,
+  () => {
+    if (props.active) {
+      scrollToBottom(true)
+    }
+  }
 )
 
-/* 流式内容增长：仅在贴近底部时跟随 */
-watch(streamSignature, () => scrollToBottom())
+/* 流式内容增长：仅当前激活面板在贴近底部时跟随 */
+watch(streamSignature, () => {
+  if (props.active) {
+    scrollToBottom()
+  }
+})
 
-/* 切会话：确保目标会话的工具面板状态已创建，并在消息渲染后恢复各自的滚动位置 */
+/* 挂载：确保对话 UI 状态已创建，并恢复本会话滚动位置 */
+onMounted(() => {
+  chatUi.ensure(props.sessionKey)
+  chat.markSessionOpen(props.sessionId, true)
+  void restoreScrollAfterRender()
+})
+
+/* 激活 / 隐藏切换：隐藏时记录滚动位置；切回时若原本贴近底部则跟随到底 */
 watch(
-  sessionKey,
-  (key) => {
-    chatUi.ensure(key)
-    nearBottom.value = true
-    void restoreScrollAfterRender()
-  },
-  { immediate: true }
+  () => props.active,
+  (active) => {
+    if (!active) {
+      flushScrollTop()
+      return
+    }
+    void nextTick(() => {
+      const el = scrollRef.value
+      if (!el) {
+        return
+      }
+      if (nearBottom.value) {
+        el.scrollTop = el.scrollHeight
+      } else {
+        nearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+      }
+    })
+  }
 )
 
 /* 消息加载完成：再次校正滚动位置（覆盖异步加载与流式还原） */
 watch(
-  () => chat.loading,
+  () => chat.loadingOf(props.sessionId),
   (loading, previous) => {
-    if (previous && !loading) {
+    if (props.active && previous && !loading) {
       void restoreScrollAfterRender()
     }
   }
 )
 
-/* 挂载后恢复滚动位置 */
-onMounted(() => {
-  void restoreScrollAfterRender()
-})
-
-/* 卸载前记录滚动位置（离开对话页时保留） */
+/* 卸载前记录滚动位置并登记会话不再挂载（消息缓存由 store 视生成状态回收） */
 onBeforeUnmount(() => {
   flushScrollTop()
+  chat.markSessionOpen(props.sessionId, false)
+  chat.releaseMessages(props.sessionId)
 })
 
 /* 发送消息：校验模型与项目后交给会话 store 发起生成 */
@@ -210,11 +258,11 @@ async function onSend(
     return
   }
   /* 强要求：新建对话必须先选择项目与 Agent */
-  if (!chat.currentId && !project.currentId) {
+  if (!props.sessionId && !project.currentId) {
     ElMessage.warning(t('project.needProject'))
     return
   }
-  if (!chat.currentId && !agent.currentId) {
+  if (!props.sessionId && !agent.currentId) {
     ElMessage.warning(t('agent.needAgent'))
     return
   }
@@ -229,7 +277,7 @@ function onEditMessage(content: string): void {
 /* 删除当前消息：同步删除存储与前端渲染，保持一致 */
 async function onRemoveMessage(message: { id: number }): Promise<void> {
   /* 生成中删除消息会失去本轮上下文：先停止生成，避免误删答案 */
-  if (chat.streaming) {
+  if (streaming.value) {
     ElMessage.warning(t('chat.deleteMessageRunning'))
     return
   }
@@ -268,9 +316,11 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
       <div ref="scrollRef" class="chat-body" @scroll="handleScroll">
         <div class="chat-inner">
           <MessageItem
-            v-for="message in chat.messages"
+            v-for="message in messages"
             :key="message.id"
             :message="message"
+            :base-dir="props.projectRoot"
+            :active="props.active"
             :data-message-id="message.id"
             @edit="onEditMessage"
             @remove="onRemoveMessage(message)"
@@ -278,11 +328,11 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
         </div>
       </div>
       <!-- 轮次导航轨：悬停预览、点击 / 拖动按轮次跳转 -->
-      <ConversationRail :messages="chat.messages" :scroll-el="scrollRef" />
+      <ConversationRail :messages="messages" :scroll-el="scrollRef" :active="props.active" />
     </div>
 
-    <!-- 输入框区：上翻阅读时在输入框上方悬浮「回到底部」，随输入框增高同步上移 -->
-    <div class="chat-footer">
+    <!-- 输入框区：仅当前激活会话展示，避免后台面板误操作；上翻时悬浮「回到底部」 -->
+    <div v-if="props.active" class="chat-footer">
       <DeskTooltip v-if="hasMessages && !nearBottom" :content="t('chat.scrollToBottom')" placement="top">
         <button class="scroll-to-bottom" @click="goBottom">
           <el-icon><ArrowDown /></el-icon>
@@ -291,27 +341,31 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
 
       <!-- 人机交互占用输入框位置：仅展示当前会话的待响应请求，切换到其它会话即恢复输入 -->
       <InteractionPanel
-        v-if="chat.currentInteraction"
-        :prompt="chat.currentInteraction"
-        :queued="chat.currentInteractionCount"
+        v-if="interaction"
+        :prompt="interaction"
+        :queued="interactionCount"
         @respond="chat.respondInteraction"
       />
       <ChatComposer
         v-else
         ref="composerRef"
-        v-model:draft="chatUiState.draft"
-        :streaming="chat.streaming"
+        v-model:draft="draft"
+        v-model:attachments="attachments"
+        :streaming="streaming"
         :disabled="!canChat"
         @submit="onSend"
         @stop="chat.abort"
       />
     </div>
 
-    <!-- 空态：项目选择与示例入口 -->
-    <ChatEmptyExtras v-if="!hasMessages && !loadingMessages" @example="onSend" />
+    <!-- 空态：项目选择与示例入口（仅当前会话） -->
+    <ChatEmptyExtras
+      v-if="props.active && !hasMessages && !loadingMessages"
+      @example="onSend"
+    />
 
     <!-- 会话内搜索：⌘/Ctrl+F 唤起，右上角浮动 -->
-    <ChatSearchBox :messages="chat.messages" :container="scrollRef" />
+    <ChatSearchBox :messages="messages" :container="scrollRef" :active="props.active" />
   </div>
 </template>
 

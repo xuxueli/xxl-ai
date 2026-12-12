@@ -1,13 +1,16 @@
-/* 会话级对话 UI 状态：输入草稿与消息滚动位置（与工具面板状态分离） */
+/* 会话级对话 UI 状态：输入草稿、待发送附件与消息滚动位置（与工具面板状态分离） */
 
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { createSessionScopedStorage } from '@modules/common/renderer/utils/sessionScopedStorage'
+import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 
 /* 单个会话的对话 UI 状态 */
 export interface ChatUiState {
   /* 输入框草稿 */
   draft: string
+  /* 待发送附件（仅下一条消息生效） */
+  attachments: WorkspaceFile[]
   /* 消息区滚动位置 */
   scrollTop: number
   /* 最近更新时间 */
@@ -16,13 +19,36 @@ export interface ChatUiState {
   version: number
 }
 
-/* 持久化键前缀与结构版本 */
+/* 持久化键前缀与结构版本（新增字段可兼容旧数据，不升级版本） */
 const STORAGE_PREFIX = 'desk:chatui:'
 const STORAGE_VERSION = 1
 
 /* 默认状态 */
 function createState(): ChatUiState {
-  return { draft: '', scrollTop: 0, updateTime: Date.now(), version: STORAGE_VERSION }
+  return {
+    draft: '',
+    attachments: [],
+    scrollTop: 0,
+    updateTime: Date.now(),
+    version: STORAGE_VERSION
+  }
+}
+
+/* 解析附件列表：非法项丢弃，避免旧数据 / 人工修改导致渲染异常 */
+function attachmentsOf(value: unknown): WorkspaceFile[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value
+    .filter(
+      (item): item is WorkspaceFile =>
+        Boolean(item) &&
+        typeof item.name === 'string' &&
+        typeof item.path === 'string' &&
+        typeof item.size === 'number' &&
+        typeof item.kind === 'string'
+    )
+    .map((item) => ({ name: item.name, path: item.path, size: item.size, kind: item.kind }))
 }
 
 /* 会话 UI 状态持久化：统一版本校验与失效清理 */
@@ -34,6 +60,7 @@ const storage = createSessionScopedStorage<ChatUiState>({
     const parsed = raw as Partial<ChatUiState>
     return {
       draft: typeof parsed.draft === 'string' ? parsed.draft : '',
+      attachments: attachmentsOf(parsed.attachments),
       scrollTop: Number.isFinite(parsed.scrollTop) ? Number(parsed.scrollTop) : 0,
       updateTime: Number(parsed.updateTime) || Date.now(),
       version: STORAGE_VERSION
@@ -49,16 +76,13 @@ function readStored(sessionId: string): ChatUiState | null {
 export const useChatUiStore = defineStore('chatUi', () => {
   /* 会话 ID → 对话 UI 状态 */
   const slices = ref<Record<string, ChatUiState>>({})
-  /* 状态变更后按会话防抖持久化 */
-  watch(
-    slices,
-    () => {
-      for (const sessionId of Object.keys(slices.value)) {
-        storage.schedule(sessionId, () => slices.value[sessionId])
-      }
-    },
-    { deep: true }
-  )
+
+  /* 按 key 调度持久化：只写发生变更的会话 */
+  function persist(sessionId: string): void {
+    if (slices.value[sessionId]) {
+      storage.schedule(sessionId, () => slices.value[sessionId])
+    }
+  }
 
   /* 取或创建某会话的对话 UI 状态 */
   function ensure(sessionId: string): ChatUiState {
@@ -78,11 +102,19 @@ export const useChatUiStore = defineStore('chatUi', () => {
   /* 写入输入草稿 */
   function setDraft(sessionId: string, draft: string): void {
     sliceOf(sessionId).draft = draft
+    persist(sessionId)
+  }
+
+  /* 写入待发送附件 */
+  function setAttachments(sessionId: string, attachments: WorkspaceFile[]): void {
+    sliceOf(sessionId).attachments = attachments
+    persist(sessionId)
   }
 
   /* 记录消息区滚动位置 */
   function setScrollTop(sessionId: string, scrollTop: number): void {
     sliceOf(sessionId).scrollTop = Math.max(0, Math.round(scrollTop))
+    persist(sessionId)
   }
 
   /* 删除会话对话 UI 状态 */
@@ -102,5 +134,5 @@ export const useChatUiStore = defineStore('chatUi', () => {
     storage.cleanup(validSessionIds)
   }
 
-  return { slices, ensure, sliceOf, setDraft, setScrollTop, remove, cleanup }
+  return { ensure, sliceOf, setDraft, setAttachments, setScrollTop, remove, cleanup }
 })

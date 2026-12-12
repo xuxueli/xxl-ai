@@ -28,6 +28,8 @@ import type { OpenWithApp } from '@modules/platform/shared'
 
 const props = defineProps<{
   sessionId: string
+  /* 是否为当前激活会话：隐藏面板不刷新文件内容 */
+  active?: boolean
   projectId?: number
   root?: string
   projectName?: string
@@ -94,13 +96,21 @@ const contextMenu = ref({
 
 /* 文件变更监听解绑函数 */
 let offFsChange: (() => void) | null = null
+/* 隐藏期间文件发生变化的标记：切回时再回读 */
+let pendingRefresh = false
 
 /* 挂载：监听当前文件所在目录变更，并探测本机「打开方式」应用 */
 onMounted(async () => {
   offFsChange = api.fs.onChange((dir) => {
-    if (selected.value && parentDir(selected.value.path) === normalizePath(dir)) {
-      void refreshSelected()
+    if (!selected.value || parentDir(selected.value.path) !== normalizePath(dir)) {
+      return
     }
+    /* 隐藏面板只记待刷新，切回时再回读，避免多会话面板同时做无效 IO */
+    if (props.active === false) {
+      pendingRefresh = true
+      return
+    }
+    void refreshSelected()
   })
   try {
     openApps.value = await api.shell.openWithApps()
@@ -305,6 +315,17 @@ async function save(): Promise<void> {
     saving.value = false
   }
 }
+
+/* 切回激活：补一次隐藏期间被忽略的文件变化 */
+watch(
+  () => props.active,
+  (active) => {
+    if (active && pendingRefresh) {
+      pendingRefresh = false
+      void refreshSelected()
+    }
+  }
+)
 
 /* 根目录变化时清空当前文件选择（文件树由 composable 自行重置） */
 watch(
@@ -511,6 +532,7 @@ async function menuRemove(): Promise<void> {
       <!-- 左：项目目录树（可折叠隐藏） -->
       <FileTreePanel
         :session-id="props.sessionId"
+        :active="props.active"
         :project-id="props.projectId"
         :root="root"
         :selected-path="selected?.path ?? ''"

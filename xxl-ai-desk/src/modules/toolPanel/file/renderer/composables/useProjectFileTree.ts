@@ -14,6 +14,8 @@ export interface UseProjectFileTreeOptions {
   root: () => string | undefined
   /* 项目主键（文件系统 IPC 的唯一边界依据） */
   projectId: () => number | undefined
+  /* 会话面板是否激活：隐藏时只记录待刷新目录，不立即重载 */
+  active?: () => boolean
   /* 外部维护的过滤关键字（按会话隔离时传入；缺省使用组件内部状态） */
   keyword?: Ref<string>
   /* 外部维护的目录展开态（按会话隔离时传入；缺省使用组件内部状态） */
@@ -31,9 +33,17 @@ export function useProjectFileTree(options: UseProjectFileTreeOptions) {
   /* 已注册监听的目录集合（避免重复 IPC）与正在重载的目录集合 */
   const watchedDirs = new Set<string>()
   const reloading = new Set<string>()
+  /* 隐藏期间漏刷新的目录：切回激活时补载 */
+  const pendingDirs = new Set<string>()
+  let pendingAll = false
   let offFsChange: (() => void) | null = null
   /* 组件已卸载标记：异步加载返回后不再注册监听 */
   let disposed = false
+
+  /* 面板是否激活：缺省视为激活 */
+  function isActive(): boolean {
+    return options.active?.() ?? true
+  }
 
   /* 根目录直接子项 */
   const rootChildren = computed(() => {
@@ -154,14 +164,19 @@ export function useProjectFileTree(options: UseProjectFileTreeOptions) {
     }
   }
 
-  /* 目录变更回调：匹配已加载目录并刷新 */
+  /* 目录变更回调：匹配已加载目录并刷新（隐藏时记录，切回再刷新） */
   function onFsChange(dir: string): void {
     const target = Object.keys(childrenMap.value).find(
       (key) => normalizePath(key) === normalizePath(dir)
     )
-    if (target !== undefined) {
-      void reloadDir(target)
+    if (target === undefined) {
+      return
     }
+    if (!isActive()) {
+      pendingDirs.add(target)
+      return
+    }
+    void reloadDir(target)
   }
 
   /* 展开/收起目录 */
@@ -230,12 +245,36 @@ export function useProjectFileTree(options: UseProjectFileTreeOptions) {
     }
   })
 
-  /* 窗口重新获得焦点时刷新已加载目录，补充系统 watcher 可能漏掉的变更 */
+  /* 窗口重新获得焦点时刷新已加载目录；隐藏面板只记待刷新，切回再补 */
   function refreshLoadedDirs(): void {
+    if (!isActive()) {
+      pendingAll = true
+      return
+    }
     for (const dir of Object.keys(childrenMap.value)) {
       void reloadDir(dir)
     }
   }
+
+  /* 切回激活：补载隐藏期间被忽略的目录刷新 */
+  watch(
+    () => isActive(),
+    (active) => {
+      if (!active) {
+        return
+      }
+      if (pendingAll) {
+        pendingAll = false
+        pendingDirs.clear()
+        refreshLoadedDirs()
+        return
+      }
+      for (const dir of pendingDirs) {
+        void reloadDir(dir)
+      }
+      pendingDirs.clear()
+    }
+  )
 
   /* 挂载：监听目录变更 */
   onMounted(() => {

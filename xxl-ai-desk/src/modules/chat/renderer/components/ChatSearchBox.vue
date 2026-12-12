@@ -17,6 +17,8 @@ const props = defineProps<{
   messages: UiMessage[]
   /* 消息滚动容器（文本检索与滚动定位） */
   container: HTMLElement | null
+  /* 是否为当前激活会话：只有激活面板响应全局搜索快捷键 */
+  active?: boolean
 }>()
 
 /* 搜索命中：Range 与所属消息 */
@@ -204,8 +206,11 @@ function onInputKeydown(event: KeyboardEvent): void {
   }
 }
 
-/* 全局快捷键：⌘/Ctrl+F 唤起会话内搜索 */
+/* 全局快捷键：⌘/Ctrl+F 唤起会话内搜索（仅当前激活会话） */
 function onGlobalKeydown(event: KeyboardEvent): void {
+  if (!props.active) {
+    return
+  }
   /* 编辑器（如 CodeMirror 文件内查找）已处理时不抢占 */
   if (event.defaultPrevented) {
     return
@@ -227,6 +232,16 @@ watch(
   () => {
     if (visible.value && query.value.trim()) {
       scheduleSearch()
+    }
+  }
+)
+
+/* 切走会话：关闭搜索并清理高亮，避免隐藏面板残留 */
+watch(
+  () => props.active,
+  (active) => {
+    if (!active && visible.value) {
+      close()
     }
   }
 )

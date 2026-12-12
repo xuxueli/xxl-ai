@@ -9,25 +9,17 @@ import ThinkingTicker from '@modules/chat/renderer/components/ThinkingTicker.vue
 import { toolArgsText, toolView } from '@modules/chat/renderer/composables/useToolView'
 import { stepTitle } from '@modules/chat/renderer/config/stepView'
 import { useNow } from '@modules/chat/renderer/composables/useNow'
-import { useChatStore } from '@modules/chat/renderer'
-import { useProjectStore } from '@modules/plugin/project/renderer'
 import { t } from '@modules/common/renderer/i18n'
 import { formatDuration } from '@modules/chat/renderer/utils/format'
 import type { ToolCallState, UiMessage } from '@modules/chat/renderer/types'
 
-const props = defineProps<{ message: UiMessage }>()
+const props = defineProps<{ message: UiMessage; baseDir?: string; active?: boolean }>()
 
-const chat = useChatStore()
-const project = useProjectStore()
+/* 相对图片基准目录：由会话面板传入所属项目根目录 */
+const baseDir = computed(() => props.baseDir ?? '')
 
-/* 相对图片基准目录：当前会话所属项目的根目录，用于解析 Markdown 中的相对图片路径 */
-const baseDir = computed(() => {
-  const projectId = chat.currentSession?.projectId
-  return project.projects.find((item) => item.id === projectId)?.path ?? ''
-})
-
-/* 生成中：共享秒级时钟，实时刷新耗时展示 */
-const now = useNow(() => Boolean(props.message.pending))
+/* 生成中：共享秒级时钟，实时刷新耗时展示；非激活会话暂停计时 */
+const now = useNow(() => props.active !== false && Boolean(props.message.pending))
 
 /* 当前展开的步骤（思考 / 工具共用一个槽位）：同一轮只展开一个，避免长过程把对话撑高 */
 const openStep = ref('')

@@ -160,6 +160,8 @@ interface GitWatchState {
 }
 
 const gitWatchers = new Map<number, GitWatchState>()
+/* 项目监听引用计数：多个会话面板可同时监听同一项目，最后一个释放时才真正关闭 */
+const gitWatchRefs = new Map<number, number>()
 const gitTimers = new Map<number, ReturnType<typeof setTimeout>>()
 let onGitChange: ((projectId: number) => void) | null = null
 
@@ -207,9 +209,12 @@ function ensureGitDirWatcher(projectId: number, root: string): void {
   }
 }
 
-/* 开始监听项目：根目录用于发现 git init，.git 用于发现暂存 / 提交等操作 */
+/* 开始监听项目：根目录用于发现 git init，.git 用于发现暂存 / 提交等操作（按引用计数幂等） */
 export function watchGitProject(projectId: number): void {
-  unwatchGitProject(projectId)
+  gitWatchRefs.set(projectId, (gitWatchRefs.get(projectId) ?? 0) + 1)
+  if (gitWatchers.has(projectId)) {
+    return
+  }
   const state: GitWatchState = { watchers: [], paths: new Set() }
   gitWatchers.set(projectId, state)
   addGitWatcher(projectId, projectPath(projectId))
@@ -220,8 +225,14 @@ export function watchGitProject(projectId: number): void {
   })
 }
 
-/* 停止监听项目 */
+/* 停止监听项目：仍有其它面板引用时只递减计数 */
 export function unwatchGitProject(projectId: number): void {
+  const refs = gitWatchRefs.get(projectId) ?? 0
+  if (refs > 1) {
+    gitWatchRefs.set(projectId, refs - 1)
+    return
+  }
+  gitWatchRefs.delete(projectId)
   const state = gitWatchers.get(projectId)
   if (state) {
     state.watchers.forEach((watcher) => watcher.close())
@@ -236,6 +247,7 @@ export function unwatchGitProject(projectId: number): void {
 
 /* 退出前清理全部监听 */
 export function disposeAllGitWatch(): void {
+  gitWatchRefs.clear()
   for (const projectId of [...gitWatchers.keys()]) {
     unwatchGitProject(projectId)
   }

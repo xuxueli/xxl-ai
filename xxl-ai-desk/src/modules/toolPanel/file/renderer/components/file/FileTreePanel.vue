@@ -16,6 +16,8 @@ import type { FsEntry } from '@modules/toolPanel/file/shared'
 
 const props = defineProps<{
   sessionId: string
+  /* 是否为当前激活会话：隐藏时暂停目录刷新 */
+  active?: boolean
   projectId?: number
   root?: string
   selectedPath: string
@@ -110,6 +112,7 @@ const { animated, onTransitionEnd } = useCollapseAnimation(() => collapsed.value
 const { childrenMap, expandedMap, loadingMap, visibleRoot, toggle } = useProjectFileTree({
   root: () => props.root,
   projectId: () => props.projectId,
+  active: () => props.active !== false,
   keyword,
   expanded
 })

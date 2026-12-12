@@ -10,7 +10,7 @@ import { formatTime } from '@modules/chat/renderer/utils/format'
 import MessageTimeline from '@modules/chat/renderer/components/MessageTimeline.vue'
 import type { UiMessage } from '@modules/chat/renderer/types'
 
-const props = defineProps<{ message: UiMessage }>()
+const props = defineProps<{ message: UiMessage; baseDir?: string; active?: boolean }>()
 const emit = defineEmits<{ edit: [content: string]; remove: [] }>()
 
 /* 每条消息在鼠标悬浮时展示的时间文案（当天仅时分，跨天补充月日） */
@@ -51,7 +51,7 @@ function removeMessage(): void {
       </template>
 
       <!-- 助手消息：执行过程时间线 + 最终答复 -->
-      <MessageTimeline v-else :message="message" />
+      <MessageTimeline v-else :message="message" :base-dir="props.baseDir" :active="props.active" />
 
       <!-- 悬浮操作：发送时间 + 复制/删除/编辑 -->
       <div v-if="!message.pending" class="message-actions">

@@ -159,26 +159,54 @@ function onStageChanges(changes: GitChange[], target: 'staged' | 'unstaged'): vo
   })
 }
 
-/* 项目 / 激活态变化：同步 Git 变更监听 */
+/*
+ * 项目变化：仅在项目变化时重建 Git 变更监听。
+ *    - 激活态变化不再反复 watch / unwatch（每次都会关闭并重建文件监听、重跑 git 探测），
+ *    - 隐藏期间只标记待刷新，切回 Git Tab 时再按需拉取，避免频繁切换工具面板卡顿。
+ */
 let watchingProjectId = 0
+let pendingRefresh = false
 let offGitChange: (() => void) | null = null
 let offFsChange: (() => void) | null = null
 
 async function syncWatch(): Promise<void> {
-  const next = props.active && props.projectId ? props.projectId : 0
-  if (watchingProjectId && watchingProjectId !== next) {
+  const next = props.projectId ?? 0
+  if (watchingProjectId === next) {
+    return
+  }
+  if (watchingProjectId) {
     await api.git.unwatch(watchingProjectId)
     watchingProjectId = 0
   }
-  if (next && watchingProjectId !== next) {
+  if (next) {
     await api.git.watch(next)
     watchingProjectId = next
-    /* 激活 Git Tab / 切换项目：完整刷新，确保当前 diff 是最新内容 */
-    void refresh(true)
+    pendingRefresh = false
+    /* 首次挂载 / 切换项目：激活时完整刷新，隐藏时等激活再刷新 */
+    if (props.active) {
+      void refresh(true)
+    } else {
+      pendingRefresh = true
+    }
+    return
   }
+  status.value = null
+  error.value = ''
+  resetDiff()
 }
 
-watch([() => props.projectId, () => props.active], () => void syncWatch(), { immediate: true })
+watch(() => props.projectId, () => void syncWatch(), { immediate: true })
+
+/* 切回 Git Tab：隐藏期间有变更才刷新，避免每次点击都执行 git 命令 */
+watch(
+  () => props.active,
+  (active) => {
+    if (active && pendingRefresh) {
+      pendingRefresh = false
+      void refresh(true)
+    }
+  }
+)
 
 /* 窗口焦点刷新与文件保存后当前 diff 刷新 */
 function onWindowFocus(): void {
@@ -189,18 +217,28 @@ function onWindowFocus(): void {
 
 onMounted(() => {
   offGitChange = api.git.onChange((projectId) => {
-    if (props.active && projectId === props.projectId) {
-      void refresh()
+    if (projectId !== props.projectId) {
+      return
     }
+    if (!props.active) {
+      pendingRefresh = true
+      return
+    }
+    void refresh()
   })
   offFsChange = api.fs.onChange((dir) => {
-    if (!props.active || !selected.value || !status.value?.isRepo) {
+    if (!selected.value || !status.value?.isRepo) {
       return
     }
     const absolute = normalizePath(`${status.value.root}/${selected.value.path}`)
-    if (parentDir(absolute) === normalizePath(dir)) {
-      void refresh(true)
+    if (parentDir(absolute) !== normalizePath(dir)) {
+      return
     }
+    if (!props.active) {
+      pendingRefresh = true
+      return
+    }
+    void refresh(true)
   })
   window.addEventListener('focus', onWindowFocus)
 })

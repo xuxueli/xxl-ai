@@ -14,6 +14,7 @@ import { useBrowserSessionStore } from '@modules/toolPanel/browser/renderer'
 import { sectionOfPath } from '@renderer/shell/config/nav'
 import {
   cancelBrowserActions,
+  ensureBrowserSession,
   executeBrowserAction,
   openBrowserRequest
 } from '@modules/toolPanel/browser/renderer'
@@ -51,6 +52,24 @@ const activeVisible = computed(() => {
   const state = toolPanel.sliceOf(currentKey.value)
   return state.panel.visible && state.panel.activeTab === 'browser'
 })
+
+/* 浏览器面板激活态由壳级统一同步：多会话面板同时挂载时避免各自覆盖 */
+watch(
+  () => isChatPage.value && activeVisible.value,
+  (active) => void api.browser.setPanelActive(active),
+  { immediate: true }
+)
+
+/* 切回会话时重新纳入 warm 集合：面板保持挂载后，超限淘汰的浏览器需要再次重建 */
+watch(
+  [currentKey, activeVisible],
+  ([key, visible]) => {
+    if (visible && key) {
+      ensureBrowserSession(key)
+    }
+  },
+  { immediate: true }
+)
 
 /* 当前会话浏览器激活标签是否已有页面（无页面时展示面板空态） */
 const activeTab = computed(() => {

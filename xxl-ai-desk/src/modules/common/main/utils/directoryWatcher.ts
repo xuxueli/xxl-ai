@@ -18,10 +18,14 @@ export class DirectoryWatcher {
 
   private readonly watchers = new Map<string, FSWatcher>()
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>()
+  /* 目录引用计数：多个会话面板可同时监听同一目录，最后一个释放时才真正关闭 */
+  private readonly refs = new Map<string, number>()
 
-  /* 监听目录（幂等） */
+  /* 监听目录（幂等，按引用计数） */
   watch(dir: string): void {
     const key = resolve(dir)
+    const refs = (this.refs.get(key) ?? 0) + 1
+    this.refs.set(key, refs)
     if (this.watchers.has(key)) {
       return
     }
@@ -46,9 +50,15 @@ export class DirectoryWatcher {
     }
   }
 
-  /* 取消监听并清理去抖定时器 */
+  /* 取消监听并清理去抖定时器：仍有其它引用时只递减计数 */
   unwatch(dir: string): void {
     const key = resolve(dir)
+    const refs = this.refs.get(key) ?? 0
+    if (refs > 1) {
+      this.refs.set(key, refs - 1)
+      return
+    }
+    this.refs.delete(key)
     const watcher = this.watchers.get(key)
     if (watcher) {
       watcher.close()
@@ -63,6 +73,7 @@ export class DirectoryWatcher {
 
   /* 清理全部监听 */
   dispose(): void {
+    this.refs.clear()
     for (const key of [...this.watchers.keys()]) {
       this.unwatch(key)
     }

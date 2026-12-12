@@ -8,6 +8,7 @@ export { default as BrowserAgentOverlay } from './components/browser/BrowserAgen
 export {
   cancelBrowserActions,
   cleanupBrowserSessions,
+  ensureBrowserSession,
   executeBrowserAction,
   openBrowserRequest
 } from './composables/browserRuntime'

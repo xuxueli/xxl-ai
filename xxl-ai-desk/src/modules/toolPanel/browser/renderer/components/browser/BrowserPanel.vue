@@ -173,9 +173,9 @@ function updateAnchor(): void {
   browser.setAnchor(next)
 }
 
-/* 合并面板拖拽期间的高频尺寸回调，每帧最多上报一次锚点 */
+/* 合并面板拖拽期间的高频尺寸回调，每帧最多上报一次锚点（隐藏时忽略） */
 function scheduleAnchor(): void {
-  if (anchorFrame) {
+  if (props.active === false || anchorFrame) {
     return
   }
   anchorFrame = requestAnimationFrame(() => {
@@ -184,17 +184,25 @@ function scheduleAnchor(): void {
   })
 }
 
-/* 快捷键订阅解绑 */
-let offShortcut: (() => void) | null = null
+/* 窗口尺寸变化：仅激活面板重算锚点 */
+function onWindowResize(): void {
+  if (props.active !== false) {
+    scheduleAnchor()
+  }
+}
 
-/* 面板激活态同步主进程：仅激活时主进程拦截浏览器快捷键 */
+/* 切回激活：重新上报锚点，保证 webview 贴合面板 */
 watch(
   () => props.active,
   (active) => {
-    void api.browser.setPanelActive(active === true)
-  },
-  { immediate: true }
+    if (active) {
+      void nextTick(updateAnchor)
+    }
+  }
 )
+
+/* 快捷键订阅解绑 */
+let offShortcut: (() => void) | null = null
 
 /* 切换标签页后关闭查找条，并清除上一个标签页的匹配高亮 */
 watch(activeId, (_next, prev) => {
@@ -212,21 +220,20 @@ onMounted(() => {
       observer = new ResizeObserver(scheduleAnchor)
       observer.observe(viewportRef.value)
     }
-    window.addEventListener('resize', scheduleAnchor)
+    window.addEventListener('resize', onWindowResize)
   })
 })
 
 onBeforeUnmount(() => {
   offShortcut?.()
   offShortcut = null
-  void api.browser.setPanelActive(false)
   if (anchorFrame) {
     cancelAnimationFrame(anchorFrame)
     anchorFrame = 0
   }
   observer?.disconnect()
   observer = null
-  window.removeEventListener('resize', scheduleAnchor)
+  window.removeEventListener('resize', onWindowResize)
   /* 保留最后一次锚点：其他会话的后台宿主沿用相同尺寸，避免切换时改尺寸造成卡顿 */
 })
 </script>

@@ -292,11 +292,15 @@ export function useSessionTerminals(options: SessionTerminalOptions) {
     if (!sessionId) {
       return
     }
-    if (mountedSessionId !== sessionId) {
+    const switching = mountedSessionId !== sessionId
+    if (switching) {
       detachSession()
       mountedSessionId = sessionId
     }
-    await ensureTabs(sessionId)
+    /* 同一会话反复切回终端 Tab：无需再次校验 PTY 列表，直接复用已挂载的 xterm */
+    if (switching || toolPanel.sliceOf(sessionId).terminalPanel.tabs.length === 0) {
+      await ensureTabs(sessionId)
+    }
     await mountActive(sessionId)
   }
 

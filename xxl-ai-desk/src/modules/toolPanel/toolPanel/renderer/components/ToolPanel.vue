@@ -23,6 +23,8 @@ import { ObservationPanel } from '@modules/toolPanel/observation/renderer'
 
 const props = defineProps<{
   sessionId: string
+  /* 是否为当前激活会话面板：后台面板不触发轮询 / 监听 */
+  active?: boolean
   root?: string
   projectName?: string
   projectId?: number
@@ -48,11 +50,14 @@ const opened = ref<Record<ToolPanelTab, boolean>>({
   observation: false
 })
 
-/* 标记已打开过的 Tab，使其面板首次打开后保持挂载（切换用 v-show） */
+/* 标记已打开过的 Tab，使其面板首次打开后保持挂载（切换用 v-show）；
+ * 工具面板未展开时不挂载具体工具，避免最近会话面板各自加载文件树等资源 */
 watch(
-  activeTab,
-  (tab) => {
-    opened.value[tab] = true
+  [activeTab, () => panel.value.visible],
+  ([tab, visible]) => {
+    if (visible) {
+      opened.value[tab] = true
+    }
   },
   { immediate: true }
 )
@@ -146,6 +151,7 @@ function toggleFocus(): void {
         v-if="opened.files"
         v-show="activeTab === 'files'"
         :session-id="props.sessionId"
+        :active="props.active === true && panel.visible && activeTab === 'files'"
         :project-id="props.projectId"
         :root="props.root"
         :project-name="props.projectName"
@@ -154,13 +160,13 @@ function toggleFocus(): void {
         v-if="opened.browser"
         v-show="activeTab === 'browser'"
         :session-id="props.sessionId"
-        :active="panel.visible && activeTab === 'browser'"
+        :active="props.active === true && panel.visible && activeTab === 'browser'"
       />
       <ObservationPanel
         v-if="opened.observation"
         v-show="activeTab === 'observation'"
         :session-id="props.sessionId"
-        :active="panel.visible && activeTab === 'observation'"
+        :active="props.active === true && panel.visible && activeTab === 'observation'"
       />
       <TerminalPanel
         v-if="opened.terminal"
@@ -168,14 +174,14 @@ function toggleFocus(): void {
         :session-id="props.sessionId"
         :cwd="props.root"
         :title="props.projectName || t('toolPanel.terminal')"
-        :visible="panel.visible && activeTab === 'terminal'"
+        :visible="props.active === true && panel.visible && activeTab === 'terminal'"
       />
       <GitPanel
         v-if="opened.git"
         v-show="activeTab === 'git'"
         :session-id="props.sessionId"
         :project-id="props.projectId"
-        :active="panel.visible && activeTab === 'git'"
+        :active="props.active === true && panel.visible && activeTab === 'git'"
       />
     </div>
   </div>

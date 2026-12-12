@@ -1,7 +1,7 @@
 /* 会话工具面板状态：按会话隔离的面板布局、终端与文件树 UI 状态 */
 
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { api } from '@modules/common/renderer/api'
 import { createPanelActions } from '@modules/toolPanel/toolPanel/renderer/store/panel'
 import { createFileExplorerActions } from '@modules/toolPanel/file/renderer'
@@ -21,16 +21,13 @@ function readStored(key: string): ToolPanelState | null {
 export const useToolPanelStore = defineStore('toolPanel', () => {
   /* 会话 key → 工具面板状态 */
   const slices = ref<Record<string, ToolPanelState>>({})
-  /* 任意状态变更后按 key 调度持久化 */
-  watch(
-    slices,
-    () => {
-      for (const key of Object.keys(slices.value)) {
-        storage.schedule(key, () => slices.value[key])
-      }
-    },
-    { deep: true }
-  )
+
+  /* 按 key 调度持久化：只写发生变更的会话，避免每次操作遍历全部会话状态 */
+  function persist(key: string): void {
+    if (slices.value[key]) {
+      storage.schedule(key, () => slices.value[key])
+    }
+  }
 
   /* 取或创建某会话的工具面板状态（优先读取本地持久化） */
   function ensure(key: string): ToolPanelState {
@@ -48,10 +45,10 @@ export const useToolPanelStore = defineStore('toolPanel', () => {
     return slices.value[key] ?? ensure(key)
   }
 
-  const panelActions = createPanelActions(sliceOf)
-  const fileActions = createFileExplorerActions(sliceOf)
+  const panelActions = createPanelActions(sliceOf, persist)
+  const fileActions = createFileExplorerActions(sliceOf, persist)
   const terminalActions = createTerminalTabActions(sliceOf)
-  const gitPanelActions = createGitPanelActions(sliceOf)
+  const gitPanelActions = createGitPanelActions(sliceOf, persist)
 
   /* 新建会话后迁移草稿面板：草稿切片复制给真实会话，草稿切片复位 */
   function adoptDraft(sessionId: number): void {
@@ -77,6 +74,8 @@ export const useToolPanelStore = defineStore('toolPanel', () => {
     }
     slices.value[DRAFT_SESSION_KEY] = createState()
     storage.write(DRAFT_SESSION_KEY, slices.value[DRAFT_SESSION_KEY])
+    /* 迁移后的真实会话切片立即落盘，避免关闭应用前未触发任何操作导致状态丢失 */
+    storage.write(key, slices.value[key])
   }
 
   /* 删除会话工具面板：清理内存与本地持久化 */

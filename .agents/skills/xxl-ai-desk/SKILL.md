@@ -52,7 +52,7 @@ src/
 │   │   ├── shared/                   # session / metrics / step / ipc / api 契约
 │   │   ├── main/                     # sessionService / metricsService / eventService / schema / ddl / ipc
 │   │   ├── preload/                  # DeskApi 片段
-│   │   └── renderer/                 # store / stream / messageMapping / turnSteps / config/stepView / components
+│   │   └── renderer/                 # store / stream / pages / composables（useRecentSessions）/ messageMapping / turnSteps / config/stepView / components
 │   ├── harness/                      # Agent 运行唯一归属（9 组件）
 │   │   ├── shared/                   # protocol / ports / event / interaction / session / messageStatus / provider / content/history
 │   │   ├── main/                     # loop / content / session / runtime / model / memory / mcp / skill
@@ -178,6 +178,7 @@ modules/{module}/
 - 单向依赖；共享逻辑下沉 `common`，禁止模块互引与循环。
 - 命名同词根（`toolPanel` / `useToolPanelStore` / `toolPanel.*`）；禁止 `workspace` / `manager` 等泛化名。
 - 跨面板 / 跨页面的会话态放 `toolPanel/toolPanel/renderer/store` 与 `createSessionScopedStorage`。
+- 最近会话 key 与面板 LRU：key 只在对话页内维护，不持久化；页面卸载即释放挂载与消息缓存，重新进入按库重读。
 - 删除功能同步清理组件、composable、导出、i18n、样式、类名、文档；死代码只有「接入」或「删除」。
 - 无兼容层：不保留旧字段 / 旧前缀 / 旧通道 / 双读双写 / 迁移分支；确需兼容只在读取边界单点归一。
 
@@ -288,6 +289,7 @@ modules/{module}/
 - 附件发送前由 `chat/main/sessionService.ts#validateSessionAttachments` 校验：位于会话项目根目录内、真实文件；`kind` 在主进程按扩展名重算，不信任渲染层。
 - IPC 传附件前必须转普通对象，禁止 Vue 响应式代理（否则报 `An object could not be cloned`）；`dispatchRound / dispatchBackground` 统一转换。
 - 输入框移除附件时同步回收刚上传到 tmp 的副本；重复选择同名且同体积文件时提示并回收新副本。
+- 待发送附件与输入草稿都属于会话级 UI 状态（`chat/renderer/store/ui.ts`），切换会话后保留，发送成功后清空。
 - 文件卡片统一 `FileCard`（输入框 / 用户消息）；助手正文中的本地文件链接由 Markdown 渲染为同款卡片，下载统一走 `api.shell.saveFile`。
 - 不做拖拽上传、Office 在线预览与图片多模态内联；图片仅作为工作区文件路径交给 Agent。
 
@@ -313,7 +315,7 @@ modules/{module}/
 - 摘要行：生成中始终平铺；完成后默认折叠为「已完成 / 已失败 / 已中断 / 已截断 + 耗时」；有过程时可展开。
 - 分隔线：展开时放在最后一段过程之后、最终正文之前。
 - 折叠内容使用 `v-if`，不得用 `v-show` 让长思考 / 大工具结果常驻 DOM。
-- 实时流：`stream.ts` 按 80ms 节流合并 delta / thinking；`tool_start` 先把此前正文标记 `processOnly` 再插入工具；`tool_end` 按 `toolCallId` 回填；`notice` 以 `processOnly` 追加；`error / done` 落定缓冲并清理 pending。
+- 实时流：`stream.ts` 按会话维护 80ms 节流缓冲，直接写入该会话的消息数组；`tool_start` 先把此前正文标记 `processOnly` 再插入工具；`tool_end` 按 `toolCallId` 回填；`notice` 以 `processOnly` 追加；`error / done` 落定缓冲并清理 pending。
 
 #### 2.3.3 会话正文区
 
@@ -334,6 +336,17 @@ modules/{module}/
 - 分页按消息 ID 正序；轮询只刷新当前页，展开态与选中态按 key 恢复。
 - `request / response / Token / 上下文` 只在会话观测展示，聊天区不展示。
 
+#### 2.3.5 最近会话 key 与面板 LRU（硬）
+
+- 粒度是**会话面板整体**：`ChatRegion`（消息区）+ `ToolPanelLayout`（工具面板）同生共死；不拆成两套 LRU。
+- `chat/renderer/pages/index.vue` 按 `useRecentSessions` 的 key 列表渲染最近会话面板（`v-show` 切显隐），当前会话移到队首，超出上限从队尾淘汰。
+- 每个面板只绑定固定会话：`ChatRegion` 接收 `sessionId / sessionKey / active / projectRoot`，不得再从全局 `currentId` 推断自己的消息。
+- 消息按会话存于 `chat/renderer/store`（`messagesOf / setMessages / releaseMessages`）；流式状态机直接写入对应会话数组，后台会话继续累积。
+- 淘汰或页面卸载时：未生成中的会话释放消息缓存；正在生成 / 排队 / 等待交互的会话保留运行时，结束或重新挂载后再回收。
+- 只有激活面板运行输入框、人机交互、会话搜索、自动吸底、轮次轨测量与秒级计时；隐藏面板只保留已加载的展示内容。
+- 工具面板子工具首次打开后保持挂载（`v-show`）；工具面板未展开时不挂载具体工具，隐藏面板不刷新 Git / 文件 / 浏览器锚点 / 观测轮询。
+- 多个面板可能监听同一项目：`DirectoryWatcher` 与 Git 项目监听必须引用计数，最后一个面板释放时才真正关闭。
+- LRU 不等于长历史优化：首次打开长会话仍是全量渲染，需要时单独做分页 / 虚拟滚动。
 
 ### 2.4 数据与级联（硬）
 
@@ -494,6 +507,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 标题复用 `PageHeading`；工具条复用 `.desk-toolbar*`；顶栏按钮复用 `NavbarIconButton`；编辑器主题复用 `EditorThemeMenu`。
 - 面板标题栏一行承载「标题 + 操作」，禁止在标题栏下再叠一条只放同组按钮的工具条；操作区 `flex: 1` 并允许换行。
 - 工具面板 Tab 固定：文件 → Git → 终端 → 浏览器 →（开发者模式）会话观测；关闭回退文件。
+- 工具面板按会话常驻：每个最近会话一个实例，子工具首次打开后 `v-show` 保留；隐藏面板不刷新 Git / 文件 / 浏览器锚点 / 观测轮询。
 - 弹层 `append-to-body` 并处理拖拽区；日期 / 时间统一 `el-date-picker`。
 - 紧凑面板 Element Plus 控件对齐 28px / 6px / `--desk-font-xs`；teleport 弹层用 `popper-class` + `:global()` 限定。
 - 主按钮「浅品牌底 + 明确边框 + 品牌深色文字」；禁止实色 `--desk-primary` 铺满。
@@ -592,6 +606,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 契约字段 / 通道 | `shared/contracts` → `shared/api` → `preload` → `main/ipc` → `renderer` |
 | 表结构 | `main/schema.ts` + `main/ddl.ts` + `src/main/db.ts` |
 | 会话模型 / 指标 | `chat/main/{sessionService,metricsService,eventService}` + `chat/shared/{session,metrics,step}` + `renderer/{store,config,utils}` |
+| 会话面板 / LRU | `chat/renderer/pages/index.vue` + `chat/renderer/composables/useRecentSessions.ts` + `chat/renderer/store/{index,ui}.ts` + `toolPanel/toolPanel/renderer` |
+| 目录 / Git 监听 | `common/main/utils/directoryWatcher.ts` + `toolPanel/git/main/gitService.ts`（多面板共享时引用计数） |
 | 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `chat/main/sessionService` → `chat/renderer` |
 | 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
@@ -614,6 +630,10 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 会话模型：`desk_message` 只存用户输入 + 最终输出；事件只挂助手消息；指标 / 上下文写入 JSON；历史可由事件重建。
 - [ ] 指标：轮次发送即 +1；模型响应成功才计步；Token / 耗时 / 上下文按步骤更新；`lastEventId` 水位可触发重建。
 - [ ] 渲染分层：最终正文只取 `record.content`；模型中间正文 / notice / retry 以 `processOnly` 过程片段展示；error 与中止类 notice 只在观测展示，正文由 `record.content / record.error` 展示；最后一条事件正文与最终正文同源时去重。
+- [ ] 会话面板：LRU 粒度是「对话区 + 工具面板」整体；最近会话用 `v-show` 常驻，淘汰即卸载并按库重读；LRU key 不持久化。
+- [ ] 多面板隔离：消息 / loading / streaming / 交互 / 草稿 / 待发送附件 / 滚动位置按会话；仅激活面板运行输入框、搜索、自动吸底、计时与轮询。
+- [ ] 监听引用计数：`DirectoryWatcher` 与 Git 项目监听在多个会话面板间共享，最后一个释放才关闭。
+- [ ] 长历史：LRU 不替代长会话渲染优化；超长历史需分页 / 虚拟滚动，禁止以“已常驻”为由跳过。
 - [ ] 步骤：`buildMessageSteps` 唯一解析；步骤 = 一次模型请求 + 工具，步骤内事件按 `startedAt` 排序；思考 / 工具折叠且共用一个展开槽位；工具按 `toolCallId` 回填；最终正文常驻。
 - [ ] 轨迹：消息 → 步骤 → 事件树；点击整行只更新右侧详情，箭头负责展开；步骤详情展示模型请求信息，事件详情不重复；工具-only 步骤也能查看 telemetry。
 - [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
@@ -643,5 +663,5 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 会话模型：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/shared/{session,metrics,step}.ts`
 - 步骤 / 观测：`chat/renderer/utils/turnSteps.ts`、`chat/renderer/config/stepView.ts`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
 - 会话文件：`common/shared/fileTypes.ts`、`toolPanel/file/{shared/upload,main/fsService}.ts`、`platform/main/saveFileService.ts`、`chat/renderer/components/FileCard.vue`、`common/renderer/components/MarkdownBlock/{index.vue,useMarkdown.ts}`
-- 渲染：`chat/renderer/store/{index,stream}.ts`、`plugin/mcp/renderer`
+- 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`
