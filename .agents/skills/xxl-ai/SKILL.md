@@ -115,6 +115,22 @@ business/harness
 - 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关；`BuiltinToolCatalog` 只供「扩展中心 → 内置工具」在线查看，不参与执行。
 - 工具标识保持运行时真实名称（`Read/Write/Edit/Glob/Grep/ListDirectory/Bash/...`）；展示名跨端统一（`Glob` → 查找文件，`Grep` → 检索文件内容），禁止为统一展示重命名注册工具。
 
+### 3.4 Agent 资源权限
+
+- `xxl_ai_agent.resource_permission`（TINYINT，默认 `1`）保存 Agent 级资源权限；枚举 `ResourcePermissionEnum`（`business/agent/enums`，实现 `EnumTool.IEnum`），前端用 `useEnumOption('ResourcePermissionEnum')` 加载。
+- 档位与工具装配：
+
+| code | 档位 | 文件工具 | 终端 |
+|---|---|---|---|
+| 0 | 仅可查看 | 仅 `Read/Glob/Grep/ListDirectory` | 不装配 |
+| 1 | 工作区内修改 | `Read/Write/Edit` + `Glob/Grep/ListDirectory` | 按 `tool_types` 装配 |
+| 2 | 完全权限 | 预留，未开放 | 预留，归一为 `1` |
+
+- 装配唯一入口是 `RuntimeToolFactory#buildExecutorTools`：只读档从 `FileSystemTools` 剔除 `Write/Edit`，并跳过 `ShellTools`；业务层不重复判断权限。
+- 文件白名单统一为「工作区 + 技能目录」，云版不做 Desk 的全局读；终端不做命令级路径拦截，`workspace-write` 的终端写入只受默认工作目录与提示词约束。
+- 管理端 Agent 弹窗中，「资源权限」与「长期记忆」同排维护；新增 Agent 默认 `workspace-write`。
+- 系统指令仅在 `tool_types` 非空时注入：`ContentTool#resourcePermissionPrompt` 按权限选择 `chat_resource_permission_read_only` / `chat_resource_permission_workspace_write`，不注入真实域名与服务器路径。
+
 ## 4. 对话运行时
 
 ### 4.1 数据模型（三实体）
@@ -263,7 +279,7 @@ business/harness
 - 文件接口：`ChatFileController` 只保留 `/chat/file/upload|list|delete`；文件内容由 `business/chat/config/WorkspaceFileResourceConfig` 挂载 `/chat/file/{uuid}/{visitorId}/{path}`（`ResourceHttpRequestHandler` + 自定义 `PathResourceResolver`），Range / ETag / MIME / 缓存交给框架。
 - 挂载层职责：resolver 只拆 URL 段，工作区边界与真实文件校验调 `ChatFileService#resolve`，禁止自拼路径；文本类（html/css/js/json/xml 之外）统一 `text/plain`，HTML / SVG 追加 `CSP: sandbox`，所有响应带 `nosniff` 与 `ACAO: *`。
 - 前端地址：`chatApi.workspaceFileBase / workspaceFileUrl` 统一拼挂载地址；Markdown 只认固定前缀 `xxl-ai-desk-file://`，由 `utils/markdown.ts` 替换为挂载地址，覆盖 `image` / `link` 与原始 HTML 的 `src/href/poster/srcset`。
-- 交付约定：`ContentTool#WORKSPACE_FILE_PROMPT` 仅在 Agent 存在工具（内置工具 / 技能 / MCP）时注入，文案走 `i18n/message_{zh,en}.properties`（`chat_file_delivery_prompt`，`{0}` 为固定前缀）；模型不接触真实域名；文件卡片给预览（新标签打开）与下载（`download`）两个入口。
+- 交付约定：`ContentTool#fileDeliveryPrompt` 仅在 Agent 存在工具（内置工具 / 技能 / MCP）时注入，文案走 `i18n/message_{zh,en}.properties`（`chat_file_delivery_prompt`，`{0}` 为固定前缀）；模型不接触真实域名；文件卡片给预览（新标签打开）与下载（`download`）两个入口。
 - 路径式 URL 必须逐段编码（`chatApi.workspaceFileUrl` / Markdown 地址转换），整段 `encodeURIComponent` 会把 `/` 转成 `%2F` 被 Tomcat 拒绝。
 - 文件 Tab 文本预览走 `fetch` + `Range` 取前 10MB，不依赖后端文本 JSON 接口；不可预览类型（office 等）提示下载。
 - 工具面板位于会话页右侧：顶部栏横跨对话区与工具面板，左侧会话列表保持整页 100% 高度；面板默认 50% 宽，支持拖拽、双击间隔栏还原、放大 / 还原；文件树与右侧预览的间隔条双击还原默认 240px。
@@ -683,6 +699,7 @@ if (role == ADMIN) {
 
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
+- [ ] 资源权限：`read-only` 不装配 `Write/Edit` 与 `Shell`，`workspace-write` 按 `tool_types` 装配，`full-access` 保持预留；系统指令按权限注入。
 - [ ] 会话状态实时落 `xxl_ai_session.status`；消息状态由 `xxl_ai_session_message.status` 表达；前端忙碌态由 `pending = status === 'running'` 派生，无并行发送/运行标记。
 - [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
@@ -695,7 +712,7 @@ if (role == ADMIN) {
 - [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
 - [ ] 文件内容只用挂载路由输出：resolver 调 `ChatFileService#resolve`，不自拼路径；文本类 `text/plain`，HTML / SVG 带 `CSP: sandbox`。
 - [ ] Markdown 只认固定前缀 `xxl-ai-desk-file://`（链接 / 图片 / 原始 HTML 属性），由前端替换为挂载地址；卡片给预览与下载两个入口。
-- [ ] `ContentTool#WORKSPACE_FILE_PROMPT` 使用固定前缀，不注入真实域名；路径式地址逐段编码。
+- [ ] `ContentTool#fileDeliveryPrompt` 使用固定前缀，不注入真实域名；路径式地址逐段编码。
 - [ ] 工具面板顶部栏横跨对话区，左侧会话列表整页高度；文件树默认展开、3s 刷新仅在文件 Tab 激活时运行。
 - [ ] 会话观测读取 `metrics/context`，展示 TPS、缓存命中与上下文分项；轮询仅观测 Tab 激活时运行。
 - [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型 `0/2` 可用于会话，嵌入仍为 `1`。
