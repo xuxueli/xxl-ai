@@ -8,9 +8,12 @@
       <!-- 搜索栏 -->
       <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="auto" v-show="table.showSearch">
         <el-form-item :label="t('business.supplier.name')">
+          <el-input :model-value="supplierName" readonly style="width: 200px" />
+        </el-form-item>
+        <el-form-item :label="t('business.supplier.modelName')">
           <el-input
             v-model="queryParams.name"
-            :placeholder="t('common.inputPlaceholder', [t('business.supplier.name')])"
+            :placeholder="t('common.inputPlaceholder', [t('business.supplier.modelName')])"
             clearable
             style="width: 200px"
             @keyup.enter="handleQuery"
@@ -190,7 +193,7 @@ import { t } from '@/i18n'
 import { Pagination, RightToolbar } from '@/components'
 import { enumTitle, useEnumOption } from '@/composables/useEnumOption'
 import modal from '@/utils/modal'
-import { supplierModelApi } from '../api'
+import { supplierApi, supplierModelApi } from '../api'
 import { CONTEXT_WINDOW_DEFAULT } from '../types'
 import type { RemoteModel, SupplierModel, SupplierModelForm, SupplierModelQuery } from '../types'
 import type { FormInstance, TableInstance } from 'element-plus'
@@ -205,6 +208,7 @@ const supplierId = Number(route.query.supplierId)
 
 const queryRef = ref<FormInstance>() /* 搜索栏表单 */
 const formRef = ref<FormInstance>() /* 模型编辑表单 ref */
+const supplierName = ref('') /* 当前供应商名称（只读展示，按 supplierId 加载） */
 
 // 模型类型枚举选项（ModelTypeEnum，来自后端）
 const { ModelTypeEnum: modelTypeOptions } = useEnumOption('ModelTypeEnum')
@@ -404,7 +408,18 @@ function cancelImport() {
 
 // ---------------------- 页面初始化 ----------------------
 
+/** 加载当前供应商名称（只读展示） */
+function loadSupplier() {
+  supplierApi
+    .load(supplierId)
+    .then((response) => {
+      supplierName.value = response.data?.name ?? ''
+    })
+    .catch(() => {})
+}
+
 getList()
+loadSupplier()
 </script>
 <style scoped lang="scss">
 /* 导入弹框：模型标识列左对齐时增加左侧留白，避免贴边且右侧过空 */

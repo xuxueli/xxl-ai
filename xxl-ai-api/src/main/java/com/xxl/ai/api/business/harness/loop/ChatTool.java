@@ -769,8 +769,8 @@ public class ChatTool implements SmartLifecycle {
                 estimateTokens(joinMessages(history, content)));
 
         // 2.4、RAG Advisor 装配：降级提示作为 notice 事件实时下发，并并入最终思考文本，保证刷新后一致
-        ContentTool.Advisors contentAdvisors = contentTool.buildAdvisors(agent);
-        for (String notice : contentAdvisors.notices()) {
+        ContentTool.Advisors ragAdvisors = contentTool.buildRagAdvisors(agent);
+        for (String notice : ragAdvisors.notices()) {
             long eventId = sessionTool.appendNoticeEvent(sessionId, msgId, 0, notice);
             sessionTool.applySessionWatermark(sessionId, eventId);
             chatSseMessageQueueTool.writeMessage(msgId, ChatEventEnum.NOTICE.getCode(), ChatEventCodec.noticeData(eventId, 0, notice));
@@ -779,7 +779,7 @@ public class ChatTool implements SmartLifecycle {
         // 3、harness 流式对话：增量回调写思考流与内容流，最终返回完整内容与思考文本
         try {
             return llmChatTool.chat(runtime, systemPrompt, history.roles(), history.contents(),
-                    content, tools, contentAdvisors.advisors(), "xxl-ai-session-" + sessionId,
+                    content, tools, ragAdvisors.advisors(), "xxl-ai-session-" + sessionId,
                     onThinking, onContent, onToolCall, onModelStep);
         } catch (Exception e) {
             // 补充供应商与模型上下文，避免只向用户暴露底层异常

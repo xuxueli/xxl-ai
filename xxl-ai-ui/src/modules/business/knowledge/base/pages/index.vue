@@ -51,9 +51,9 @@
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
         <el-table-column :label="t('common.id')" align="center" prop="id" width="80" />
-        <el-table-column :label="t('business.knowledge.name')" align="center" prop="name" min-width="130" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.knowledge.description')" align="center" prop="description" min-width="160" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.knowledge.embedSupplier')" align="center" width="140" :show-overflow-tooltip="true">
+        <el-table-column :label="t('business.knowledge.name')" align="left" prop="name" min-width="130" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.knowledge.description')" align="left" prop="description" min-width="160" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.knowledge.embedSupplier')" align="left" width="140" :show-overflow-tooltip="true">
           <template #default="scope">
             <span>{{ supplierName(scope.row.embedSupplierId) }}</span>
           </template>
@@ -325,7 +325,7 @@ function supplierName(id?: number) {
 
 /** 跳转文档管理页（隐藏路由，按 loadView 映射 modules/business/knowledge/base/pages/doc.vue） */
 function goDoc(row: KnowledgeBase) {
-  router.push({ path: '/knowledge/base/doc', query: { baseId: String(row.id), baseName: row.name } })
+  router.push({ path: '/knowledge/base/doc', query: { baseId: String(row.id) } })
 }
 
 // ---------------------- 页面初始化 ----------------------

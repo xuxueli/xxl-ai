@@ -339,7 +339,7 @@ function handleTestConnect() {
 
 /** 跳转模型管理页（隐藏路由，按 loadView 映射 supplier/pages/model.vue） */
 function goModel(row: Supplier) {
-  router.push({ path: '/supplier/model', query: { supplierId: String(row.id), supplierName: String(row.name) } })
+  router.push({ path: '/supplier/model', query: { supplierId: String(row.id) } })
 }
 
 // ---------------------- 页面初始化 ----------------------

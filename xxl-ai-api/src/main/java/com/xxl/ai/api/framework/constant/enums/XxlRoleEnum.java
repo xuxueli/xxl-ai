@@ -100,7 +100,7 @@ public enum XxlRoleEnum {
 
         // 知识库
         resources.add(res(5, 0, "RAG知识库", ResourceTypeEnum.MENU, "knowledge:base", "/knowledge/base", "documentation", 500));
-        resources.add(resHidden(51, 0, "知识文档", ResourceTypeEnum.MENU, "knowledge:doc", "/knowledge/base/doc", "", 501));
+        resources.add(resHidden(51, 0, "文档管理", ResourceTypeEnum.MENU, "knowledge:doc", "/knowledge/base/doc", "", 501));
 
         // 供应商
         resources.add(res(6, 0, "供应商模型", ResourceTypeEnum.MENU, "supplier:default", "/supplier", "server", 600));

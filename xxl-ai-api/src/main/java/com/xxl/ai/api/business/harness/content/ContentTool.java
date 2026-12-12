@@ -189,16 +189,22 @@ public class ContentTool {
     /**
      * RAG Advisor：按 Agent 绑定的知识库逐个装配（单库失败降级跳过，不影响其余知识库与对话主流程）
      */
-    public Advisors buildAdvisors(Agent agent) {
+    public Advisors buildRagAdvisors(Agent agent) {
         List<Advisor> advisorList = new ArrayList<>();
         List<String> degradeNotices = new ArrayList<>();
+
+        // 按 Agent 绑定的知识库逐个装配 RAG Advisor
         for (Long kbId : splitIds(agent.getKbIds())) {
+
+            // 加载知识库（不存在或不属于当前 Agent 空间时跳过）
             KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(kbId);
             if (knowledgeBase == null || knowledgeBase.getSpaceId() != agent.getSpaceId()) {
                 continue;
             }
+
+            // 构建 RAG Advisor
             try {
-                Advisor advisor = ragTool.buildAdvisor(knowledgeBase);
+                Advisor advisor = ragTool.buildRagAdvisor(knowledgeBase);
                 if (advisor != null) {
                     advisorList.add(advisor);
                 }

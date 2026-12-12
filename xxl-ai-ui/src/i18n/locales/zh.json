@@ -452,7 +452,6 @@
       "embedSupplier": "向量化供应商",
       "embedModel": "向量化模型",
       "docManage": "文档管理",
-      "docBack": "返回知识库",
       "search": "向量检索",
       "searchTitle": "向量检索：{0}",
       "searchQuery": "检索内容",

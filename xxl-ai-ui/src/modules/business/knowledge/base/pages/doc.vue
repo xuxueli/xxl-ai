@@ -5,18 +5,11 @@
 <template>
   <div class="app-container">
     <div class="content-inner">
-      <!-- 页头：知识库信息 + 返回 -->
-      <el-row class="mb8" align="middle">
-        <el-col :span="12">
-          <el-space>
-            <el-button icon="Back" @click="goBack">{{ t('business.knowledge.docBack') }}</el-button>
-            <span class="doc-header-title">{{ t('business.knowledge.docManage') }}：{{ baseName }}</span>
-          </el-space>
-        </el-col>
-      </el-row>
-
       <!-- 搜索栏 -->
       <el-form :model="queryParams" ref="queryRef" :inline="true" label-width="auto" v-show="table.showSearch">
+        <el-form-item :label="t('business.knowledge.name')">
+          <el-input :model-value="baseName" readonly style="width: 220px" />
+        </el-form-item>
         <el-form-item :label="t('business.knowledge.docName')" prop="name">
           <el-input
             v-model="queryParams.name"
@@ -86,7 +79,7 @@
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
         <el-table-column :label="t('common.id')" align="center" prop="id" width="80" />
-        <el-table-column :label="t('business.knowledge.docName')" align="center" prop="name" min-width="2.5" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.knowledge.docName')" align="left" prop="name" min-width="2.5" :show-overflow-tooltip="true" />
         <el-table-column :label="t('business.knowledge.docStatus')" align="center" min-width="1">
           <template #default="scope">
             <el-tag :type="docStatusType(scope.row.status)">
@@ -156,9 +149,9 @@
     </el-dialog>
 
     <!-- 向量检索对话框 -->
-    <el-dialog :title="t('business.knowledge.searchTitle', [baseName])" v-model="search.visible" width="760px" append-to-body>
+    <el-dialog :title="t('business.knowledge.searchTitle', [baseName])" v-model="search.visible" width="960px" append-to-body>
       <el-form :inline="true">
-        <el-form-item :label="t('business.knowledge.searchQuery')" style="width: 100%">
+        <el-form-item :label="t('business.knowledge.searchQuery')">
           <el-input
             v-model="search.query"
             :placeholder="t('business.knowledge.searchQueryPlaceholder')"
@@ -174,7 +167,6 @@
         </el-form-item>
       </el-form>
       <el-table v-loading="search.loading" :data="search.list" max-height="380">
-        <el-table-column :label="t('common.serialNo')" align="center" type="index" width="60" />
         <el-table-column :label="t('business.knowledge.docId')" align="center" width="80">
           <template #default="scope">{{ scope.row.docId }}</template>
         </el-table-column>
@@ -183,7 +175,12 @@
             <el-tag>{{ Number(scope.row.score).toFixed(4) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('business.knowledge.hitContent')" align="left" :show-overflow-tooltip="true">
+        <el-table-column
+          :label="t('business.knowledge.hitContent')"
+          align="left"
+          min-width="520"
+          :show-overflow-tooltip="{ popperClass: 'rag-hit-tooltip' }"
+        >
           <template #default="scope">{{ scope.row.text }}</template>
         </el-table-column>
       </el-table>
@@ -194,7 +191,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'KnowledgeDoc' })
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { t } from '@/i18n'
 import { Pagination, RightToolbar } from '@/components'
 import { enumTitle, useEnumOption } from '@/composables/useEnumOption'
@@ -207,14 +204,13 @@ import type { FormInstance, UploadRequestOptions } from 'element-plus'
 import type { FormState, TableState } from '@/types'
 
 const route = useRoute()
-const router = useRouter()
 
 // ---------------------- 响应式数据 ----------------------
 
 const queryRef = ref<FormInstance>() /* 搜索栏表单 */
 const formRef = ref<FormInstance>() /* 编辑表单 ref */
 const baseId = ref<number>(Number((route.query.baseId as string) ?? 0))
-const baseName = ref<string>((route.query.baseName as string) ?? '')
+const baseName = ref<string>('') /* 知识库名称（按 baseId 加载） */
 const uploading = ref(false)
 const { DocStatusEnum: docStatusOptions } = useEnumOption('DocStatusEnum')
 
@@ -419,11 +415,6 @@ function handleVectorizeAll() {
     .catch(() => {})
 }
 
-/** 返回知识库列表 */
-function goBack() {
-  router.push({ path: '/knowledge/base' })
-}
-
 // ---------------------- 向量检索 ----------------------
 
 /** 打开向量检索弹窗（检索当前知识库全量文档） */
@@ -451,14 +442,21 @@ function handleSearchSubmit() {
 
 // ---------------------- 页面初始化 ----------------------
 
+/** 加载知识库名称（只读展示与检索弹窗标题） */
+function loadBase() {
+  knowledgeBaseApi
+    .load(baseId.value)
+    .then((response) => {
+      baseName.value = response.data?.name ?? ''
+    })
+    .catch(() => {})
+}
+
 getList()
+loadBase()
 </script>
 
 <style scoped>
-.doc-header-title {
-  font-size: 15px;
-  font-weight: 600;
-}
 .search-query-input {
   width: 420px;
 }
@@ -475,5 +473,11 @@ getList()
   font-size: 12px;
   line-height: 1.5;
   color: var(--el-text-color-secondary);
+}
+:global(.rag-hit-tooltip) {
+  max-width: 600px;
+  line-height: 1.6;
+  white-space: normal;
+  word-break: break-word;
 }
 </style>

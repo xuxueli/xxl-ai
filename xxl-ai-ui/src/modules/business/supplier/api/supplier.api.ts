@@ -29,6 +29,20 @@ export const supplierApi = {
   },
 
   /**
+   * 查询供应商详情
+   *
+   * @param id 供应商主键
+   * @returns 供应商实体
+   */
+  load(id: number): Promise<Response<Supplier>> {
+    return request({
+      url: '/supplier/load',
+      method: 'get',
+      params: { id }
+    })
+  },
+
+  /**
    * 查询当前空间供应商列表（下拉选择：Agent 模型 / 知识库向量化模型）
    *
    * @returns 供应商列表

@@ -1221,7 +1221,7 @@ public Response<PageModel<MessageDTO>> pageList(...) { ... }
 
 一轮对话的运行时装配由 `ChatStreamTool` 完成，顺序固定为「**系统指令 → 短期记忆 → 长期记忆 → 工具 → 知识**」，任一环节失败按降级策略跳过，不阻塞生成（见 5.4.6）：
 
-- **上下文装配**：`Agent.systemPrompt` 为基座，`MemoryTool.mergePrompt` 追加长期记忆（仅记忆开启时），`SessionMsg` 装载最近历史（`chat.history.limit`，默认 50 条），`RagTool.buildAdvisor` 注入知识检索上下文；
+- **上下文装配**：`Agent.systemPrompt` 为基座，`MemoryTool.mergePrompt` 追加长期记忆（仅记忆开启时），`SessionMsg` 装载最近历史（`chat.history.limit`，默认 50 条），`RagTool.buildRagAdvisor` 注入知识检索上下文；
 - **工具装配顺序**：`buildTools` 依次装配 MCP 工具 + Skill 工具 + 执行工具，统一以 `Object` 列表随请求传入，spring-ai 自动解析注册；
 - **传输衔接**：装配与生成在 worker 内完成，增量结果写 Redis Stream，由接入节点转发 SSE（见 5.5.1），工具与模型实例均按配置缓存、配置变更即重建。
 
@@ -2133,7 +2133,8 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 4、【优化】Docker镜像优化：Dockerfile启动参数优化，避免无法优雅停机；DockerCompose优化，支持非手动终止进程自动拉起；
 - 5、【新增】工作区文件操作：支持会话工作区手动删除文件；
 - 6、【新增】权限管控：支持多档资源权限「仅可查看（工作区内读）、工作区内修改（工作区内读写）、完全权限（安全原因仅预留）」；同时，兜底保留统一的敏感操作拦截机制；
-- 7、【ING】知识库强化：引入Apache Tika扩展支持Word/PDF/PPT等格式文档解析与向量化，提升知识库的丰富性和可用性；
+- 7、【新增】向量数据库扩展：支持 Milvus、Redis 等向量数据库，提供多种向量数据库的选择和配置；
+- 8、【ING】知识库强化：引入Apache Tika扩展支持Word/PDF/PPT等格式文档解析与向量化，提升知识库的丰富性和可用性；
 
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。

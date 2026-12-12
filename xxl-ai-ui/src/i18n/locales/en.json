@@ -452,7 +452,6 @@
       "embedSupplier": "Embedding Supplier",
       "embedModel": "Embedding Model",
       "docManage": "Documents",
-      "docBack": "Back to KB",
       "search": "Vector Search",
       "searchTitle": "Vector Search: {0}",
       "searchQuery": "Query",
