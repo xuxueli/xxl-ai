@@ -17,6 +17,7 @@ import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -165,7 +166,7 @@ public class ContentTool {
      * RAG Advisor：按 Agent 绑定的知识库逐个装配（单库失败降级跳过，不影响其余知识库与对话主流程）
      */
     public Advisors buildAdvisors(Agent agent) {
-        List<Object> advisorList = new ArrayList<>();
+        List<Advisor> advisorList = new ArrayList<>();
         List<String> degradeNotices = new ArrayList<>();
         for (Long kbId : splitIds(agent.getKbIds())) {
             KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(kbId);
@@ -173,7 +174,7 @@ public class ContentTool {
                 continue;
             }
             try {
-                Object advisor = ragTool.buildAdvisor(knowledgeBase);
+                Advisor advisor = ragTool.buildAdvisor(knowledgeBase);
                 if (advisor != null) {
                     advisorList.add(advisor);
                 }
@@ -216,7 +217,7 @@ public class ContentTool {
     /**
      * RAG 装配结果：Advisor 列表与降级提示
      */
-    public record Advisors(List<Object> advisors, List<String> notices) {
+    public record Advisors(List<Advisor> advisors, List<String> notices) {
     }
 
 }

@@ -5,6 +5,7 @@
  * @author xuxueli 2026-11-22
  */
 import { request } from '@/utils/request'
+import { t } from '@/i18n'
 import type { Response } from '@/types'
 import type { AgentChatInfo, WorkspaceFileEntry } from '../types'
 import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
@@ -227,7 +228,7 @@ export const chatApi = {
       signal
     })
     if (!response.ok || !response.body) {
-      throw new Error(`请求失败，HTTP ${response.status}`)
+      throw new Error(t('business.chat.requestFailed', [response.status]))
     }
     return response.body.getReader()
   },
@@ -251,7 +252,7 @@ export const chatApi = {
     if (lastEventId) params.set('lastEventId', lastEventId)
     const response = await fetch(`${BASE}/chat/resume?${params.toString()}`, { method: 'POST', signal })
     if (!response.ok || !response.body) {
-      throw new Error(`请求失败，HTTP ${response.status}`)
+      throw new Error(t('business.chat.requestFailed', [response.status]))
     }
     return response.body.getReader()
   },

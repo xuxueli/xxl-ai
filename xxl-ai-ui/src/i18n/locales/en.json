@@ -525,6 +525,7 @@
       "stopFail": "Failed to terminate, please retry",
       "failed": "Generation failed",
       "sendFail": "Send failed, please retry later",
+      "requestFailed": "Request failed, HTTP {0}",
       "refresh": "Click to refresh",
       "questionRequired": "Please enter your question",
       "deleteSessionConfirm": "Delete session 「{0}」?",

@@ -29,9 +29,6 @@ public interface SessionMapper {
                       @Param("metricsJson") String metricsJson,
                       @Param("contextJson") String contextJson);
 
-    /** 启动结算：把仍处于 running 的会话收敛到终态 */
-    int finishRunning(@Param("status") String status);
-
     /** 刷新会话更新时间（收到新消息 / 终态时调用） */
     int touch(@Param("id") long id);
 

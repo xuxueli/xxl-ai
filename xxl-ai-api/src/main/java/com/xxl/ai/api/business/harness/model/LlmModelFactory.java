@@ -133,7 +133,7 @@ public class LlmModelFactory {
          * 自建 OpenAIClient：Spring AI 在 options.timeout 为空时使用 DEFAULT_TIMEOUT(60s)
          * 构造 ClientOptions，并在每次请求时以 RequestOptions 覆盖 OkHttp 客户端上的超时，
          * 因此仅靠 httpClientCustomizer 配置的时间不会生效。这里把分段 Timeout 写进
-         * ClientOptions，并关闭 SDK 自带重试，重试统一交给 ChatStreamTool 的连续失败链路。
+         * ClientOptions，并关闭 SDK 自带重试，重试统一交给 ChatTool 的连续失败链路。
          */
         ClientOptions.Builder clientOptionsBuilder = ClientOptions.builder()
                 .httpClient(buildHttpClient())

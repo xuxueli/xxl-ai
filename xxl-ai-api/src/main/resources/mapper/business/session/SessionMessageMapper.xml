@@ -62,7 +62,7 @@
 			status = #{status},
 			ended_at = #{endedAt},
 			update_time = NOW()
-		WHERE id = #{id}
+		WHERE id = #{id} AND status = 'running'
 	</update>
 
 	<update id="updateSnapshot" parameterType="java.util.HashMap" >
@@ -72,12 +72,12 @@
 		WHERE id = #{id}
 	</update>
 
-	<update id="finishRunning" parameterType="java.util.HashMap" >
+	<update id="updateStatus" parameterType="java.util.HashMap" >
 		UPDATE xxl_ai_session_message
 		SET status = #{status},
 			ended_at = #{endedAt},
 			update_time = NOW()
-		WHERE status = 'running'
+		WHERE id = #{id}
 	</update>
 
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">

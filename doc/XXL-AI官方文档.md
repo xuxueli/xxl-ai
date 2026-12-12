@@ -1128,7 +1128,7 @@ POST /chat/send
   └─ chatStreamTool.open(msgId)：XREAD 结果流 → SSE
 worker（消费组）：XREADGROUP 任务 → ChatStreamTool.handleTask（校验 / 装配历史与工具 / 调 LlmChatTool）
   ├─ 增量经回调 → appendResult(msgId, thinking/message/tool)；模型步骤/工具落 session_event
-  └─ 回填消息终态 + 事件终态 + 会话状态/指标（SessionStateTool）；写 session/done/error + ack
+  └─ 回填消息终态 + 事件终态 + 会话状态/指标（SessionTool）；写 session/done/error + ack
 ```
 
 续传流转：
@@ -2128,7 +2128,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 **【云版（Web 服务端）】**
 - 1、【重构】会话步骤模型与渲染区重构：会话步骤模型统一为Message/Step/Event模型，会话过程、会话过程及会话轨迹渲染逻辑统一，提升可维护性和可扩展性；
-- 2、【ING】数据库连接池优化：数据库连接池配置优化，提升数据库连接稳定性和性能；
+- 2、【优化】数据库连接池优化：数据库连接池配置优化，提升数据库连接稳定性和性能；
 - 3、【修复】会话投放UI优化：会话标题区状态点更新逻辑优化，避免状态点不及时更新；
 - 4、【ING】知识库：知识库支持多文档类型，扩展Word、PDF等文档解析与向量化能力，提升知识库的丰富性和可用性；apache tika；
 

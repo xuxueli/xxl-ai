@@ -1,5 +1,5 @@
 /**
- * 对话 SSE 事件类型：与后端 ChatStreamEventEnum 一一对应。
+ * 对话 SSE 事件类型：与后端 ChatEventEnum 一一对应。
  * 事件名只在解析层出现，统一由此枚举提供，禁止在各处散落字面量。
  */
 

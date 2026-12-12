@@ -525,6 +525,7 @@
       "stopFail": "终止失败，请重试",
       "failed": "生成失败",
       "sendFail": "发送失败，请稍后重试",
+      "requestFailed": "请求失败，HTTP {0}",
       "refresh": "点击刷新",
       "questionRequired": "请输入你的问题",
       "deleteSessionConfirm": "确认删除会话「{0}」？",

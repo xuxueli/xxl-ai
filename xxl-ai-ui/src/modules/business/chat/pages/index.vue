@@ -324,6 +324,11 @@ import { chatApi } from '../api'
 import { useChatStream } from '../composables/useChatStream'
 import { useChatTheme } from '../composables/useChatTheme'
 import { useChatAttachments } from '../composables/useChatAttachments'
+import { useChatDraft } from '../composables/useChatDraft'
+import { useMessageQueue } from '../composables/useMessageQueue'
+import { useSessionTitle } from '../composables/useSessionTitle'
+import { useSessionReconcile } from '../composables/useSessionReconcile'
+import { useSessionStatusRefresh } from '../composables/useSessionStatusRefresh'
 import { UPLOAD_ACCEPT } from '@/utils/fileTypes'
 import MessageTimeline from '../components/MessageTimeline.vue'
 import ConversationRail from '../components/ConversationRail.vue'
@@ -333,12 +338,12 @@ import type { AgentChatInfo, ChatMessage } from '../types'
 import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
 import { appendContent, appendNotice, applyThinking, applyTool, buildMessageSteps, resetLiveTurn } from '../utils/turnSteps'
 import { parseTimeValue } from '../utils/time'
-import type { ChatStreamHandlers, SessionStatusPayload } from '../composables/useChatStream'
+import type { ChatStreamHandlers } from '../composables/useChatStream'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
 import { SvgIcon } from '@/components'
 import { useFullscreen } from '@vueuse/core'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const { sendMessage, resumeMessage, stopMessage } = useChatStream()
 
@@ -377,17 +382,8 @@ const { attachments, uploading, addFiles, removeAttachment, clearAttachments } =
 const toolPanelVisible = ref(false)
 /** 上传 / 工作区变化后递增，通知文件树刷新 */
 const fileRefreshToken = ref(0)
-/** 输入草稿按会话隔离：会话 key（s{id} / 新建会话 new）→ 草稿内容 */
-const draftCache = new Map<string, string>()
-/** 当前草稿归属：已有会话按 id，新建会话统一为 new */
-const draftKey = computed(() => (currentSessionId.value ? `s${currentSessionId.value}` : 'new'))
-
-/** 切换会话：保存旧会话草稿并载入目标会话草稿；附件不跨会话保留 */
-watch(draftKey, (key, previous) => {
-  if (previous) draftCache.set(previous, inputText.value)
-  inputText.value = draftCache.get(key) ?? ''
-  clearAttachments()
-})
+/** 输入草稿按会话隔离：切换会话时保存旧草稿、载入目标草稿并清空附件 */
+useChatDraft({ currentSessionId, inputText, clearAttachments })
 
 /** 工作区文件地址前缀：用于把助手 Markdown 中的固定前缀地址渲染为文件卡片 */
 const fileLinkBase = computed(() => {
@@ -409,34 +405,42 @@ const generating = computed(() => messages.value.some((msg) => msg.pending))
 /** 输入区忙碌：建立流中或当前会话生成中 */
 const busy = computed(() => submitting.value || generating.value)
 
-/** 生成中兜底对账：sessionId → 定时器（防止 SSE 终态丢失导致一直等待） */
-const reconcileTimers = new Map<number, number>()
-/** 对账间隔（毫秒）：仅在会话存在生成中消息时轮询 */
-const RECONCILE_INTERVAL_MILLIS = 5000
-/** 会话状态刷新间隔（毫秒）：后台会话（前台流已断开）结束后同步左侧状态点 */
-const STATUS_REFRESH_INTERVAL_MILLIS = 5000
-/** 会话状态刷新定时器：仅在存在未被前台流跟踪的运行中会话时启用 */
-let statusTimer: number | undefined
-/** 页面是否已卸载：卸载后不再重建状态刷新定时器，避免后台请求残留 */
-let statusRefreshDisposed = false
+/** 生成中兜底对账：SSE 终态丢失时以数据库为准收敛（回读消息与状态判断由页面注入） */
+const { reconcileTimers, startReconcile, stopReconcile } = useSessionReconcile({
+  currentToken: () => activeToken,
+  // 使当前前台流失效：token 自增（旧流回调不再影响视图）并停止读流
+  invalidateStream: () => {
+    activeToken++
+    stopMessage()
+  },
+  fetchMessages: async (sessionId) => (await chatApi.listMsg(sessionId)).data,
+  // 终态消息仅在当前会话时替换列表并吸底
+  applyTerminalMessages: async (sessionId, list) => {
+    if (currentSessionId.value !== sessionId) return
+    messages.value = list.map(toChatMessage)
+    await followBottom()
+  },
+  resolveSessionStatus: sessionStatusOf,
+  sessionList,
+  syncStatusRefresh: () => syncStatusRefresh(),
+  onReconciled: (sessionId) => void drainQueue(sessionId)
+})
+
+/** 后台会话状态刷新：未被前台流跟踪的运行中会话定时回读状态点 */
+const { statusRefreshDisposed, isSessionRunning, applySessionStatus, syncStatusRefresh, stopStatusRefresh } = useSessionStatusRefresh({
+  sessionList,
+  isReconciling: (sessionId) => reconcileTimers.has(sessionId),
+  // 无访客标识时不回读，返回 null 跳过合并
+  fetchSessions: async () => (visitorId.value ? (await chatApi.listSession(uuid.value, visitorId.value)).data : null)
+})
 
 /** 是否贴近对话底部（控制「回到底部」按钮显隐与流式自动跟随） */
 const nearBottom = ref(true)
 /** 会话滚动位置：会话 id → scrollTop（切换会话后恢复阅读位置） */
 const scrollCache = new Map<number, number>()
-/** 单条待发送消息：id 用于移除，text 为正文，attachments 为本轮附件 */
-interface QueuedMessage {
-  id: string
-  text: string
-  attachments: SessionAttachment[]
-}
-/** 发送队列：会话 id → 待发送消息（仅内存驻留，不落库） */
-const sendQueues = ref<Record<number, QueuedMessage[]>>({})
-/** 当前会话待发送队列（供输入框上方展示） */
-const currentQueue = computed(() => (currentSessionId.value ? (sendQueues.value[currentSessionId.value] ?? []) : []))
-/** 正在驱动队列的会话，避免重复出队 */
-const drainingSessions = new Set<number>()
-let queueSeq = 0
+/** 发送队列：按会话维护待发送消息（纯状态操作，发送编排留在页面） */
+const { currentQueue, drainingSessions, enqueueMessage, queueLabel, shiftQueuedMessage, removeQueuedMessage, clearQueue } =
+  useMessageQueue(currentSessionId)
 /** 新建对话状态：未建会话，中间区域展示输入框 */
 const newChat = ref(false)
 const newChatInputRef = ref<any>()
@@ -448,9 +452,8 @@ const mobileMedia = window.matchMedia('(max-width: 992px)')
 const isMobile = ref(mobileMedia.matches)
 /** 左侧会话面板折叠状态（移动端初始折叠） */
 const collapsed = ref(isMobile.value)
-/** 对话标题编辑状态 */
-const editingSessionId = ref<number | undefined>(undefined)
-const editingTitle = ref('')
+/** 对话标题编辑：编辑态与保存 */
+const { editingSessionId, editingTitle, startEditSessionTitle, saveSessionTitle, cancelSessionTitle } = useSessionTitle()
 
 // ---------------------- 初始化逻辑 ----------------------
 
@@ -580,119 +583,6 @@ function detachStream() {
   // 递增而非归零：旧流与后续新流的 token 永不复用
   activeToken++
   submitting.value = false
-}
-
-/** 会话是否运行中：只读服务端下发的会话状态（SSE session 事件实时同步） */
-function isSessionRunning(session: Session) {
-  return session.status === 'running'
-}
-
-/** 应用服务端会话状态快照：列表与当前会话共用同一数据源 */
-function applySessionStatus(payload: SessionStatusPayload) {
-  const session = sessionList.value.find((item) => item.id === payload.sessionId)
-  if (session) session.status = payload.status
-  syncStatusRefresh()
-}
-
-/** 同步会话状态刷新：仅当存在未被前台流跟踪的运行中会话时轮询 */
-function syncStatusRefresh() {
-  if (statusRefreshDisposed) return
-  const pending = sessionList.value.some((item) => item.status === 'running' && !reconcileTimers.has(item.id))
-  if (pending && statusTimer === undefined) {
-    statusTimer = window.setInterval(() => void refreshSessionStatuses(), STATUS_REFRESH_INTERVAL_MILLIS)
-  } else if (!pending) {
-    stopStatusRefresh()
-  }
-}
-
-/** 停止会话状态刷新 */
-function stopStatusRefresh() {
-  if (statusTimer === undefined) return
-  window.clearInterval(statusTimer)
-  statusTimer = undefined
-}
-
-/**
- * 按服务端会话状态刷新左侧状态点
- *   - 后台会话（切换 / 新建对话后前台流已断开）结束不会再有 SSE 终态，需定时回读；
- *   - 只合并 status，保留本地标题等字段；前台流跟踪中的会话由 SSE / 对账维护，避免旧快照覆盖终态。
- */
-async function refreshSessionStatuses() {
-  if (!visitorId.value) {
-    syncStatusRefresh()
-    return
-  }
-  try {
-    const res = await chatApi.listSession(uuid.value, visitorId.value)
-    for (const item of res.data) {
-      if (reconcileTimers.has(item.id)) continue
-      const session = sessionList.value.find((current) => current.id === item.id)
-      if (session && item.status && session.status !== item.status) session.status = item.status
-    }
-  } catch {
-    // 刷新失败保留定时器，下一轮重试
-  }
-  syncStatusRefresh()
-}
-
-/** 停止兜底对账：不传会话时清空全部 */
-function stopReconcile(sessionId?: number) {
-  if (sessionId == null) {
-    for (const timer of reconcileTimers.values()) window.clearInterval(timer)
-    reconcileTimers.clear()
-    syncStatusRefresh()
-    return
-  }
-  const timer = reconcileTimers.get(sessionId)
-  if (timer) {
-    window.clearInterval(timer)
-    reconcileTimers.delete(sessionId)
-  }
-  // 对账停止后若会话仍在运行：交给状态定时回读收敛，避免状态点长期停在运行中
-  syncStatusRefresh()
-}
-
-/** 启动兜底对账：SSE 终态丢失时以数据库为准收敛 */
-function startReconcile(sessionId: number, token: number) {
-  stopReconcile(sessionId)
-  const timer = window.setInterval(() => {
-    void reconcileSession(sessionId, token)
-  }, RECONCILE_INTERVAL_MILLIS)
-  reconcileTimers.set(sessionId, timer)
-  syncStatusRefresh()
-}
-
-/** 兜底对账：后端已无生成中消息时断开残留流并回读 */
-async function reconcileSession(sessionId: number, token: number) {
-  if (activeToken !== token) {
-    stopReconcile(sessionId)
-    return
-  }
-  try {
-    const res = await chatApi.listMsg(sessionId)
-    if (activeToken !== token) {
-      stopReconcile(sessionId)
-      return
-    }
-    const running = res.data.some((msg) => msg.role === 'assistant' && msg.status === 'running')
-    if (running) return
-    stopReconcile(sessionId)
-    // 终态已落库：使旧流回调失效，并断开前台读流
-    activeToken++
-    stopMessage()
-    if (currentSessionId.value === sessionId) {
-      messages.value = res.data.map(toChatMessage)
-      await followBottom()
-    }
-    const lastAssistant = [...res.data].reverse().find((msg) => msg.role === 'assistant')
-    const session = sessionList.value.find((item) => item.id === sessionId)
-    const sessionStatus = sessionStatusOf(lastAssistant?.status)
-    if (session && sessionStatus) session.status = sessionStatus
-    syncStatusRefresh()
-    void drainQueue(sessionId)
-  } catch {
-    // 对账失败保留定时器，下一轮重试
-  }
 }
 
 /** 消息终态 → 会话状态（兜底对账 / 进入会话时校准） */
@@ -849,33 +739,6 @@ async function resumeGenerating(msg: ChatMessage) {
 
 // ---------------------- 对话标题修改 ----------------------
 
-/** 进入标题编辑态 */
-function startEditSessionTitle(session: Session) {
-  editingSessionId.value = session.id
-  editingTitle.value = session.title || ''
-}
-
-/** 保存标题（Enter / 失焦触发，最长50个字符） */
-function saveSessionTitle(session: Session) {
-  if (editingSessionId.value !== session.id) return
-  const title = editingTitle.value.trim()
-  editingSessionId.value = undefined
-  editingTitle.value = ''
-  if (!title || title === session.title) return
-  chatApi
-    .renameSession(session.id, title)
-    .then(() => {
-      session.title = title
-    })
-    .catch(() => {})
-}
-
-/** 取消标题编辑 */
-function cancelSessionTitle() {
-  editingSessionId.value = undefined
-  editingTitle.value = ''
-}
-
 /** 删除对话 */
 function deleteSession(session: Session) {
   modal
@@ -893,51 +756,6 @@ function deleteSession(session: Session) {
 }
 
 // ---------------------- 消息发送（SSE） ----------------------
-
-/** 写入指定会话队列：空队列时删除键，避免残留空数组 */
-function writeQueue(sessionId: number, items: QueuedMessage[]) {
-  if (items.length > 0) {
-    sendQueues.value = { ...sendQueues.value, [sessionId]: items }
-  } else {
-    const next = { ...sendQueues.value }
-    delete next[sessionId]
-    sendQueues.value = next
-  }
-}
-
-/** 入队：追加到该会话队尾 */
-function enqueueMessage(sessionId: number, text: string, attachments: SessionAttachment[]) {
-  writeQueue(sessionId, [...(sendQueues.value[sessionId] ?? []), { id: `q-${++queueSeq}`, text, attachments }])
-}
-
-/** 队列预览文案：正文优先，仅有附件时取首个文件名 */
-function queueLabel(item: QueuedMessage): string {
-  return item.text || item.attachments[0]?.name || ''
-}
-
-/** 出队：取走队首 */
-function shiftQueuedMessage(sessionId: number): QueuedMessage | undefined {
-  const queue = sendQueues.value[sessionId]
-  if (!queue || queue.length === 0) return undefined
-  const [next, ...rest] = queue
-  writeQueue(sessionId, rest)
-  return next
-}
-
-/** 移除当前会话的某条排队消息 */
-function removeQueuedMessage(itemId: string) {
-  const sessionId = currentSessionId.value
-  if (!sessionId) return
-  writeQueue(
-    sessionId,
-    (sendQueues.value[sessionId] ?? []).filter((item) => item.id !== itemId)
-  )
-}
-
-/** 清空指定会话队列 */
-function clearQueue(sessionId: number) {
-  if (sendQueues.value[sessionId]) writeQueue(sessionId, [])
-}
 
 /**
  * 驱动发送队列：当前会话空闲时逐条出队发送，轮次结束后继续下一条
@@ -1336,7 +1154,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   mobileMedia.removeEventListener('change', handleViewportChange)
-  statusRefreshDisposed = true
+  statusRefreshDisposed.value = true
   stopStatusRefresh()
   stopReconcile()
   stopMessage()

@@ -46,9 +46,6 @@ public interface SessionEventMapper {
                            @Param("status") String status,
                            @Param("endedAt") Date endedAt);
 
-    /** 启动结算：把所有仍处于 running 的事件收敛到终态 */
-    int finishRunning(@Param("status") String status, @Param("endedAt") Date endedAt);
-
     SessionEvent load(@Param("id") long id);
 
     List<SessionEvent> listBySessionId(@Param("sessionId") long sessionId);

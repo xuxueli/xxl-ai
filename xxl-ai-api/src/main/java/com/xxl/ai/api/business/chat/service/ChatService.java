@@ -46,10 +46,10 @@ public interface ChatService {
     SseEmitter resume(long msgId, String lastEventId);
 
     /**
-     * 主动终止本节点会话进行中的生成：标记终止 → 中断生成线程 → 回收工具调用进程
+     * 主动终止会话生成：本节点立即中断生成、回收工具进程并落库终止态；其它节点的在途生成由 5s 状态感知线程同步终止
      *
-     * 已生成的部分内容按失败状态回填（正文追加终止提示），生成侧写 done 终态结束结果流；
-     * 其他节点上的在途生成不受影响（无进行中生成时亦返回成功）。
+     * 终止只把运行中消息与会话置为 aborted，不追加提示事件、不回写指标；生成侧继续下发 session/done 结束结果流；
+     * 无进行中生成时同样把残留运行中消息置为 aborted 并补发 session/done。
      */
     Response<String> stop(long sessionId);
 

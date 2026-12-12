@@ -5,7 +5,7 @@ package com.xxl.ai.api.business.harness.loop;
  *
  * @author xxl-ai 2026-12-06
  */
-public enum ChatStreamEventEnum {
+public enum ChatEventEnum {
 
     /** 结果流标识（连接建立即下发） */
     STREAM("stream"),
@@ -30,7 +30,7 @@ public enum ChatStreamEventEnum {
 
     private final String code;
 
-    ChatStreamEventEnum(String code) {
+    ChatEventEnum(String code) {
         this.code = code;
     }
 

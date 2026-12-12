@@ -1,0 +1,365 @@
+package com.xxl.ai.api.business.harness.loop;
+
+import com.google.gson.Gson;
+import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
+import com.xxl.ai.api.framework.util.I18nUtil;
+import com.xxl.ai.api.business.session.mapper.SessionMapper;
+import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
+import com.xxl.ai.api.business.session.model.entity.Session;
+import com.xxl.ai.api.business.session.model.entity.SessionMessage;
+import jakarta.annotation.Resource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.TaskRejectedException;
+import org.springframework.data.redis.connection.stream.MapRecord;
+import org.springframework.data.redis.connection.stream.ReadOffset;
+import org.springframework.data.redis.connection.stream.StreamOffset;
+import org.springframework.data.redis.connection.stream.StreamReadOptions;
+import org.springframework.data.redis.connection.stream.StreamRecords;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * 对话 SSE 消息队列工具（harness 运行时）：
+ *  - 通过 Redis Stream 实现分布式消息队列，支持多消费者竞争消费；
+ *  - 只负责「新增消息 → 消息队列 → SSE 转发」
+ *  - 消息生成与终态回填由 ChatTool 编排；
+ *
+ * <pre>
+ *     1.writeMessage() 发送消息；
+ *      - XADD 写入结果流：
+ *          - Redis Stream 写入结果流条目（XADD）：
+ *              - key = xxl:ai:chat:result:{msgId}
+ *              - value = {type, data}，type 为事件类型，data 为事件数据（JSON 字符串）
+ *          - TTL处理：
+ *              - 终态（done/error）写入时：直接设置 TTL 并清理续期记录；
+ *              - 非终态条目写入时：按半 TTL 续期（避免频繁续期），保证断线/刷新可续传时间窗
+ *     2.monitorMessage() 监控消息：
+ *      - 转发线程注册：
+ *          - 立即释放Tomcat线程，避免阻塞；
+ *          - 新建 SseEmitter 并绑定转发线程，转发线程负责具体的 消息队列读取与 SSE 转发；
+ *      - SSE 处理处理：
+ *          - SSE 连接回调注册：连接完成/超时/异常时置取消标志，终止转发循环
+ *          - 下发结果流标识事件：客户端可据此订阅后续事件，或在断线/刷新后续传
+ *      - 循环读取结果流并转发 SSE：
+ *          - Redis Stream 阻塞拉取结果流条目（XREAD）：
+ *              - key = xxl:ai:chat:result:{msgId}，fromId = 上次接收的事件 ID
+ *          - 处理逻辑：
+ *              - 无新条目时发送空闲心跳，防止网关/浏览器因长时间无数据断开
+ *              - Redis 抖动容错：连续失败达阈值才中断，客户端可再续传
+ *              - 转发结果流条目为 SSE 事件，终态事件（done/error）即结束转发
+ * </pre>
+ *
+ * @author xxl-ai 2026-12-12
+ */
+@Component
+public class ChatSseMessageQueueTool {
+
+    private static final Logger logger = LoggerFactory.getLogger(ChatSseMessageQueueTool.class);
+
+    private static final Gson GSON = new Gson();
+
+    /** 任务结果：stream key 前缀（+ msgId） */
+    private static final String AI_CHAT_TASK_RESULT = "xxl:ai:chat:result:";
+    /** XREAD 阻塞窗口(ms)：空闲轮询/心跳间隔，须小于 spring.data.redis.timeout */
+    private static final long READ_BLOCK_MILLIS = 5000;
+    /** 单次批量读取条数 */
+    private static final long READ_BATCH_SIZE = 50;
+
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
+    @Resource
+    private SessionMapper sessionMapper;
+    @Resource
+    private SessionMessageMapper sessionMessageMapper;
+
+    /** 单次生成/单连接最长时长（毫秒） */
+    @Value("${xxl-ai.chat.stream.timeout}")
+    private long streamTimeout;
+    /** 结果流保留时长（秒），即断线/刷新可续传时间窗 */
+    @Value("${xxl-ai.chat.stream.ttl}")
+    private long resultTtlSeconds;
+    /** 单节点 SSE 最大并发连接数 */
+    @Value("${xxl-ai.chat.sse.max}")
+    private int sseMax;
+
+    /** 结果流 TTL 上次续期时刻（msgId → 毫秒），用于 EXPIRE 节流 */
+    private final Map<Long, Long> resultExpireAt = new ConcurrentHashMap<>();
+
+    /** SSE 转发线程池（单个转发阻塞于 XREAD 直到流结束，故用有界池控制并发） */
+    private ThreadPoolTaskExecutor sseExecutor;
+
+    /**
+     * 建 SSE 转发线程池
+     *
+     * 队列容量必须为 0（SynchronousQueue）：否则 ThreadPoolExecutor 在队列未满前不会扩到 maxPoolSize，
+     * 「最大并发」会被 corePoolSize 压制；转发任务是长连接，排队连接同样是不可接受的资源占用。
+     */
+    public void startup() {
+        sseExecutor = new ThreadPoolTaskExecutor();
+        sseExecutor.setCorePoolSize(Math.max(1, sseMax / 8));
+        sseExecutor.setMaxPoolSize(sseMax);
+        sseExecutor.setQueueCapacity(0);
+        sseExecutor.setThreadNamePrefix("chat-sse-");
+        sseExecutor.initialize();
+    }
+
+    /**
+     * 关 SSE 转发线程池
+     */
+    public void shutdown() {
+        if (sseExecutor != null) {
+            sseExecutor.shutdown();
+        }
+    }
+
+    /**
+     * 写入结果流条目：XADD 写入结果流
+     *
+     * 处理逻辑：
+     *  - 终态（done/error）写入时：直接设置 TTL 并清理续期记录；
+     *  - 非终态条目写入时：按半 TTL 续期（避免频繁续期），保证断线/刷新可续传时间窗
+     *
+     * @param msgId 助手消息主键（结果流标识）
+     * @param type 事件类型（ChatEventEnum）
+     * @param data 事件数据（JSON 字符串）
+     */
+    public void writeMessage(long msgId, String type, String data) {
+
+        // 1、写入结果流
+        String key = buildResultKey(msgId);
+        stringRedisTemplate.opsForStream().add(StreamRecords
+                .mapBacked(Map.of(
+                        "type", type,
+                        "data", data == null ? "" : data
+                ))
+                .withStreamKey(key));
+
+        // 2、完整终态（done/error）写入时：直接设置 TTL 并清理续期记录；
+        long now = System.currentTimeMillis();
+        if (ChatEventEnum.DONE.getCode().equals(type) || ChatEventEnum.ERROR.getCode().equals(type)) {
+            stringRedisTemplate.expire(key, resultTtlSeconds, TimeUnit.SECONDS);
+            resultExpireAt.remove(msgId);
+            return;
+        }
+
+        // 3、非终态条目写入时：按半 TTL 续期（避免频繁续期），保证断线/刷新可续传时间窗
+        Long last = resultExpireAt.get(msgId);
+        if (last == null || now - last >= resultTtlSeconds * 1000 / 2) {
+            stringRedisTemplate.expire(key, resultTtlSeconds, TimeUnit.SECONDS);
+            resultExpireAt.put(msgId, now);
+        }
+    }
+
+    /**
+     * 监控结果流条目：XREAD 阻塞拉取结果流条目并转发为 SSE，终态事件（done/error）即结束
+     *
+     * @param msgId 助手消息主键（结果流标识）
+     * @param lastEventId 上次接收到的事件 ID，用于续传
+     */
+    public SseEmitter monitorMessage(long msgId, String lastEventId) {
+        SseEmitter emitter = new SseEmitter(streamTimeout);
+        try {
+            sseExecutor.execute(() -> {
+                try {
+                    monitorMessage(emitter, msgId, lastEventId);
+                    emitter.complete();
+                } catch (Exception e) {
+                    logger.warn("对话流转发异常, msgId={}, err={}", msgId, e.getMessage());
+                    sendError(emitter, e.getMessage());
+                }
+            });
+        } catch (TaskRejectedException e) {
+            logger.warn("对话转发并发已满, err={}", e.getMessage());
+            sendError(emitter, I18nUtil.getString("chat_busy"));
+        }
+        return emitter;
+    }
+
+    /**
+     * SSE 转发循环：XREAD 阻塞拉取结果流条目并转发为 SSE，终态事件（done/error）即结束
+     *
+     * 处理逻辑：
+     *  - 注册 SSE 连接回调：连接完成/超时/异常时置取消标志，终止转发循环
+     *  - 下发结果流标识事件：客户端可据此订阅后续事件，或在断线/刷新后续传
+     *  - 循环读取结果流并转发 SSE：XREAD 阻塞拉取结果流条目，无新条目时发送空闲心跳，终态事件（done/error）即结束
+     *
+     * @param emitter SSE 连接
+     * @param msgId 助手消息主键（结果流标识）
+     * @param lastEventId 上次接收到的事件 ID，用于续传
+     */
+    private void monitorMessage(SseEmitter emitter, long msgId, String lastEventId) {
+
+        // 1、注册 SSE 连接回调：连接完成/超时/异常时置取消标志，终止转发循环
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+        emitter.onCompletion(() -> cancelled.set(true));
+        emitter.onTimeout(() -> cancelled.set(true));
+        emitter.onError(e -> cancelled.set(true));
+
+        // 2、参数初始化：续传起点、超时截止、连续异常计数
+        String fromId = (lastEventId == null || lastEventId.isBlank()) ? "0" : lastEventId;
+        long deadline = System.currentTimeMillis() + streamTimeout;
+        int errorCount = 0;
+
+        // 3、下发结果流标识事件：客户端可据此订阅后续事件，或在断线/刷新后续传
+        sendEvent(emitter, ChatEventEnum.STREAM.getCode(), String.valueOf(msgId), null, cancelled);
+        String initialSessionData = sessionDataByMessage(msgId);
+        if (initialSessionData != null) {
+            sendEvent(emitter, ChatEventEnum.SESSION.getCode(), initialSessionData, null, cancelled);
+        }
+
+        // 4、循环读取结果流并转发 SSE
+        while (!cancelled.get()) {
+            if (System.currentTimeMillis() > deadline) {
+                logger.warn("对话流转发超时, msgId={}", msgId);
+                break;
+            }
+
+            // 4.1、阻塞拉取结果流条目（XREAD），异常时连续失败达阈值才中断，客户端可再续传
+            List<MapRecord<String, Object, Object>> records;
+            try {
+                records = readMessageFromStream(msgId, fromId);
+            } catch (Exception e) {
+                // Redis 抖动容错：连续失败达阈值才中断，客户端可再续传
+                errorCount++;
+                logger.warn("对话流读取异常, msgId={}, err={}", msgId, e.getMessage());
+                if (errorCount >= 3) {
+                    break;
+                }
+                sleepQuietly(500);
+                continue;
+            }
+            errorCount = 0;
+
+            // 4.2、无新条目时发送空闲心跳，防止网关/浏览器因长时间无数据断开
+            if (records == null || records.isEmpty()) {
+                sendEvent(emitter, ChatEventEnum.PING.getCode(), "ping", null, cancelled);
+                continue;
+            }
+
+            // 4.3、转发结果流条目为 SSE 事件，终态事件（done/error）即结束转发
+            for (MapRecord<String, Object, Object> record : records) {
+                fromId = record.getId().getValue();
+                String type = str(record.getValue().get("type"));
+                String data = str(record.getValue().get("data"));
+                logger.debug("sendEvent: msgId=" + msgId + ", type=" + type + ", data=" + data);
+                sendEvent(emitter, type, data, fromId, cancelled);
+
+                // 4.4、终态事件（done/error）即结束转发
+                if (ChatEventEnum.DONE.getCode().equals(type) || ChatEventEnum.ERROR.getCode().equals(type)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * 查询结果流条目：XREAD 从结果流按 {@code fromId} 之后阻塞读取条目
+     */
+    private List<MapRecord<String, Object, Object>> readMessageFromStream(long msgId, String fromId) {
+        String startId = (fromId == null || fromId.isBlank()) ? "0" : fromId;
+        return stringRedisTemplate.opsForStream().read(
+                StreamReadOptions.empty()
+                        .count(READ_BATCH_SIZE)
+                        .block(Duration.ofMillis(READ_BLOCK_MILLIS)),
+                StreamOffset.create(
+                        buildResultKey(msgId),
+                        ReadOffset.from(startId))
+        );
+    }
+
+    /**
+     * 错误连接：下发 error 终态并结束
+     */
+    public SseEmitter errorMessage(String message) {
+        SseEmitter emitter = new SseEmitter(streamTimeout);
+        sendError(emitter, message);
+        return emitter;
+    }
+
+    /**
+     * 会话状态事件数据（按会话ID）
+     */
+    public String sessionData(long sessionId) {
+        Session session = sessionMapper.load(sessionId);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("sessionId", sessionId);
+        data.put("status", session == null ? SessionStatusEnum.IDLE.getCode() : session.getStatus());
+        return GSON.toJson(data);
+    }
+
+    /**
+     * 会话状态事件数据（按消息ID反查会话）
+     */
+    private String sessionDataByMessage(long msgId) {
+        SessionMessage message = sessionMessageMapper.load(msgId);
+        return message == null ? null : sessionData(message.getSessionId());
+    }
+
+    /**
+     * 下发错误事件：（{@code error} 终态）并结束 SSE 连接；发送失败忽略
+     */
+    private void sendError(SseEmitter emitter, String msg) {
+        try {
+            String text = msg == null ? I18nUtil.getString("chat_error_generic") : msg;
+            emitter.send(SseEmitter.event().name(ChatEventEnum.ERROR.getCode()).data(text));
+        } catch (Exception ignored) {
+        }
+        emitter.complete();
+    }
+
+    /**
+     * 发送单个 SSE 事件：发送异常说明客户端已断开，置取消标志以终止转发循环
+     */
+    private void sendEvent(SseEmitter emitter, String event, String data, String id, AtomicBoolean cancelled) {
+        if (cancelled.get()) {
+            return;
+        }
+        try {
+            SseEmitter.SseEventBuilder builder = SseEmitter.event().name(event).data(data);
+            if (id != null && !id.isBlank()) {
+                builder.id(id);
+            }
+            emitter.send(builder);
+        } catch (Exception e) {
+            cancelled.set(true);
+        }
+    }
+
+    /**
+     * 构建结果流 key：xxl:ai:chat:result:{msgId}
+     */
+    private String buildResultKey(long msgId) {
+        return AI_CHAT_TASK_RESULT + msgId;
+    }
+
+    /**
+     * null 安全字符串转换
+     */
+    private static String str(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    /**
+     * 静默休眠（Redis 抖动退避用），保留中断标志以便线程可被优雅停止
+     */
+    private void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+}

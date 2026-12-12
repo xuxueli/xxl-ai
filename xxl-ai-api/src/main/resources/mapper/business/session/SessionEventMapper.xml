@@ -79,14 +79,6 @@
 		WHERE id = #{id}
 	</update>
 
-	<update id="finishRunning" parameterType="java.util.HashMap" >
-		UPDATE xxl_ai_session_event
-		SET status = #{status},
-			ended_at = #{endedAt},
-			update_time = NOW()
-		WHERE status = 'running'
-	</update>
-
 	<update id="finishByMessageIds" parameterType="java.util.HashMap" >
 		UPDATE xxl_ai_session_event
 		SET status = #{status},
