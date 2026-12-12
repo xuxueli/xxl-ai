@@ -58,7 +58,7 @@ public abstract class RagTool {
     /** 默认检索数量 */
     private static final int DEFAULT_TOP_K = 5;
 
-    protected final Logger logger = LoggerFactory.getLogger(getClass());
+    private static final Logger logger = LoggerFactory.getLogger(RagTool.class);
 
     @Resource
     protected SupplierService supplierService;
@@ -167,10 +167,10 @@ public abstract class RagTool {
      */
     public int vectorize(KnowledgeBase kb, long docId, String content) {
 
-        // 解析知识库向量存储
         if (StringTool.isBlank(content)) {
             throw new IllegalArgumentException("文档内容为空，无法向量化");
         }
+        // 解析知识库向量存储（未配置嵌入模型时拒绝）
         VectorStore vectorStore = resolveVectorStore(kb);
         if (vectorStore == null) {
             throw new IllegalArgumentException("知识库未配置有效的向量化模型，请先配置");
@@ -185,14 +185,14 @@ public abstract class RagTool {
             // 清理旧向量，支持重复向量化
             deleteByDoc(vectorStore, docId);
 
-            // 2、文本分片 → Document（含 docId/chunkIndex 元数据）→ VectorStore.add（内部嵌入）
+            // 2、文本分片 → Document（含 docId/chunkIndex 元数据）
             List<Document> documents = new ArrayList<>(chunks.size());
             for (int i = 0; i < chunks.size(); i++) {
                 documents.add(buildDocument(docId, i, chunks.get(i)));
             }
 
-            // 3、写入向量库（内部嵌入）
-            vectorStore.add(documents);
+            // 3、写入向量库（内部嵌入，实现类可追加写入校验）
+            addDocuments(vectorStore, docId, documents);
             return chunks.size();
         } catch (Exception e) {
             logger.warn("文档向量化失败, docId={}, err={}", docId, e.getMessage());
@@ -201,11 +201,11 @@ public abstract class RagTool {
     }
 
     /**
-     * 向量检索：按 查询文本 召回知识库相关内容分片
+     * 向量检索：按查询文本召回知识库相关内容分片
      *
      * @param kb    知识库（需已配置嵌入供应商/模型）
      * @param query 检索内容
-     * @param  topK  检索数量（<=0 则按知识库配置或缺省值 DEFAULT_TOP_K）
+     * @param topK  检索数量（&lt;=0 则按知识库配置或缺省值 DEFAULT_TOP_K）
      *
      * @return 命中记录 [{text, docId, chunkIndex, score}]
      * @throws IllegalArgumentException 检索内容为空 / 未配置嵌入模型
@@ -213,10 +213,10 @@ public abstract class RagTool {
      */
     public List<Map<String, Object>> search(KnowledgeBase kb, String query, int topK) {
 
-        // 解析知识库向量存储
         if (StringTool.isBlank(query)) {
             throw new IllegalArgumentException("检索内容不能为空");
         }
+        // 解析知识库向量存储（未配置嵌入模型时拒绝）
         VectorStore vectorStore = resolveVectorStore(kb);
         if (vectorStore == null) {
             throw new IllegalArgumentException("知识库未配置有效的向量化模型，请先配置");
@@ -293,6 +293,17 @@ public abstract class RagTool {
      * @return 向量存储
      */
     protected abstract VectorStore buildVectorStore(KnowledgeBase kb, SupplierRuntime runtime);
+
+    /**
+     * 写入向量文档；实现类可覆盖以追加写入后的校验（缺省直接写入）
+     *
+     * @param vectorStore 向量存储
+     * @param docId       文档ID
+     * @param documents   待写入分片
+     */
+    protected void addDocuments(VectorStore vectorStore, long docId, List<Document> documents) {
+        vectorStore.add(documents);
+    }
 
     // ==================== 内部工具方法（知识库/嵌入模型解析） ====================
 

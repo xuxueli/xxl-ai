@@ -1,0 +1,90 @@
+# docker-compose version
+# 默认向量库为 Redis（xxl-ai.rag.store=redis）；仅当显式配置 xxl-ai.rag.store=milvus 时才需要以下服务
+
+services:
+
+  # ==================== 向量数据库：etcd + minio + milvus（可选） ====================
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.25
+    container_name: xxl-ai-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - ${MILVUS_PATH}/etcd:/etcd
+    command: etcd -advertise-client-urls=http://etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - xxl-ai-network
+
+  minio:
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z
+    container_name: xxl-ai-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports:
+      - "9001:9001"
+      - "9000:9000"
+    volumes:
+      - ${MILVUS_PATH}/minio:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - xxl-ai-network
+
+  milvus:
+    image: milvusdb/milvus:v3.0.2
+    container_name: xxl-ai-milvus
+    # 说明：以 root 运行，避免数据卷属主非 milvus 时的权限问题
+    user: "0:0"
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      MINIO_REGION: us-east-1
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    volumes:
+      - ${MILVUS_PATH}/milvus:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    depends_on:
+      - etcd
+      - minio
+    networks:
+      - xxl-ai-network
+
+  attu:
+    image: zilliz/attu:v3.0.1
+    container_name: xxl-ai-attu
+    ports:
+      - "3030:3000"
+    environment:
+      MILVUS_ADDRESS: milvus:19530
+    depends_on:
+      - milvus
+    networks:
+      - xxl-ai-network
+
+networks:
+  xxl-ai-network:
+    driver: bridge

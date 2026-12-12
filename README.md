@@ -42,7 +42,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 | 定位 | Agent 编排、一键发布、权限治理 | 本地优先，直接操作本机项目与系统能力 |
 | 扩展 | MCP + SKILL + RAG，多供应商，流式对话 | 本地文件 / 终端 / 浏览器面板，三档权限模式 |
 | 模块 | `xxl-ai-api` + `xxl-ai-ui` | `xxl-ai-desk` |
-| 依赖 | MySQL + Redis + Milvus | 零依赖（仅本地 SQLite） |
+| 依赖 | MySQL + Redis+ Milvus（可选） | 零依赖（仅本地 SQLite） |
 
 ## Documentation
 - [中文文档](https://www.xuxueli.com/xxl-ai/)
@@ -64,7 +64,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 
 - **MCP + SKILL + RAG，让 Agent 真能干活（标准化扩展）**
 
-- 4、RAG 知识库：知识库 + 文档管理，文档分片向量化入库（Milvus），对话时检索上下文自动注入；
+- 4、RAG 知识库：知识库 + 文档管理，文档分片向量化入库，对话时检索上下文自动注入；
 - 5、MCP 工具：支持远程（Streamable HTTP）与本地（stdio）MCP 服务接入，工具自动装配给 Agent，另附示例 MCP 服务 `xxl-ai-sample`；
 - 6、SKILL 技能：以 `SKILL.md` + 文件树沉淀领域知识与脚本，自动物化为 Agent 可执行的技能目录；
 

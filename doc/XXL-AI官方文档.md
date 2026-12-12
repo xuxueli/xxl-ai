@@ -26,7 +26,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 | 定位 | Agent 编排、一键发布、权限治理 | 本地优先，直接操作本机项目与系统能力 |
 | 扩展 | MCP + SKILL + RAG，多供应商，流式对话 | 本地文件 / 终端 / 浏览器面板，三档资源权限 |
 | 模块 | `xxl-ai-api` + `xxl-ai-ui` | `xxl-ai-desk` |
-| 依赖 | MySQL + Redis + Milvus | 零依赖（仅本地 SQLite） |
+| 依赖 | MySQL + Redis + Milvus（可选） | 零依赖（仅本地 SQLite） |
 
 ### 1.2 特性
 
@@ -40,7 +40,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 
 - **MCP + SKILL + RAG，让 Agent 真能干活（标准化扩展）**
 
-- 4、RAG 知识库：知识库 + 文档管理，文档分片向量化入库（Milvus），对话时检索上下文自动注入；
+- 4、RAG 知识库：知识库 + 文档管理，文档分片向量化入库（Redis/Milvus），对话时检索上下文自动注入；
 - 5、MCP 工具：支持远程（Streamable HTTP）与本地（stdio）MCP 服务接入，工具自动装配给 Agent，另附示例 MCP 服务 `xxl-ai-sample`；
 - 6、SKILL 技能：以 `SKILL.md` + 文件树沉淀领域知识与脚本，自动物化为 Agent 可执行的技能目录；
 
@@ -106,9 +106,9 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 - Maven：3+
 - Jdk：17+
 - Mysql：8.0+
-- Redis：7.0+
+- Redis：8.0+
 - NodeJs：22+
-- Milvus：2.6+（可选：RAG 知识库向量化需要）
+- Milvus：2.6+（可选：RAG 知识库向量库，缺省使用 Redis）
 
 ### 1.5 发展历程
 
@@ -122,7 +122,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 
 #### 2.1.1 环境准备
 
-- 后端：JDK 17+、Maven 3+、MySQL 8.0+、Redis 7.0+（RAG 向量化另需 Milvus 2.6+）；
+- 后端：JDK 17+、Maven 3+、MySQL 8.0+、Redis 8.0+、Milvus 2.6+（可选）；
 - 前端：Node.js 22+
 
 #### 2.1.2 初始化数据库
@@ -173,7 +173,10 @@ spring.data.redis.port=6379
 spring.data.redis.database=0
 spring.data.redis.password=
 
-### xxl-ai, milvus。向量数据库配置
+### xxl-ai, rag。向量库实现：redis（缺省）/ milvus；
+xxl-ai.rag.store=redis
+
+### xxl-ai, milvus。向量数据库配置（仅 xxl-ai.rag.store=milvus 时使用）
 xxl-ai.milvus.uri=http://127.0.0.1:19530
 xxl-ai.milvus.username=
 xxl-ai.milvus.password=
@@ -440,7 +443,7 @@ npm run build:win
 
 ![图片](https://www.xuxueli.com/project/static/xxl-ai/images/img_12.png "RAG知识库管理：知识库列表")
 
-- 进入知识库的「文档管理」，可「新增」（粘贴文本）或「上传文档」（txt / md）；勾选文档后执行「向量化」或「全库向量化」写入 Milvus，状态变为「已向量化」，并展示分片数。
+- 进入知识库的「文档管理」，可「新增」（粘贴文本）或「上传文档」（txt / md）；勾选文档后执行「向量化」或「全库向量化」写入向量库，状态变为「已向量化」，并展示分片数。
 
 ![图片](https://www.xuxueli.com/project/static/xxl-ai/images/img_13.png "知识文档管理：已向量化文档与分片数")
 
@@ -632,7 +635,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 | 产品形态 | B/S Web 应用，浏览器访问（开发 `:3000`，部署 `:8080` 单包） | C/S 桌面应用，Electron 一键安装（mac / win / linux） |
 | 运行位置 | 服务器（集群可水平扩展） | 用户本机（单机本地优先） |
 | 服务对象 | 多用户 / 多业务空间（Tenant）团队 | 单用户本地工作台 |
-| 与其它模块关系 | 依赖 MySQL / Redis / Milvus | **零依赖**：不连 api / ui / sample 及其 MySQL / Redis / Milvus |
+| 与其它模块关系 | 依赖 MySQL / Redis/ Milvus（可选） | **零依赖**：不连 api / ui / sample 及其 MySQL / Redis / Milvus |
 
 ### 4.2 特性对比
 
@@ -643,7 +646,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 | 流式对话 | SSE + Redis Stream 无状态化，支持集群部署与断线 / 刷新续传；思考 / 工具 / 正文时间线、轮次状态与 Token 统计 | 主进程 / 运行时进程 IPC 事件流，思考 / 工具 / 正文按发生顺序时间线渲染，轮次耗时摘要、会话状态信息条、代码高亮 |
 | MCP 工具 | 远程（Streamable HTTP）与本地（stdio）在线管理、连通测试，运行时自动装配 | 扩展中心统一管理 + mcp.so 市场发现，按 Agent 勾选后装配 |
 | SKILL 技能 | 在线管理 `SKILL.md` + 文件树，支持本地上传 Zip（一包多技能、同名禁止），自动物化为可执行技能目录 | 扩展中心统一管理 + 目录 / Zip 导入 + skills.sh / GitHub 市场安装，按 Agent 勾选后装配 |
-| RAG 知识库 | 知识库 + 文档管理，分片向量化入 Milvus，对话自动检索注入 | / |
+| RAG 知识库 | 知识库 + 文档管理，分片向量化入库，对话自动检索注入 | / |
 | 本地系统能力 | 不直接操作本机文件 / 终端 / 浏览器 | **核心差异**：本地文件读写与检索、终端命令（node-pty + xterm）、Git 变更审核、统一工具面板（文件 / Git / 终端 / 浏览器） |
 | 读 / 写安全控制 | 空间归属 + RBAC + 审计日志 | **三档资源权限**：仅可查看全局读、工作区内修改限定项目与系统临时目录、完全权限全局读写；敏感操作统一拦截，越界在输入框位置内联展示审批「允许本次 / 本会话允许 / 拒绝」 |
 | 会话与上下文 | 会话 / 消息落 MySQL，按空间隔离；公开端以 `uuid` + `visitorId` 隔离 | 会话 / 消息落本地 SQLite，1:1 归属项目并绑定 Agent；生成中会话内存缓存，切换不丢流式增量；项目维度记忆 |
@@ -651,7 +654,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 | 定时任务 | / | 定时任务：Cron触发规则、任务列表 / 运行日志 / 调度设置、立即运行、会话复用与阻塞策略、任务超时、最大并发、巡检兜底、保持电脑不休眠、定时会话交互自动结算 |
 | 应用中心与内置应用 | / | 应用中心 + 内置笔记：安装 / 启用 / 配置分离，应用设置面板按应用注册，卸载不清除本地业务文件 |
 | 界面自定义 | 主题与 i18n | 应用名称 / Slogan、Logo、会话区背景图与不透明度、浅色 / 深色 / 跟随系统 + 多主题配色、中 / 英双语 |
-| 数据存储 | MySQL（业务 + 平台表）、Redis（登录态 + 对话流）、Milvus（向量） | 单文件 SQLite（better-sqlite3 + Drizzle），运行时数据目录可自定义 |
+| 数据存储 | MySQL（业务 + 平台表）、Redis（登录态 + 对话流 + 向量检索）、Milvus（可选） | 单文件 SQLite（better-sqlite3 + Drizzle），运行时数据目录可自定义 |
 | 登录与权限 | XXL-SSO 登录（Redis 存储登录态）、RBAC 菜单 / 按钮权限、动态菜单零路由改动 | 无登录 / 无角色体系，纯本地应用 |
 | 多语言与主题 | Vue3 + Element Plus + TypeScript，中 / 英 i18n，动态菜单 | Vue3 + Element Plus + TypeScript，中 / 英 i18n，浅色 / 深色 / 跟随系统 + 多主题配色 |
 | 部署与运维 | 前后端分离开发、前端内嵌单包部署、Docker Compose 一键部署 | electron-builder 三平台打包（dmg / nsis / AppImage 等），免安装可 `pack` |
@@ -660,7 +663,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 ### 4.3 差异剖析
 
 1. **架构定位差异**：云版是「平台」——多租户、多用户、多空间，资源（供应商 / 知识库 / MCP / SKILL / Agent）集中管理、统一发布；本地版是「客户端」——单机单用户、本地优先，围绕本机项目目录工作。
-2. **数据与部署差异**：云版依赖 MySQL + Redis + Milvus 三件套，支持集群扩展与高可用；本地版仅需一个 SQLite 单文件，零服务依赖，安装即用、离线可用。
+2. **数据与部署差异**：云版依赖 MySQL + Redis，Milvus 按需可选，支持集群扩展与高可用；本地版仅需一个 SQLite 单文件，零服务依赖，安装即用、离线可用。
 3. **运行时差异**：云版基于 spring-ai `ChatClient`，对话生成 worker 经 Redis Stream 解耦，支持无状态转发与断点续传；本地版基于 Pi Agent 运行时，独立 `utilityProcess` 承载模型调用与工具执行，主进程只做 IPC 网关与越界审批，保证流式与 UI 顺滑。
 4. **能力侧重差异**：云版强在「资源编排 + 一键发布 + 权限治理 + 团队协作」；本地版强在「本地系统操作」——直接读写项目文件、执行终端命令、内嵌浏览器 / 文件编辑器，是真正落地到编码场景的本地 Agent。
 5. **安全控制差异**：云版以空间 + RBAC + 审计做边界；本地版以「三档资源权限 + 路径闸门 + 敏感操作拦截」做边界（默认工作区内修改，完全权限下敏感目录仍拦截）。
@@ -747,7 +750,7 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 
 云版以「**一套仓库、两种运行态、分层解耦**」为核心设计思路：
 
-- **分层解耦**：入口（管理端 admin / 公开端访客）/ 前端（`xxl-ai-ui`）/ 应用（`xxl-ai-api`：`framework` 平台内置 + `business` 业务扩展）/ 运行时（`business/harness`）/ 支撑（MySQL / Redis / Milvus）/ 外部（OpenAI 兼容供应商、MCP 服务）各层单向依赖，上层不绕过下层；
+- **分层解耦**：入口（管理端 admin / 公开端访客）/ 前端（`xxl-ai-ui`）/ 应用（`xxl-ai-api`：`framework` 平台内置 + `business` 业务扩展）/ 运行时（`business/harness`）/ 支撑（MySQL / Redis/ Milvus（可选））/ 外部（OpenAI 兼容供应商、MCP 服务）各层单向依赖，上层不绕过下层；
 - **开发分离、部署合并**：开发期前后端独立启动、独立迭代（前端 3000、后端 8080）；部署期前端产物内嵌进 API jar，单包（单进程单端口）发布，无需 Nginx 与 History 回退（Hash 路由）；
 - **能力分层落位**：平台内置能力（登录鉴权、RBAC、系统管理、审计）入 `framework`，业务能力（space / supplier / knowledge / mcp / skill / agent / chat / memory）入 `business`，Agent 运行时支撑（llm / chat / rag / mcp / skill / supplier，无 Controller）入 `business/harness`；
 - **共享底座**：前后端共享数据库表结构、空间与 RBAC 权限模型、登录鉴权（XXL-SSO）、系统管理能力、统一响应规范与开发 SKILL 规范；
@@ -762,7 +765,7 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 | 登录鉴权 | XXL-SSO（`com.xuxueli:xxl-sso-core`，`@XxlSso` 注解鉴权，登录态存 Redis） |
 | 权限模型 | RBAC 菜单 / 按钮级（`XxlRoleEnum` 枚举资源，`v-hasPermi` 前端校验） |
 | 前端框架 | Vue3 + Vite + Element Plus + TypeScript，Hash 路由，中 / 英 i18n |
-| 数据存储 | MySQL（平台表 + 业务表）+ Redis（登录态 / 对话流）+ Milvus（RAG 向量库） |
+| 数据存储 | MySQL（平台表 + 业务表）+ Redis（登录态 / 对话流 / 向量检索）+ Milvus（可选） |
 | 部署运维 | Maven 构建 + Docker Compose 一键部署（mysql + redis + milvus + api + sample） |
 
 ### 5.2、Monorepo 仓库
@@ -890,7 +893,7 @@ XXL-AI 开发期前后端分离、部署期合并：前端产物内嵌进 API ja
 | 供应商 | `business/supplier` + `harness/model` | OpenAI 兼容供应商与模型（对话 / 嵌入）接入，模型实例构建与缓存 |
 | SKILL | `business/skill` + `harness/skill` | 技能文件树物化为可执行沙箱，注入技能索引与读取工具 |
 | MCP | `business/mcp` + `harness/mcp` | 远程 / 本地 MCP 服务接入，工具转换为 spring-ai 工具回调 |
-| 知识 | `business/knowledge` + `harness/rag` | 知识库文档分片向量化入 Milvus，对话检索上下文注入 |
+| 知识 | `business/knowledge` + `harness/rag` | 知识库文档分片向量化入库，对话检索上下文注入 |
 | 记忆 | `business/memory` + `harness/memory` | 短期会话消息、长期巩固式记忆、语义知识、程序技能四类记忆 |
 
 #### 5.4.1、Agent
@@ -952,7 +955,7 @@ MCP 负责把外部工具接进会话，支持远程（Streamable HTTP）与本�
 
 知识库负责「语义记忆」：文档托管、解析与分片向量化，对话时按知识库检索并自动注入上下文。
 
-- **RAG `RagTool`**：每知识库对应一个 Milvus 集合 `kb_base_{baseId}`（COSINE / FLAT），文档分片向量化写入、检索经 `QuestionAnswerAdvisor` 自动注入上下文；内聚嵌入模型解析、向量存储缓存与文本分片。
+- **RAG `RagTool`**：抽象类 + `Milvus` / `Redis` 两套实现（`xxl-ai.rag.store` 选择，缺省 Redis），每知识库对应一个向量集合/索引 `kb_base_{baseId}`（COSINE / FLAT），文档分片向量化写入、检索经 `QuestionAnswerAdvisor` 自动注入上下文；内聚嵌入模型解析、向量存储缓存与文本分片。
 
 #### 5.4.6、记忆：短期 / 长期 / 语义 / 程序
 
@@ -964,7 +967,7 @@ MCP 负责把外部工具接进会话，支持远程（Streamable HTTP）与本�
 |---|---|---|
 | 短期 / 工作记忆 | `xxl_ai_session_message` + `xxl_ai_session_event` + `ChatStreamTool` | 按会话装载的历史消息；思考/工具/提示落事件，消息只存最终输出 |
 | 情景记忆（画像 / 偏好） | `xxl_ai_memory` + `MemoryTool` + `MemoryArchiveTool` | 巩固式长期记忆，Agent × 访客 维度 |
-| 语义记忆（共享知识） | knowledge 模块 + `RagTool` + Milvus | 知识库分片向量化与检索注入 |
+| 语义记忆（共享知识） | knowledge 模块 + `RagTool` + 向量库| 知识库分片向量化与检索注入 |
 | 程序记忆（技能） | skill 模块 + `SkillSyncTool` 物化 / `RuntimeToolFactory` 沙箱 | 可执行技能物化到终端 / 文件沙箱 |
 
 整体链路（`business/harness` 运行时）：
@@ -1084,7 +1087,7 @@ content 的固定维度（无内容的维度整节省略）：
 | 记忆类型 | XXL-AI 落点 | 对应范式 |
 |---|---|---|
 | 短期 / 工作记忆 | SessionMsg（含 reasoning、状态机） | 上下文内 |
-| 语义记忆（知识） | knowledge 模块 + `RagTool` + Milvus | 外部检索 |
+| 语义记忆（知识） | knowledge 模块 + `RagTool` + 向量库 | 外部检索 |
 | 情景记忆（画像 / 偏好） | `Memory` 实体 + `MemoryTool` + `MemoryArchiveTool` | 巩固式 |
 | 程序记忆（技能） | skill 模块 + `SkillSyncTool` 物化 / `RuntimeToolFactory` 沙箱 | 可执行 |
 
@@ -1866,7 +1869,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 2、【亮点】**MCP + SKILL + RAG 三位一体（让 Agent 真能干活）**：
   - MCP工具：支持 远程（Streamable HTTP）/ 本地（stdio）MCP 服务在线管理及连通测试，Agent 运行时自动装配可用工具；
   - SKILL 技能：支持在线管理 `SKILL.md` 及文件树内容与脚本，自动物化为可执行技能目录，Agent 运行时自动装配可用技能；
-  - RAG 知识库：支持多类型文档托管、解析与向量化，文档分片向量化入 Milvus，对话时自动检索并注入上下文。
+  - RAG 知识库：支持多类型文档托管、解析与向量化，文档分片向量化入库，对话时自动检索并注入上下文。
 - 3、【亮点】**流式对话 SSE 无状态化（架构亮点）**：生成与下发经 Redis Stream 解耦——请求节点只做校验落库与转发，worker 异步生成；支持集群部署与断线 / 刷新续传，助手占位主键 `msgId` 复用为结果流标识，一轮对话一条流，生成结果不丢失（详见 5.5.1）。
 - 4、【亮点】**多模型供应商统一接入**：兼容 OpenAI 协议（Deepseek / 智谱GLM / Ollama / OpenCode 等），供应商 + 模型两级管理，支持连通测试与远程模型自动导入，区分对话模型 / 嵌入模型。
 - 5、【新增】**工程化底座开箱即用**：XXL-SSO 登录、RBAC 菜单 / 按钮权限（动态菜单、零路由改动）、多业务空间隔离、Monorepo 前后端分离。

@@ -8,6 +8,8 @@ import io.milvus.client.MilvusServiceClient;
 import io.milvus.param.ConnectParam;
 import io.milvus.param.IndexType;
 import io.milvus.param.MetricType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.milvus.MilvusVectorStore;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +27,8 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "xxl-ai.rag.store", havingValue = "milvus")
 public class MilvusRagTool extends RagTool {
+
+    private static final Logger logger = LoggerFactory.getLogger(MilvusRagTool.class);
 
     @Value("${xxl-ai.milvus.uri:http://127.0.0.1:19530}")
     private String uri;
