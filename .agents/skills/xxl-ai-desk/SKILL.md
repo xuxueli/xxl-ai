@@ -387,9 +387,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 路径校验唯一闸门：`guardPath / guardPaths` → `hitl` → 主进程 → 渲染层；禁止自写路径判断。
 - 权限档位：`read-only` 全局可读、禁止写 / 命令；`workspace-write` 仅项目目录与系统临时目录直接写；`full-access` 全局读写。
 - 信任域：项目目录与技能库 `{dataDir}/skills` 完全信任；敏感路径即使 `full-access` 也禁写，由 `protectedPathOf` 兜底。
-- 一次工具调用一次审批；多个越界目标合并一张卡片；磁盘根目录标注「全盘」。
+- 一次工具调用一次审批；多个越界目标合并一张卡片。
 - 技能库整库可读、不弹审批；启用只决定提示词注入与 `read_skill` 可用。
-- `run_command` 的路径识别只防误操作，不是安全边界；禁止叠加脆弱的只读命令白名单。
+- `run_command` 只对「写入用途」路径审批：重定向目标、`cd / pushd` 作用域、写类命令（删除 / 创建 / 复制 / 就地改写 / 输出参数）的操作数；读取操作数全局放行。路径识别只防误操作，不是安全边界；禁止叠加脆弱的只读命令白名单。
 - 生命周期支持超时 / `AbortSignal`；`close` 幂等；官方方案优先：`pi-mcp` / `pi-ai` / `pi-agent-core`。
 
 ### 3.4 人机交互（硬）

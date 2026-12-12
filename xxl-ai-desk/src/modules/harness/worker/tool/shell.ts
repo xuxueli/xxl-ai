@@ -1,7 +1,7 @@
 /*
  * 终端类内置工具：在项目目录内执行 shell 命令。
- *   - 命令策略（危险命令 / 越界路径）见 shellPolicy.ts；
- *   - 显式访问项目目录外的路径时，走与文件工具相同的越界审批；
+ *   - 命令策略（危险命令 / 越界写入）见 shellPolicy.ts；
+ *   - 命令写入项目目录外的路径时，走与文件工具相同的越界审批；读取不触发审批；
  *   - 串行执行，用户终止时同步杀掉子进程；输出统一截断，避免大 buffer 常驻。
  *
  * @author xuxueli 2026-10-31
@@ -20,7 +20,7 @@ import {
   type ToolContext,
   type ToolEntry
 } from './toolkit'
-import { detectDangerousCommand, findOutsideTargets } from './shellPolicy'
+import { detectDangerousCommand, findOutsideWriteTargets } from './shellPolicy'
 import { guardPaths } from '../runtime/sandbox'
 
 /* 运行时 PATH（主进程随每轮对话下发，供命令使用设置的 Node / Python 环境） */
@@ -43,8 +43,8 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
     name: 'run_command',
     label: '执行命令',
     description: describe(
-      '在项目目录内执行 shell 命令并返回输出（仅工作区内修改及以上权限可用）。危险命令（删除根目录、提权、管道执行远端脚本等）会被拦截；显式访问项目目录之外的路径会按当前权限处理',
-      'Run a shell command inside the project directory and return its output (workspace-write or full-access only). Destructive commands (root deletion, privilege escalation, piping remote scripts to a shell) are blocked; explicit access outside the project directory follows the current permission mode.'
+      '在项目目录内执行 shell 命令并返回输出（仅工作区内修改及以上权限可用）。危险命令（删除根目录、提权、管道执行远端脚本等）会被拦截；命令写入项目目录之外的路径会按当前权限处理',
+      'Run a shell command inside the project directory and return its output (workspace-write or full-access only). Destructive commands (root deletion, privilege escalation, piping remote scripts to a shell) are blocked; writes to paths outside the project directory follow the current permission mode.'
     ),
     parameters: obj({
       command: str({ description: '要执行的命令' }),
@@ -68,11 +68,11 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
           isError: true
         }
       }
-      /* 越界路径：一次工具调用的多个目标合并为一次审批（敏感目录由闸门统一拦截） */
+      /* 越界写入：一次工具调用的多个目标合并为一次审批（敏感目录由闸门统一拦截） */
       const outcome = await guardPaths({
         sessionId: context.sessionId,
         rootDir,
-        targets: findOutsideTargets(command, rootDir),
+        targets: findOutsideWriteTargets(command, rootDir),
         action: 'command',
         tool: 'run_command',
         language: context.language,

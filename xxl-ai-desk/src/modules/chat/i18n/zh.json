@@ -160,7 +160,7 @@
         "header": "权限审批申请",
         "write": "写入",
         "message": "Agent 想要{0}项目目录之外的文件",
-        "messageCommand": "Agent 想要在项目目录之外执行命令",
+        "messageCommand": "Agent 想要执行写入项目目录之外的命令",
         "command": "执行命令",
         "pathOutside": "目标路径（项目外）",
         "root": "项目目录",
@@ -168,8 +168,6 @@
         "sessionTip": "本会话内所有项目外访问都不再询问",
         "once": "允许一次",
         "session": "本会话全部允许",
-        "wholeDisk": "全盘",
-        "wholeDiskHint": "该路径是磁盘根目录，命令会扫描整个磁盘，可能耗时较久。",
         "deny": "拒绝"
       }
     },

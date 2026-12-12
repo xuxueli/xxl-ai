@@ -1,24 +1,73 @@
 /*
- * 终端命令策略：危险命令识别与越界路径解析（纯函数，便于单测与复用）。
+ * 终端命令策略：危险命令识别与越界写入解析（纯函数，便于单测与复用）。
  *   - 危险命令：命中即拒绝，覆盖删根 / 格式化 / 提权 / 远端脚本直执行等；
- *   - 越界路径：只识别命令中的静态路径（cd、重定向、绝对路径、~、相对 ..），
- *     动态展开（$VAR / 命令替换）不参与判定；
- *   - 代码文本（heredoc 正文、脚本片段、注释、URL）不是路径，不触发越界审批；
- *   - 无害设备路径（/dev/null 等）仅丢弃或回显输出，不参与越界与危险判定。
+ *   - 越界写入：只识别「写入用途」的静态路径——重定向目标、cd / pushd 作用域、
+ *     写类命令的文件操作数、显式输出参数；读取操作数全局放行，不参与审批；
+ *   - 代码文本（heredoc 正文、sed 地址表达式、正则、注释、URL）不是路径；
+ *   - 动态展开（$VAR / 命令替换）不参与判定；
+ *   - 无害设备路径（/dev/null 等）与卷根目录（/、C:\）不算越界写入目标。
  *
  * @author xuxueli 2026-10-31
  */
 
 import { homedir } from 'os'
-import { isAbsolute, join, resolve } from 'path'
+import { basename, isAbsolute, join, parse, resolve } from 'path'
 import { outsidePath } from '../runtime/sandbox'
 
 /* 无害设备路径：只做输出丢弃 / 回显，不写真实文件，无需越界审批 */
 const HARMLESS_DEVICE_PATHS = new Set(['/dev/null', '/dev/stdin', '/dev/stdout', '/dev/stderr'])
 
+/* 重定向操作符：分词时每个 > 单独成 token，其后一个 token 是写入目标 */
+const REDIRECT_TOKEN = '>'
+
+/* 显式输出参数：值即写入目标（只收长参数，避免 -o / -O 在不同命令里含义冲突） */
+const OUTPUT_FLAGS = new Set([
+  '--output',
+  '--output-dir',
+  '--output-file',
+  '--out',
+  '--outfile',
+  '--dest',
+  '--destination',
+  '--target-directory'
+])
+
+/* 写类命令：所有文件操作数都是写入目标（删除 / 创建 / 改属性 / 写文件） */
+const WRITE_OPERAND_COMMANDS = new Set([
+  'rm',
+  'unlink',
+  'rmdir',
+  'mkdir',
+  'touch',
+  'truncate',
+  'chmod',
+  'chown',
+  'chgrp',
+  'chflags',
+  'xattr',
+  'tee',
+  'shred',
+  'mkfifo',
+  'mknod'
+])
+
+/* 写类命令：最后一个文件操作数是写入目标（复制 / 移动 / 链接 / 同步） */
+const WRITE_DEST_COMMANDS = new Set(['cp', 'mv', 'ln', 'install', 'rsync', 'ditto'])
+
+/* 就地改写类命令：带 -i / --in-place 时文件操作数都是写入目标 */
+const IN_PLACE_COMMANDS = new Set(['sed', 'perl', 'ruby', 'gsed'])
+
 /* 是否为无害设备路径（仅标准输入 / 输出 / 错误三个文件描述符，避免放行任意 fd） */
 function isHarmlessDevice(absPath: string): boolean {
   return HARMLESS_DEVICE_PATHS.has(absPath) || /^\/dev\/fd\/[012]$/.test(absPath)
+}
+
+/*
+ * 是否为卷根目录（/、C:\）：裸根目录只能作为「作用范围」参数（df /、du -s /、tmutil ... /），
+ * 无法指向具体文件，不构成越界写入；真正的删根 / 改根权限由危险命令规则拦截。
+ */
+function isVolumeRoot(absPath: string): boolean {
+  return parse(absPath).root === absPath
 }
 
 /* 危险命令规则：命中即拦截，返回可读原因 */
@@ -132,12 +181,41 @@ function stripHeredocs(command: string): string {
   return kept.join('\n')
 }
 
-/* 简易分词：按空白切分并保留引号内容，同时把 ; | & 作为分隔符 */
-function tokenize(command: string): string[] {
-  const tokens: string[] = []
+/* 按未加引号的 ; | & 与换行切分命令段：段内才能确定命令名与参数归属 */
+function splitSegments(command: string): string[] {
+  const segments: string[] = []
   let current = ''
   let quote = ''
   for (const char of command) {
+    if (quote) {
+      current += char
+      if (char === quote) {
+        quote = ''
+      }
+      continue
+    }
+    if (char === '"' || char === "'") {
+      quote = char
+      current += char
+      continue
+    }
+    if (char === ';' || char === '|' || char === '&' || char === '\n' || char === '\r') {
+      segments.push(current)
+      current = ''
+      continue
+    }
+    current += char
+  }
+  segments.push(current)
+  return segments
+}
+
+/* 简易分词：按空白切分并保留引号内容，> < 单独成 token（命令段已按 ; | & 切分） */
+function tokenize(segment: string): string[] {
+  const tokens: string[] = []
+  let current = ''
+  let quote = ''
+  for (const char of segment) {
     if (quote) {
       if (char === quote) {
         quote = ''
@@ -161,11 +239,12 @@ function tokenize(command: string): string[] {
       }
       continue
     }
-    if (char === ';' || char === '|' || char === '&') {
+    if (char === '>' || char === '<') {
       if (current) {
         tokens.push(current)
         current = ''
       }
+      tokens.push(char)
       continue
     }
     current += char
@@ -174,6 +253,16 @@ function tokenize(command: string): string[] {
     tokens.push(current)
   }
   return tokens
+}
+
+/* sed / awk 地址表达式是脚本文本，不是本地路径 */
+function isAddressExpression(value: string): boolean {
+  /* 范围地址：/re1/,/re2/，可带结束命令字母（/re1/,/re2/p、/re1/,/re2/!d） */
+  if (/^\/[^/\n]*\/\s*,\s*\/[^/\n]*\/[0-9]*[a-zA-Z]*!?$/.test(value)) {
+    return true
+  }
+  /* 单地址 + 命令字母：/re/p、/re/10d、/re/!d */
+  return /^\/[^/\n]*\/[0-9]*!?[a-zA-Z=]{1,3}$/.test(value)
 }
 
 /* 是否为「像路径」的 token：命令里的代码文本、注释、URL 等不能当作越界路径 */
@@ -188,6 +277,14 @@ function looksLikePath(value: string): boolean {
   }
   /* 注释（// /* *\/）与协议地址（http:// 等）不是本地路径 */
   if (/^\/[/*]/.test(value) || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(value)) {
+    return false
+  }
+  /* 正则 / 脚本元字符（| = ! {} ()）只出现在命令文本（grep 正则、awk 程序）里，路径操作数不携带 */
+  if (/[|=!{}()]/.test(value)) {
+    return false
+  }
+  /* sed / awk 地址表达式（/re1/,/re2/p 等）是脚本文本，不是路径 */
+  if (isAddressExpression(value)) {
     return false
   }
   /* 句首斜杠紧跟空白属于正文，不是路径 */
@@ -218,22 +315,21 @@ function absoluteToken(rootDir: string, token: string): string {
 }
 
 /*
- * 识别命令中显式访问项目目录外的静态路径：
- *   - cd / pushd 目标；
- *   - 重定向目标（> >> 2> &>）；
- *   - 除命令名外的绝对路径 / ~ / 相对路径参数。
- * 返回去重后的全部命中；动态展开不参与判定。
+ * 识别命令中「写入」项目目录之外的静态路径：
+ *   - 重定向目标（>）与显式输出参数（--output / of=）；
+ *   - cd / pushd 目标：切换作用域后相对路径不再落在项目内；
+ *   - 写类命令的文件操作数（删除 / 创建 / 复制 / 就地改写）。
+ * 读取操作数全局放行，不参与判定；返回去重后的全部命中。
  */
-export function findOutsideTargets(command: string, rootDir: string): string[] {
-  const tokens = tokenize(stripHeredocs(command))
+export function findOutsideWriteTargets(command: string, rootDir: string): string[] {
   const hits = new Set<string>()
   const check = (token: string | undefined): void => {
     if (!token) {
       return
     }
     const abs = absoluteToken(rootDir, token)
-    /* 无害设备路径（/dev/null 等）不产生越界命中 */
-    if (!abs || isHarmlessDevice(abs)) {
+    /* 无害设备路径（/dev/null 等）与卷根目录（/、C:\）不产生越界命中 */
+    if (!abs || isHarmlessDevice(abs) || isVolumeRoot(abs)) {
       return
     }
     const outside = outsidePath(rootDir, abs)
@@ -241,18 +337,66 @@ export function findOutsideTargets(command: string, rootDir: string): string[] {
       hits.add(outside)
     }
   }
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index]
-    if (/^\d?&?>>?$/.test(token) || token === 'cd' || token === 'pushd') {
-      check(tokens[index + 1])
-    }
-  }
-  /* 跳过首个 token（命令名可能本身是绝对路径的可执行文件） */
-  for (let index = 1; index < tokens.length; index += 1) {
-    if (tokens[index].startsWith('-')) {
+
+  for (const segment of splitSegments(stripHeredocs(command))) {
+    const tokens = tokenize(segment)
+    if (tokens.length === 0) {
       continue
     }
-    check(tokens[index])
+    const commandName = basename(tokens[0]).toLowerCase()
+    /* 重定向目标与显式输出参数：明确的写入（含 `> file` 这种无命令名的写法） */
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index]
+      if (token === REDIRECT_TOKEN || OUTPUT_FLAGS.has(token)) {
+        check(tokens[index + 1])
+        continue
+      }
+      if (token.startsWith('of=')) {
+        check(token.slice(3))
+        continue
+      }
+      /* --output=/path 形式：参数名单独成 token，值紧跟等号 */
+      const equal = token.indexOf('=')
+      if (equal > 0 && OUTPUT_FLAGS.has(token.slice(0, equal))) {
+        check(token.slice(equal + 1))
+      }
+    }
+    /* cd / pushd 切换作用域：其后的相对写入不再落在项目内，仍需审批 */
+    if (commandName === 'cd' || commandName === 'pushd') {
+      check(tokens[1])
+      continue
+    }
+    /* 文件操作数：跳过参数、重定向目标与输出参数值 */
+    const operands: string[] = []
+    for (let index = 1; index < tokens.length; index += 1) {
+      const token = tokens[index]
+      if (token === REDIRECT_TOKEN || token === '<' || OUTPUT_FLAGS.has(token)) {
+        index += 1
+        continue
+      }
+      if (token.startsWith('-') || token.startsWith('of=')) {
+        continue
+      }
+      operands.push(token)
+    }
+    /* 删除 / 创建 / 改属性 / 就地改写 / find -delete：全部操作数都是写入目标 */
+    const writesAll =
+      WRITE_OPERAND_COMMANDS.has(commandName) ||
+      tokens.includes('-delete') ||
+      (IN_PLACE_COMMANDS.has(commandName) && tokens.some((token) => /^(-i|--in-place)/.test(token)))
+    if (writesAll) {
+      operands.forEach(check)
+      continue
+    }
+    /* 复制 / 移动 / 链接 / 同步：目标目录（-t）或最后一个操作数是写入目标 */
+    if (WRITE_DEST_COMMANDS.has(commandName)) {
+      const targetIndex = tokens.findIndex((token) => token === '-t' || token === '--target-directory')
+      if (targetIndex >= 0) {
+        check(tokens[targetIndex + 1])
+      } else {
+        check(operands[operands.length - 1])
+      }
+    }
   }
   return [...hits]
 }

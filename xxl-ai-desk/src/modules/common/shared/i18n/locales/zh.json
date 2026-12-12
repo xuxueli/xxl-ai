@@ -295,7 +295,7 @@
       "crossDeviceMove": "跨磁盘移动失败，请先复制再删除源文件",
       "moveFailed": "移动鼠标失败",
       "dangerBlocked": "已拦截危险命令（{0}）：{1}\n如确需执行，请用户自行在终端中运行。",
-      "commandBlocked": "已拦截：命令访问项目目录之外的路径「{0}」",
+      "commandBlocked": "已拦截：命令写入项目目录之外的路径「{0}」",
       "commandAborted": "[已终止] 命令被用户终止",
       "commandExit": "[exit] {0}",
       "commandNoOutput": "（命令无输出）",
