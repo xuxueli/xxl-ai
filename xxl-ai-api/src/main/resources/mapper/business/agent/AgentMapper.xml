@@ -18,6 +18,7 @@
 		<result column="skill_ids" property="skillIds" />
 		<result column="tool_types" property="toolTypes" />
 		<result column="memory_status" property="memoryStatus" />
+		<result column="resource_permission" property="resourcePermission" />
 		<result column="publish_status" property="publishStatus" />
 		<result column="uuid" property="uuid" />
 		<result column="add_time" property="addTime" />
@@ -37,6 +38,7 @@
 		t.skill_ids,
 		t.tool_types,
 		t.memory_status,
+		t.resource_permission,
 		t.publish_status,
 		t.uuid,
 		t.add_time,
@@ -46,10 +48,10 @@
 	<insert id="insert" parameterType="com.xxl.ai.api.business.agent.model.entity.Agent" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_agent (
 			space_id, name, intro, model_supplier_id, model_id, system_prompt,
-			kb_ids, mcp_ids, skill_ids, tool_types, memory_status, publish_status, uuid, add_time, update_time
+			kb_ids, mcp_ids, skill_ids, tool_types, memory_status, resource_permission, publish_status, uuid, add_time, update_time
 		) VALUES (
 			 #{spaceId}, #{name}, #{intro}, #{modelSupplierId}, #{modelId}, #{systemPrompt},
-			 #{kbIds}, #{mcpIds}, #{skillIds}, #{toolTypes}, #{memoryStatus}, #{publishStatus}, #{uuid}, NOW(), NOW()
+			 #{kbIds}, #{mcpIds}, #{skillIds}, #{toolTypes}, #{memoryStatus}, #{resourcePermission}, #{publishStatus}, #{uuid}, NOW(), NOW()
 		 );
 	</insert>
 
@@ -77,6 +79,7 @@
 			skill_ids = #{skillIds},
 			tool_types = #{toolTypes},
 			memory_status = #{memoryStatus},
+			resource_permission = #{resourcePermission},
 			publish_status = #{publishStatus},
 			uuid = #{uuid},
 			update_time = NOW()

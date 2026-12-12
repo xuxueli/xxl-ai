@@ -1,5 +1,6 @@
 package com.xxl.ai.api.business.agent.model.adaptor;
 
+import com.xxl.ai.api.business.agent.enums.ResourcePermissionEnum;
 import com.xxl.ai.api.business.agent.model.dto.AgentDTO;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.tool.core.CollectionTool;
@@ -39,6 +40,8 @@ public class AgentAdaptor {
         // 内置工具选填：未选择时落 null，运行时按不装配处理
         agent.setToolTypes(joinValues(dto.getToolTypes()));
         agent.setMemoryStatus(dto.getMemoryStatus());
+        // 会话权限：未开放值统一回退默认值
+        agent.setResourcePermission(ResourcePermissionEnum.normalize(dto.getResourcePermission()).getCode());
         agent.setPublishStatus(dto.getPublishStatus());
         agent.setUuid(dto.getUuid());
         return agent;
@@ -66,6 +69,7 @@ public class AgentAdaptor {
         dto.setSkillIds(splitIds(agent.getSkillIds()));
         dto.setToolTypes(splitValues(agent.getToolTypes()));
         dto.setMemoryStatus(agent.getMemoryStatus());
+        dto.setResourcePermission(ResourcePermissionEnum.normalize(agent.getResourcePermission()).getCode());
         dto.setPublishStatus(agent.getPublishStatus());
         dto.setUuid(agent.getUuid());
         dto.setAddTime(DateTool.formatDateTime(agent.getAddTime()));

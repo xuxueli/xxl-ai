@@ -162,6 +162,7 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_agent` (
     `skill_ids`           VARCHAR(500)    NULL DEFAULT NULL     COMMENT 'Skill ID集合(逗号分隔)',
     `tool_types`          VARCHAR(200)    NULL DEFAULT NULL      COMMENT '内置工具类型集合(逗号分隔)',
     `memory_status`       TINYINT         NOT NULL DEFAULT 0    COMMENT '记忆开关：0-关闭、1-开启',
+    `resource_permission` TINYINT         NOT NULL DEFAULT 1    COMMENT '会话权限：0-仅可查看、1-工作区内修改（2-完全权限预留）',
     `publish_status`      TINYINT         NOT NULL DEFAULT 0    COMMENT '发布状态：0-未发布、1-已发布',
     `uuid`                VARCHAR(32)     NULL DEFAULT NULL     COMMENT '访问UUID',
     `add_time`            DATETIME        NOT NULL              COMMENT '新增时间',

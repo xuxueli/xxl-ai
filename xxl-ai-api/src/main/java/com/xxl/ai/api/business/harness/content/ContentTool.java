@@ -1,5 +1,6 @@
 package com.xxl.ai.api.business.harness.content;
 
+import com.xxl.ai.api.business.agent.enums.ResourcePermissionEnum;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.harness.memory.MemoryTool;
 import com.xxl.ai.api.business.harness.rag.RagTool;
@@ -95,7 +96,7 @@ public class ContentTool {
     }
 
     /**
-     * 系统指令：Agent 配置 + 长期记忆 + 工作区文件交付约束
+     * 系统指令：Agent 配置 + 长期记忆 + 会话权限 + 工作区文件交付约束
      *
      * 记忆注入失败（如查询异常）时降级为原始系统指令，保证对话主流程可用。
      */
@@ -103,7 +104,30 @@ public class ContentTool {
         String systemPrompt = StringTool.isNotBlank(agent.getSystemPrompt())
                 ? agent.getSystemPrompt().trim()
                 : "";
-        return mergeMemoryPrompt(agent, session, systemPrompt) + fileDeliveryPrompt(agent);
+        return mergeMemoryPrompt(agent, session, systemPrompt)
+                + resourcePermissionPrompt(agent)
+                + fileDeliveryPrompt(agent);
+    }
+
+    /**
+     * 会话权限约束：仅在内置工具（文件 / 终端）开启时下发
+     */
+    private String resourcePermissionPrompt(Agent agent) {
+        if (!hasBuiltinTools(agent)) {
+            return "";
+        }
+        ResourcePermissionEnum permission = ResourcePermissionEnum.normalize(agent.getResourcePermission());
+        String key = permission == ResourcePermissionEnum.READ_ONLY
+                ? "chat_resource_permission_read_only"
+                : "chat_resource_permission_workspace_write";
+        return I18nUtil.getString(key);
+    }
+
+    /**
+     * 是否启用内置工具（文件 / 终端）
+     */
+    private boolean hasBuiltinTools(Agent agent) {
+        return StringTool.isNotBlank(agent.getToolTypes());
     }
 
     /**

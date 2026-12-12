@@ -148,11 +148,21 @@
               <div class="select-option-desc">{{ item.description }}</div>
             </el-option>
           </el-select>
-          <div class="tool-switch-tip">{{ t('business.agent.builtinToolTip') }}</div>
         </el-form-item>
-        <el-form-item :label="t('business.agent.memoryStatus')" prop="memoryStatus">
-          <el-switch v-model="formState.form.memoryStatus" :active-value="1" :inactive-value="0" />
-        </el-form-item>
+        <el-row>
+          <el-col :span="12">
+            <el-form-item :label="t('business.agent.memoryStatus')" prop="memoryStatus">
+              <el-switch v-model="formState.form.memoryStatus" :active-value="1" :inactive-value="0" />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item :label="t('business.agent.resourcePermission')" prop="resourcePermission">
+              <el-select v-model="formState.form.resourcePermission" style="width: 100%">
+                <el-option v-for="item in resourcePermissionOptions" :key="item.code" :label="item.title" :value="item.code" />
+              </el-select>
+            </el-form-item>
+          </el-col>
+        </el-row>
       </el-form>
       <template #footer>
         <div class="dialog-footer">
@@ -192,8 +202,9 @@ const queryRef = ref<FormInstance>() /* 搜索栏表单 */
 const formRef = ref<FormInstance>() /* 编辑表单 */
 const origin = ref(window.location.origin) /* 发布访问地址来源 */
 
-// 发布状态选项，由后端枚举接口加载
-const { PublishStatusEnum: publishStatusOptions } = useEnumOption('PublishStatusEnum')
+// 发布状态 / 会话权限选项：由枚举接口加载（完全权限预留，未开放）
+const { PublishStatusEnum: publishStatusOptions, ResourcePermissionEnum: resourcePermissionOptions } =
+  useEnumOption('PublishStatusEnum', 'ResourcePermissionEnum')
 
 // 绑定资源下拉选项，打开弹窗时加载
 const supplierOptions = ref<Supplier[]>([])
@@ -224,6 +235,7 @@ const table = ref<TableState<Agent>>({
 // 编辑表单默认值：新增初始值与每次重置共用
 const FORM_DEFAULTS: Readonly<AgentForm> = {
   memoryStatus: 0,
+  resourcePermission: 1,
   toolTypes: [],
   kbIds: [],
   mcpIds: [],
@@ -400,7 +412,8 @@ async function openEditForm(row?: Agent) {
     mcpIds: current.mcpIds ?? [],
     skillIds: current.skillIds ?? [],
     toolTypes: current.toolTypes ?? [],
-    memoryStatus: current.memoryStatus ?? 0
+    memoryStatus: current.memoryStatus ?? 0,
+    resourcePermission: current.resourcePermission ?? 1
   }
   await loadChatModels(current.modelSupplierId, current.modelId)
   formState.value.visible = true
@@ -506,11 +519,5 @@ getList()
   padding: 6px 12px;
   line-height: 1.5;
   white-space: normal;
-}
-
-.tool-switch-tip {
-  margin-top: 6px;
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
 }
 </style>
