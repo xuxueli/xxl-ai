@@ -16,6 +16,8 @@ export interface KnowledgeDoc {
   name?: string
   /** 文档内容 */
   content?: string
+  /** 原文件类型：doc/docx/ppt/pptx/pdf/txt/md；粘贴文本文档为空 */
+  fileType?: string
   /** 分片数量 */
   chunkCount?: number
   /** 状态：0-未处理、1-已向量化、2-失败 */

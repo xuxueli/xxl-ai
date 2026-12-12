@@ -9,6 +9,7 @@
 		<result column="base_id" property="baseId" />
 		<result column="name" property="name" />
 		<result column="content" property="content" />
+		<result column="file_type" property="fileType" />
 		<result column="chunk_count" property="chunkCount" />
 		<result column="status" property="status" />
 		<result column="add_time" property="addTime" />
@@ -21,6 +22,20 @@
 		t.base_id,
 		t.name,
 		t.content,
+		t.file_type,
+		t.chunk_count,
+		t.status,
+		t.add_time,
+		t.update_time
+	</sql>
+
+	<!-- 列表不返回正文：大文档正文可能达百万字符，编辑时按 ID 单独加载 -->
+	<sql id="List_Column_List">
+		t.id,
+		t.space_id,
+		t.base_id,
+		t.name,
+		t.file_type,
 		t.chunk_count,
 		t.status,
 		t.add_time,
@@ -29,9 +44,9 @@
 
 	<insert id="insert" parameterType="com.xxl.ai.api.business.knowledge.model.entity.KnowledgeDoc" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_knowledge_doc (
-			space_id, base_id, name, content, chunk_count, status, add_time, update_time
+			space_id, base_id, name, content, file_type, chunk_count, status, add_time, update_time
 		) VALUES (
-			 #{spaceId}, #{baseId}, #{name}, #{content}, #{chunkCount}, #{status}, NOW(), NOW()
+			 #{spaceId}, #{baseId}, #{name}, #{content}, #{fileType}, #{chunkCount}, #{status}, NOW(), NOW()
 		 );
 	</insert>
 
@@ -84,7 +99,7 @@
 	</select>
 
 	<select id="pageList" parameterType="java.util.HashMap" resultMap="KnowledgeDoc">
-		SELECT <include refid="Base_Column_List" />
+		SELECT <include refid="List_Column_List" />
 		FROM xxl_ai_knowledge_doc AS t
 		WHERE t.base_id = #{baseId}
 		<if test="name != null and name != ''">

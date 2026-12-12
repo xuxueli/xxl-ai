@@ -29,6 +29,20 @@ export const knowledgeDocApi = {
   },
 
   /**
+   * 按 ID 查询文档（含正文，编辑时使用）
+   *
+   * @param id 文档主键
+   * @returns 文档详情
+   */
+  load(id: number): Promise<Response<KnowledgeDoc>> {
+    return request({
+      url: '/knowledge/doc/load',
+      method: 'get',
+      params: { id }
+    })
+  },
+
+  /**
    * 新增文档（粘贴文本：内容大，走 JSON 请求体避免 URL 超长）
    *
    * @param data 表单数据
@@ -73,7 +87,7 @@ export const knowledgeDocApi = {
   },
 
   /**
-   * 上传文档（txt/md 文本文件）
+   * 上传文档（doc/docx/ppt/pptx/pdf/txt/md）
    *
    * @param baseId 知识库主键
    * @param file 文件

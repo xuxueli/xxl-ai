@@ -139,6 +139,7 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_knowledge_doc` (
     `base_id`       BIGINT          NOT NULL                COMMENT '知识库ID',
     `name`          VARCHAR(200)    NOT NULL                COMMENT '文档名称',
     `content`       MEDIUMTEXT      NULL DEFAULT NULL       COMMENT '文档内容',
+    `file_type`     VARCHAR(20)     NULL DEFAULT NULL       COMMENT '原文件类型（扩展名）：doc/docx/ppt/pptx/pdf/txt/md',
     `chunk_count`   INT             NOT NULL DEFAULT 0      COMMENT '分片数量',
     `status`        TINYINT         NOT NULL DEFAULT 0      COMMENT '状态：0-未处理、1-已向量化、2-失败',
     `add_time`      DATETIME        NOT NULL                COMMENT '新增时间',

@@ -408,7 +408,10 @@ public abstract class RagTool {
     }
 
     /**
-     * 文本分片：按 chunkSize / chunkOverlap 做字符级分片
+     * 文本分片：段落优先 + 超长段落硬切 + 尾部 overlap
+     *
+     * 先按空行切段落，段落不足一个分片时按段落合并；单个段落超过分片大小时按字符硬切并保留 overlap，
+     * 避免把连续语义切断在任意字符位置。
      *
      * @param content      文本内容
      * @param chunkSize    分片大小（字符数，最小 1）
@@ -422,17 +425,60 @@ public abstract class RagTool {
         }
         int size = Math.max(chunkSize, 1);
         int overlap = Math.min(Math.max(chunkOverlap, 0), size - 1);
-        int length = content.length();
+        String normalized = content.replace("\r\n", "\n").replace('\r', '\n');
+
+        StringBuilder current = new StringBuilder();
+        for (String paragraph : normalized.split("\n\\s*\n")) {
+            String block = paragraph.strip();
+            if (block.isEmpty()) {
+                continue;
+            }
+            // 超长段落：先结束当前分片，再按字符硬切，分片间保留 overlap
+            if (block.length() > size) {
+                if (current.length() > 0) {
+                    chunks.add(current.toString());
+                    current.setLength(0);
+                }
+                splitLongBlock(block, size, overlap, chunks);
+                continue;
+            }
+            // 当前分片仍放得下：按段落合并
+            if (current.length() == 0 || current.length() + 2 + block.length() <= size) {
+                if (current.length() > 0) {
+                    current.append("\n\n");
+                }
+                current.append(block);
+                continue;
+            }
+            // 放不下：结束当前分片，并从上一分片尾部带入 overlap
+            String previous = current.toString();
+            chunks.add(previous);
+            current.setLength(0);
+            int keep = Math.min(overlap, Math.max(0, size - block.length() - 2));
+            if (keep > 0) {
+                current.append(previous.substring(previous.length() - keep)).append("\n\n");
+            }
+            current.append(block);
+        }
+        if (current.length() > 0) {
+            chunks.add(current.toString());
+        }
+        return chunks;
+    }
+
+    /**
+     * 超长段落按字符硬切，相邻分片保留尾部 overlap
+     */
+    private static void splitLongBlock(String block, int size, int overlap, List<String> chunks) {
         int start = 0;
-        while (start < length) {
-            int end = Math.min(start + size, length);
-            chunks.add(content.substring(start, end));
-            if (end >= length) {
+        while (start < block.length()) {
+            int end = Math.min(start + size, block.length());
+            chunks.add(block.substring(start, end));
+            if (end >= block.length()) {
                 break;
             }
             start = end - overlap;
         }
-        return chunks;
     }
 
     /**

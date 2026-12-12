@@ -20,9 +20,9 @@ public interface KnowledgeBaseService {
     PageModel<KnowledgeBaseDTO> pageList(long spaceId, int offset, int pagesize, String name, int status);
 
     /**
-     * 按ID查询知识库
+     * 按ID查询知识库（校验空间归属）
      */
-    Response<KnowledgeBase> load(long id);
+    Response<KnowledgeBase> load(long spaceId, long id);
 
     /**
      * 新增知识库
@@ -37,7 +37,7 @@ public interface KnowledgeBaseService {
     /**
      * 更新知识库
      */
-    Response<String> update(KnowledgeBaseDTO dto);
+    Response<String> update(long spaceId, KnowledgeBaseDTO dto);
 
     /**
      * 查询空间内知识库列表（Agent 绑定下拉）

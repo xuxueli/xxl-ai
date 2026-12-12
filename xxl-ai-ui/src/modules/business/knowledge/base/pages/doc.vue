@@ -1,6 +1,6 @@
 <!--
   KnowledgeDoc（知识文档）
-  知识库文档管理：粘贴文本 / 上传 txt·md / 向量化 / 向量检索 / 删除
+  知识库文档管理：粘贴文本 / 上传 doc·docx·ppt·pptx·pdf·txt·md / 下载原文件 / 向量化 / 向量检索 / 删除
 -->
 <template>
   <div class="app-container">
@@ -39,7 +39,7 @@
         <el-col :span="1.5">
           <el-upload
             :show-file-list="false"
-            accept=".txt,.md"
+            :accept="DOC_FILE_ACCEPT"
             :before-upload="handleBeforeUpload"
             :http-request="handleUpload"
             :disabled="uploading"
@@ -79,7 +79,14 @@
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
         <el-table-column :label="t('common.id')" align="center" prop="id" width="80" />
-        <el-table-column :label="t('business.knowledge.docName')" align="left" prop="name" min-width="2.5" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.knowledge.docName')" align="left" min-width="2.5" :show-overflow-tooltip="true">
+          <template #default="scope">{{ docDisplayName(scope.row) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('business.knowledge.docFileType')" align="center" width="100">
+          <template #default="scope">
+            <el-tag v-if="scope.row.fileType" type="info" size="small">{{ scope.row.fileType }}</el-tag>
+          </template>
+        </el-table-column>
         <el-table-column :label="t('business.knowledge.docStatus')" align="center" min-width="1">
           <template #default="scope">
             <el-tag :type="docStatusType(scope.row.status)">
@@ -93,10 +100,13 @@
             <span>{{ scope.row.addTime }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.operation')" align="center" width="260" class-name="small-padding fixed-width">
+        <el-table-column :label="t('common.operation')" align="left" width="320" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-button link type="primary" icon="MagicStick" @click="handleVectorize(scope.row)" v-hasPermi="['knowledge:doc']">{{
               t('business.knowledge.docVectorize')
+            }}</el-button>
+            <el-button link type="primary" icon="Download" v-if="scope.row.fileType" @click="handleDownload(scope.row)" v-hasPermi="['knowledge:doc']">{{
+              t('business.knowledge.docDownload')
             }}</el-button>
             <el-button link type="primary" icon="Edit" @click="openEditForm(scope.row)" v-hasPermi="['knowledge:doc']">{{
               t('common.modify')
@@ -195,6 +205,7 @@ import { useRoute } from 'vue-router'
 import { t } from '@/i18n'
 import { Pagination, RightToolbar } from '@/components'
 import { enumTitle, useEnumOption } from '@/composables/useEnumOption'
+import { download } from '@/utils/download'
 import modal from '@/utils/modal'
 import { knowledgeDocApi } from '@/modules/business/knowledge/doc/api'
 import { knowledgeBaseApi } from '@/modules/business/knowledge/base/api'
@@ -204,6 +215,10 @@ import type { FormInstance, UploadRequestOptions } from 'element-plus'
 import type { FormState, TableState } from '@/types'
 
 const route = useRoute()
+
+/** 支持的知识文档后缀（与后端 DocFileTypeEnum 保持一致） */
+const DOC_FILE_TYPES = ['doc', 'docx', 'ppt', 'pptx', 'pdf', 'txt', 'md']
+const DOC_FILE_ACCEPT = DOC_FILE_TYPES.map((ext) => `.${ext}`).join(',')
 
 // ---------------------- 响应式数据 ----------------------
 
@@ -239,6 +254,16 @@ const formState = ref<FormState<KnowledgeDocForm>>({
 })
 
 // ---------------------- 状态展示 ----------------------
+
+/** 文档名称展示：不包含文件后缀（兼容历史上带后缀的名称） */
+function docDisplayName(row: KnowledgeDoc) {
+  const name = row.name ?? ''
+  const dot = name.lastIndexOf('.')
+  if (dot > 0 && DOC_FILE_TYPES.includes(name.slice(dot + 1).toLowerCase())) {
+    return name.slice(0, dot)
+  }
+  return name
+}
 
 function docStatusType(status?: number) {
   return status === 1 ? 'success' : status === 2 ? 'danger' : 'info'
@@ -290,25 +315,30 @@ function openCreateForm() {
 function openEditForm(row?: KnowledgeDoc) {
   const id = row ? row.id : table.value.ids[0]
   if (id == null) return
-  const current = row ?? table.value.list.find((item) => item.id === id)
-  if (!current) return
   resetForm()
-  formState.value.form = {
-    id: current.id,
-    baseId: baseId.value,
-    name: current.name,
-    content: current.content,
-    chunkCount: current.chunkCount,
-    status: current.status ?? 0
-  }
-  formState.value.visible = true
-  formState.value.title = t('common.titleEdit', [t('business.knowledge.doc')])
+  knowledgeDocApi
+    .load(id)
+    .then((response) => {
+      if (!response.data) return
+      const current = response.data
+      formState.value.form = {
+        id: current.id,
+        baseId: baseId.value,
+        name: docDisplayName(current),
+        content: current.content,
+        chunkCount: current.chunkCount,
+        status: current.status ?? 0
+      }
+      formState.value.visible = true
+      formState.value.title = t('common.titleEdit', [t('business.knowledge.doc')])
+    })
+    .catch(() => {})
 }
 function removeDoc(row?: KnowledgeDoc) {
   const ids = row ? (row.id != null ? [row.id] : []) : table.value.ids
   if (ids.length === 0) return
   const confirmText = row
-    ? t('business.knowledge.confirmDeleteDoc', [row.name ?? String(row.id)])
+    ? t('business.knowledge.confirmDeleteDoc', [docDisplayName(row) || String(row.id)])
     : t('business.knowledge.confirmBatchDeleteDoc', [ids.length])
   modal
     .confirm(confirmText)
@@ -342,14 +372,14 @@ function closeForm() {
 
 // ---------------------- 上传 / 向量化 ----------------------
 
-/** 上传前校验：仅允许 .txt/.md 且不超 10MB */
+/** 上传前校验：仅允许 doc/docx/ppt/pptx/pdf/txt/md 且不超 20MB */
 function handleBeforeUpload(file: File): boolean {
   const ext = (file.name.toLowerCase().match(/\.(\w+)$/) || [])[1]
-  if (ext !== 'txt' && ext !== 'md') {
+  if (!ext || !DOC_FILE_TYPES.includes(ext)) {
     modal.msgError(t('business.knowledge.docUploadTypeTip'))
     return false
   }
-  if (file.size > 10 * 1024 * 1024) {
+  if (file.size > 20 * 1024 * 1024) {
     modal.msgError(t('business.knowledge.docUploadSizeTip'))
     return false
   }
@@ -373,6 +403,12 @@ async function handleUpload(options: UploadRequestOptions) {
     .finally(() => {
       uploading.value = false
     })
+}
+
+/** 下载原文件：文件名取文档名称（后端统一枚举后缀） */
+function handleDownload(row: KnowledgeDoc) {
+  if (row.id == null || !row.fileType) return
+  download('/knowledge/doc/download', { id: row.id }, row.name ?? `document.${row.fileType}`)
 }
 
 /** 向量化：分片 → 嵌入 → 写 Milvus（支持勾选多条批量向量化） */

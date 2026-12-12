@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.knowledge.controller;
 
 import com.xxl.ai.api.business.knowledge.model.dto.KnowledgeDocDTO;
+import com.xxl.ai.api.business.knowledge.model.dto.KnowledgeDocFileDTO;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeDoc;
 import com.xxl.ai.api.business.knowledge.service.KnowledgeDocService;
 import com.xxl.ai.api.business.space.model.SpaceContext;
@@ -10,6 +11,11 @@ import com.xxl.tool.response.PageModel;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,13 +23,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 知识文档 Controller：文档管理（标准 CRUD + 上传 + 向量化/检索）
+ * 知识文档 Controller：文档管理（标准 CRUD + 上传 + 下载 + 向量化/检索）
  *
- * 承载文档元数据 CRUD、上传及向量化/向量检索入口；向量化实现委托 harness（RagTool）。
+ * 承载文档元数据 CRUD、原文件上传/下载及向量化/向量检索入口；解析与向量化实现委托 harness。
  *
  * @author xxl-ai 2026-09-05
  */
@@ -54,6 +61,21 @@ public class KnowledgeDocController {
         }
         PageModel<KnowledgeDocDTO> pageModel = knowledgeDocService.pageList(baseId, offset, pagesize, name, status);
         return Response.ofSuccess(pageModel);
+    }
+
+    /**
+     * Load查询（按ID查询单条文档，含正文）
+     */
+    @RequestMapping("/load")
+    @XxlSso(permission = "knowledge:doc")
+    public Response<KnowledgeDoc> load(HttpServletRequest request,
+                                       @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                       @RequestParam("id") long id) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            return Response.ofFail(spaceResp.getMsg());
+        }
+        return knowledgeDocService.load(spaceResp.getData().getSpaceId(), id);
     }
 
     /**
@@ -98,11 +120,11 @@ public class KnowledgeDocController {
         if (!spaceResp.isSuccess()) {
             return Response.ofFail(spaceResp.getMsg());
         }
-        return knowledgeDocService.update(dto);
+        return knowledgeDocService.update(spaceResp.getData().getSpaceId(), dto);
     }
 
     /**
-     * 上传文档（txt/md 文本文件）
+     * 上传文档（doc/docx/ppt/pptx/pdf/txt/md，保留原文件）
      */
     @RequestMapping("/upload")
     @XxlSso(permission = "knowledge:doc")
@@ -115,6 +137,30 @@ public class KnowledgeDocController {
             return Response.ofFail(spaceResp.getMsg());
         }
         return knowledgeDocService.upload(spaceResp.getData().getSpaceId(), baseId, file);
+    }
+
+    /**
+     * 下载文档原文件
+     */
+    @RequestMapping("/download")
+    @XxlSso(permission = "knowledge:doc")
+    public ResponseEntity<FileSystemResource> download(HttpServletRequest request,
+                                                       @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                                       @RequestParam("id") long id) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            throw new IllegalArgumentException(spaceResp.getMsg());
+        }
+        KnowledgeDocFileDTO file = knowledgeDocService.download(spaceResp.getData().getSpaceId(), id);
+        ResponseEntity.BodyBuilder builder = ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.getMimeType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(file.getFileName(), StandardCharsets.UTF_8)
+                        .build().toString());
+        if (file.getSize() > 0) {
+            builder.contentLength(file.getSize());
+        }
+        return builder.body(new FileSystemResource(file.getPath()));
     }
 
     /**

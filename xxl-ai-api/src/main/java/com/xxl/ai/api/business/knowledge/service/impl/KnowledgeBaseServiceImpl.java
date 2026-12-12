@@ -1,5 +1,6 @@
 package com.xxl.ai.api.business.knowledge.service.impl;
 
+import com.xxl.ai.api.business.harness.rag.KnowledgePathTool;
 import com.xxl.ai.api.business.harness.rag.RagTool;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.model.adaptor.KnowledgeBaseAdaptor;
@@ -30,6 +31,8 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     private KnowledgeDocMapper knowledgeDocMapper;
     @Resource
     private RagTool ragTool;
+    @Resource
+    private KnowledgePathTool knowledgePathTool;
 
     /**
      * 分页查询知识库列表
@@ -46,12 +49,15 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     }
 
     /**
-     * 按ID查询知识库
+     * 按ID查询知识库（校验空间归属）
      */
     @Override
-    public Response<KnowledgeBase> load(long id) {
+    public Response<KnowledgeBase> load(long spaceId, long id) {
         KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(id);
-        return knowledgeBase != null ? Response.ofSuccess(knowledgeBase) : Response.ofFail("知识库不存在");
+        if (knowledgeBase == null || knowledgeBase.getSpaceId() != spaceId) {
+            return Response.ofFail("知识库不存在或不属于当前空间");
+        }
+        return Response.ofSuccess(knowledgeBase);
     }
 
     /**
@@ -93,12 +99,13 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
                 continue;
             }
             KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(baseId);
-            if (knowledgeBase == null) {
+            if (knowledgeBase == null || knowledgeBase.getSpaceId() != spaceId) {
                 continue;
             }
-            // 清理文档向量与文档
+            // 清理文档向量、文档与原文件目录
             ragTool.deleteByBase(baseId);
             knowledgeDocMapper.deleteByBaseId(baseId);
+            knowledgePathTool.deleteBaseDir(knowledgeBase.getSpaceId(), baseId);
             ragTool.evict(baseId);
         }
         int ret = knowledgeBaseMapper.deleteByIds(ids);
@@ -109,7 +116,7 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
      * 更新知识库
      */
     @Override
-    public Response<String> update(KnowledgeBaseDTO dto) {
+    public Response<String> update(long spaceId, KnowledgeBaseDTO dto) {
         KnowledgeBase knowledgeBase = KnowledgeBaseAdaptor.adapt(dto);
         if (knowledgeBase == null || StringTool.isBlank(knowledgeBase.getName())) {
             return Response.ofFail("知识库名称不能为空");
@@ -118,6 +125,9 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
             return Response.ofFail("请配置向量化供应商与模型");
         }
         KnowledgeBase oldDb = knowledgeBaseMapper.load(knowledgeBase.getId());
+        if (oldDb == null || oldDb.getSpaceId() != spaceId) {
+            return Response.ofFail("知识库不存在或不属于当前空间");
+        }
         int ret = knowledgeBaseMapper.update(knowledgeBase);
         if (ret > 0) {
             // 嵌入供应商/模型变更时失效缓存，保证下次向量化按新模型重建

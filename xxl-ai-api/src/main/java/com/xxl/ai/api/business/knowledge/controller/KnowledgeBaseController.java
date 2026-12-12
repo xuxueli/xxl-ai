@@ -56,8 +56,14 @@ public class KnowledgeBaseController {
      */
     @RequestMapping("/load")
     @XxlSso(permission = "knowledge:base")
-    public Response<KnowledgeBase> load(@RequestParam("id") long id) {
-        return knowledgeBaseService.load(id);
+    public Response<KnowledgeBase> load(HttpServletRequest request,
+                                        @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                        @RequestParam("id") long id) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            return Response.ofFail(spaceResp.getMsg());
+        }
+        return knowledgeBaseService.load(spaceResp.getData().getSpaceId(), id);
     }
 
     /**
@@ -102,7 +108,7 @@ public class KnowledgeBaseController {
         if (!spaceResp.isSuccess()) {
             return Response.ofFail(spaceResp.getMsg());
         }
-        return knowledgeBaseService.update(dto);
+        return knowledgeBaseService.update(spaceResp.getData().getSpaceId(), dto);
     }
 
     /**

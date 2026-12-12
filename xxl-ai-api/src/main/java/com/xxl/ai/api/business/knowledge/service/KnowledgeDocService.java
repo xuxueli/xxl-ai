@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.knowledge.service;
 
 import com.xxl.ai.api.business.knowledge.model.dto.KnowledgeDocDTO;
+import com.xxl.ai.api.business.knowledge.model.dto.KnowledgeDocFileDTO;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeDoc;
 import com.xxl.tool.response.PageModel;
 import com.xxl.tool.response.Response;
@@ -12,7 +13,7 @@ import java.util.Map;
 /**
  * 知识文档 Service
  *
- * 承载文档元数据 CRUD、上传及向量化/向量检索；向量化实现委托 harness 的 RagTool。
+ * 承载文档元数据 CRUD、原文件上传/下载及向量化/向量检索；解析与路径由 harness 工具提供。
  *
  * @author xxl-ai 2026-09-05
  */
@@ -24,9 +25,9 @@ public interface KnowledgeDocService {
     PageModel<KnowledgeDocDTO> pageList(long baseId, int offset, int pagesize, String name, int status);
 
     /**
-     * 按ID查询文档
+     * 按ID查询文档（校验空间归属）
      */
-    Response<KnowledgeDoc> load(long id);
+    Response<KnowledgeDoc> load(long spaceId, long id);
 
     /**
      * 新增文档（粘贴文本）
@@ -41,12 +42,17 @@ public interface KnowledgeDocService {
     /**
      * 更新文档（内容变更后状态重置为未处理）
      */
-    Response<String> update(KnowledgeDocDTO dto);
+    Response<String> update(long spaceId, KnowledgeDocDTO dto);
 
     /**
-     * 上传文档（txt/md 文本文件）
+     * 上传文档（doc/docx/ppt/pptx/pdf/txt/md，保留原文件）
      */
     Response<String> upload(long spaceId, long baseId, MultipartFile file);
+
+    /**
+     * 下载原文件信息（校验空间归属，文件不存在抛异常）
+     */
+    KnowledgeDocFileDTO download(long spaceId, long docId);
 
     /**
      * 向量化：分片 → 嵌入 → 写入向量库

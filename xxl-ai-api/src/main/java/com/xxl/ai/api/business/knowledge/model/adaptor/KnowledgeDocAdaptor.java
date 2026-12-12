@@ -27,6 +27,7 @@ public class KnowledgeDocAdaptor {
         knowledgeDoc.setBaseId(dto.getBaseId());
         knowledgeDoc.setName(dto.getName());
         knowledgeDoc.setContent(dto.getContent());
+        knowledgeDoc.setFileType(dto.getFileType());
         knowledgeDoc.setChunkCount(dto.getChunkCount());
         knowledgeDoc.setStatus(dto.getStatus());
         return knowledgeDoc;
@@ -45,6 +46,7 @@ public class KnowledgeDocAdaptor {
         dto.setBaseId(knowledgeDoc.getBaseId());
         dto.setName(knowledgeDoc.getName());
         dto.setContent(knowledgeDoc.getContent());
+        dto.setFileType(knowledgeDoc.getFileType());
         dto.setChunkCount(knowledgeDoc.getChunkCount());
         dto.setStatus(knowledgeDoc.getStatus());
         dto.setAddTime(DateTool.formatDateTime(knowledgeDoc.getAddTime()));
