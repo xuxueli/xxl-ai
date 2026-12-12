@@ -466,6 +466,7 @@
       "docName": "文档名称",
       "docContent": "文档内容",
       "docContentPlaceholder": "请输入文档内容（粘贴文本）；也支持上传 .txt/.md 文件",
+      "docContentCount": "字数：{0}",
       "docUpload": "上传文档",
       "docUploadTypeTip": "仅支持 .txt / .md 文本文件",
       "docUploadSizeTip": "文件大小不能超过 10MB",

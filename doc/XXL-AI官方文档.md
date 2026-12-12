@@ -2132,7 +2132,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 3、【修复】会话投放UI优化：会话标题区状态点更新逻辑优化，避免状态点不及时更新；
 - 4、【优化】Docker镜像优化：Dockerfile启动参数优化，避免无法优雅停机；DockerCompose优化，支持非手动终止进程自动拉起；
 - 5、【新增】工作区文件操作：支持会话工作区手动删除文件；
-- 6、【ING】知识库：知识库支持多文档类型，扩展Word、PDF等文档解析与向量化能力，提升知识库的丰富性和可用性；apache tika；
+- 6、【ING】知识库强化：引入Apache Tika扩展支持Word/PDF/PPT等格式文档解析与向量化，提升知识库的丰富性和可用性；
 
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。

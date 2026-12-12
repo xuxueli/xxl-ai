@@ -132,14 +132,19 @@
           <el-input v-model="formState.form.name" maxlength="200" />
         </el-form-item>
         <el-form-item :label="t('business.knowledge.docContent')" prop="content">
-          <el-input
-            v-model="formState.form.content"
-            type="textarea"
-            :rows="20"
-            class="doc-content-input"
-            :placeholder="t('business.knowledge.docContentPlaceholder')"
-            maxlength="16777215"
-          />
+          <div class="doc-content-wrapper">
+            <el-input
+              v-model="formState.form.content"
+              type="textarea"
+              :rows="20"
+              class="doc-content-input"
+              :placeholder="t('business.knowledge.docContentPlaceholder')"
+              maxlength="16777215"
+            />
+            <div class="doc-content-count">
+              {{ t('business.knowledge.docContentCount', [(formState.form.content ?? '').length]) }}
+            </div>
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -457,8 +462,18 @@ getList()
 .search-query-input {
   width: 420px;
 }
+.doc-content-wrapper {
+  width: 100%;
+}
 .doc-content-input :deep(.el-textarea__inner) {
   max-height: 52vh;
   overflow-y: auto;
+}
+.doc-content-count {
+  margin-top: 4px;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
 }
 </style>
