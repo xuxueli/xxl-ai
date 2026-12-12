@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import { chatApi } from '../../api'
+import { formatSeconds } from '../../utils/format'
 import type { Session } from '@/modules/business/session/types'
 
 const props = defineProps<{
@@ -46,9 +47,7 @@ function formatApproxToken(value?: number): string {
 function formatDuration(value?: number): string {
   const ms = Math.max(0, Number(value ?? 0))
   if (ms < 1000) return `${Math.round(ms)}ms`
-  const seconds = Math.round(ms / 1000)
-  if (seconds < 60) return t('business.chat.turnDurationSec', [seconds])
-  return t('business.chat.turnDurationMinSec', [Math.floor(seconds / 60), seconds % 60])
+  return formatSeconds(Math.round(ms / 1000))
 }
 
 /** 输出速度（TPS）：输出 Token / 模型耗时秒数 */

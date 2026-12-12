@@ -329,10 +329,11 @@ import MessageTimeline from '../components/MessageTimeline.vue'
 import ConversationRail from '../components/ConversationRail.vue'
 import ChatFileCard from '../components/ChatFileCard.vue'
 import ChatToolPanel from '../components/toolPanel/ChatToolPanel.vue'
-import type { AgentChatInfo, ChatMessage, MessagePart, ToolCallPayload } from '../types'
+import type { AgentChatInfo, ChatMessage } from '../types'
 import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
-import { buildMessageView } from '../utils/turnSteps'
-import type { SessionStatusPayload } from '../composables/useChatStream'
+import { appendContent, appendNotice, applyThinking, applyTool, buildMessageSteps, resetLiveTurn } from '../utils/turnSteps'
+import { parseTimeValue } from '../utils/time'
+import type { ChatStreamHandlers, SessionStatusPayload } from '../composables/useChatStream'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
 import { SvgIcon } from '@/components'
@@ -412,6 +413,12 @@ const busy = computed(() => submitting.value || generating.value)
 const reconcileTimers = new Map<number, number>()
 /** 对账间隔（毫秒）：仅在会话存在生成中消息时轮询 */
 const RECONCILE_INTERVAL_MILLIS = 5000
+/** 会话状态刷新间隔（毫秒）：后台会话（前台流已断开）结束后同步左侧状态点 */
+const STATUS_REFRESH_INTERVAL_MILLIS = 5000
+/** 会话状态刷新定时器：仅在存在未被前台流跟踪的运行中会话时启用 */
+let statusTimer: number | undefined
+/** 页面是否已卸载：卸载后不再重建状态刷新定时器，避免后台请求残留 */
+let statusRefreshDisposed = false
 
 /** 是否贴近对话底部（控制「回到底部」按钮显隐与流式自动跟随） */
 const nearBottom = ref(true)
@@ -495,6 +502,7 @@ async function loadSessionList() {
     sessionList.value = res.data
   } finally {
     sessionLoading.value = false
+    syncStatusRefresh()
   }
 }
 
@@ -583,6 +591,48 @@ function isSessionRunning(session: Session) {
 function applySessionStatus(payload: SessionStatusPayload) {
   const session = sessionList.value.find((item) => item.id === payload.sessionId)
   if (session) session.status = payload.status
+  syncStatusRefresh()
+}
+
+/** 同步会话状态刷新：仅当存在未被前台流跟踪的运行中会话时轮询 */
+function syncStatusRefresh() {
+  if (statusRefreshDisposed) return
+  const pending = sessionList.value.some((item) => item.status === 'running' && !reconcileTimers.has(item.id))
+  if (pending && statusTimer === undefined) {
+    statusTimer = window.setInterval(() => void refreshSessionStatuses(), STATUS_REFRESH_INTERVAL_MILLIS)
+  } else if (!pending) {
+    stopStatusRefresh()
+  }
+}
+
+/** 停止会话状态刷新 */
+function stopStatusRefresh() {
+  if (statusTimer === undefined) return
+  window.clearInterval(statusTimer)
+  statusTimer = undefined
+}
+
+/**
+ * 按服务端会话状态刷新左侧状态点
+ *   - 后台会话（切换 / 新建对话后前台流已断开）结束不会再有 SSE 终态，需定时回读；
+ *   - 只合并 status，保留本地标题等字段；前台流跟踪中的会话由 SSE / 对账维护，避免旧快照覆盖终态。
+ */
+async function refreshSessionStatuses() {
+  if (!visitorId.value) {
+    syncStatusRefresh()
+    return
+  }
+  try {
+    const res = await chatApi.listSession(uuid.value, visitorId.value)
+    for (const item of res.data) {
+      if (reconcileTimers.has(item.id)) continue
+      const session = sessionList.value.find((current) => current.id === item.id)
+      if (session && item.status && session.status !== item.status) session.status = item.status
+    }
+  } catch {
+    // 刷新失败保留定时器，下一轮重试
+  }
+  syncStatusRefresh()
 }
 
 /** 停止兜底对账：不传会话时清空全部 */
@@ -590,6 +640,7 @@ function stopReconcile(sessionId?: number) {
   if (sessionId == null) {
     for (const timer of reconcileTimers.values()) window.clearInterval(timer)
     reconcileTimers.clear()
+    syncStatusRefresh()
     return
   }
   const timer = reconcileTimers.get(sessionId)
@@ -597,6 +648,8 @@ function stopReconcile(sessionId?: number) {
     window.clearInterval(timer)
     reconcileTimers.delete(sessionId)
   }
+  // 对账停止后若会话仍在运行：交给状态定时回读收敛，避免状态点长期停在运行中
+  syncStatusRefresh()
 }
 
 /** 启动兜底对账：SSE 终态丢失时以数据库为准收敛 */
@@ -606,6 +659,7 @@ function startReconcile(sessionId: number, token: number) {
     void reconcileSession(sessionId, token)
   }, RECONCILE_INTERVAL_MILLIS)
   reconcileTimers.set(sessionId, timer)
+  syncStatusRefresh()
 }
 
 /** 兜底对账：后端已无生成中消息时断开残留流并回读 */
@@ -632,14 +686,16 @@ async function reconcileSession(sessionId: number, token: number) {
     }
     const lastAssistant = [...res.data].reverse().find((msg) => msg.role === 'assistant')
     const session = sessionList.value.find((item) => item.id === sessionId)
-    if (session) session.status = sessionStatusOf(lastAssistant?.status)
+    const sessionStatus = sessionStatusOf(lastAssistant?.status)
+    if (session && sessionStatus) session.status = sessionStatus
+    syncStatusRefresh()
     void drainQueue(sessionId)
   } catch {
     // 对账失败保留定时器，下一轮重试
   }
 }
 
-/** 消息终态 → 会话状态（仅兜底对账使用） */
+/** 消息终态 → 会话状态（兜底对账 / 进入会话时校准） */
 function sessionStatusOf(status?: SessionMessage['status']): Session['status'] {
   if (status === 'running') return 'running'
   if (status === 'error') return 'failed'
@@ -667,6 +723,12 @@ async function selectSession(sessionId: number) {
   syncUrlSessionId(sessionId)
   messages.value = []
   await loadMessages(sessionId)
+  // 进入会话时按已落库消息校准状态：后台已完成但列表快照仍是运行中的情况在此收敛
+  const lastAssistant = [...messages.value].reverse().find((msg) => msg.role === 'assistant')
+  const session = sessionList.value.find((item) => item.id === sessionId)
+  const sessionStatus = sessionStatusOf(lastAssistant?.status)
+  if (session && sessionStatus) session.status = sessionStatus
+  syncStatusRefresh()
   // 进入会话（含刷新）：有历史位置则恢复，否则定位到底部；图片等资源加载完成后再校准
   await restoreScrollPosition(sessionId)
   pinBottomAfterAssets()
@@ -686,10 +748,9 @@ async function loadMessages(sessionId: number) {
   messages.value = res.data.map(toChatMessage)
 }
 
-/** 会话消息 → 渲染消息：由事件按发生顺序重建执行过程 */
+/** 会话消息 → 渲染消息：由事件按步骤模型重建执行过程，正文只取落库最终正文 */
 function toChatMessage(msg: SessionMessage): ChatMessage {
   const running = msg.status === 'running'
-  const view = buildMessageView(msg, msg.events)
   return {
     id: msg.id,
     sessionId: msg.sessionId,
@@ -699,30 +760,13 @@ function toChatMessage(msg: SessionMessage): ChatMessage {
     content: msg.content,
     attachments: msg.attachments ?? [],
     error: msg.error,
-    parts: view.parts,
-    steps: view.steps,
+    steps: buildMessageSteps(msg, msg.events),
     addTime: msg.addTime,
     updateTime: msg.updateTime,
     pending: running,
-    failed: msg.status === 'error' || msg.status === 'truncated',
-    startedAt: parseTimestamp(msg.startedAt ?? msg.addTime),
-    endedAt: running ? undefined : parseTimestamp(msg.endedAt ?? msg.updateTime)
+    startedAt: parseTimeValue(msg.startedAt ?? msg.addTime),
+    endedAt: running ? undefined : parseTimeValue(msg.endedAt ?? msg.updateTime)
   }
-}
-
-/** 解析时间文本为毫秒：兼容 yyyy-MM-dd HH:mm:ss 与 ISO（含毫秒 / 时区） */
-function parseTimeValue(value?: string): number | undefined {
-  if (!value) return undefined
-  const direct = new Date(value).getTime()
-  if (!Number.isNaN(direct)) return direct
-  /* 兼容 Safari 对 yyyy-MM-dd HH:mm:ss 的解析差异 */
-  const fallback = new Date(value.replace(/-/g, '/').replace('T', ' ').replace(/\.\d+/, '')).getTime()
-  return Number.isNaN(fallback) ? undefined : fallback
-}
-
-/** 解析消息时间（yyyy-MM-dd HH:mm:ss / ISO）为毫秒时间戳 */
-function parseTimestamp(value?: string): number | undefined {
-  return parseTimeValue(value)
 }
 
 /** 重新加载当前对话消息（终止后回显后端已落库的终止内容，避免占位一直显示"思考中"） */
@@ -746,36 +790,41 @@ function reloadAfterStop(sessionId: number): Promise<void> {
 }
 
 /**
+ * 构建流式回调：发送与续传共用同一套「SSE 事件 → 步骤模型」写入逻辑
+ */
+function createStreamHandlers(message: ChatMessage, token: number): ChatStreamHandlers {
+  return {
+    onThinking: (chunk) => {
+      applyThinking(message, chunk)
+      if (activeToken === token) followBottom()
+    },
+    onContent: (chunk) => {
+      appendContent(message, chunk)
+      if (activeToken === token) followBottom()
+    },
+    onTool: (payload) => applyTool(message, payload),
+    onRetry: (text) => appendNotice(message, text, true),
+    onNotice: (text) => appendNotice(message, text, false),
+    onSession: applySessionStatus,
+    onStream: (streamId) => {
+      message.id = streamId
+    }
+  }
+}
+
+/**
  * 续传生成中的助手消息：从结果流起点重放全部增量，按原顺序重建执行过程
  */
 async function resumeGenerating(msg: ChatMessage) {
   if (msg.id == null) return
   const sessionId = msg.sessionId
-  // 占位消息未落库思考/正文，先清空片段后按重放事件重建；最终状态统一以回读数据库为准
-  msg.parts = []
-  msg.content = ''
+  // 占位消息未落库思考/正文，先清空步骤后按重放事件重建；最终状态统一以回读数据库为准
+  resetLiveTurn(msg)
   msg.pending = true
   const token = ++activeToken
   if (sessionId != null) startReconcile(sessionId, token)
   try {
-    const outcome = await resumeMessage(msg.id, {
-      onThinking: (chunk) => {
-        appendThinkingDelta(msg, chunk)
-        if (activeToken === token) followBottom()
-      },
-      onContent: (chunk) => {
-        msg.content += chunk
-        appendTextPart(msg, 'answer', chunk)
-        if (activeToken === token) followBottom()
-      },
-      onTool: (payload) => handleToolEvent(msg, payload),
-      onRetry: (text) => appendNoticeEvent(msg, text, true),
-      onNotice: (text) => appendNoticeEvent(msg, text, false),
-      onSession: applySessionStatus,
-      onStream: (streamId) => {
-        msg.id = streamId
-      }
-    })
+    const outcome = await resumeMessage(msg.id, createStreamHandlers(msg, token))
     if (activeToken !== token) return
     if (outcome === 'timeout') {
       // 续传耗尽：让后端结算残留「生成中」消息，再延迟回读状态，避免永远运行中
@@ -796,101 +845,6 @@ async function resumeGenerating(msg: ChatMessage) {
     // 续传结束：若该会话存在排队消息，继续自动发送
     if (sessionId != null) void drainQueue(sessionId)
   }
-}
-
-/** 追加文本片段：与上一段同类型则合并，保持思考/工具/正文交替顺序 */
-function appendTextPart(msg: ChatMessage, type: 'thinking' | 'answer', chunk: string) {
-  const last = msg.parts[msg.parts.length - 1]
-  if (last && last.type === type) {
-    last.text += chunk
-    return
-  }
-  msg.parts.push(type === 'thinking' ? { type: 'thinking', text: chunk } : { type: 'answer', text: chunk })
-}
-
-/** 实时事件负载：思考 / 提示携带事件标识，保证渲染与落库事件 1:1 */
-interface LiveEventPayload {
-  eventId?: number
-  delta?: string
-  text?: string
-}
-
-/** 解析实时事件负载：非 JSON 视为旧版纯文本 */
-function parseLiveEvent(data: string): LiveEventPayload | null {
-  try {
-    const parsed = JSON.parse(data) as LiveEventPayload
-    return parsed && typeof parsed === 'object' ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-/** 思考增量：按 model 事件归并，事件切换即新起片段 */
-function appendThinkingDelta(msg: ChatMessage, data: string) {
-  const payload = parseLiveEvent(data)
-  if (!payload) {
-    appendTextPart(msg, 'thinking', data)
-    return
-  }
-  const chunk = payload.delta ?? ''
-  if (!chunk) return
-  const last = msg.parts[msg.parts.length - 1]
-  if (last && last.type === 'thinking' && last.eventId === payload.eventId) {
-    last.text += chunk
-    return
-  }
-  msg.parts.push({ type: 'thinking', text: chunk, eventId: payload.eventId })
-}
-
-/** 提示片段：与落库事件一致，作为过程正文追加；retry 用警告色，其余提示按普通过程文字展示 */
-function appendNoticeEvent(msg: ChatMessage, data: string, retry: boolean) {
-  const payload = parseLiveEvent(data)
-  const text = payload ? payload.text ?? '' : data
-  if (!text) return
-  const last = msg.parts[msg.parts.length - 1]
-  if (last && last.type === 'answer' && last.processOnly && !last.error && Boolean(last.retry) === retry) {
-    last.text += text
-    return
-  }
-  msg.parts.push({ type: 'answer', text, processOnly: true, retry })
-}
-
-/** 处理工具调用事件（JSON）：开始事件新增片段，结束事件回填状态与耗时 */
-function handleToolEvent(msg: ChatMessage, data: string) {
-  try {
-    applyToolPart(msg, JSON.parse(data) as ToolCallPayload)
-  } catch {
-    // 忽略无法解析的事件
-  }
-}
-
-/** 应用工具调用负载到消息片段 */
-function applyToolPart(msg: ChatMessage, payload: ToolCallPayload) {
-  const part = msg.parts.find((item) => item.type === 'tool' && item.tool.id === payload.id)
-  if (!part) {
-    msg.parts.push({
-      type: 'tool',
-      tool: {
-        id: payload.id,
-        name: payload.name,
-        source: payload.source,
-        label: payload.label,
-        status: payload.status,
-        args: payload.args,
-        result: payload.result,
-        details: payload.details,
-        durationMs: payload.durationMs
-      }
-    })
-    return
-  }
-  if (part.type !== 'tool') return
-  if (payload.source !== undefined) part.tool.source = payload.source
-  part.tool.status = payload.status
-  if (payload.label !== undefined) part.tool.label = payload.label
-  if (payload.result !== undefined) part.tool.result = payload.result
-  if (payload.details !== undefined) part.tool.details = payload.details
-  if (payload.durationMs !== undefined) part.tool.durationMs = payload.durationMs
 }
 
 // ---------------------- 对话标题修改 ----------------------
@@ -1040,17 +994,10 @@ async function handleSend() {
     modal.msgWarning(t('business.chat.questionRequired'))
     return
   }
-  // 新建会话首次发送：直接建会话并发送
-  if (!currentSessionId.value) {
-    if (busy.value) return
-    inputText.value = ''
-    clearAttachments()
-    await dispatchRound(content, files)
-    return
-  }
   const sessionId = currentSessionId.value
-  // 生成中：进入发送队列，不打断当前轮
+  // 生成中：已有会话进入发送队列，不打断当前轮；建会话窗口内忽略重复提交
   if (busy.value) {
+    if (!sessionId) return
     enqueueMessage(sessionId, content, files)
     inputText.value = ''
     clearAttachments()
@@ -1080,7 +1027,7 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     role: 'user',
     content,
     attachments: files,
-    parts: [],
+    steps: [],
     status: 'completed',
     addTime: now
   }
@@ -1090,7 +1037,7 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     parentMessageId: userMsg.id,
     role: 'assistant',
     content: '',
-    parts: [],
+    steps: [],
     status: 'running',
     pending: true,
     startedAt: Date.now(),
@@ -1107,26 +1054,7 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
   try {
     const outcome = await sendMessage(
       { uuid: uuid.value, visitorId: visitorId.value, sessionId, content, attachments: files },
-      {
-        onThinking: (chunk) => {
-          // 经响应式代理累加思考过程，触发视图逐段更新
-          appendThinkingDelta(assistantMsg, chunk)
-          if (activeToken === token) followBottom()
-        },
-        onContent: (chunk) => {
-          // 经响应式代理累加回复内容，触发视图逐段更新并按 Markdown 渲染
-          assistantMsg.content += chunk
-          appendTextPart(assistantMsg, 'answer', chunk)
-          if (activeToken === token) followBottom()
-        },
-        onTool: (payload) => handleToolEvent(assistantMsg, payload),
-        onRetry: (text) => appendNoticeEvent(assistantMsg, text, true),
-        onNotice: (text) => appendNoticeEvent(assistantMsg, text, false),
-        onSession: applySessionStatus,
-        onStream: (streamId) => {
-          assistantMsg.id = streamId
-        }
-      }
+      createStreamHandlers(assistantMsg, token)
     )
     if (activeToken !== token) return ok
     if (outcome === 'timeout') {
@@ -1185,6 +1113,7 @@ async function handleStop() {
   }
   const currentSession = sessionList.value.find((item) => item.id === sessionId)
   if (currentSession) currentSession.status = 'aborted'
+  syncStatusRefresh()
   // 通知后端终止（失败重试），成功后再回读落库内容
   const stopped = await requestStop(sessionId)
   if (!stopped) {
@@ -1407,6 +1336,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   mobileMedia.removeEventListener('change', handleViewportChange)
+  statusRefreshDisposed = true
+  stopStatusRefresh()
   stopReconcile()
   stopMessage()
 })

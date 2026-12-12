@@ -2,8 +2,8 @@
  * 工具调用展示视图：统一委托步骤注册表，标题 / 图标 / 参数摘要只维护一份。
  */
 
-import { resolveToolStepKind, stepDetail, stepIcon, stepTitle } from '../config/stepView'
-import type { ToolCallState } from '../types'
+import { stepDetail, stepIcon, stepTitle } from '../config/stepView'
+import type { StepItem } from '../types'
 
 /** 工具展示视图 */
 export interface ToolView {
@@ -30,13 +30,12 @@ function parseArgs(args: string | undefined): ToolArgs {
 }
 
 /** 生成工具调用的展示视图 */
-export function toolView(tool: ToolCallState): ToolView {
-  const kind = resolveToolStepKind(tool.source, tool.name)
-  const args = parseArgs(tool.args)
+export function toolView(item: StepItem): ToolView {
+  const args = parseArgs(item.args)
   return {
-    icon: stepIcon(kind),
-    title: stepTitle(kind),
-    detail: stepDetail(kind, args, tool.label, tool.name)
+    icon: stepIcon(item.kind),
+    title: stepTitle(item.kind),
+    detail: stepDetail(item.kind, args, item.toolLabel, item.toolName)
   }
 }
 

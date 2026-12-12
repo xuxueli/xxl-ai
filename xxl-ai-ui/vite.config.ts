@@ -15,10 +15,13 @@ import { createSvgIconsPlugin } from 'vite-plugin-svg-icons'
  */
 export default defineConfig(({ mode, command }) => {
 
+  // 配置文件目录
+  const rootDir = import.meta.dirname;
+
   /**
    * 获取环境变量：
    */
-  const rawEnv = loadEnv(mode, process.cwd());                      // 获取环境变量
+  const rawEnv = loadEnv(mode, rootDir);                            // 获取环境变量
   const API_URL = rawEnv.VITE_API_URL || 'http://localhost:8080';               // 后端API地址
   const APP_BASE_API = rawEnv.VITE_APP_BASE_API || '/api';                      // 仅用于开发代理的前缀（不可为空）；生产构建由 import.meta.env.VITE_APP_BASE_API 直接取值（生产为空）
   const APP_ENV = rawEnv.VITE_APP_ENV;                                          // 环境配置
@@ -53,7 +56,7 @@ export default defineConfig(({ mode, command }) => {
        *     文档：https://github.com/sxzz/vite-plugin-svg-icons
        */
       createSvgIconsPlugin({
-        iconDirs: [path.resolve(process.cwd(), 'src/assets/icons/svg')],
+        iconDirs: [path.resolve(rootDir, 'src/assets/icons/svg')],
         symbolId: 'icon-[dir]-[name]',
         svgoOptions: isBuild
       })
@@ -65,8 +68,8 @@ export default defineConfig(({ mode, command }) => {
      */
     resolve: {
       alias: {
-        '~': path.resolve(__dirname, './'),         // ~ 映射到根目录
-        '@': path.resolve(__dirname, './src')       // @ 映射到 src 目录
+        '~': path.resolve(rootDir, './'),           // ~ 映射到根目录
+        '@': path.resolve(rootDir, './src')         // @ 映射到 src 目录
       },
       extensions: ['.mjs', '.js', '.ts', '.jsx', '.tsx', '.json', '.vue'] // 配置文件扩展名，允许在导入时省略扩展名
     },

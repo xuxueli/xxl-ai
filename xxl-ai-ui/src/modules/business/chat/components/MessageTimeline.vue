@@ -1,6 +1,6 @@
 <!--
   MessageTimeline（助手消息执行过程）
-  按发生顺序渲染 思考 → 工具 → 正文，并展示轮次状态（运行中 / 已完成 / 已中断 / 已失败）与耗时。
+  按步骤模型渲染：过程（思考 / 工具 / 过程正文 / 提示）折叠区 + 最终正文 + 轮次状态与耗时。
 -->
 <script setup lang="ts">
 import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
@@ -8,56 +8,79 @@ import { t } from '@/i18n'
 import MarkdownView from './MarkdownView.vue'
 import ThinkingTicker from './ThinkingTicker.vue'
 import { useNow } from '../composables/useNow'
-import { toolArgsText, toolView } from '../composables/useToolView'
-import { stepTitle } from '../config/stepView'
-import type { ChatMessage, ToolCallState } from '../types'
+import { toolArgsText, toolView, type ToolView } from '../composables/useToolView'
+import { formatSeconds } from '../utils/format'
+import { stepChatVisible, stepIcon, stepTitle } from '../config/stepView'
+import { isToolKind } from '../types/step'
+import type { ChatMessage, StepItem } from '../types'
 
 const props = defineProps<{
   message: ChatMessage
   fileLinkBase?: string
-  /** 管理端明细：助手正文默认折叠，点击「查看正文」展开 */
-  collapsibleAnswer?: boolean
 }>()
-
-/** 管理端正文展开态 */
-const answerOpen = ref(false)
 
 /** 生成中：共享秒级时钟，实时刷新耗时展示 */
 const now = useNow(() => Boolean(props.message.pending))
 
-/** 当前展开的步骤（思考 / 工具共用一个槽位），避免长过程把对话撑高 */
-const openStep = ref('')
+/** 当前展开的过程事件（思考 / 工具共用一个槽位），避免长过程把对话撑高 */
+const openItem = ref('')
 
-/** 步骤标识：思考按片段下标、工具按调用 id */
-function stepKey(kind: 'thinking' | 'tool', key: number | string): string {
-  return `${kind}:${key}`
-}
-
-/** 最后一个非正文片段下标：完成后用于把分隔线放在过程明细与答复正文之间 */
-const lastProcessIndex = computed(() => {
-  const parts = props.message.parts
-  for (let index = parts.length - 1; index >= 0; index--) {
-    const part = parts[index]
-    if (part.type !== 'answer' || part.processOnly) return index
-  }
-  return -1
+/** 过程事件：最终正文之外的全部步骤内事件 */
+const processItems = computed(() => {
+  const items = props.message.steps
+    .flatMap((step) => step.items.filter((item) => !item.final && stepChatVisible(item.kind)))
+  /* 人工终止 / 传输中断 / 失败提示已作为正文或 error 字段落库，过程里不再重复展示 */
+  return items.filter((item) => {
+    if (item.kind === 'error') return !props.message.error
+    if (item.kind !== 'notice') return true
+    if (props.message.status === 'aborted' && item.result === props.message.content) return false
+    if (props.message.status === 'truncated' && item.result === props.message.error) return false
+    return true
+  })
 })
 
-/** 最后一个片段下标（流式尾段判断） */
-const lastIndex = computed(() => props.message.parts.length - 1)
+/** 是否存在执行过程（思考 / 工具 / 过程正文 / 提示）；仅有最终正文时无需折叠 */
+const hasProcess = computed(() => processItems.value.length > 0)
 
-/** 时长文案：按「秒 / 分秒」展示，与折叠摘要文案保持一致 */
-function formatSeconds(totalSeconds: number): string {
-  if (totalSeconds < 60) {
-    return t('business.chat.turnDurationSec', [totalSeconds])
+/** 工具展示视图：每次过程变化只解析一次参数，供模板重复读取 */
+const toolViews = computed(() => {
+  const views = new Map<string, ToolView>()
+  for (const item of processItems.value) {
+    if (isToolKind(item.kind)) views.set(item.id, toolView(item))
   }
-  return t('business.chat.turnDurationMinSec', [Math.floor(totalSeconds / 60), totalSeconds % 60])
+  return views
+})
+
+/** 读取工具展示视图 */
+function toolViewOf(item: StepItem): ToolView | undefined {
+  return toolViews.value.get(item.id)
 }
+
+/** 失败 / 截断提示 */
+const errorNote = computed(() => (props.message.status === 'error' || props.message.status === 'truncated')
+  ? props.message.error ?? ''
+  : '')
+
+/** 成功轮次但未生成正文：给出中性说明，避免空气泡 */
+const emptyAnswer = computed(() => !props.message.pending
+  && props.message.status === 'success'
+  && !props.message.content.trim())
+
+/** 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
+const processOpen = ref(false)
+
+/** 过程明细可见性：生成中始终平铺，完成后按展开态决定 */
+const processVisible = computed(() => props.message.pending || !hasProcess.value || processOpen.value)
+
+/** 最后一个过程事件（流式尾段活动标记 / 思考吸底） */
+const lastItem = computed(() => processItems.value[processItems.value.length - 1])
 
 /** 轮次耗时：四舍五入到秒 */
-function formatTurnDuration(ms: number): string {
-  return formatSeconds(Math.max(0, Math.round(ms / 1000)))
-}
+const turnDuration = computed(() => {
+  const { startedAt, endedAt } = props.message
+  if (!startedAt || !endedAt) return ''
+  return formatSeconds(Math.max(0, Math.round((endedAt - startedAt) / 1000)))
+})
 
 /** 运行中文案：实时展示本轮已用耗时；不足 1 秒按 1 秒计，避免起始显示 0 秒误导用户 */
 const pendingLabel = computed(() => {
@@ -66,49 +89,20 @@ const pendingLabel = computed(() => {
   return t('business.chat.turnRunning', [formatSeconds(Math.max(1, Math.round((now.value - startedAt) / 1000)))])
 })
 
-/** 本轮总耗时（仅流式轮次有时间戳，重载后按消息时间推算） */
-const turnDuration = computed(() => {
-  const { startedAt, endedAt } = props.message
-  if (!startedAt || !endedAt) return ''
-  return formatTurnDuration(endedAt - startedAt)
-})
-
-/** 是否存在执行过程片段（思考 / 工具 / 过程正文 / 提示）；仅有最终正文时无需折叠 */
-const hasProcess = computed(() =>
-  props.message.parts.some((part) => part.type !== 'answer' || part.processOnly)
-)
-
-/** 是否存在正文 */
-const hasAnswer = computed(() =>
-  props.message.parts.some((part) => part.type === 'answer' && !part.processOnly)
-)
-
-
-
-/** 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
-const processOpen = ref(false)
-
-/** 过程明细可见性：生成中始终平铺，完成后按展开态决定 */
-const processVisible = computed(() => props.message.pending || !hasProcess.value || processOpen.value)
-
-/** 轮次摘要文案前缀：管理端使用「耗时」文案 */
-const turnSummaryScope = computed(() => (props.collapsibleAnswer ? 'business.session' : 'business.chat'))
-
 /** 轮次完成摘要：按落库状态区分已完成 / 已中断 / 已失败 / 已截断，并带本轮耗时 */
 const turnSummary = computed(() => {
   const duration = turnDuration.value
   const status = props.message.status
-  const scope = turnSummaryScope.value
   if (status === 'aborted') {
-    return duration ? t(`${scope}.turnAborted`, [duration]) : t(`${scope}.turnAbortedNoTime`)
+    return duration ? t('business.chat.turnAborted', [duration]) : t('business.chat.turnAbortedNoTime')
   }
   if (status === 'truncated') {
-    return duration ? t(`${scope}.turnTruncated`, [duration]) : t(`${scope}.turnTruncatedNoTime`)
+    return duration ? t('business.chat.turnTruncated', [duration]) : t('business.chat.turnTruncatedNoTime')
   }
-  if (status === 'error' || props.message.failed) {
-    return duration ? t(`${scope}.turnFailed`, [duration]) : t(`${scope}.turnFailedNoTime`)
+  if (status === 'error') {
+    return duration ? t('business.chat.turnFailed', [duration]) : t('business.chat.turnFailedNoTime')
   }
-  return duration ? t(`${scope}.turnDone`, [duration]) : t(`${scope}.turnDoneNoTime`)
+  return duration ? t('business.chat.turnDone', [duration]) : t('business.chat.turnDoneNoTime')
 })
 
 /** 切换过程明细的展开/收起 */
@@ -120,84 +114,80 @@ function toggleProcess() {
   }
 }
 
-/** 是否最后一段（用于流式尾段的活动标记） */
-function isLastPart(index: number): boolean {
-  return index === lastIndex.value
+/** 过程事件标识：思考 / 工具共用一个展开槽位 */
+function itemKey(item: StepItem): string {
+  return `${isToolKind(item.kind) ? 'tool' : 'thinking'}:${item.id}`
 }
 
-/** 思考区展开态：默认收起；同一轮仅允许展开一个步骤 */
-function thinkingExpanded(index: number): boolean {
-  return openStep.value === stepKey('thinking', index)
+/** 指定过程事件是否展开 */
+function itemExpanded(item: StepItem): boolean {
+  return openItem.value === itemKey(item)
 }
 
-/** 切换指定思考片段：展开时自动收起其它步骤 */
-function toggleThinking(index: number) {
-  const key = stepKey('thinking', index)
-  const opening = openStep.value !== key
-  openStep.value = opening ? key : ''
-  /* 展开完成态思考：渲染后直接吸底 */
-  if (opening) {
-    void nextTick(() => scrollThinkingToBottom(index))
+/** 切换过程事件：展开时自动收起其它事件 */
+function toggleItem(item: StepItem) {
+  const key = itemKey(item)
+  const opening = openItem.value !== key
+  openItem.value = opening ? key : ''
+  if (opening && item.kind === 'thinking') {
+    void nextTick(() => scrollThinkingToBottom(item.id))
   }
 }
 
-/** 思考正文容器：索引 → 元素（生成中吸底用） */
-const thinkingBodies = new Map<number, HTMLElement>()
+/** 思考正文容器：事件标识 → 元素（生成中吸底用） */
+const thinkingBodies = new Map<string, HTMLElement>()
 /** 思考区是否跟随底部：用户上翻后暂停跟随 */
-const thinkingSticky = new Map<number, boolean>()
+const thinkingSticky = new Map<string, boolean>()
 
 /** 登记思考正文容器（v-for 中 ref 需用函数形式） */
-function bindThinkingBody(index: number, el: Element | ComponentPublicInstance | null) {
-  if (el instanceof HTMLElement) thinkingBodies.set(index, el)
-  else thinkingBodies.delete(index)
+function bindThinkingBody(id: string, el: Element | ComponentPublicInstance | null) {
+  if (el instanceof HTMLElement) thinkingBodies.set(id, el)
+  else thinkingBodies.delete(id)
 }
 
 /** 用户滚动思考区：据距底距离决定是否继续跟随 */
-function onThinkingScroll(index: number, event: Event) {
+function onThinkingScroll(id: string, event: Event) {
   const el = event.target as HTMLElement
-  thinkingSticky.set(index, el.scrollHeight - el.scrollTop - el.clientHeight < 24)
+  thinkingSticky.set(id, el.scrollHeight - el.scrollTop - el.clientHeight < 24)
 }
 
 /** 思考区吸底：展开后让用户直接看到最新内容 */
-function scrollThinkingToBottom(index: number) {
-  const el = thinkingBodies.get(index)
+function scrollThinkingToBottom(id: string) {
+  const el = thinkingBodies.get(id)
   if (!el) return
   el.scrollTop = el.scrollHeight
-  thinkingSticky.set(index, true)
+  thinkingSticky.set(id, true)
 }
 
 /** 过程展开时，同步滚动当前已展开的思考区 */
 function scrollOpenThinking() {
-  const [kind, key] = openStep.value.split(':')
-  if (kind !== 'thinking') return
-  const index = Number(key)
-  if (Number.isFinite(index)) scrollThinkingToBottom(index)
+  if (!openItem.value.startsWith('thinking:')) return
+  scrollThinkingToBottom(openItem.value.slice('thinking:'.length))
 }
 
 /** 生成中思考区吸底：内容增长时始终展示最新一行（用户上翻时不打扰） */
 watch(
   () => {
-    const part = props.message.parts[lastIndex.value]
-    return props.message.pending && part?.type === 'thinking' ? `${lastIndex.value}:${part.text.length}` : ''
+    const item = lastItem.value
+    return props.message.pending && item?.kind === 'thinking'
+      ? `${item.id}:${item.result?.length ?? 0}`
+      : ''
   },
   () => {
-    const index = lastIndex.value
-    if (!thinkingExpanded(index) || thinkingSticky.get(index) === false) return
-    const el = thinkingBodies.get(index)
+    const item = lastItem.value
+    if (!item || item.kind !== 'thinking' || !itemExpanded(item)) return
+    if (thinkingSticky.get(item.id) === false) return
+    const el = thinkingBodies.get(item.id)
     if (el) el.scrollTop = el.scrollHeight
   },
   { flush: 'post' }
 )
 
-/** 工具卡片展开态：与思考共用同一展开槽位 */
-function toolExpanded(tool: ToolCallState): boolean {
-  return openStep.value === stepKey('tool', tool.id)
-}
-
-/** 切换指定工具卡片 */
-function toggleTool(tool: ToolCallState) {
-  const key = stepKey('tool', tool.id)
-  openStep.value = openStep.value === key ? '' : key
+/** 过程事件是否处于生成中（思考 / 工具） */
+function itemActive(item: StepItem): boolean {
+  if (!props.message.pending) return false
+  if (isToolKind(item.kind)) return item.status === 'running'
+  return item === lastItem.value
 }
 
 /** 步骤耗时：1 秒以下用毫秒，以上用秒（保留一位小数） */
@@ -207,9 +197,9 @@ function formatStepDuration(ms: number): string {
 }
 
 /** 工具耗时文案 */
-function toolDuration(tool: ToolCallState): string {
-  if (typeof tool.durationMs !== 'number' || tool.durationMs < 0) return ''
-  return formatStepDuration(tool.durationMs)
+function toolDuration(item: StepItem): string {
+  if (typeof item.durationMs !== 'number' || item.durationMs < 0) return ''
+  return formatStepDuration(item.durationMs)
 }
 </script>
 
@@ -224,100 +214,91 @@ function toolDuration(tool: ToolCallState): string {
       <span v-else class="turn-summary is-static">{{ turnSummary }}</span>
     </div>
 
-    <template v-for="(part, index) in message.parts" :key="index">
+    <!-- 执行过程：思考 / 工具 / 过程正文 / 提示，默认折叠 -->
+    <template v-for="item in processItems" :key="item.id">
       <!-- 思考片段 -->
       <div
-        v-if="part.type === 'thinking' && processVisible"
+        v-if="item.kind === 'thinking' && processVisible"
         class="step step-thinking"
-        :class="{ active: message.pending && isLastPart(index) }"
+        :class="{ active: itemActive(item) }"
       >
-        <button class="step-head" @click="toggleThinking(index)">
+        <button class="step-head" @click="toggleItem(item)">
           <el-icon class="step-icon">
-            <Loading v-if="message.pending && isLastPart(index)" class="spin" />
-            <Cpu v-else />
+            <Loading v-if="itemActive(item)" class="spin" />
+            <component :is="stepIcon('thinking')" v-else />
           </el-icon>
           <span class="step-label">{{ stepTitle('thinking') }}</span>
-          <el-icon class="step-chevron" :class="{ open: thinkingExpanded(index) }"><ArrowDown /></el-icon>
+          <el-icon class="step-chevron" :class="{ open: itemExpanded(item) }"><ArrowDown /></el-icon>
           <!-- 思考进行中：标题右侧单行跑马灯，滚动展示最近的思考内容 -->
-          <ThinkingTicker v-if="message.pending && isLastPart(index) && part.text.trim()" :text="part.text" />
+          <ThinkingTicker v-if="itemActive(item) && item.result?.trim()" :text="item.result" />
         </button>
         <div
-          v-show="thinkingExpanded(index)"
-          :ref="(el) => bindThinkingBody(index, el)"
+          v-show="itemExpanded(item)"
+          :ref="(el) => bindThinkingBody(item.id, el)"
           class="thinking-body"
-          @scroll="onThinkingScroll(index, $event)"
-        >{{ part.text }}</div>
+          @scroll="onThinkingScroll(item.id, $event)"
+        >{{ item.result }}</div>
       </div>
 
       <!-- 工具调用片段 -->
-      <div v-else-if="part.type === 'tool' && processVisible" class="step step-tool" :class="part.tool.status">
-        <button class="step-head" @click="toggleTool(part.tool)">
-          <el-icon class="step-icon"><component :is="toolView(part.tool).icon" /></el-icon>
-          <span class="step-label">{{ toolView(part.tool).title }}</span>
-          <span v-if="toolView(part.tool).detail" class="tool-detail">{{ toolView(part.tool).detail }}</span>
+      <div
+        v-else-if="isToolKind(item.kind) && processVisible"
+        class="step step-tool"
+        :class="item.status"
+      >
+        <button class="step-head" @click="toggleItem(item)">
+          <el-icon class="step-icon"><component :is="toolViewOf(item)?.icon" /></el-icon>
+          <span class="step-label">{{ toolViewOf(item)?.title }}</span>
+          <span v-if="toolViewOf(item)?.detail" class="tool-detail">{{ toolViewOf(item)?.detail }}</span>
           <span class="tool-state">
-            <el-icon v-if="part.tool.status === 'running'" class="spin"><Loading /></el-icon>
-            <el-icon v-else-if="part.tool.status === 'error'"><CircleClose /></el-icon>
+            <el-icon v-if="item.status === 'running'" class="spin"><Loading /></el-icon>
+            <el-icon v-else-if="item.status === 'error'"><CircleClose /></el-icon>
             <el-icon v-else><CircleCheck /></el-icon>
           </span>
-          <span v-if="toolDuration(part.tool)" class="step-time">{{ toolDuration(part.tool) }}</span>
-          <el-icon class="step-chevron" :class="{ open: toolExpanded(part.tool) }"><ArrowDown /></el-icon>
+          <span v-if="toolDuration(item)" class="step-time">{{ toolDuration(item) }}</span>
+          <el-icon class="step-chevron" :class="{ open: itemExpanded(item) }"><ArrowDown /></el-icon>
         </button>
-        <div v-show="toolExpanded(part.tool)" class="tool-body">
-          <div v-if="toolArgsText(part.tool.args)" class="tool-block">
+        <div v-show="itemExpanded(item)" class="tool-body">
+          <div v-if="toolArgsText(item.args)" class="tool-block">
             <div class="tool-block-title">{{ t('business.chat.toolArgs') }}</div>
-            <pre class="tool-pre">{{ toolArgsText(part.tool.args) }}</pre>
+            <pre class="tool-pre">{{ toolArgsText(item.args) }}</pre>
           </div>
           <div class="tool-block">
             <div class="tool-block-title">{{ t('business.chat.toolResult') }}</div>
-            <pre class="tool-pre" :class="{ 'is-error': part.tool.status === 'error' }">{{ part.tool.result || t('business.chat.toolNoOutput') }}</pre>
+            <pre class="tool-pre" :class="{ 'is-error': item.status === 'error' }">{{ item.result || t('business.chat.toolNoOutput') }}</pre>
           </div>
-          <div v-if="part.tool.details" class="tool-block">
+          <div v-if="item.details" class="tool-block">
             <div class="tool-block-title">{{ t('business.chat.toolDetails') }}</div>
-            <pre class="tool-pre">{{ toolArgsText(part.tool.details) }}</pre>
+            <pre class="tool-pre">{{ toolArgsText(item.details) }}</pre>
           </div>
         </div>
       </div>
 
-      <!-- 正文片段：公开页直接展示；管理端在正文折叠区向下展开 -->
+      <!-- 过程正文 / 提示 / 重试 / 错误：与 Desk 一致，只用文字颜色区分 -->
       <div
-        v-else-if="part.type === 'answer' && !collapsibleAnswer && (!part.processOnly || processVisible)"
+        v-else-if="processVisible"
         class="step step-text"
-        :class="{ 'is-error': part.error || (message.failed && isLastPart(index)), 'is-retry': part.retry }"
+        :class="{ 'is-error': item.error, 'is-retry': item.retry }"
       >
-        <MarkdownView :content="part.text" :file-link-base="fileLinkBase" />
-      </div>
-
-      <!-- 分隔线：过程展开时放在最后一段过程明细之后、答复正文之前 -->
-      <div
-        v-if="!message.pending && processOpen && index === lastProcessIndex && index < lastIndex"
-        class="process-divider"
-      />
-    </template>
-
-    <!-- 管理端正文折叠：按钮在上，正文向下展开 -->
-    <template v-if="collapsibleAnswer && hasAnswer && !message.pending">
-      <button
-        type="button"
-        class="turn-summary answer-toggle"
-        @click="answerOpen = !answerOpen"
-      >
-        <span>{{ answerOpen ? t('business.session.hideContent') : t('business.session.viewContent') }}</span>
-        <el-icon class="step-chevron" :class="{ open: answerOpen }"><ArrowDown /></el-icon>
-      </button>
-
-      <div v-if="answerOpen" class="admin-answer">
-        <template v-for="(part, index) in message.parts" :key="`answer-${index}`">
-          <div
-            v-if="part.type === 'answer' && !part.processOnly"
-            class="step step-text"
-            :class="{ 'is-error': part.error || (message.failed && isLastPart(index)), 'is-retry': part.retry }"
-          >
-            <MarkdownView :content="part.text" :file-link-base="fileLinkBase" />
-          </div>
-        </template>
+        <MarkdownView :content="item.result || ''" :file-link-base="fileLinkBase" />
       </div>
     </template>
+
+    <!-- 过程展开时的分隔线：过程明细与最终正文之间 -->
+    <div v-if="!message.pending && processOpen && hasProcess && (message.content || errorNote || emptyAnswer)" class="process-divider" />
+
+    <!-- 最终正文：只取消息自身内容 -->
+    <div v-if="message.content" class="step step-text">
+      <MarkdownView :content="message.content" :file-link-base="fileLinkBase" />
+    </div>
+
+    <!-- 失败 / 截断提示：常驻正文尾部；截断按普通文字、失败按错误色 -->
+    <div v-if="errorNote" class="step step-text" :class="{ 'is-error': message.status === 'error' }">
+      <MarkdownView :content="errorNote" :file-link-base="fileLinkBase" />
+    </div>
+
+    <!-- 成功但未生成正文：中性说明，过程可展开查看 -->
+    <div v-else-if="emptyAnswer" class="step step-text is-muted">{{ t('business.chat.emptyReply') }}</div>
 
     <!-- 生成中：尾部常驻活动指示，明确「仍在运行」 -->
     <div v-if="message.pending" class="generating">
@@ -352,18 +333,6 @@ function toolDuration(tool: ToolCallState): string {
   height: 1px;
   margin: 6px 0 12px;
   background: var(--chat-border);
-}
-
-/* 管理端：正文折叠入口，样式复用过程摘要行 */
-.answer-toggle {
-  align-self: flex-start;
-}
-
-/* 管理端：正文在按钮下方展开 */
-.admin-answer {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .turn-summary {
@@ -559,6 +528,11 @@ function toolDuration(tool: ToolCallState): string {
   color: var(--el-color-warning);
 }
 
+/* 空正文说明：中性文字，不按错误态展示 */
+.step-text.is-muted {
+  color: var(--chat-text-tertiary);
+}
+
 /* 生成中的尾部活动指示 */
 .generating {
   display: inline-flex;
@@ -615,5 +589,4 @@ function toolDuration(tool: ToolCallState): string {
     transform: rotate(360deg);
   }
 }
-
 </style>

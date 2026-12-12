@@ -13,6 +13,7 @@ public class SessionDTO {
     private long id;                /* 会话ID */
     private long agentId;           /* AgentID */
     private String agentName;       /* Agent名称 */
+    private String agentUuid;       /* Agent发布UUID（工作区文件地址使用） */
     private String visitorId;       /* 访客标识 */
     private String title;           /* 会话标题 */
     private String status;          /* 会话状态 */
@@ -43,6 +44,14 @@ public class SessionDTO {
 
     public void setAgentName(String agentName) {
         this.agentName = agentName;
+    }
+
+    public String getAgentUuid() {
+        return agentUuid;
+    }
+
+    public void setAgentUuid(String agentUuid) {
+        this.agentUuid = agentUuid;
     }
 
     public String getVisitorId() {

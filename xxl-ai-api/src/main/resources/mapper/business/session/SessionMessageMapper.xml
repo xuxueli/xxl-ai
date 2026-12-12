@@ -140,7 +140,7 @@
 		SELECT <include refid="Base_Column_List" />
 		FROM xxl_ai_session_message AS t
 		WHERE t.session_id = #{sessionId}
-		ORDER BY t.id DESC
+		ORDER BY t.id ASC
 		LIMIT #{offset}, #{pagesize}
 	</select>
 

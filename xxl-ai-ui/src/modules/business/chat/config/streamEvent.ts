@@ -15,6 +15,3 @@ export const CHAT_STREAM_EVENT = {
   DONE: 'done',
   ERROR: 'error'
 } as const
-
-/** SSE 事件类型（后端新增事件时同步补充） */
-export type ChatStreamEvent = (typeof CHAT_STREAM_EVENT)[keyof typeof CHAT_STREAM_EVENT]

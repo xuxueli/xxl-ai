@@ -59,20 +59,31 @@ public class ContentTool {
      * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条
      */
     public History loadHistory(long sessionId, long msgId) {
+
         // 查询按 id 倒序取最近 N 条，此处按 id 升序排列还原为对话时间顺序
         List<SessionMessage> recentMsgs = sessionMessageMapper.listRecentBySessionId(sessionId, msgId, historyLimit);
         recentMsgs.sort(Comparator.comparingLong(SessionMessage::getId));
         List<String> roleList = new ArrayList<>();
         List<String> contentList = new ArrayList<>();
+
         for (SessionMessage historyMsg : recentMsgs) {
+
             // 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
             if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
                     && SessionMessageStatusEnum.RUNNING.getCode().equals(historyMsg.getStatus())) {
                 continue;
             }
+
+            // 助手终态无正文（模型空响应 / 只有思考）：补可读说明，避免空 assistant 消息进入上下文
+            String historyContent = buildUserContent(historyMsg.getContent(), SessionAttachmentAdaptor.parse(historyMsg.getAttachmentsJson()));
+            if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
+                    && StringTool.isBlank(historyContent)) {
+                historyContent = I18nUtil.getString("chat_empty_reply");
+            }
+
+            // write data
             roleList.add(historyMsg.getRole());
-            contentList.add(buildUserContent(historyMsg.getContent(),
-                    SessionAttachmentAdaptor.parse(historyMsg.getAttachmentsJson())));
+            contentList.add(historyContent);
         }
         // 末尾为本次刚落库的当前提问，移除避免重复注入
         if (!roleList.isEmpty() && SessionConstant.ROLE_USER.equals(roleList.get(roleList.size() - 1))) {

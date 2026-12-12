@@ -56,7 +56,7 @@ public interface SessionMessageMapper {
 
     List<SessionMessage> listBySessionId(@Param("sessionId") long sessionId);
 
-    /** 管理端：分页查询会话消息（按 id 倒序取页，最新在前） */
+    /** 管理端：分页查询会话消息（按 id 正序取页，从早到晚） */
     List<SessionMessageDTO> pageBySessionId(@Param("sessionId") long sessionId,
                                             @Param("offset") int offset,
                                             @Param("pagesize") int pagesize);

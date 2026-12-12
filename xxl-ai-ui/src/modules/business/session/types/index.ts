@@ -181,6 +181,8 @@ export interface SessionDTO {
   agentId?: number
   /** Agent 名称 */
   agentName?: string
+  /** Agent 发布 UUID（工作区文件地址使用） */
+  agentUuid?: string
   /** 访客标识 */
   visitorId: string
   /** 会话标题 */

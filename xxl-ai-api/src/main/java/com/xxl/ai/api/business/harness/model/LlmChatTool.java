@@ -2,6 +2,7 @@ package com.xxl.ai.api.business.harness.model;
 
 import com.google.gson.Gson;
 import com.xxl.ai.api.business.harness.tool.ToolBinding;
+import com.xxl.ai.api.business.harness.tool.ToolCallEvent;
 import com.xxl.ai.api.business.harness.tool.ToolCallListener;
 import com.xxl.ai.api.business.harness.tool.ToolTraceCallback;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -93,13 +95,22 @@ public class LlmChatTool {
         ChatClient.ChatClientRequestSpec spec = chatClient.prompt()
                 .messages(buildMessages(systemPrompt, roleList, contentList, content));
 
+        // 工具轮次分界：工具开始执行说明上一轮模型响应已结束，后续正文属于下一轮
+        AtomicBoolean toolRoundBoundary = new AtomicBoolean(false);
+
         // 附加工具（ToolCallback / ToolCallbackProvider / @Tool 对象）：
         // 需要轨迹时逐个归一为 ToolCallback 并包装，旁路回传执行事件；否则沿用 ChatClient 原生装配
         if (tools != null && !tools.isEmpty()) {
             if (onToolCall != null) {
                 List<ToolCallback> traced = new ArrayList<>();
+                ToolCallListener boundaryListener = event -> {
+                    if (ToolCallEvent.STATUS_RUNNING.equals(event.status())) {
+                        toolRoundBoundary.set(true);
+                    }
+                    onToolCall.onToolCall(event);
+                };
                 for (ToolBinding binding : tools) {
-                    addTracedCallbacks(traced, binding.tool(), binding.source(), onToolCall);
+                    addTracedCallbacks(traced, binding.tool(), binding.source(), boundaryListener);
                 }
                 if (!traced.isEmpty()) {
                     spec = spec.toolCallbacks(traced);
@@ -123,7 +134,7 @@ public class LlmChatTool {
         }
 
         // 流式对话并经回调输出：思考过程增量 / 回复内容增量
-        return stream(sessionId, spec, onThinking, onContent, onModelStep);
+        return stream(sessionId, spec, onThinking, onContent, onModelStep, toolRoundBoundary);
     }
 
     /**
@@ -179,7 +190,8 @@ public class LlmChatTool {
                             ChatClient.ChatClientRequestSpec spec,
                             Consumer<String> onThinking,
                             Consumer<String> onContent,
-                            ModelStepListener onModelStep) {
+                            ModelStepListener onModelStep,
+                            AtomicBoolean toolRoundBoundary) {
 
         // 流式对话响应
         Flux<ChatResponse> chatResponses = spec.stream().chatResponse();
@@ -212,6 +224,19 @@ public class LlmChatTool {
         try {
             for (ChatResponse chatResponse : chatResponses.toIterable()) {
                 lastChunkAt = System.currentTimeMillis();
+
+                // 工具开始执行：上一轮模型响应结束，结算为该步骤，后续内容进入新步骤
+                if (toolRoundBoundary != null && toolRoundBoundary.getAndSet(false)) {
+                    totals.absorb(step, pendingUsage);
+                    pendingUsage = null;
+                    if (!stepFinished) {
+                        steps++;
+                    }
+                    step.finishReason = "tool_calls";
+                    step.end(onModelStep);
+                    stepFinished = false;
+                    prevReasoning = "";
+                }
 
                 // 取用量：Spring AI 无用量时返回 EmptyUsage（非 null、各项为 0），只接受有效用量
                 Usage usage = chatResponse.getMetadata() == null ? null : chatResponse.getMetadata().getUsage();

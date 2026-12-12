@@ -84,9 +84,9 @@ export function stepChatVisible(kind: StepKind): boolean {
   return STEP_VIEWS[kind].chatVisible
 }
 
-/** 工具 → 步骤类型：优先运行时 source，兼容旧数据按 `__` 推断 MCP */
+/** 工具 → 步骤类型：来源由运行时 source 显式提供 */
 export function resolveToolStepKind(source: ToolSource | undefined, toolName: string): ToolStepKind {
-  if (source === 'mcp' || toolName.includes('__')) {
+  if (source === 'mcp') {
     return 'mcpTool'
   }
   return TOOL_KIND_BY_NAME[toolName] ?? 'unknownTool'
@@ -95,11 +95,8 @@ export function resolveToolStepKind(source: ToolSource | undefined, toolName: st
 /** 步骤参数摘要 */
 export function stepDetail(kind: StepKind, args: ToolArgs, label?: string, toolName?: string): string {
   switch (kind) {
-    case 'mcpTool': {
-      if (label) return clip(label)
-      const parts = (toolName ?? '').split('__')
-      return clip(parts.length > 1 ? `${parts[0]} · ${parts.slice(1).join('_')}` : (toolName ?? ''))
-    }
+    case 'mcpTool':
+      return clip(label || toolName || '')
     case 'skillLoad': {
       const name = pick(args, 'name')
       const path = pick(args, 'path')

@@ -19,6 +19,7 @@
 		<result column="id" property="id" />
 		<result column="agent_id" property="agentId" />
 		<result column="agent_name" property="agentName" />
+		<result column="agent_uuid" property="agentUuid" />
 		<result column="visitor_id" property="visitorId" />
 		<result column="title" property="title" />
 		<result column="status" property="status" />
@@ -117,6 +118,7 @@
 			t.id,
 			t.agent_id,
 			a.name AS agent_name,
+			a.uuid AS agent_uuid,
 			t.visitor_id,
 			t.title,
 			t.status,

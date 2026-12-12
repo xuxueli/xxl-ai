@@ -317,31 +317,22 @@ function resetTreeWidth(): void {
   localStorage.setItem(TREE_WIDTH_KEY, String(TREE_DEFAULT_WIDTH))
 }
 
-/** 访客标识就绪后加载根目录 */
-watch(
-  () => [props.uuid, props.visitorId],
-  ([uuid, visitorId]) => {
-    if (uuid && visitorId) void loadRoot()
-  },
-  { immediate: true }
-)
-
 /** 上传成功后刷新文件树 */
 watch(() => props.refreshToken, () => {
   void refresh()
 })
 
-/** 文件 Tab 打开时启动 3s 刷新与复制快捷键，切到其它 Tab / 卸载时停止 */
+/** 工作区就绪 / 文件 Tab 打开时启动 3s 刷新与复制快捷键，切到其它 Tab / 卸载时停止 */
 watch(
-  () => props.active,
-  (active) => {
+  () => [props.uuid, props.visitorId, props.active] as const,
+  ([uuid, visitorId, active]) => {
     if (active === false) {
       stopPolling()
       document.removeEventListener('keydown', handleKeydown)
-    } else {
-      startPolling()
-      document.addEventListener('keydown', handleKeydown)
+      return
     }
+    if (uuid && visitorId) startPolling()
+    document.addEventListener('keydown', handleKeydown)
   },
   { immediate: true }
 )

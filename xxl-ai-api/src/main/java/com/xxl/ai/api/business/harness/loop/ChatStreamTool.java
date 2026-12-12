@@ -584,8 +584,11 @@ public class ChatStreamTool implements SmartLifecycle {
         // 3、累积增量：思考过程与回复内容；按发生顺序记录执行过程片段（思考/工具/正文）
         StringBuilder replyText = new StringBuilder();
         AtomicReference<String> lastStepContent = new AtomicReference<>("");
+        AtomicReference<String> lastStepFinishReason = new AtomicReference<>("");
         AtomicInteger stepNo = new AtomicInteger(0);
         AtomicReference<StepBuffer> currentStep = new AtomicReference<>();
+        /* 上一轮结束（工具执行完成 / 上一步骤结算）时刻：工具轮次的模型请求起点 */
+        long[] lastBoundaryAt = {System.currentTimeMillis()};
         Map<String, ToolRef> toolRefs = new HashMap<>();
         long[] lastSnapshotAt = {System.currentTimeMillis()};
 
@@ -595,7 +598,7 @@ public class ChatStreamTool implements SmartLifecycle {
                 step.thinking.append(delta);
             }
             appendResult(msgId, ChatStreamEventEnum.THINKING.getCode(), thinkingData(step, stepNo.get(), delta));
-            snapshotIfDue(msgId, lastSnapshotAt, replyText, currentStep, context.requestTrace());
+            snapshotIfDue(msgId, lastSnapshotAt, currentStep, context.requestTrace());
         };
         java.util.function.Consumer<String> onContent = delta -> {
             StepBuffer step = currentStep.get();
@@ -604,11 +607,15 @@ public class ChatStreamTool implements SmartLifecycle {
             }
             replyText.append(delta);
             appendResult(msgId, ChatStreamEventEnum.MESSAGE.getCode(), delta);
-            snapshotIfDue(msgId, lastSnapshotAt, replyText, currentStep, context.requestTrace());
+            snapshotIfDue(msgId, lastSnapshotAt, currentStep, context.requestTrace());
         };
         ModelStepListener onModelStep = new ModelStepListener() {
             @Override
             public void onStepStart() {
+                /* 工具轮次已在 onToolCall 开启步骤：复用，不重复开步 */
+                if (currentStep.get() != null) {
+                    return;
+                }
                 int step = stepNo.incrementAndGet();
                 long eventId = sessionEventTool.startModel(sessionId, msgId, step,
                         modelLlmData(context.requestTrace().get(), "", modelResponse("", "", null)));
@@ -623,15 +630,19 @@ public class ChatStreamTool implements SmartLifecycle {
                 }
                 String responseText = modelStep.content() == null ? "" : modelStep.content();
                 lastStepContent.set(responseText);
+                lastStepFinishReason.set(modelStep.finishReason() == null ? "" : modelStep.finishReason());
                 /* 用户已终止：即便模型刚好返回完整内容，事件也按 aborted 收敛 */
                 String status = context.cancelled().get()
                         ? SessionEventStatusEnum.ABORTED.getCode()
                         : SessionEventStatusEnum.SUCCESS.getCode();
+                /* 工具轮次在工具开始时已确定模型响应结束时刻，避免把工具执行耗时计入模型步骤 */
+                long duration = stepDuration(step, modelStep.durationMs());
                 sessionEventTool.finishModel(step.eventId,
                         modelLlmData(context.requestTrace().get(), modelStep.thinking(),
                                 modelResponse(modelStep.thinking(), responseText, modelStep.finishReason())),
-                        modelStep.usage(), modelStep.durationMs(), status);
-                sessionStateTool.applyModel(sessionId, step.eventId, modelStep.usage(), modelStep.durationMs());
+                        modelStep.usage(), duration, status);
+                sessionStateTool.applyModel(sessionId, step.eventId, modelStep.usage(), duration);
+                lastBoundaryAt[0] = System.currentTimeMillis();
             }
 
             @Override
@@ -644,15 +655,31 @@ public class ChatStreamTool implements SmartLifecycle {
                 String status = context.cancelled().get()
                         ? SessionEventStatusEnum.ABORTED.getCode()
                         : SessionEventStatusEnum.ERROR.getCode();
+                long duration = stepDuration(step, modelStep.durationMs());
                 sessionEventTool.finishModel(step.eventId,
                         modelLlmData(context.requestTrace().get(), modelStep.thinking(),
                                 modelResponse(modelStep.thinking(), modelStep.content(), modelStep.finishReason())),
-                        modelStep.usage(), modelStep.durationMs(), status);
-                sessionStateTool.applyModel(sessionId, step.eventId, modelStep.usage(), modelStep.durationMs());
+                        modelStep.usage(), duration, status);
+                sessionStateTool.applyModel(sessionId, step.eventId, modelStep.usage(), duration);
+                lastBoundaryAt[0] = System.currentTimeMillis();
             }
         };
         ToolCallListener onToolCall = event -> {
             if (ToolCallEvent.STATUS_RUNNING.equals(event.status())) {
+                /* 工具轮次无正文时也先开启模型步骤：工具归属于发起它的模型请求，避免空步骤 */
+                if (currentStep.get() == null) {
+                    onModelStep.onStepStart();
+                    StepBuffer opened = currentStep.get();
+                    if (opened != null) {
+                        /* 该轮模型请求起点为上一次工具结束 / 上一步骤结算时刻 */
+                        opened.startedAt = lastBoundaryAt[0];
+                    }
+                }
+                /* 工具开始执行即模型响应结束：步骤耗时只统计模型请求 */
+                StepBuffer step = currentStep.get();
+                if (step != null && step.endedAt == null) {
+                    step.endedAt = System.currentTimeMillis();
+                }
                 long eventId = sessionEventTool.startTool(sessionId, msgId, stepNo.get(), event);
                 toolRefs.put(event.id(), new ToolRef(eventId, event));
             } else {
@@ -661,6 +688,7 @@ public class ChatStreamTool implements SmartLifecycle {
                     sessionEventTool.finishTool(ref.eventId, ref.startEvent, event);
                     sessionStateTool.applyTool(sessionId, ref.eventId, event.durationMs());
                 }
+                lastBoundaryAt[0] = System.currentTimeMillis();
             }
             appendResult(msgId, ChatStreamEventEnum.TOOL.getCode(), GSON.toJson(event));
         };
@@ -671,6 +699,9 @@ public class ChatStreamTool implements SmartLifecycle {
         int failures = 0;
         while (true) {
             int attemptStart = replyText.length();
+            /* 每次尝试重置步骤状态：失败尝试可能只开启了模型步骤、未走 onStepError */
+            currentStep.set(null);
+            lastBoundaryAt[0] = System.currentTimeMillis();
             try {
                 chatText = llmChat(msgId, agentId, sessionId, content, onThinking, onContent, onToolCall, onModelStep, context);
                 failure = null;
@@ -719,11 +750,15 @@ public class ChatStreamTool implements SmartLifecycle {
             if (unfinished != null) {
                 String stepStatus = cancelled ? SessionEventStatusEnum.ABORTED.getCode()
                         : SessionEventStatusEnum.ERROR.getCode();
+                long unfinishedDuration = stepDuration(unfinished,
+                        System.currentTimeMillis() - unfinished.startedAt);
                 sessionEventTool.finishModel(unfinished.eventId,
                         modelLlmData(context.requestTrace().get(), unfinished.thinking.toString(),
                                 modelResponse(unfinished.thinking.toString(), unfinished.content.toString(), null)),
-                        null, 0, stepStatus);
+                        null, unfinishedDuration, stepStatus);
                 sessionStateTool.applyWatermark(sessionId, unfinished.eventId);
+                /* 未完成步骤即为本轮最后一步：正文以其已产生内容为准（通常为空） */
+                lastStepContent.set(unfinished.content.toString());
             }
             sessionEventTool.finishByMessageIds(List.of(msgId), SessionEventStatusEnum.ABORTED.getCode());
         } catch (Throwable e) {
@@ -751,17 +786,18 @@ public class ChatStreamTool implements SmartLifecycle {
                         SessionMessageStatusEnum.ERROR.getCode(), endedAt);
             } else {
                 if (chatText != null && chatText.isTruncated()) {
-                    /* 传输中断：保留已生成正文，截断提示落 error 字段，避免半截内容被提示覆盖 */
+                    /* 传输中断：正文只取最后一步已产生的半截内容，截断提示落 error 字段 */
                     String truncatedNotice = sessionResultTool.truncatedNotice();
                     long eventId = sessionEventTool.appendNotice(sessionId, msgId, stepNo.get(), truncatedNotice);
                     sessionStateTool.applyWatermark(sessionId, eventId);
-                    sessionResultTool.save(msgId, replyText.toString(), truncatedNotice,
+                    sessionResultTool.save(msgId, lastStepContent.get(), truncatedNotice,
                             SessionMessageStatusEnum.TRUNCATED.getCode(), endedAt);
                 } else {
-                    /* 最终消息只取最后一次模型步骤的正文，避免把中间步骤过程汇总进消息 */
+                    /* 最终消息只取最后一次模型步骤的正文：过程正文留在 model 事件中，不回退整轮 */
                     String finalContent = lastStepContent.get();
                     if (finalContent == null || finalContent.isEmpty()) {
-                        finalContent = replyText.toString();
+                        logger.warn("Chat 本轮未生成最终正文, msgId={}, sessionId={}, finishReason={}, replyChars={}",
+                                msgId, sessionId, lastStepFinishReason.get(), replyText.length());
                     }
                     sessionResultTool.save(msgId, finalContent, null,
                             SessionMessageStatusEnum.SUCCESS.getCode(), endedAt);
@@ -807,7 +843,7 @@ public class ChatStreamTool implements SmartLifecycle {
                 sessionEventTool.finishModel(failedStep.eventId,
                         modelLlmData(context.requestTrace().get(), failedStep.thinking.toString(),
                                 modelResponse(failedStep.thinking.toString(), failedStep.content.toString(), null)),
-                        null, 0,
+                        null, stepDuration(failedStep, System.currentTimeMillis() - failedStep.startedAt),
                         cancelled ? SessionEventStatusEnum.ABORTED.getCode()
                                 : SessionEventStatusEnum.ERROR.getCode());
                 sessionStateTool.applyWatermark(sessionId, failedStep.eventId);
@@ -1250,7 +1286,7 @@ public class ChatStreamTool implements SmartLifecycle {
     /**
      * 节流快照：文本流式期间按最小间隔回写已生成内容与步骤，提升生成进程异常时的可恢复性
      */
-    private void snapshotIfDue(long msgId, long[] lastSnapshotAt, StringBuilder replyText,
+    private void snapshotIfDue(long msgId, long[] lastSnapshotAt,
                                AtomicReference<StepBuffer> currentStep,
                                AtomicReference<String> requestTrace) {
         long now = System.currentTimeMillis();
@@ -1258,9 +1294,10 @@ public class ChatStreamTool implements SmartLifecycle {
             return;
         }
         lastSnapshotAt[0] = now;
-        sessionResultTool.snapshot(msgId, replyText.toString());
         StepBuffer step = currentStep.get();
         if (step != null) {
+            /* 快照只写当前步骤正文：中间步骤的过程正文不进入消息正文 */
+            sessionResultTool.snapshot(msgId, step.content.toString());
             sessionEventTool.snapshotModel(step.eventId,
                     modelLlmData(requestTrace.get(), step.thinking.toString(),
                             modelResponse(step.thinking.toString(), step.content.toString(), null)));
@@ -1341,12 +1378,23 @@ public class ChatStreamTool implements SmartLifecycle {
     }
 
     /**
+     * 模型步骤耗时：工具轮次以工具开始时刻为模型响应结束；否则回退调用方给出的时长
+     */
+    private static long stepDuration(StepBuffer step, long fallback) {
+        return step.endedAt != null
+                ? Math.max(step.endedAt - step.startedAt, 0)
+                : Math.max(fallback, 0);
+    }
+
+    /**
      * 当前模型步骤缓冲：事件 ID + 思考 / 正文（供节流快照）
      */
     private static final class StepBuffer {
         private final long eventId;
         private final StringBuilder thinking = new StringBuilder();
         private final StringBuilder content = new StringBuilder();
+        private long startedAt = System.currentTimeMillis();
+        private Long endedAt;
 
         private StepBuffer(long eventId) {
             this.eventId = eventId;

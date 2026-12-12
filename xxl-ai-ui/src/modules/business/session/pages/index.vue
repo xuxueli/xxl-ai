@@ -77,7 +77,7 @@
     </div>
 
     <!-- 对话明细抽屉 -->
-    <el-drawer v-model="drawer.visible" class="session-detail-drawer" :title="t('business.session.detail')" size="820px" append-to-body>
+    <el-drawer v-model="drawer.visible" class="session-detail-drawer" :title="t('business.session.detail')" size="960px" append-to-body>
       <div class="session-detail" v-loading="drawer.loading">
         <!-- 元信息卡片：标题 + 访客/时间标签 -->
         <div class="session-detail-meta">
@@ -101,20 +101,9 @@
           </div>
         </div>
 
-        <div class="session-detail-msgs">
-          <div v-for="msg in drawer.messages" :key="msg.id" class="detail-msg" :class="msg.role">
-            <div class="detail-msg-role">{{ msg.role === 'user' ? t('business.chat.roleUser') : t('business.chat.roleAssistant') }}</div>
-            <div class="detail-msg-bubble">
-              <!-- 助手：执行过程（思考 / 工具 / 正文 / 提示）；用户：纯文本 -->
-              <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" collapsible-answer />
-              <span v-else class="detail-msg-content">{{ msg.content }}</span>
-              <div class="detail-msg-time">
-                <span>{{ msg.addTime }}</span>
-                <span class="detail-msg-id">{{ t('business.session.msgId') }}：{{ msg.id }}</span>
-              </div>
-            </div>
-          </div>
-          <el-empty v-if="!drawer.loading && drawer.messages.length === 0" :description="t('common.emptyData')" :image-size="60" />
+        <!-- 会话轨迹：消息 → 步骤 → 事件，与聊天过程共用步骤模型 -->
+        <div class="session-detail-trace">
+          <SessionTrace :messages="drawer.messages" :file-link-base="traceFileLinkBase" />
         </div>
       </div>
       <template #footer>
@@ -132,52 +121,19 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'Session' })
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { t } from '@/i18n'
 import { Pagination } from '@/components'
 import { sessionApi } from '../api'
+import { chatApi } from '@/modules/business/chat/api'
 import { useAgentOptions } from '@/modules/business/agent/composables/useAgentOptions'
-import MessageTimeline from '@/modules/business/chat/components/MessageTimeline.vue'
-import { buildMessageView } from '@/modules/business/chat/utils/turnSteps'
+import SessionTrace from '@/modules/business/chat/components/SessionTrace.vue'
 import type { SessionDTO, SessionMessage, SessionQuery } from '../types'
-import type { ChatMessage } from '@/modules/business/chat/types'
 import type { FormInstance } from 'element-plus'
 import type { TableState } from '@/types'
 
 const route = useRoute()
-
-/** 解析时间文本为毫秒：兼容 yyyy-MM-dd HH:mm:ss 与 ISO */
-function parseTimestamp(value?: string): number | undefined {
-  if (!value) return undefined
-  const direct = new Date(value).getTime()
-  if (!Number.isNaN(direct)) return direct
-  const fallback = new Date(value.replace(/-/g, '/').replace('T', ' ').replace(/\.\d+/, '')).getTime()
-  return Number.isNaN(fallback) ? undefined : fallback
-}
-
-/** 会话消息 → 渲染消息（事件按发生顺序重建执行过程） */
-function toChatMessage(msg: SessionMessage): ChatMessage {
-  const running = msg.status === 'running'
-  const view = buildMessageView(msg, msg.events)
-  return {
-    id: msg.id,
-    sessionId: msg.sessionId,
-    parentMessageId: msg.parentMessageId,
-    role: msg.role,
-    status: msg.status,
-    content: msg.content,
-    error: msg.error,
-    parts: view.parts,
-    steps: view.steps,
-    addTime: msg.addTime,
-    updateTime: msg.updateTime,
-    pending: running,
-    failed: msg.status === 'error' || msg.status === 'truncated',
-    startedAt: parseTimestamp(msg.startedAt ?? msg.addTime),
-    endedAt: running ? undefined : parseTimestamp(msg.endedAt ?? msg.updateTime)
-  }
-}
 
 // ---------------------- 响应式数据 ----------------------
 
@@ -199,11 +155,18 @@ const { agentOptions, loadAgentOptions } = useAgentOptions()
 
 const table = ref<TableState<SessionDTO>>({ list: [], total: 0, loading: true, showSearch: true, ids: [] })
 
+/** 工作区文件地址前缀：会话明细中的文件卡片与聊天区共用同一挂载地址 */
+const traceFileLinkBase = computed(() => {
+  const { agentUuid, visitorId } = drawer.value.session
+  if (!agentUuid || !visitorId) return ''
+  return chatApi.workspaceFileBase(agentUuid, visitorId)
+})
+
 const drawer = ref<{
   visible: boolean
   loading: boolean
   session: Partial<SessionDTO>
-  messages: ChatMessage[]
+  messages: SessionMessage[]
   total: number
   pageNum: number
   pageSize: number
@@ -250,7 +213,7 @@ function openDetail(row: SessionDTO) {
   loadMessages()
 }
 
-/** 加载当前分页的对话消息（页面内按时间正序） */
+/** 加载当前分页的对话消息（按时间正序，从早到晚） */
 function loadMessages() {
   if (drawer.value.session.id == null) return
   drawer.value.loading = true
@@ -262,7 +225,7 @@ function loadMessages() {
       pageSize: drawer.value.pageSize
     })
     .then((response) => {
-      drawer.value.messages = response.data.data.map(toChatMessage)
+      drawer.value.messages = response.data.data
       drawer.value.total = response.data.total
     })
     .finally(() => {
@@ -357,58 +320,35 @@ getList()
   word-break: break-all;
 }
 
-/* 对话明细：消息列表 */
-.detail-msg {
-  margin-bottom: 16px;
+/* 会话轨迹：占满抽屉正文剩余高度 */
+.session-detail {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
 }
 
-.detail-msg-role {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--el-text-color-secondary);
-  margin-bottom: 6px;
+/* 窄屏（手机）允许横向拖动查看完整轨迹：底部常驻横向滚动条 */
+.session-detail-trace {
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
 }
 
-.detail-msg-bubble {
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 14px;
-  line-height: 1.7;
-  word-break: break-word;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
+.session-detail-trace::-webkit-scrollbar {
+  height: 8px;
 }
 
-.detail-msg.assistant .detail-msg-bubble {
-  background: #fff;
-  border: 1px solid var(--el-border-color-light);
+.session-detail-trace::-webkit-scrollbar-thumb {
+  background: var(--el-border-color);
+  border-radius: 4px;
 }
 
-.detail-msg.user .detail-msg-bubble {
-  background: var(--el-color-primary-light-9);
-}
-
-.detail-msg-content {
-  display: block;
-}
-
-.detail-msg.user .detail-msg-content {
-  white-space: pre-wrap;
-}
-
-/* 助手 Markdown：重置块间源码换行的额外渲染，避免行距异常 */
-.detail-msg.assistant .detail-msg-content {
-  white-space: normal;
-}
-
-.detail-msg-time {
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--el-text-color-placeholder);
-}
-
-.detail-msg-id {
-  margin-left: 10px;
+/* 抽屉固定宽度在手机端不超出视口 */
+:global(.session-detail-drawer) {
+  max-width: 100vw;
 }
 
 </style>

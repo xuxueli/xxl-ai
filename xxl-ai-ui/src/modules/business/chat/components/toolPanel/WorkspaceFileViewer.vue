@@ -4,14 +4,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { t } from '@/i18n'
-import {
-  fileKindOf,
-  isAudioName,
-  isImageName,
-  isMarkdownName,
-  isTextName,
-  isVideoName
-} from '@/utils/fileTypes'
+import { fileKindOf } from '@/utils/fileTypes'
 import MarkdownView from '../MarkdownView.vue'
 import { chatApi } from '../../api'
 import type { WorkspaceFileContent, WorkspaceFileEntry } from '../../types'
@@ -30,14 +23,14 @@ const props = defineProps<{
 /** 当前文件分类 */
 const kind = computed(() => (props.file ? fileKindOf(props.file.name) : 'other'))
 /** 是否图片 */
-const isImage = computed(() => (props.file ? isImageName(props.file.name) : false))
+const isImage = computed(() => kind.value === 'image')
 /** 是否 Markdown */
-const isMarkdown = computed(() => (props.file ? isMarkdownName(props.file.name) : false))
+const isMarkdown = computed(() => kind.value === 'markdown')
 /** 是否可只读文本预览 */
-const isText = computed(() => (props.file ? isTextName(props.file.name) : false))
+const isText = computed(() => kind.value === 'text' || kind.value === 'markdown')
 /** 是否音频 / 视频 */
-const isAudio = computed(() => (props.file ? isAudioName(props.file.name) : false))
-const isVideo = computed(() => (props.file ? isVideoName(props.file.name) : false))
+const isAudio = computed(() => kind.value === 'audio')
+const isVideo = computed(() => kind.value === 'video')
 
 /** 内联预览地址（图片 / 音视频同一入口，服务端按真实类型返回文件） */
 const previewUrl = computed(() => {

@@ -118,13 +118,6 @@ public class SessionEventTool {
     }
 
     /**
-     * 会话结算：把仍处于 running 的事件收敛到终态
-     */
-    public void finishBySession(long sessionId, String status) {
-        sessionEventMapper.finishBySession(sessionId, status, new Date());
-    }
-
-    /**
      * 按消息批量收敛 running 事件
      */
     public void finishByMessageIds(List<Long> messageIds, String status) {

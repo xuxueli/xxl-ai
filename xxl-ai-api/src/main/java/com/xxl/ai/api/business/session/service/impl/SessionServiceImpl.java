@@ -232,7 +232,7 @@ public class SessionServiceImpl implements SessionService {
         }
         PageModel<SessionMessageDTO> pageModel = new PageModel<>();
         List<SessionMessageDTO> pageList = sessionMessageMapper.pageBySessionId(sessionId, offset, pagesize);
-        // 时间倒序分页：查询与页面展示均按 id 倒序（最新在前）
+        // 时间正序分页：查询与页面展示均按 id 正序（从早到晚）
         if (CollectionTool.isNotEmpty(pageList)) {
             attachEvents(pageList);
         }

@@ -1,35 +1,26 @@
 /**
- * 会话事件 → 步骤模型 / 渲染片段
- *   - 唯一执行模型是 Step[]：步骤 = 一次模型请求 + 其触发的工具；
- *   - StepItem 承载思考 / 回答 / 工具 / 提示 / 错误；
- *   - 聊天时间线再把 StepItem 适配为 MessagePart[]，并按 chatVisible 过滤提示/错误。
+ * 会话步骤构建：落库事件 → Step[]（唯一执行模型），实时 SSE 也写入同一 Step[] 结构。
+ *   - 步骤 = 一次模型请求 + 它触发的工具执行；
+ *   - 思考 / 回答 / 工具 / 提示 / 重试 / 错误是步骤内事件；
+ *   - 最终正文只取最后一个模型步骤正文，实时与落库同一口径。
  */
 
 import { SESSION_EVENT_TYPE } from '@/modules/business/session/types'
-import { resolveToolStepKind, stepChatVisible } from '../config/stepView'
-import type { MessagePart, ToolCallState } from '../types'
-import type { Step, StepItem, StepStatus, ToolSource } from '../types/step'
+import { resolveToolStepKind } from '../config/stepView'
+import { isToolKind } from '../types/step'
+import { parseTimeValue } from './time'
+import type { ChatMessage, ToolCallPayload } from '../types'
+import type { Step, StepItem, StepStatus, StepTelemetry, ToolSource } from '../types/step'
 import type { SessionEvent, SessionMessage } from '@/modules/business/session/types'
 
 /** 事件/步骤状态归一化 */
-function stepStatus(status: string | undefined): StepStatus {
+function stepStatus(status?: string): StepStatus {
   return status === 'success' || status === 'error' || status === 'aborted' ? status : 'running'
 }
 
-/** 工具事件 → 工具状态 */
-function toolPartStatus(status: StepStatus): ToolCallState['status'] {
-  if (status === 'success') return 'success'
-  if (status === 'running') return 'running'
-  return 'error'
-}
-
-/** 时间文本 → 毫秒（兼容 yyyy-MM-dd HH:mm:ss 与 ISO） */
+/** 时间文本 → 毫秒（无法解析按 0 处理） */
 function toTimestamp(value?: string): number {
-  if (!value) return 0
-  const direct = new Date(value).getTime()
-  if (!Number.isNaN(direct)) return direct
-  const fallback = new Date(value.replace(/-/g, '/').replace('T', ' ').replace(/\.\d+/, '')).getTime()
-  return Number.isNaN(fallback) ? 0 : fallback
+  return parseTimeValue(value) ?? 0
 }
 
 /** 安全解析 JSON 对象 */
@@ -55,53 +46,48 @@ function responseText(value: unknown): string {
     .join('')
 }
 
-/** 工具来源：优先事件字段，旧数据按工具名推断 */
-function resolveToolSource(value: unknown, toolName: string): ToolSource {
-  if (value === 'mcp') return 'mcp'
-  if (value === 'builtin') return 'builtin'
-  return toolName.includes('__') ? 'mcp' : 'builtin'
+/** 工具来源：由事件字段显式提供 */
+function resolveToolSource(value: unknown): ToolSource {
+  return value === 'mcp' ? 'mcp' : 'builtin'
 }
 
-/** 追加思考片段：同一模型事件内连续增量合并，不同事件各自成段（与落库 model 事件 1:1） */
-function appendThinking(parts: MessagePart[], text: string, eventId?: number) {
-  if (!text) return
-  const last = parts[parts.length - 1]
-  if (last && last.type === 'thinking' && last.eventId === eventId) {
-    last.text += text
-    return
-  }
-  parts.push({ type: 'thinking', text, eventId })
-}
-
-/** StepItem → 工具渲染片段 */
-function toolPart(item: StepItem): MessagePart {
+/** 模型事件 → 步骤技术信息（会话轨迹展示） */
+function telemetryOf(event: SessionEvent): StepTelemetry | undefined {
+  const llm = parseObject(event.llmData)
+  const tokens = parseObject(event.tokenData)
+  if (!llm && !tokens) return undefined
   return {
-    type: 'tool',
-    tool: {
-      id: item.toolCallId ?? item.id,
-      name: item.toolName ?? 'tool',
-      source: item.source,
-      label: item.toolLabel,
-      status: toolPartStatus(item.status),
-      args: item.args,
-      result: item.result,
-      details: item.details,
-      durationMs: item.durationMs
-    }
+    modelId: typeof llm?.modelId === 'string' ? llm.modelId : undefined,
+    httpStatus: typeof llm?.httpStatus === 'number' ? llm.httpStatus : undefined,
+    request: typeof llm?.request === 'string' ? llm.request : undefined,
+    response: typeof llm?.response === 'string' ? llm.response : undefined,
+    contextWindow: typeof llm?.contextWindow === 'number' ? llm.contextWindow : undefined,
+    contextBreakdown: llm?.contextBreakdown,
+    tokens: tokens ?? undefined
   }
+}
+
+/** 追加步骤内事件，返回新建事件（落库构建与实时流共用） */
+function pushItem(step: Step, item: Omit<StepItem, 'id'>): StepItem {
+  const next: StepItem = { id: `${step.id}:${step.items.length}`, ...item }
+  step.items.push(next)
+  return next
 }
 
 /**
- * 消息事件 → Step[]
+ * 落库消息 + 事件 → Step[]（会话过程与会话轨迹共用）
  */
 export function buildMessageSteps(message: SessionMessage, events?: SessionEvent[]): Step[] {
   const turnId = message.parentMessageId || message.id || 0
-  const steps = new Map<number, Step>()
-  const answers = new Map<number, string[]>()
+  const steps: Step[] = []
+  const stepMap = new Map<number, Step>()
+  /* 每个步骤的模型正文：用于标记最终正文来源 */
+  const answers = new Map<number, StepItem>()
+  let lastModelStepNo = 0
 
   const ensureStep = (rawNo: number): Step => {
-    const stepNo = rawNo > 0 ? rawNo : Math.max(...[...steps.keys(), 0]) + 1
-    const existing = steps.get(stepNo)
+    const stepNo = rawNo > 0 ? rawNo : Math.max(0, ...steps.map((step) => step.stepNo)) + 1
+    const existing = stepMap.get(stepNo)
     if (existing) return existing
     const step: Step = {
       id: `${turnId}:${stepNo}`,
@@ -111,14 +97,9 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       startedAt: 0,
       items: []
     }
-    steps.set(stepNo, step)
+    stepMap.set(stepNo, step)
+    steps.push(step)
     return step
-  }
-
-  const pushItem = (step: Step, item: Omit<StepItem, 'id'>): StepItem => {
-    const next: StepItem = { id: `${step.id}:${step.items.length}`, ...item }
-    step.items.push(next)
-    return next
   }
 
   for (const event of events ?? []) {
@@ -126,8 +107,10 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       const step = ensureStep(event.stepNo)
       step.status = stepStatus(event.status)
       step.startedAt = toTimestamp(event.startedAt) || step.startedAt
-      step.endedAt = toTimestamp(event.endedAt)
+      step.endedAt = toTimestamp(event.endedAt) || step.endedAt
       step.durationMs = event.durationMs
+      step.telemetry = telemetryOf(event)
+      lastModelStepNo = Math.max(lastModelStepNo, step.stepNo)
       const llm = parseObject(event.llmData)
       const reasoning = typeof llm?.reasoning === 'string' ? llm.reasoning : ''
       if (reasoning) {
@@ -143,9 +126,17 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       }
       const response = responseText(llm?.response)
       if (response) {
-        const list = answers.get(step.stepNo) ?? []
-        list.push(response)
-        answers.set(step.stepNo, list)
+        /* 按落库事件顺序追加：思考 → 本轮正文 → 本轮工具，与实时流一致 */
+        const item = pushItem(step, {
+          kind: 'answer',
+          eventId: event.id,
+          status: step.status,
+          result: response,
+          startedAt: step.startedAt,
+          endedAt: step.endedAt,
+          durationMs: step.durationMs
+        })
+        answers.set(step.stepNo, item)
       }
       continue
     }
@@ -155,9 +146,9 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       if (!data) continue
       const step = ensureStep(event.stepNo)
       const toolName = String(data.name ?? 'tool')
-      const source = resolveToolSource(data.source, toolName)
+      const source = resolveToolSource(data.source)
       const status = stepStatus(event.status)
-      const item = pushItem(step, {
+      pushItem(step, {
         kind: resolveToolStepKind(source, toolName),
         eventId: event.id,
         status,
@@ -168,8 +159,8 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
         args: data.args == null ? undefined : String(data.args),
         result: data.result == null ? undefined : String(data.result),
         details: data.details == null ? undefined : String(data.details),
-        startedAt: toTimestamp(event.startedAt),
-        endedAt: toTimestamp(event.endedAt),
+        startedAt: toTimestamp(event.startedAt) || step.startedAt,
+        endedAt: toTimestamp(event.endedAt) || undefined,
         durationMs: event.durationMs
       })
       if (status === 'error') {
@@ -189,128 +180,226 @@ export function buildMessageSteps(message: SessionMessage, events?: SessionEvent
       eventId: event.id,
       status: stepStatus(event.status),
       result: kind === 'error' ? event.error ?? '' : event.notice ?? '',
-      startedAt: toTimestamp(event.startedAt),
-      endedAt: toTimestamp(event.endedAt),
-      durationMs: event.durationMs
+      startedAt: toTimestamp(event.startedAt) || step.startedAt,
+      endedAt: toTimestamp(event.endedAt) || undefined,
+      durationMs: event.durationMs,
+      error: kind === 'error',
+      retry: kind === 'retry'
     })
   }
 
-  // 正文统一放到步骤内过程之后，避免工具调用排在正文之后导致正文被当作过程折叠
-  for (const step of steps.values()) {
-    const text = (answers.get(step.stepNo) ?? []).join('')
-    if (text) {
-      const item: StepItem = {
-        id: `${step.id}:answer`,
-        kind: 'answer',
-        status: step.status,
-        result: text,
-        startedAt: step.startedAt,
-        endedAt: step.endedAt,
-        durationMs: step.durationMs
-      }
-      step.items.push(item)
-    }
+  /* 最终正文来源：成功 / 截断 / 失败（进程中断保留半截正文）取最后一个模型步骤的正文 */
+  const hasFinalBody = message.status === 'success' || message.status === 'truncated' || message.status === 'error'
+  if (hasFinalBody && message.content && lastModelStepNo > 0) {
+    const finalItem = answers.get(lastModelStepNo)
+    if (finalItem) finalItem.final = true
   }
 
-  // 无事件（失败轮次等）：助手最终正文兜底为一个回答步骤
-  if (steps.size === 0 && message.content) {
+  /* 无事件（失败轮次等）：助手最终正文兜底为一个回答步骤 */
+  if (steps.length === 0 && message.content) {
     const step = ensureStep(1)
     step.status = stepStatus(message.status)
     step.startedAt = toTimestamp(message.startedAt ?? message.addTime)
-    step.endedAt = toTimestamp(message.endedAt ?? message.updateTime)
+    step.endedAt = toTimestamp(message.endedAt ?? message.updateTime) || undefined
     step.items.push({
       id: `${step.id}:answer`,
       kind: 'answer',
       status: step.status,
       result: message.content,
       startedAt: step.startedAt,
-      endedAt: step.endedAt
+      endedAt: step.endedAt,
+      final: true
     })
   }
 
-  return [...steps.values()].sort((a, b) => a.stepNo - b.stepNo)
+  return steps.sort((a, b) => a.stepNo - b.stepNo)
+}
+
+// ---------------------- 实时流：SSE 事件写入同一 Step[] ----------------------
+
+/** 实时事件负载：思考增量 / 提示文本 */
+interface LiveTextPayload {
+  eventId?: number
+  stepNo?: number
+  delta?: string
+  text?: string
+}
+
+/** 解析实时事件负载 */
+function parseLivePayload(data: string): LiveTextPayload | null {
+  return parseObject(data) as LiveTextPayload | null
+}
+
+/** 步骤内是否已发生工具调用 */
+function hasTool(step: Step): boolean {
+  return step.items.some((item) => isToolKind(item.kind))
+}
+
+/** 最后一个步骤 */
+function lastStep(turn: ChatMessage): Step | undefined {
+  return turn.steps[turn.steps.length - 1]
+}
+
+/** 下一个步骤号 */
+function nextStepNo(turn: ChatMessage): number {
+  return Math.max(0, ...turn.steps.map((step) => step.stepNo)) + 1
+}
+
+/** 新建步骤：已有最终正文降级为过程，保证同一时刻只有一段最终正文 */
+function createStep(turn: ChatMessage, stepNo: number): Step {
+  demoteFinal(turn)
+  turn.content = ''
+  const step: Step = {
+    id: `${turn.parentMessageId || turn.id || 0}:${stepNo}`,
+    turnId: turn.parentMessageId || turn.id || 0,
+    stepNo,
+    status: 'running',
+    startedAt: Date.now(),
+    items: []
+  }
+  turn.steps.push(step)
+  return step
+}
+
+/** 清除最终正文标记 */
+function demoteFinal(turn: ChatMessage) {
+  for (const step of turn.steps) {
+    for (const item of step.items) {
+      item.final = false
+    }
+  }
+}
+
+/** 标记某回答为最终正文，并将其它回答降级为过程 */
+function markFinal(turn: ChatMessage, item: StepItem) {
+  if (!item.final) {
+    demoteFinal(turn)
+    item.final = true
+  }
+  turn.content = item.result ?? ''
 }
 
 /**
- * Step[] → 聊天时间线片段：
- *   - 过程片段（思考 / 工具 / 提示 / 重试 / 错误）来自事件；
- *   - 最终正文只取 message.content，不把事件正文汇总进消息；
- *   - 事件片段在过程折叠时隐藏；提示 / 重试 / 错误按颜色区分，最终失败提示常驻正文。
+ * 思考增量：按 model 事件（eventId）归并，事件切换即新起片段
  */
-export function partsOfSteps(message: SessionMessage, steps: Step[]): MessagePart[] {
-  const parts: MessagePart[] = []
-  /* 最后一条事件正文由 message.content 提供，避免与最终正文重复 */
-  let lastAnswerId = ''
-  for (const step of steps) {
-    for (const item of step.items) {
-      if (item.kind === 'answer') lastAnswerId = item.id
-    }
+export function applyThinking(turn: ChatMessage, data: string) {
+  const payload = parseLivePayload(data)
+  const delta = payload?.delta ?? ''
+  if (!delta) return
+  const stepNo = payload?.stepNo ?? 0
+  const eventId = payload?.eventId
+  let step = stepNo > 0 ? turn.steps.find((item) => item.stepNo === stepNo) : undefined
+  if (!step) {
+    const last = lastStep(turn)
+    /* 已有工具调用的步骤不再接收新的思考，说明已进入下一次模型请求 */
+    step = last && !hasTool(last) ? last : createStep(turn, stepNo > 0 ? stepNo : nextStepNo(turn))
   }
-  for (const step of steps) {
-    for (const item of step.items) {
-      if (!stepChatVisible(item.kind)) {
-        continue
-      }
-      if (item.kind === 'thinking') {
-        appendThinking(parts, item.result ?? '', item.eventId)
-        continue
-      }
-      /* 事件正文属于执行过程：展开时展示，最终正文只取 message.content */
-      if (item.kind === 'answer') {
-        if (!item.result) continue
-        /* 末条事件正文与最终正文同源时跳过，避免展开后重复展示；失败轮次的失败尝试正文需保留在过程里 */
-        if (item.id === lastAnswerId && message.content && message.status !== 'error'
-          && (message.status !== 'truncated' || message.content.endsWith(item.result))) {
-          continue
-        }
-        parts.push({ type: 'answer', text: item.result, processOnly: true })
-        continue
-      }
-      /* 运行提示 / 重试 / 错误：与 Desk 一致，作为过程正文以颜色区分，不单独成行 */
-      if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
-        /* 人工终止 / 传输中断：终态备注已作为最终正文或 error 字段落库，过程里不再重复展示 */
-        if (item.kind === 'notice'
-          && ((message.status === 'aborted' && item.result === message.content)
-            || (message.status === 'truncated' && item.result === message.error))) {
-          continue
-        }
-        if (item.result) {
-          parts.push({
-            type: 'answer',
-            text: item.result,
-            processOnly: true,
-            error: item.kind === 'error',
-            retry: item.kind === 'retry'
-          })
-        }
-        continue
-      }
-      parts.push(toolPart(item))
-    }
+  const existing = step.items.find((item) => item.kind === 'thinking' && item.eventId === eventId)
+  if (existing) {
+    existing.result = (existing.result ?? '') + delta
+    return
   }
-  /* 最终正文：只使用消息自身内容，事件正文不参与拼接 */
-  if (message.content) {
-    parts.push({ type: 'answer', text: message.content })
-  }
-  /* 失败 / 截断提示：message.error 并入最终正文尾部，常驻展示；截断按普通文字、失败按错误色 */
-  if (message.error && (message.status === 'error' || message.status === 'truncated')) {
-    parts.push({ type: 'answer', text: message.error, error: message.status === 'error' })
-  }
-  return parts
+  pushItem(step, {
+    kind: 'thinking',
+    eventId,
+    status: 'running',
+    result: delta,
+    startedAt: Date.now()
+  })
 }
 
 /**
- * 消息事件 → Step[] + MessagePart[]（一次构建，避免重复解析）
+ * 正文增量：工具调用之后的新正文进入新步骤，并作为当前最终正文
  */
-export function buildMessageView(message: SessionMessage, events?: SessionEvent[]): {
-  steps: Step[]
-  parts: MessagePart[]
-} {
-  const steps = buildMessageSteps(message, events)
-  return { steps, parts: partsOfSteps(message, steps) }
+export function appendContent(turn: ChatMessage, text: string) {
+  if (!text) return
+  let step = lastStep(turn)
+  if (!step || hasTool(step)) {
+    step = createStep(turn, nextStepNo(turn))
+  }
+  let item = step.items.find((item) => item.kind === 'answer')
+  if (!item) {
+    item = pushItem(step, {
+      kind: 'answer',
+      status: 'running',
+      result: '',
+      startedAt: Date.now()
+    })
+  }
+  item.result = (item.result ?? '') + text
+  markFinal(turn, item)
 }
 
-/** 兼容旧调用：只取渲染片段 */
-export function buildMessageParts(message: SessionMessage, events?: SessionEvent[]): MessagePart[] {
-  return buildMessageView(message, events).parts
+/**
+ * 工具调用事件：开始事件降级当前正文（工具前的模型输出属于过程），结束事件回填状态与耗时
+ */
+export function applyTool(turn: ChatMessage, data: string) {
+  const payload = parseObject(data) as ToolCallPayload | null
+  if (!payload?.id) return
+  /* 开始 / 结束事件按 toolCallId 关联：结束事件可能晚于后续步骤，跨步骤定位 */
+  const existing = turn.steps
+    .flatMap((step) => step.items)
+    .find((item) => item.toolCallId === payload.id)
+  if (existing) {
+    existing.status = payload.status
+    if (payload.status !== 'running') {
+      existing.endedAt = Date.now()
+      existing.durationMs = payload.durationMs
+    }
+    if (payload.source !== undefined) existing.source = payload.source
+    if (payload.label !== undefined) existing.toolLabel = payload.label
+    if (payload.result !== undefined) existing.result = payload.result
+    if (payload.details !== undefined) existing.details = payload.details
+    return
+  }
+  /* 没有开始事件的结束事件直接忽略，避免产生重复工具片段 */
+  if (payload.status !== 'running') return
+  const step = lastStep(turn) ?? createStep(turn, nextStepNo(turn))
+  /* 工具调用说明此前正文只是过程，不进入最终正文 */
+  demoteFinal(turn)
+  turn.content = ''
+  pushItem(step, {
+    kind: resolveToolStepKind(payload.source, payload.name),
+    toolCallId: payload.id,
+    toolName: payload.name,
+    toolLabel: payload.label,
+    source: payload.source,
+    status: payload.status,
+    args: payload.args,
+    startedAt: Date.now()
+  })
+}
+
+/**
+ * 运行提示 / 重试提示：作为过程片段追加；重试说明上一条尝试的正文作废
+ */
+export function appendNotice(turn: ChatMessage, data: string, retry: boolean) {
+  const payload = parseLivePayload(data)
+  const text = payload?.text ?? ''
+  if (!text) return
+  if (retry) {
+    demoteFinal(turn)
+    turn.content = ''
+  }
+  const stepNo = payload?.stepNo ?? 0
+  const step = (stepNo > 0 ? turn.steps.find((item) => item.stepNo === stepNo) : undefined)
+    ?? lastStep(turn)
+    ?? createStep(turn, stepNo > 0 ? stepNo : nextStepNo(turn))
+  pushItem(step, {
+    kind: retry ? 'retry' : 'notice',
+    eventId: payload?.eventId,
+    status: 'success',
+    result: text,
+    retry,
+    startedAt: Date.now()
+  })
+}
+
+/**
+ * 重置实时步骤（刷新 / 切换会话后续传时，按结果流重放重建）
+ */
+export function resetLiveTurn(turn: ChatMessage) {
+  turn.steps = []
+  turn.content = ''
+  turn.error = undefined
 }
