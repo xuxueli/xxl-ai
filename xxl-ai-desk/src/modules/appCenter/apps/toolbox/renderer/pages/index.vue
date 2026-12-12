@@ -6,19 +6,17 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAppCenterStore } from '@modules/appCenter/appCenter/renderer'
+import { STORAGE_KEYS } from '@modules/common/renderer/config/storageKeys'
 import { TOOLBOX_TOOLS } from '../config/tools'
 import ToolboxNav from '../components/ToolboxNav.vue'
 import ToolPanel from '../components/ToolPanel.vue'
-
-/* 当前工具持久化键 */
-const ACTIVE_TOOL_KEY = 'desk-toolbox-active-tool'
 
 const router = useRouter()
 const appCenter = useAppCenterStore()
 
 /* 读取并校正上次选中的工具 */
 function readActiveTool(): string {
-  const saved = localStorage.getItem(ACTIVE_TOOL_KEY)
+  const saved = localStorage.getItem(STORAGE_KEYS.toolboxActiveTool)
   return TOOLBOX_TOOLS.find((tool) => tool.id === saved)?.id ?? TOOLBOX_TOOLS[0].id
 }
 
@@ -28,7 +26,7 @@ const activeTool = computed(
 )
 
 /* 切换工具后记住选择 */
-watch(activeId, (id) => localStorage.setItem(ACTIVE_TOOL_KEY, id))
+watch(activeId, (id) => localStorage.setItem(STORAGE_KEYS.toolboxActiveTool, id))
 
 /* 停用后离开工具页 */
 watch(

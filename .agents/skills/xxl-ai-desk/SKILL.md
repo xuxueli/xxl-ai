@@ -513,6 +513,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 主按钮「浅品牌底 + 明确边框 + 品牌深色文字」；禁止实色 `--desk-primary` 铺满。
 - 配色分层 `surface-chrome` > `surface-panel` > `surface-content`；仅「子菜单 ↔ 正文」保留 1px 边框。
 - `STORAGE_VERSION` 仅结构不兼容时升级；默认值调整优先字段级归一化。
+- localStorage 键统一由 `common/renderer/config/storageKeys.ts` 定义，格式 `desk:{domain}:{key}`；会话级前缀后接会话 key，禁止在业务文件散落字面量。
 
 ### 4.3 应用中心
 
@@ -608,6 +609,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 会话模型 / 指标 | `chat/main/{sessionService,metricsService,eventService}` + `chat/shared/{session,metrics,step}` + `renderer/{store,config,utils}` |
 | 会话面板 / LRU | `chat/renderer/pages/index.vue` + `chat/renderer/composables/useRecentSessions.ts` + `chat/renderer/store/{index,ui}.ts` + `toolPanel/toolPanel/renderer` |
 | 目录 / Git 监听 | `common/main/utils/directoryWatcher.ts` + `toolPanel/git/main/gitService.ts`（多面板共享时引用计数） |
+| 本地存储键 | `common/renderer/config/storageKeys.ts` + 各 store 的 `createSessionScopedStorage` 前缀 |
 | 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `chat/main/sessionService` → `chat/renderer` |
 | 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
@@ -651,6 +653,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 应用中心：注册表登记；安装 / 启用 / 配置走 `desk_app_setting`；应用页隐藏子菜单、顶栏取应用名；图标栏按路径高亮。
 - [ ] 控件密度：日期 / 时间 `el-date-picker`；紧凑面板控件 28px / 6px / 12px；teleport 弹层限定作用域。
 - [ ] 目录监听 / 文件：复用 `DirectoryWatcher`；页面 `bindWatcher/unbindWatcher`；本地文件走 `toLocalFileUrl`，新增类型同步 CSP。
+- [ ] 本地存储：键统一取 `common/renderer/config/storageKeys.ts`，格式 `desk:{domain}:{key}`；会话级前缀后接 key；结构版本仅不兼容时升级。
 - [ ] 会话文件：上传只走主进程对话框并落 `<project>/tmp`；同名不覆盖；允许类型由 `FILE_KIND_EXTENSIONS` 派生；`WorkspaceFile` 单一定义。
 - [ ] 会话附件：`attachments_json` 只存元数据；模型历史路径由 `buildHistory` 生成；`kind` 主进程重算；IPC 前转纯对象。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
@@ -664,4 +667,4 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 步骤 / 观测：`chat/renderer/utils/turnSteps.ts`、`chat/renderer/config/stepView.ts`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
 - 会话文件：`common/shared/fileTypes.ts`、`toolPanel/file/{shared/upload,main/fsService}.ts`、`platform/main/saveFileService.ts`、`chat/renderer/components/FileCard.vue`、`common/renderer/components/MarkdownBlock/{index.vue,useMarkdown.ts}`
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
-- 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`
+- 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`
