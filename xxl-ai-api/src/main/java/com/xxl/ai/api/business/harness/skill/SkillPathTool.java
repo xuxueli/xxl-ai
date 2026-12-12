@@ -20,7 +20,10 @@ import java.nio.file.Path;
  *     │       ├── .fingerprint
  *     │       └── SKILL.md ...
  *     ├── projects/
- *     │   └── agent_{agentId}/user_{userId}/      # Agent-用户维度工作区隔离；
+ *     │   └── agent_{agentId}/user_{visitorId}/      # Agent-访客维度工作区隔离；
+ *     ├── knowledge/
+ *     │   └── knowledge_{knowledgeId}/               # 知识库目录，维护知识库上传文件；
+ *     │       └── {docId}.md/txt/docx/pdf/ppt
  *     └── tmp/
  *         ├── skills/{skillId}/          # SKILL下载缓存目录，下载后解压并解析；
  *         ├── skills/upload/             # SKILL上传压缩包临时目录（解析后清理）
