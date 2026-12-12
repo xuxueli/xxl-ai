@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { createSessionScopedStorage } from '@modules/common/renderer/utils/sessionScopedStorage'
+import { SESSION_STORAGE_PREFIXES } from '@modules/common/renderer/config/storageKeys'
 
 /* 浏览器标签页 */
 export interface BrowserTab {
@@ -47,7 +48,6 @@ export interface BrowserSessionState {
 let tabSeq = 0
 
 /* 持久化键前缀与结构版本（仅保存标签页与地址，运行时状态不落盘） */
-const STORAGE_PREFIX = 'desk:browser:'
 const STORAGE_VERSION = 1
 
 /* 新建标签页状态（url 非空时直接导航） */
@@ -70,7 +70,7 @@ export function createBrowserTab(url = ''): BrowserTab {
 
 /* 浏览器标签页持久化：仅保存标签与地址，运行时状态不落盘 */
 const storage = createSessionScopedStorage<BrowserSessionState>({
-  prefix: STORAGE_PREFIX,
+  prefix: SESSION_STORAGE_PREFIXES.browser,
   version: STORAGE_VERSION,
   toStored: (state) => ({
     version: STORAGE_VERSION,

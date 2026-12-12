@@ -3,6 +3,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { createSessionScopedStorage } from '@modules/common/renderer/utils/sessionScopedStorage'
+import { SESSION_STORAGE_PREFIXES } from '@modules/common/renderer/config/storageKeys'
 import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 
 /* 单个会话的对话 UI 状态 */
@@ -20,7 +21,6 @@ export interface ChatUiState {
 }
 
 /* 持久化键前缀与结构版本（新增字段可兼容旧数据，不升级版本） */
-const STORAGE_PREFIX = 'desk:chatui:'
 const STORAGE_VERSION = 1
 
 /* 默认状态 */
@@ -53,7 +53,7 @@ function attachmentsOf(value: unknown): WorkspaceFile[] {
 
 /* 会话 UI 状态持久化：统一版本校验与失效清理 */
 const storage = createSessionScopedStorage<ChatUiState>({
-  prefix: STORAGE_PREFIX,
+  prefix: SESSION_STORAGE_PREFIXES.chatUi,
   version: STORAGE_VERSION,
   toStored: (state) => state,
   fromStored: (raw) => {
