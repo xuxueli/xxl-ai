@@ -612,6 +612,9 @@
         "truncated": "文件过大，仅展示前 10MB 内容",
         "binary": "二进制文件，暂不支持预览",
         "unsupportedPreview": "「{0}」文件暂不支持预览，请下载后查看",
+        "deleteFileConfirm": "确定删除文件「{0}」吗？删除后不可恢复。",
+        "deleteDirConfirm": "确定删除目录「{0}」及其全部内容吗？删除后不可恢复。",
+        "deleteFail": "删除失败",
         "needVisitor": "访客标识尚未就绪，请稍后重试"
       },
       "observation": {

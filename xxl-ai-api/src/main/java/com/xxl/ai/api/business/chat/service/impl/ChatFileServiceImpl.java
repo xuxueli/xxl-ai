@@ -153,16 +153,23 @@ public class ChatFileServiceImpl implements ChatFileService {
     @Override
     public void delete(Agent agent, String visitorId, String path) {
         if (StringTool.isBlank(path)) {
-            return;
+            throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_delete_scope"));
         }
         Path workspace = workspaceOf(agent, visitorId);
-        Path target = workspace.resolve(path.replace('\\', '/')).normalize();
-        Path tmpDir = workspace.resolve(TMP_DIR).normalize();
-        if (!target.startsWith(tmpDir) || target.equals(tmpDir)) {
+        Path target = resolveExisting(workspace, path);
+        if (target.equals(workspace)) {
             throw new IllegalArgumentException(I18nUtil.getString("chat_file_error_delete_scope"));
         }
         try {
-            Files.deleteIfExists(target);
+            if (Files.isDirectory(target)) {
+                try (Stream<Path> stream = Files.walk(target)) {
+                    for (Path item : stream.sorted(Comparator.reverseOrder()).toList()) {
+                        Files.deleteIfExists(item);
+                    }
+                }
+            } else {
+                Files.deleteIfExists(target);
+            }
         } catch (IOException e) {
             throw new IllegalStateException(I18nUtil.getString("chat_file_error_delete_failed"));
         }

@@ -163,7 +163,7 @@ export const chatApi = {
   },
 
   /**
-   * 删除待发送附件：仅允许工作区 tmp 目录
+   * 删除工作区文件或目录：目录递归删除
    */
   deleteFile(uuid: string, visitorId: string, path: string): Promise<Response<string>> {
     return request({

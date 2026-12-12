@@ -39,7 +39,7 @@ public interface ChatFileService {
     Path resolve(Agent agent, String visitorId, String path);
 
     /**
-     * 删除待发送附件：只允许删除 tmp 目录下的文件
+     * 删除工作区文件或目录：目录递归删除，工作区根目录不可删除
      */
     void delete(Agent agent, String visitorId, String path);
 

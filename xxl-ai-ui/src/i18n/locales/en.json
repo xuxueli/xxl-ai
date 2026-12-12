@@ -612,6 +612,9 @@
         "truncated": "File is too large; only the first 10MB is shown",
         "binary": "Binary file preview is not supported",
         "unsupportedPreview": "Preview for 「{0}」 files is not supported. Please download it.",
+        "deleteFileConfirm": "Delete file 「{0}」? This cannot be undone.",
+        "deleteDirConfirm": "Delete directory 「{0}」 and all its contents? This cannot be undone.",
+        "deleteFail": "Failed to delete",
         "needVisitor": "Visitor identity is not ready, please retry later"
       },
       "observation": {

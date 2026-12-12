@@ -1,5 +1,6 @@
 <!--
-  文件 Tab：左侧工作区文件树 + 右侧只读预览；目录懒加载，文件选中后按类型取内容。
+  文件 Tab：左侧工作区文件树 + 右侧只读预览；目录懒加载，文件选中后按类型取内容；
+  文件树支持右键删除文件或目录。
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -108,6 +109,16 @@ const contentLoading = ref(false)
 const contentError = ref('')
 /** 非文本预览版本号：定时刷新时让图片等重新加载 */
 const previewVersion = ref(0)
+
+/** 右键菜单：目标节点与鼠标位置 */
+const contextMenu = ref<{ visible: boolean; x: number; y: number; entry?: WorkspaceFileEntry }>({
+  visible: false,
+  x: 0,
+  y: 0
+})
+/** 右键菜单估算尺寸：用于贴近视口边缘时向内收拢 */
+const CONTEXT_MENU_WIDTH = 152
+const CONTEXT_MENU_HEIGHT = 42
 
 /** 文件 Tab 定时刷新：仅文件 Tab 打开时运行，隐藏 / 卸载即停止 */
 const POLL_INTERVAL_MILLIS = 3000
@@ -277,6 +288,84 @@ function stopPolling(): void {
   }
 }
 
+/** 打开右键菜单：贴近鼠标并按视口收拢，避免超出屏幕 */
+function openContextMenu(entry: WorkspaceFileEntry, x: number, y: number): void {
+  contextMenu.value = {
+    visible: true,
+    entry,
+    x: Math.max(4, Math.min(x, window.innerWidth - CONTEXT_MENU_WIDTH - 4)),
+    y: Math.max(4, Math.min(y, window.innerHeight - CONTEXT_MENU_HEIGHT - 4))
+  }
+}
+
+/** 关闭右键菜单 */
+function closeContextMenu(): void {
+  contextMenu.value = { ...contextMenu.value, visible: false }
+}
+
+/** Esc 关闭右键菜单 */
+function handleContextKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape') closeContextMenu()
+}
+
+/** 删除后同步清理树缓存：移除节点自身与其子目录缓存，并清空受影响的选中项 */
+function removeFromTree(entry: WorkspaceFileEntry): void {
+  const separator = entry.path.lastIndexOf('/')
+  const parentPath = separator >= 0 ? entry.path.slice(0, separator) : ''
+  if (parentPath) {
+    childrenMap.value = {
+      ...childrenMap.value,
+      [parentPath]: (childrenMap.value[parentPath] ?? []).filter((item) => item.path !== entry.path)
+    }
+  } else {
+    rootEntries.value = rootEntries.value.filter((item) => item.path !== entry.path)
+  }
+
+  const nextChildren = { ...childrenMap.value }
+  const nextExpanded = { ...expandedMap.value }
+  const nextLoading = { ...loadingMap.value }
+  for (const path of Object.keys(nextChildren)) {
+    if (path === entry.path || path.startsWith(`${entry.path}/`)) delete nextChildren[path]
+  }
+  for (const path of Object.keys(nextExpanded)) {
+    if (path === entry.path || path.startsWith(`${entry.path}/`)) delete nextExpanded[path]
+  }
+  for (const path of Object.keys(nextLoading)) {
+    if (path === entry.path || path.startsWith(`${entry.path}/`)) delete nextLoading[path]
+  }
+  childrenMap.value = nextChildren
+  expandedMap.value = nextExpanded
+  loadingMap.value = nextLoading
+
+  if (selected.value?.path === entry.path || selected.value?.path.startsWith(`${entry.path}/`)) {
+    selected.value = undefined
+    content.value = undefined
+    contentError.value = ''
+  }
+}
+
+/** 右键删除文件或目录：二次确认后调用接口，成功后同步清理文件树 */
+async function removeEntry(): Promise<void> {
+  const entry = contextMenu.value.entry
+  if (!entry) return
+  closeContextMenu()
+  const confirmText = entry.isDir
+    ? t('business.chat.toolPanel.deleteDirConfirm', [entry.name])
+    : t('business.chat.toolPanel.deleteFileConfirm', [entry.name])
+  try {
+    await modal.confirm(confirmText)
+  } catch {
+    return
+  }
+  try {
+    await chatApi.deleteFile(props.uuid, props.visitorId, entry.path)
+    removeFromTree(entry)
+    modal.msgSuccess(t('common.deleteSuccess'))
+  } catch {
+    modal.msgError(t('business.chat.toolPanel.deleteFail'))
+  }
+}
+
 /** 刷新：清空展开态与选中态后重新加载根目录 */
 async function refresh(): Promise<void> {
   childrenMap.value = {}
@@ -337,9 +426,17 @@ watch(
   { immediate: true }
 )
 
+/** 点击空白 / Esc / 滚动时关闭右键菜单 */
+document.addEventListener('click', closeContextMenu)
+document.addEventListener('keydown', handleContextKeydown)
+window.addEventListener('scroll', closeContextMenu, true)
+
 onBeforeUnmount(() => {
   stopPolling()
   document.removeEventListener('keydown', handleKeydown)
+  document.removeEventListener('keydown', handleContextKeydown)
+  document.removeEventListener('click', closeContextMenu)
+  window.removeEventListener('scroll', closeContextMenu, true)
   document.removeEventListener('mousemove', handleResize)
   document.removeEventListener('mouseup', stopResize)
 })
@@ -424,6 +521,7 @@ onBeforeUnmount(() => {
             :selected-path="selected?.path ?? ''"
             @select="selectFile"
             @toggle="toggleDir"
+            @context="openContextMenu"
           />
           <div v-if="!rootLoading && rootEntries.length === 0" class="file-tree-empty">
             {{ t('business.chat.toolPanel.emptyTree') }}
@@ -449,6 +547,22 @@ onBeforeUnmount(() => {
         :version="previewVersion"
       />
     </div>
+
+    <!-- 右键菜单：跟随鼠标位置，删除当前文件或目录 -->
+    <Teleport to="body">
+      <div
+        v-if="contextMenu.visible"
+        class="file-context-menu"
+        :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
+        @click.stop
+        @contextmenu.prevent
+      >
+        <button type="button" class="file-context-item danger" @click="removeEntry">
+          <el-icon><Delete /></el-icon>
+          <span>{{ t('common.delete') }}</span>
+        </button>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -597,5 +711,49 @@ onBeforeUnmount(() => {
 
 .tree-resizer:hover {
   background: var(--el-color-primary-light-7);
+}
+
+/* 右键菜单：固定定位跟随鼠标，层级高于面板与弹层内容 */
+.file-context-menu {
+  position: fixed;
+  z-index: 4000;
+  min-width: 144px;
+  padding: 4px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color-overlay);
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.file-context-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s ease,
+    color 0.12s ease;
+}
+
+.file-context-item:hover {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-primary);
+}
+
+.file-context-item.danger {
+  color: var(--el-color-danger);
+}
+
+.file-context-item.danger:hover {
+  background: var(--el-fill-color-light);
+  color: var(--el-color-danger);
 }
 </style>

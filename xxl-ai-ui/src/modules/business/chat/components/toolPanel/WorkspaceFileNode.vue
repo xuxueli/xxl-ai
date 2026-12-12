@@ -1,5 +1,5 @@
 <!--
-  工作区文件树节点：目录点击展开 / 收起，文件点击选中。
+  工作区文件树节点：目录点击展开 / 收起，文件点击选中，右键交给上层展示操作菜单。
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [entry: WorkspaceFileEntry]
   toggle: [entry: WorkspaceFileEntry]
+  context: [entry: WorkspaceFileEntry, x: number, y: number]
 }>()
 
 /** 已加载子项 */
@@ -33,6 +34,16 @@ function onClick(): void {
     emit('select', props.entry)
   }
 }
+
+/** 右键：阻止系统菜单，携带鼠标视口坐标交给上层定位 */
+function onContextMenu(event: MouseEvent): void {
+  emit('context', props.entry, event.clientX, event.clientY)
+}
+
+/** 子节点右键事件上抛 */
+function onChildContext(entry: WorkspaceFileEntry, x: number, y: number): void {
+  emit('context', entry, x, y)
+}
 </script>
 
 <template>
@@ -43,6 +54,7 @@ function onClick(): void {
       :style="{ paddingLeft: `${8 + depth * 13}px` }"
       :title="entry.path"
       @click="onClick"
+      @contextmenu.prevent.stop="onContextMenu"
     >
       <el-icon v-if="entry.isDir" class="tree-caret" :class="{ open: expanded }">
         <CaretRight />
@@ -69,6 +81,7 @@ function onClick(): void {
         :selected-path="selectedPath"
         @select="emit('select', $event)"
         @toggle="emit('toggle', $event)"
+        @context="onChildContext"
       />
     </div>
   </div>

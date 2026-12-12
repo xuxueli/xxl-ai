@@ -252,7 +252,7 @@ export function ensureSeedProviders(): void {
       headers: { 'x-opencode-session': '{session}' },
       models: seedModels([
         { id: 'deepseek-v4.1-flash', type: 'chat' },
-        { id: 'glm-5.3', type: 'general' }
+        { id: 'glm-5.3-flash', type: 'general' }
       ]),
       enabled: true,
       sort: 2
