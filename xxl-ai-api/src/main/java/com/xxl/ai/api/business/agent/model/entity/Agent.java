@@ -23,7 +23,7 @@ public class Agent {
     private String skillIds;        /* Skill ID集合(逗号分隔) */
     private String toolTypes;       /* 内置工具类型集合(逗号分隔，如 fs,shell) */
     private int memoryStatus;       /* 记忆开关：0-关闭、1-开启 */
-    private int resourcePermission; /* 会话权限：0-仅可查看、1-工作区内修改 */
+    private int resourcePermission; /* 资源权限：0-仅可查看、1-工作区内修改 */
     private int publishStatus;      /* 发布状态：0-未发布、1-已发布 */
     private String uuid;            /* 访问UUID */
     private Date addTime;           /* 新增时间 */

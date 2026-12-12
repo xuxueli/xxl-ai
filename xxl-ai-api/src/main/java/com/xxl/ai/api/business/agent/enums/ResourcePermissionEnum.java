@@ -3,7 +3,7 @@ package com.xxl.ai.api.business.agent.enums;
 import com.xxl.tool.core.EnumTool;
 
 /**
- * Agent 会话权限枚举（对齐 Desk resourcePermission）
+ * Agent 资源权限枚举（对齐 Desk resourcePermission）
  *
  * 仅实现「仅可查看」与「工作区内修改」；「完全权限」预留位置，暂未开放。
  *
@@ -18,7 +18,7 @@ public enum ResourcePermissionEnum implements EnumTool.IEnum {
     // 完全权限：预留，暂未开放
     // FULL_ACCESS(2, "完全权限"),
 
-    /** 默认会话权限 */
+    /** 默认资源权限 */
     public static final ResourcePermissionEnum DEFAULT = WORKSPACE_WRITE;
 
     private final int code;         /* 权限编码 */

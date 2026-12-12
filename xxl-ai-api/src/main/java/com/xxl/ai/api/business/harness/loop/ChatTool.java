@@ -755,7 +755,7 @@ public class ChatTool implements SmartLifecycle {
         /* 模型请求快照：随事件落库，供会话轨迹查看请求与响应 */
         context.requestTrace().set(ChatEventCodec.buildRequestTrace(runtime, systemPrompt, history, content));
 
-        // 2.3、工具装配：MCP 工具 + Skill 工具（无技能时不注册）+ 按 Agent 开关与会话权限装配的文件/终端工具
+        // 2.3、工具装配：MCP 工具 + Skill 工具（无技能时不注册）+ 按 Agent 开关与资源权限装配的文件/终端工具
         SkillShellTracker shellTracker = runtimeToolFactory.newShellTracker(agent, visitorId);
         context.shellTracker().set(shellTracker);
         // 竞争兜底：跟踪器登记前已被终止，立即回收

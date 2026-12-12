@@ -486,7 +486,7 @@
       "intro": "Agent介绍",
       "publishStatus": "发布状态",
       "memoryStatus": "长期记忆",
-      "resourcePermission": "会话权限",
+      "resourcePermission": "资源权限",
       "accessUrl": "访问URL",
       "gotoAgent": "前往Agent",
       "agent": "Agent",

@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  * 运行时沙箱工具工厂（harness 运行时，不涉及技能物化与技能元数据）
  *
  * 职责：
- *  - 执行工具装配：按 Agent 开关与会话权限装配 Shell（终端）与 FileSystem / Glob / Grep / ListDirectory（文件）
+ *  - 执行工具装配：按 Agent 开关与资源权限装配 Shell（终端）与 FileSystem / Glob / Grep / ListDirectory（文件）
  *  - 工作目录限定 Agent×访客工作区，文件白名单 = 工作区 + 调用方传入的技能目录
  *  - 进程跟踪与 Agent 工作区清理
  *
@@ -58,7 +58,7 @@ public class RuntimeToolFactory {
                                            SkillShellTracker tracker,
                                            List<Path> skillDirectories) {
 
-        // 参数解析：工具开关 + 会话权限（只读不装配终端）
+        // 参数解析：工具开关 + 资源权限（只读不装配终端）
         boolean shellEnabled = hasToolType(agent, BuiltinToolCatalog.CATEGORY_SHELL);
         boolean fsEnabled = hasToolType(agent, BuiltinToolCatalog.CATEGORY_FS);
         if (!shellEnabled && !fsEnabled) {

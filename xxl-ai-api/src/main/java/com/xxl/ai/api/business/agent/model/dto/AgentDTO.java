@@ -25,7 +25,7 @@ public class AgentDTO {
     private List<Long> skillIds;    /* Skill ID集合 */
     private List<String> toolTypes; /* 内置工具类型集合 */
     private int memoryStatus;       /* 记忆开关：0-关闭、1-开启 */
-    private int resourcePermission = ResourcePermissionEnum.DEFAULT.getCode(); /* 会话权限：0-仅可查看、1-工作区内修改 */
+    private int resourcePermission = ResourcePermissionEnum.DEFAULT.getCode(); /* 资源权限：0-仅可查看、1-工作区内修改 */
     private int publishStatus;      /* 发布状态：0-未发布、1-已发布 */
     private String uuid;            /* 访问UUID */
     private String addTime;         /* 新增时间（格式化字符串） */

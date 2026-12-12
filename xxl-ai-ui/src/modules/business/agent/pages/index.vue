@@ -202,7 +202,7 @@ const queryRef = ref<FormInstance>() /* 搜索栏表单 */
 const formRef = ref<FormInstance>() /* 编辑表单 */
 const origin = ref(window.location.origin) /* 发布访问地址来源 */
 
-// 发布状态 / 会话权限选项：由枚举接口加载（完全权限预留，未开放）
+// 发布状态 / 资源权限选项：由枚举接口加载（完全权限预留，未开放）
 const { PublishStatusEnum: publishStatusOptions, ResourcePermissionEnum: resourcePermissionOptions } =
   useEnumOption('PublishStatusEnum', 'ResourcePermissionEnum')
 

@@ -486,7 +486,7 @@
       "intro": "Intro",
       "publishStatus": "Publish Status",
       "memoryStatus": "Long-term Memory",
-      "resourcePermission": "Session Permission",
+      "resourcePermission": "Resource Permission",
       "accessUrl": "Access URL",
       "gotoAgent": "Go to Agent",
       "agent": "Agent",

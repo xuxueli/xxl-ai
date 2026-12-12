@@ -34,7 +34,7 @@ export interface Agent {
   toolTypes?: string[]
   /** 记忆开关：0-关闭、1-开启 */
   memoryStatus?: number
-  /** 会话权限：0-仅可查看、1-工作区内修改（2-完全权限预留，暂未开放） */
+  /** 资源权限：0-仅可查看、1-工作区内修改（2-完全权限预留，暂未开放） */
   resourcePermission?: number
   /** 发布状态：0-未发布、1-已发布 */
   publishStatus?: number

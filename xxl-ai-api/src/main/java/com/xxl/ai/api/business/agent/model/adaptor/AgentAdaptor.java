@@ -40,7 +40,7 @@ public class AgentAdaptor {
         // 内置工具选填：未选择时落 null，运行时按不装配处理
         agent.setToolTypes(joinValues(dto.getToolTypes()));
         agent.setMemoryStatus(dto.getMemoryStatus());
-        // 会话权限：未开放值统一回退默认值
+        // 资源权限：未开放值统一回退默认值
         agent.setResourcePermission(ResourcePermissionEnum.normalize(dto.getResourcePermission()).getCode());
         agent.setPublishStatus(dto.getPublishStatus());
         agent.setUuid(dto.getUuid());
