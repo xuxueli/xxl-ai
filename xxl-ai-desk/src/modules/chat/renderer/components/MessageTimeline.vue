@@ -254,7 +254,7 @@ function toolDetailsText(tool: ToolCallState): string {
           />
         </button>
         <div
-          v-show="thinkingExpanded(index)"
+          v-if="thinkingExpanded(index)"
           :ref="(el) => bindThinkingBody(index, el)"
           class="thinking-body"
           @scroll="onThinkingScroll(index, $event)"
@@ -283,7 +283,7 @@ function toolDetailsText(tool: ToolCallState): string {
             <ArrowDown />
           </el-icon>
         </button>
-        <div v-show="toolExpanded(part.tool)" class="tool-body">
+        <div v-if="toolExpanded(part.tool)" class="tool-body">
           <div v-if="toolArgsText(part.tool.args)" class="tool-block">
             <div class="tool-block-title">{{ t('chat.toolArgs') }}</div>
             <pre class="tool-pre">{{ toolArgsText(part.tool.args) }}</pre>

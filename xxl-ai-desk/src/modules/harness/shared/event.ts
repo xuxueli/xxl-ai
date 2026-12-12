@@ -20,7 +20,7 @@ export type HostEvent =
   | { type: 'tool_end'; toolCallId: string; toolName: string; isError: boolean; result?: string; details?: unknown; durationMs?: number } /* 工具结束 */
   | { type: 'usage'; used: number; window: number; systemTokens?: number; toolTokens?: number; messageTokens?: number } /* 上下文用量（每次模型响应结束后回传；分项为估算值） */
   | { type: 'checkpoint'; messages: unknown[] } /* 本轮已完成消息快照（每条消息结束时回传，供主进程增量落库） */
-  | { type: 'notice'; message: string } /* 非致命异常提示（继续执行） */
+  | { type: 'notice'; message: string; status?: 'success' | 'aborted' | 'error' } /* 运行提示（非致命或终止；继续执行或结束） */
   | { type: 'retry'; message: string } /* 失败重试提示（继续执行） */
   | { type: 'done' } /* 本轮完成 */
   | { type: 'error'; message: string } /* 出错（结束） */

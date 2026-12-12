@@ -139,7 +139,8 @@ export interface HarnessSessionStore {
     sessionId: number,
     turnId: number,
     text: string,
-    eventType?: 'notice' | 'retry'
+    eventType?: 'notice' | 'retry',
+    status?: 'success' | 'aborted' | 'error'
   ): void
   updateSessionStatus(sessionId: number, status: SessionStatus): void
   updateSessionTitle(sessionId: number, title: string): void

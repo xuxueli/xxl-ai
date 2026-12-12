@@ -264,7 +264,7 @@ export async function runPrompt(
     while (true) {
       if (sessionId && isSessionAborted(sessionId)) {
         appendAbortNote(agent, start, tr('runtime.abortNote'))
-        sink({ type: 'notice', message: tr('runtime.abortNote') })
+        sink({ type: 'notice', message: tr('runtime.abortNote'), status: 'aborted' })
         sink({ type: 'done' })
         return takeNew()
       }
@@ -292,7 +292,7 @@ export async function runPrompt(
        */
       if (thrown && sessionId && isSessionAborted(sessionId)) {
         appendAbortNote(agent, start, tr('runtime.abortNote'))
-        sink({ type: 'notice', message: tr('runtime.abortNote') })
+        sink({ type: 'notice', message: tr('runtime.abortNote'), status: 'aborted' })
         sink({ type: 'done' })
         return takeNew()
       }
@@ -309,7 +309,7 @@ export async function runPrompt(
       /* 用户终止：写入终止备注后结束 */
       if (reason === 'aborted') {
         appendAbortNote(agent, start, tr('runtime.abortNote'))
-        sink({ type: 'notice', message: tr('runtime.abortNote') })
+        sink({ type: 'notice', message: tr('runtime.abortNote'), status: 'aborted' })
         sink({ type: 'done' })
         return takeNew()
       }

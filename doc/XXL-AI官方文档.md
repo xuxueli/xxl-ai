@@ -1596,7 +1596,10 @@ SKILL 是「文件即插件」的流程知识包：一个目录 + 一份 `SKILL.
 |---|---|
 | 项目 `desk_project` | 绑定本地目录，作为沙箱根与工具默认 `cwd`；`memory_enabled` 控制项目记忆 |
 | 会话 `desk_session` | 归属项目并绑定 Agent，保存模型、权限、摘要、上下文分项与触发来源 |
-| 消息 `desk_message` | `data` 保存 Pi 原始消息；`turn_id` 标记轮次，`source` 标记运行时注入 |
+| 消息 `desk_message` | 用户输入 + 助手最终输出；`parent_message_id` 指向本轮用户消息；`started_at / ended_at` 记录轮次起止，`content` 只保存最终正文 |
+| 事件 `desk_message_event` | 模型请求 / 工具调用 / 运行提示 / 错误；`step_no` 标识模型步骤，`llm_data / tool_data / token_data` 保存原始过程 |
+
+步骤不落库：`Step` 由 `desk_message_event` 在渲染层聚合，一步 = 一次 `model` 请求 + 同 `step_no` 的工具事件；思考 / 回答 / 工具是步骤内事件，运行提示附着最新步骤，错误为末尾合成步骤。
 
 - 用户提问在发送时立即落库；模型每完成一条消息按本轮快照落库；流式正文另有草稿定时落库，异常退出后可恢复到最近一次完整内容。
 - 会话的项目与 Agent 绑定创建后不可修改；定时任务会话额外记录 `trigger_type='schedule'` 与 `schedule_task_id`。
@@ -1693,22 +1696,22 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 
 #### 6.4.8、可观测
 
-开发者模式只控制「会话观测」入口是否展示；会话消息与模型通讯始终记录，仅保存在本机数据库，关闭开发者模式不会删除历史观测数据。
+开发者模式只控制「会话观测」入口是否展示；会话消息与执行事件始终记录，仅保存在本机数据库，关闭开发者模式不会删除历史观测数据。
 
-观测面板内层固定「会话信息 / 会话轨迹 / 模型通讯」三个 Tab：会话信息聚合会话设置、会话统计、Token 用量、上下文已用与会话摘要；轮询只在面板可见且当前 Tab 激活时进行，切走 Tab 立即停止。
+观测面板内层固定「会话信息 / 会话轨迹」两个 Tab：会话信息聚合会话设置、会话统计、Token 用量、上下文已用与会话摘要；会话轨迹按「消息 → 步骤 → 事件」展示模型请求与工具调用。轮询只在面板可见且当前 Tab 激活时进行，切走 Tab 立即停止。
 
 | 记录 | 含义 | 落位 |
 |---|---|---|
 | 运行日志 | 进程级排障日志，按天落盘 | `common/main/utils/logger.ts`、Harness Worker 日志 |
-| 模型通讯 | 单次模型 HTTP 请求的入参、响应、工具调用与用量；请求未发出即失败（如缺 API Key）也会补一条失败记录 | `desk_llm_trace` |
-| 会话消息 | 会话内持久化的对话消息 | `desk_message` |
-| 会话观测 | 面向开发者的只读视图，聚合会话消息、模型通讯与会话信息 | 观测面板 |
+| 会话消息 | 用户输入与助手最终输出 | `desk_message` |
+| 执行事件 | 单次模型请求、工具调用、运行提示、重试与错误 | `desk_message_event` |
+| 会话观测 | 面向开发者的只读视图，聚合会话消息、执行事件与会话信息 | 观测面板 |
 
-- 一次模型请求一条记录，同一轮用 `run_id` 串联、`step` 递增，保留工具循环的中间过程。
-- 请求未发出即失败（缺 API Key / 模型不存在等）也补一条失败记录，`request` 为空、`error` 为原始异常文案。
-- 采集按「会话 + 来源（对话 / 记忆 / 摘要）」隔离；`onPayload` 收尾上一条并开启新一条，工具结果按 `toolCallId` 归属。
-- Worker 只回传 trace，不访问数据库；落库失败只记运行日志，不阻断对话。
-- run 正常 / 异常 / 中止分别以 `success / error / aborted` 收尾，未拿到响应按 `error` 落库。
+- 步骤 = 一次 `model` 请求 + 同 `step_no` 的工具事件；思考 / 回答 / 工具是步骤内事件，`notice / retry` 附着最新步骤，`error` 写入末尾合成步骤。
+- 步骤详情展示模型请求信息（模型 / 请求 / 响应 / Token / 上下文）；事件详情只展示自身状态、耗时、参数、结果与结构化结果，避免重复。
+- 点击树节点整行只更新右侧详情，展开 / 折叠由左侧箭头负责；即使步骤只有工具子项，也能选中步骤查看模型请求信息。
+- 模型请求的原始响应永久保留在 `llm_data.response`，工具结果永久保留在 `tool_data`；仅 `llm_data.request` 按保留期清理。
+- 不维护独立模型通讯表；会话轨迹直接读取 `desk_message` + `desk_message_event`。
 
 ### 6.5、重点设计
 
@@ -1728,7 +1731,8 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | `desk_project` | 本地项目（`id / name / path / memory_enabled / memory / memory_last_time / memory_update_time / add_time / update_time`，路径 1:1 唯一；项目记忆随项目行保存） |
 | `desk_agent` | Agent 配置（`id / name / description / avatar / system_prompt / skill_ids / mcp_ids / tool_* / builtin / add_time / update_time`） |
 | `desk_session` | 会话（`id / title / project_id / agent_id / provider_id / model_id / reasoning_level / resource_permission / collaboration_mode / run_mode / trigger_type / schedule_task_id / summary / summary_last_message_id / summary_update_time / context_breakdown / add_time / update_time`；`trigger_type` 区分手动 / 定时，`schedule_task_id` 关联定时任务） |
-| `desk_message` | 消息（`id / session_id / turn_id / role / source / status / content / data / add_time`，`data` 为 Agent 原始消息 JSON，`status` 为归一化消息状态，`source` 为运行时注入来源；用户提问发送即落库，助手 / 工具消息按本轮快照落库） |
+| `desk_message` | 消息（`id / session_id / parent_message_id / role / source / visible / status / content / attachments_json / error / started_at / ended_at / add_time / update_time`；只存用户输入与助手最终输出，`parent_message_id` 指向本轮用户消息，`started_at / ended_at` 记录轮次起止） |
+| `desk_message_event` | 执行事件（`id / session_id / message_id / event_type / status / step_no / llm_data / tool_data / token_data / notice / error / duration_ms / started_at / ended_at / add_time / update_time`；`event_type` 为 `model / tool / notice / retry / error`，步骤在渲染层由 `step_no` 聚合，不落库） |
 | `desk_provider` | 供应商（`name / base_url / api_key / headers / models / enabled / sort`） |
 | `desk_setting` | 设置（`key / value`） |
 | `desk_skill` | 技能状态（`id` 目录名 / `name / description / version / source / source_id / enabled`，目录内容为权威） |
@@ -1736,7 +1740,6 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | `desk_scheduled_task` | 定时任务（`id / name / handle_prompt / handle_project_id / handle_agent_id / handle_provider_id / handle_model_id / handle_reasoning_level / handle_resource_permission / trigger_expression / handle_session_mode / handle_session_block_policy / trigger_expired_policy / handle_timeout_minutes / trigger_enabled / trigger_last_at / handle_last_status / handle_last_error / handle_last_session_id / add_time / update_time`） |
 | `desk_scheduled_log` | 运行日志（`id / task_id / trigger_type / slot_at / status / session_id / error / add_time / update_time`；`(task_id, slot_at)` 局部唯一，记录每次触发与失败跳过原因；不自动裁剪，按任务 + 时间范围手动清理，删除任务时一并清理） |
 | `desk_app_setting` | 应用状态（`app_id / installed / enabled / config / add_time / update_time`，安装与启用分离，`config` 为应用各自 JSON） |
-| `desk_llm_trace` | 模型通讯 trace（`session_id / run_id / step / phase / status / http_status / duration_ms / tokens / request / response / tool_calls / error / add_time`，仅开发者模式写入） |
 
 - **系统配置项**：应用名称 / Slogan / 品牌资源、主题（浅色 / 深色 / 跟随系统 + 多主题配色）、语言（中 / 英）、Node / Python 运行环境 PATH、开发者模式、定时任务不休眠 / 最大并发 / 巡检间隔等，统一存 `desk_setting`；Agent 指令与能力开关存 `desk_agent`，项目记忆开关与内容存 `desk_project`，会话摘要存 `desk_session`，定时任务存 `desk_scheduled_task`，应用安装 / 启用 / 配置存 `desk_app_setting`；
 - **数据目录**：macOS / Linux 默认 `~/.config/xxl-ai-desk`，Windows 默认 `%APPDATA%\xxl-ai-desk`；可自定义，配置写入固定引导目录下的 `xxl-ai-desk-config.json`，修改后重启生效。
@@ -2120,7 +2123,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 **【本地版（Desk 桌面端）】**
 
 - 1、【优化】权限拦截逻辑优化：写操作意图识别增强，降低人工介入频率提升操作体验；
-- 2、
+- 2、【重构】会话步骤模型与渲染区重构：会话步骤模型统一为Message/Step/Event模型，会话过程、会话过程及会话轨迹渲染逻辑统一，提升可维护性和可扩展性；
 
 
 **【云版（Web 服务端）】**
@@ -2129,6 +2132,16 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 1、【ING】聊天区正文下的思考/工具过程：重构，一条Event对应一条记录，双边组件渲染对齐；
 - 2、【ING】Harness模块重构：双边组件逻辑重构收敛。
 - 3、【ING】云版重构：会话区渲染 & Loop逻辑重构；
+
+
+数据库连接。
+event思考内容正文，错误堆积在正文。得规范
+状态点不自动变化。
+会话，单机不切换。
+- [ ] event，轨迹日志，全部重构。
+  event type，value。数据结构不同。
+
+
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```

@@ -112,8 +112,8 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
     parts: [],
     attachments: [],
     addTime: record.addTime,
-    startedAt: toTimestamp(record.addTime),
-    endedAt: running ? undefined : toTimestamp(record.updateTime),
+    startedAt: toTimestamp(record.startedAt),
+    endedAt: running ? undefined : toTimestamp(record.endedAt),
     status: running ? '' : (record.status as MessageStatus | ''),
     pending: running
   }
@@ -146,11 +146,15 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
         continue
       }
       if (item.kind === 'notice' || item.kind === 'retry' || item.kind === 'error') {
+        /* 错误是消息终态，正文由 record.content / record.error 展示；中止提示同样归入正文 */
+        if (item.kind === 'error' || (item.kind === 'notice' && item.status === 'aborted')) {
+          continue
+        }
         if (item.result) {
           appendPart(message, {
             type: 'text',
             text: item.result,
-            error: item.kind === 'error',
+            error: item.status === 'error',
             retry: item.kind === 'retry',
             processOnly: true
           })
@@ -169,6 +173,12 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
       text: record.content,
       error: record.status === 'error' || record.status === 'truncated'
     })
+  } else if (
+    record.error &&
+    (record.status === 'error' || record.status === 'truncated')
+  ) {
+    /* 失败但无最终正文：直接把错误信息作为终态正文，避免只剩无内容提示 */
+    appendPart(message, { type: 'text', text: record.error, error: true })
   }
   refreshContent(message)
   if (record.status === 'error' || record.status === 'truncated') {

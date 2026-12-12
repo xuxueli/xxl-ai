@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /*
  * 会话轨迹：消息 → 步骤 → 事件 三层结构。
- *   - 用户输入、助手响应各是一条消息，按时间倒序分页；
+ *   - 用户输入、助手响应各是一条消息，按消息 ID 正序分页展示；
  *   - 助手消息下按“一次模型请求 + 工具”展示步骤；
  *   - 步骤下平铺单个事件，不再嵌套；事件按类型展示不同内容。
  * @author xuxueli 2026-12-05
@@ -10,7 +10,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
-import { buildMessageSteps, stepIcon, stepTitle } from '@modules/chat/renderer'
+import { buildMessageSteps, stepDetail, stepIcon, stepTitle } from '@modules/chat/renderer'
 import ObservationText from '@modules/toolPanel/observation/renderer/components/observation/ObservationText.vue'
 import type { Step, StepItem, StepStatus, StoredMessage, StoredMessageEvent } from '@modules/chat/shared'
 
@@ -39,8 +39,8 @@ const error = ref('')
 const selectedKey = ref('')
 /* 用户展开的节点：轮询重建后据此恢复，默认折叠 */
 const expandedKeys = ref<string[]>([])
-/* 分页：按消息倒序，每页固定 10 条 */
-const PAGE_SIZE = 10
+/* 分页：按消息 ID 正序，每页固定 20 条 */
+const PAGE_SIZE = 20
 const page = ref(1)
 const total = ref(0)
 let timer: ReturnType<typeof setInterval> | undefined
@@ -140,10 +140,10 @@ function nodeStatus(node: TreeNode): string {
   return node.item?.status ?? ''
 }
 
-/* 右侧尾栏：仅助手消息与事件展示状态 / 耗时，用户消息与步骤不展示 */
+/* 右侧尾栏：消息与事件展示状态 / 耗时；步骤展示状态与模型请求耗时 */
 function showTail(node: TreeNode): boolean {
   if (node.kind === 'step') {
-    return false
+    return true
   }
   if (node.kind === 'message') {
     return node.message?.role === 'assistant'
@@ -157,10 +157,10 @@ function preview(text: string): string {
   return value.length > 42 ? `${value.slice(0, 42)}…` : value
 }
 
-/* 消息耗时：助手消息按创建到更新时间计算 */
+/* 消息耗时：助手消息按轮次起止时间计算 */
 function messageDuration(message: StoredMessage): string {
-  const start = Date.parse(message.addTime)
-  const end = Date.parse(message.updateTime)
+  const start = Date.parse(message.startedAt)
+  const end = Date.parse(message.endedAt)
   if (!start || !end || end <= start) {
     return ''
   }
@@ -181,12 +181,17 @@ function messageNode(message: StoredMessage, children?: TreeNode[]): TreeNode {
   }
 }
 
-/* 事件节点：单个事件平铺，不再嵌套；名称与聊天区保持一致 */
+/* 事件节点：单个事件平铺，不再嵌套；标题与参数摘要复用聊天区口径 */
 function eventNode(step: Step, item: StepItem): TreeNode {
+  const title = stepTitle(item.kind)
+  const detail =
+    item.toolName || item.source
+      ? stepDetail(item.kind, (item.args ?? {}) as Record<string, unknown>, item.toolLabel)
+      : ''
   return {
     key: `e:${item.id}`,
     kind: 'event',
-    label: stepTitle(item.kind),
+    label: detail ? `${title} ${detail}` : title,
     meta: item.durationMs ? `${item.durationMs}ms` : '',
     step,
     item
@@ -212,7 +217,7 @@ function buildTree(items: StoredMessage[], records: StoredMessageEvent[]): TreeN
       key: `s:${step.id}`,
       kind: 'step',
       label: t('toolPanel.observation.stepLabel', [step.stepNo]),
-      meta: '',
+      meta: step.durationMs ? `${step.durationMs}ms` : '',
       step,
       children: step.items.map((item) => eventNode(step, item))
     }))
@@ -239,11 +244,8 @@ function findNode(nodes: TreeNode[], key: string): TreeNode | null {
 
 const selected = computed(() => findNode(tree.value, selectedKey.value))
 
-/* 步骤节点只展开 / 折叠，不进入右侧详情 */
+/* 所有节点均可选中：点击整行只更新右侧详情，展开 / 折叠由左侧箭头负责 */
 function onNodeClick(node: TreeNode): void {
-  if (node.kind === 'step') {
-    return
-  }
   selectedKey.value = node.key
 }
 
@@ -274,8 +276,9 @@ async function load(): Promise<void> {
       page: page.value,
       pageSize: PAGE_SIZE
     })
-    messages.value = result.messages
-    events.value = result.events
+    /* 渲染顺序固定按 ID 升序（从小到大），不依赖分页返回顺序 */
+    messages.value = [...result.messages].sort((a, b) => a.id - b.id)
+    events.value = [...result.events].sort((a, b) => a.id - b.id)
     total.value = result.total
     page.value = result.page
     error.value = ''
@@ -285,7 +288,8 @@ async function load(): Promise<void> {
       expandedKeys.value = [...expandedKeys.value]
     }
     if (!findNode(tree.value, selectedKey.value)) {
-      selectedKey.value = tree.value[0]?.key ?? ''
+      /* 默认选中本页最后一条消息，便于查看当前页最新进展 */
+      selectedKey.value = tree.value.at(-1)?.key ?? ''
     }
   } catch (cause) {
     error.value = (cause as Error).message
@@ -308,10 +312,7 @@ function onPageChange(next: number): void {
 function startPolling(): void {
   stopPolling()
   timer = setInterval(() => {
-    /* 仅第一页跟随实时刷新；查看历史分页时保持快照，避免 offset 分页随新消息漂移 */
-    if (page.value === 1) {
-      void load()
-    }
+    void load()
   }, 3000)
 }
 
@@ -344,19 +345,13 @@ watch(
 
 onBeforeUnmount(stopPolling)
 
-/* 当前选中消息 / 事件；事件所属步骤用于展示模型请求信息 */
+/* 当前选中消息 / 步骤 / 事件 */
 const selectedMessage = computed(() => selected.value?.message ?? null)
+const selectedStep = computed(() => (selected.value?.kind === 'step' ? selected.value.step ?? null : null))
 const selectedItem = computed(() => selected.value?.item ?? null)
-const selectedParentStep = computed(() => (selectedItem.value ? selected.value?.step ?? null : null))
 
-/* 模型请求信息只属于思考 / 回答事件；工具事件不展示 */
-const telemetry = computed(() => {
-  const kind = selectedItem.value?.kind
-  if (kind !== 'thinking' && kind !== 'answer') {
-    return null
-  }
-  return selectedParentStep.value?.telemetry ?? null
-})
+/* 模型请求信息属于步骤：只在步骤详情展示一次，事件详情不再重复 */
+const telemetry = computed(() => selectedStep.value?.telemetry ?? null)
 
 /* 有值的属性才展示 */
 const telemetryTokens = computed(() => tokenEntries(telemetry.value?.tokens))
@@ -395,7 +390,7 @@ const hasTelemetry = computed(() => {
             :default-expanded-keys="expandedKeys"
             :auto-expand-parent="false"
             highlight-current
-            :expand-on-click-node="true"
+            :expand-on-click-node="false"
             @node-click="onNodeClick"
             @node-expand="(node: TreeNode) => setExpanded(node.key, true)"
             @node-collapse="(node: TreeNode) => setExpanded(node.key, false)"
@@ -420,7 +415,7 @@ const hasTelemetry = computed(() => {
             </template>
           </el-tree>
         </div>
-        <div v-if="total > 0" class="conversation-pager">
+        <div v-if="total > PAGE_SIZE" class="conversation-pager">
           <el-pagination
             small
             background
@@ -449,9 +444,9 @@ const hasTelemetry = computed(() => {
             <span>{{ t('toolPanel.observation.status') }}</span>
             <span>{{ selectedMessage.status || '—' }}</span>
             <span>{{ t('toolPanel.observation.startedAt') }}</span>
-            <span>{{ selectedMessage.addTime ? formatLocaleDateTime(selectedMessage.addTime) : '—' }}</span>
+            <span>{{ selectedMessage.startedAt ? formatLocaleDateTime(selectedMessage.startedAt) : '—' }}</span>
             <span>{{ t('toolPanel.observation.endedAt') }}</span>
-            <span>{{ selectedMessage.updateTime ? formatLocaleDateTime(selectedMessage.updateTime) : '—' }}</span>
+            <span>{{ selectedMessage.endedAt ? formatLocaleDateTime(selectedMessage.endedAt) : '—' }}</span>
           </div>
           <div class="detail-block">
             <div class="detail-label">{{ t('toolPanel.observation.content') }}</div>
@@ -463,35 +458,19 @@ const hasTelemetry = computed(() => {
           </div>
         </template>
 
-        <template v-else-if="selectedItem">
+        <template v-else-if="selectedStep">
           <div class="detail-head">
-            <span class="detail-title">{{ stepTitle(selectedItem.kind) }}</span>
+            <span class="detail-title">{{ t('toolPanel.observation.stepLabel', [selectedStep.stepNo]) }}</span>
           </div>
           <div class="detail-grid">
             <span>{{ t('toolPanel.observation.status') }}</span>
-            <span>{{ statusText(selectedItem.status) }}</span>
+            <span>{{ statusText(selectedStep.status) }}</span>
             <span>{{ t('toolPanel.observation.duration') }}</span>
-            <span>{{ selectedItem.durationMs ? `${selectedItem.durationMs}ms` : '—' }}</span>
+            <span>{{ selectedStep.durationMs ? `${selectedStep.durationMs}ms` : '—' }}</span>
             <span>{{ t('toolPanel.observation.startedAt') }}</span>
-            <span>{{ selectedItem.startedAt ? formatLocaleDateTime(new Date(selectedItem.startedAt).toISOString()) : '—' }}</span>
+            <span>{{ selectedStep.startedAt ? formatLocaleDateTime(new Date(selectedStep.startedAt).toISOString()) : '—' }}</span>
             <span>{{ t('toolPanel.observation.endedAt') }}</span>
-            <span>{{ selectedItem.endedAt ? formatLocaleDateTime(new Date(selectedItem.endedAt).toISOString()) : '—' }}</span>
-            <template v-if="selectedItem.toolName">
-              <span>{{ t('toolPanel.observation.toolName') }}</span>
-              <span>{{ selectedItem.toolName }}</span>
-            </template>
-          </div>
-          <div v-if="selectedItem.args !== undefined" class="detail-block">
-            <div class="detail-label">{{ t('toolPanel.observation.toolArgs') }}</div>
-            <ObservationText :value="prettyValue(selectedItem.args)" />
-          </div>
-          <div v-if="selectedItem.result" class="detail-block">
-            <div class="detail-label">{{ t('toolPanel.observation.content') }}</div>
-            <ObservationText :value="selectedItem.result" />
-          </div>
-          <div v-if="selectedItem.details !== undefined" class="detail-block">
-            <div class="detail-label">{{ t('toolPanel.observation.toolDetails') }}</div>
-            <ObservationText :value="prettyValue(selectedItem.details)" />
+            <span>{{ selectedStep.endedAt ? formatLocaleDateTime(new Date(selectedStep.endedAt).toISOString()) : '—' }}</span>
           </div>
 
           <template v-if="hasTelemetry">
@@ -537,6 +516,38 @@ const hasTelemetry = computed(() => {
               </div>
             </div>
           </template>
+        </template>
+
+        <template v-else-if="selectedItem">
+          <div class="detail-head">
+            <span class="detail-title">{{ stepTitle(selectedItem.kind) }}</span>
+          </div>
+          <div class="detail-grid">
+            <span>{{ t('toolPanel.observation.status') }}</span>
+            <span>{{ statusText(selectedItem.status) }}</span>
+            <span>{{ t('toolPanel.observation.duration') }}</span>
+            <span>{{ selectedItem.durationMs ? `${selectedItem.durationMs}ms` : '—' }}</span>
+            <span>{{ t('toolPanel.observation.startedAt') }}</span>
+            <span>{{ selectedItem.startedAt ? formatLocaleDateTime(new Date(selectedItem.startedAt).toISOString()) : '—' }}</span>
+            <span>{{ t('toolPanel.observation.endedAt') }}</span>
+            <span>{{ selectedItem.endedAt ? formatLocaleDateTime(new Date(selectedItem.endedAt).toISOString()) : '—' }}</span>
+            <template v-if="selectedItem.toolName">
+              <span>{{ t('toolPanel.observation.toolName') }}</span>
+              <span>{{ selectedItem.toolName }}</span>
+            </template>
+          </div>
+          <div v-if="selectedItem.args !== undefined" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.toolArgs') }}</div>
+            <ObservationText :value="prettyValue(selectedItem.args)" />
+          </div>
+          <div v-if="selectedItem.result" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.content') }}</div>
+            <ObservationText :value="selectedItem.result" />
+          </div>
+          <div v-if="selectedItem.details !== undefined" class="detail-block">
+            <div class="detail-label">{{ t('toolPanel.observation.toolDetails') }}</div>
+            <ObservationText :value="prettyValue(selectedItem.details)" />
+          </div>
         </template>
       </div>
     </template>

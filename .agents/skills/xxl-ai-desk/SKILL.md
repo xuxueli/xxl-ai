@@ -215,15 +215,16 @@ modules/{module}/
 - IPC 三段式：`shared/ipc.ts` → `main/ipc.ts` → `preload/index.ts`；组合根只聚合。
 - 供应商运行时配置唯一来源 `harness/shared/provider.ts`（`ProviderModelConfig` / `HarnessProviderConfig`），`protocol.ts` 与 `ports.ts` 只 re-export。
 
-### 2.2 会话模型（Session / Message / Event）
+### 2.2 会话模型（Session / Message / Event / Step）
 
-三表职责：
+四层职责：
 
-| 表 | 职责 |
+| 对象 | 职责 |
 |---|---|
 | `desk_session` | 会话属性、摘要、指标投影、上下文快照 |
 | `desk_message` | 用户输入 + 助手最终输出 |
 | `desk_message_event` | 模型请求 / 工具调用 / 运行提示 / 错误 |
+| `Step / StepItem` | 渲染层聚合模型，不落库 |
 
 `desk_session` 关键字段：
 
@@ -234,19 +235,30 @@ modules/{module}/
 
 `desk_message`：
 
+- 字段：`id / session_id / parent_message_id / role / source / visible / status / content / attachments_json / error / started_at / ended_at / add_time / update_time`。
 - 只存用户输入与助手最终输出；`parent_message_id` 指向本轮用户消息。
+- `started_at / ended_at` 是轮次起止时间，DTO 直接暴露；`add_time / update_time` 只做记录审计，不参与轮次耗时。
 - 不存 `turn_id` / Pi 原始 `data`；运行时历史由消息 + 事件重建。
-- `visible` 保留展示开关；`source` 仅记录运行时来源。
 - `status`：用户消息为 `completed`；助手消息为 `running | success | aborted | error | truncated | ''`。`MessageStatus` 与 `StepStatus` 分属消息与步骤，不混用。
+- 助手最终正文只来自本轮最后一条 assistant 消息的 `text` 块；失败 / 中止提示由 `appendTurnMessages` 追加到 `content`，同时写 `error` 事件供观测。
 
 `desk_message_event`：
 
+- 字段：`id / session_id / message_id / event_type / status / step_no / llm_data / tool_data / token_data / notice / error / duration_ms / started_at / ended_at / add_time / update_time`。
 - `event_type`: `model | tool | notice | retry | error`。
 - `status`: `running | success | error | aborted | skipped | denied`。
-- `step_no`: 一轮内逻辑模型步骤；只有真实模型响应计步。
+- `step_no`: 一轮内逻辑模型步骤；只有真实模型响应计步；`error` 写入当前最大步骤号 + 1，`notice / retry` 附着最新步骤。
+- `llm_data`: 模型请求 / 原始响应 / 上下文；`tool_data`: 工具结果；`token_data`: Token 分项。
 - `notice`: `notice` / `retry` 提示文本；`error`: `error` 错误文本。
-- `llm_data`: 模型请求 / 思考 / 原始响应 / 上下文；`tool_data`: 工具结果；`token_data`: Token 分项。
-- 事件只属于助手消息；运行提示通过 `appendTurnNotice` 附着到最新步骤，不单独计步。
+- 事件只属于助手消息；终止提示写 `aborted`，重试提示写 `success`。
+
+`Step / StepItem`：
+
+- `Step`：`id / turnId / stepNo / status / startedAt / endedAt / durationMs / telemetry / items`。
+- `StepItem`：`id / kind / status / toolName / toolLabel / source / args / result / details / startedAt / endedAt / durationMs`。
+- 步骤 = 一次 `model` 事件 + 同 `step_no` 的 `tool` 事件；步骤不落库。
+- 步骤状态 / 耗时 / 起止时间 / `telemetry` 来自模型请求本身；工具执行耗时记录在工具 `StepItem`，不计入步骤耗时。
+- 思考 / 回答 / 工具由当前模型响应产生；`notice / retry` 附着到最新步骤；`error` 是末尾合成步骤，不对应真实模型请求。
 
 写入规则：
 
@@ -261,7 +273,7 @@ modules/{module}/
 历史重建：
 
 - 用户消息来自 `desk_message`；助手响应与工具结果来自 `desk_message_event`。
-- 模型事件 `llm_data.reasoning` 存思考、`llm_data.response` 存 Pi 原始 assistant 消息；历史直接复用原始响应。
+- 模型事件 `llm_data.response` 存 Pi 原始 assistant 消息，思考与正文均由响应内容块派生；历史直接复用原始响应。
 - `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有请求体 `llm_data.request` 可按保留期清理。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`。
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
@@ -279,25 +291,49 @@ modules/{module}/
 - 文件卡片统一 `FileCard`（输入框 / 用户消息）；助手正文中的本地文件链接由 Markdown 渲染为同款卡片，下载统一走 `api.shell.saveFile`。
 - 不做拖拽上传、Office 在线预览与图片多模态内联；图片仅作为工作区文件路径交给 Agent。
 
-### 2.3 步骤模型（不落库）
+### 2.3 步骤模型与三块渲染区
+
+#### 2.3.1 步骤聚合规则
 
 - 全局模型：`chat/shared/step.ts`（`Step / StepItem / StepKind / StepStatus / StepTelemetry`）。
 - 构建：`chat/renderer/utils/turnSteps.ts#buildMessageSteps(message, events)`。
-- 展示：`chat/renderer/config/stepView.ts`（标题 / 图标 / 参数摘要 / MCP 展示名）。
-- 聊天时间线：`messageMapping.ts` 只把 `Step[]` 适配为 `UiMessage.parts`，不得再写第二套事件解析。
-- 观测轨迹：`SessionConversationPanel.vue` 复用 `buildMessageSteps`，左侧消息 → 步骤 → 事件树，右侧详情。
-- 步骤 = 一次模型请求 + 其触发的工具；思考 / 回答 / 工具 / 提示 / 错误是步骤内事件。工具来源统一 `ToolSource = builtin | mcp`：运行时事件字段为 `toolSource`，步骤模型字段为 `source`。
-- 会话区展示：思考 / 工具折叠；中间正文直接 Markdown 展示；`notice / retry / error` 直接文本展示；最终正文常驻。`request / response / Token / 上下文` 只在会话观测展示。
+- 展示注册表：`chat/renderer/config/stepView.ts`（标题 / 图标 / 参数摘要 / MCP 展示名）。
+- `model` 事件：建立步骤，写入状态 / 时间 / 耗时 / `telemetry`；从 `llm_data.response` 派生思考（未脱敏 thinking）与正文（text）；没有 thinking / text 时步骤只保留工具子项。
+- `tool` 事件：按 `step_no` 挂到同一步骤；工具失败或中止提升步骤状态；工具展示名 / 来源 / 参数摘要由 `stepView` 统一给出。
+- `notice / retry`：附着到当前最大步骤，不单独计步；中止提示状态 `aborted`，重试提示状态 `success`。
+- `error`：写入 `max(step_no) + 1`，作为末尾合成步骤；步骤状态 `error / aborted`。
+- 步骤内事件按 `startedAt` 稳定排序，同一时间保持构建顺序；不得依赖事件自增 id 表达时序。
+- 无事件但有 `message.content` 时兜底为 1 个 answer 步骤，时间取 `message.startedAt / endedAt`。
 
-#### 2.3.1 会话区渲染（最终正文 / 过程正文 / 步骤）
+#### 2.3.2 会话过程区（聊天 Event 区）
 
-- **单一事件解析**：`buildMessageSteps(message, events)` 产出 `Step[]`；`messageMapping.ts#mapAssistant` 只把步骤适配为 `UiMessage.parts`，不得在组件或观测层另写一套事件解析。
-- **步骤**：`stepNo` 取事件值，缺失时顺延；步骤状态取 model / tool 事件状态，工具 `error` 会提升步骤为 `error`；无事件但有 `message.content` 时兜底为 1 个 answer 步骤。
-- **正文分层**：`model` 事件中的 response 正文映射为 `processOnly: true` 的文本片段，只在过程展开时展示；最终正文只取 `record.content`，不拼接事件正文。最后一条事件正文与最终正文同源时跳过（error / aborted 轮次除外，失败尝试正文保留在过程里）。
-- **提示分层**：落库回读时 `notice / retry / error` 事件统一映射为 `processOnly` 文本片段（retry / error 带标记），不进入最终正文；最终失败提示由 `markFailedPart` 标记，error / truncated 轮次常驻展示；aborted 且无任何片段时补 `runtime.abortNote`。
-- **实时流**：`renderer/store/stream.ts` 按 80ms 节流合并 delta / thinking 到相邻同类片段；`tool_start` 先 flush 再插入工具片段，`tool_end` 按 `toolCallId` 回填状态 / 结果 / 耗时；`retry` 以 `processOnly` 过程片段追加，`notice` 以带 error 标记的正文备注追加（非致命、本轮继续）；`error / done` 落定缓冲、清理 pending。
-- **折叠与吸底**：完成后过程默认折叠为耗时摘要；思考 / 工具共用一个展开槽位；思考生成中吸底，用户上翻后暂停跟随；最终正文常驻。
-- **展示注册表**：标题 / 图标 / 参数摘要只在 `config/stepView.ts`；工具来源取事件 `toolSource`，历史数据缺省时由 `details` 还原 MCP 展示名。
+- 数据：`messageMapping.ts#mapAssistant` 把 `Step[]` 拍平为 `MessagePart[]`；聊天区不渲染步骤标题，只按顺序展示思考 / 过程正文 / 工具。
+- 展示：思考与工具折叠，共用一个展开槽位；过程正文为 `processOnly` 文本；最终正文常驻。
+- 终态：`error` 与中止类 `notice` 不在聊天过程区展示，由正文区展示 `record.content / record.error`，避免重复。
+- 摘要行：生成中始终平铺；完成后默认折叠为「已完成 / 已失败 / 已中断 / 已截断 + 耗时」；有过程时可展开。
+- 分隔线：展开时放在最后一段过程之后、最终正文之前。
+- 折叠内容使用 `v-if`，不得用 `v-show` 让长思考 / 大工具结果常驻 DOM。
+- 实时流：`stream.ts` 按 80ms 节流合并 delta / thinking；`tool_start` 先把此前正文标记 `processOnly` 再插入工具；`tool_end` 按 `toolCallId` 回填；`notice` 以 `processOnly` 追加；`error / done` 落定缓冲并清理 pending。
+
+#### 2.3.3 会话正文区
+
+- 最终正文只取 `record.content`，不拼接事件正文。
+- `messageMapping` 对最后一条 `answer` 与 `record.content` 同源时跳过，避免重复；`error / aborted` 轮次保留失败尝试正文。
+- `refreshContent()` 只拼接非 `processOnly` 文本；复制、会话列表预览、轨迹消息摘要都只看该内容。
+- `error / truncated`：标记最后正文为错误；无正文时用 `record.error` 补终态错误文本；`aborted` 且无任何片段时补终止备注。
+- 失败 / 中止提示的唯一最终展示来源是 `record.content / record.error`；事件中的 `error` / 中止 `notice` 只供会话观测。
+
+#### 2.3.4 会话轨迹区
+
+- 数据：`SessionConversationPanel.vue` 复用 `buildMessageSteps`，构建「消息 → 步骤 → 事件」树；不得另写事件解析。
+- 步骤 = 一次模型请求 + 工具；选中步骤右侧展示模型请求信息（`telemetry`：模型 / 请求 / 响应 / Token / 上下文），事件详情不再重复展示。
+- 即使步骤只有工具子项（模型响应只返回 `toolCall`），点击步骤也能看到该次模型请求信息。
+- 交互：点击整行只更新右侧详情；展开 / 折叠只由左侧箭头负责。
+- 事件详情：状态、耗时、参数、结果、details；工具标题复用 `stepDetail()` 显示参数摘要。
+- 消息详情：状态、`startedAt / endedAt`、最终正文、错误；耗时为 `endedAt - startedAt`。
+- 分页按消息 ID 正序；轮询只刷新当前页，展开态与选中态按 key 恢复。
+- `request / response / Token / 上下文` 只在会话观测展示，聊天区不展示。
+
 
 ### 2.4 数据与级联（硬）
 
@@ -481,9 +517,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 会话信息：设置 / 统计 / Token / 上下文 / 摘要；统计与 Token 直接读 `chat.sessionMetrics / tokenUsage / contextUsage`，摘要走 `desk:observation:summary`，支持手动编辑摘要。
 - 会话轨迹：
   - 左侧消息 → 步骤 → 事件树；右侧选中节点详情。
-  - 事件按步骤分组；步骤 = 一次模型请求 + 工具；点击步骤只展开 / 折叠，消息 / 事件才进入详情。
+  - 事件按步骤分组；步骤 = 一次模型请求 + 工具；点击整行只更新右侧详情，左侧箭头负责展开 / 折叠；步骤详情展示模型请求信息，事件详情只展示自身内容，避免重复。
   - 右上展示模型 / 上下文 / 请求 / 响应 / Token；工具事件展示参数 / 结果 / details。
-  - 数据走 `api.session.conversationMessages`，按消息倒序分页（当前每页 10 条 / 首页每 3s 轮询）；历史分页不跟随实时刷新。
+  - 数据走 `api.session.conversationMessages`，按消息 ID 正序分页（每页 20 条，从第 1 页开始）；当前页每 3s 刷新。
   - 复用 `buildMessageSteps` 与 `stepView`，禁止在观测层另写事件解析。
 - 不存在独立 `desk_llm_trace` 表，也不再维护「模型通讯」独立 Tab。
 
@@ -577,8 +613,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 持久化：`getDb()` 唯一出口；`schema` / `ddl` 成对并聚合；删除手动级联并清理运行时。
 - [ ] 会话模型：`desk_message` 只存用户输入 + 最终输出；事件只挂助手消息；指标 / 上下文写入 JSON；历史可由事件重建。
 - [ ] 指标：轮次发送即 +1；模型响应成功才计步；Token / 耗时 / 上下文按步骤更新；`lastEventId` 水位可触发重建。
-- [ ] 渲染分层：最终正文只取 `record.content`；事件正文 / notice / retry / error 以 `processOnly` 过程片段展示；最后一条事件正文与最终正文同源时去重。
-- [ ] 步骤：`buildMessageSteps` 唯一解析；思考 / 工具折叠且共用一个展开槽位；工具按 `toolCallId` 回填；最终正文常驻。
+- [ ] 渲染分层：最终正文只取 `record.content`；模型中间正文 / notice / retry 以 `processOnly` 过程片段展示；error 与中止类 notice 只在观测展示，正文由 `record.content / record.error` 展示；最后一条事件正文与最终正文同源时去重。
+- [ ] 步骤：`buildMessageSteps` 唯一解析；步骤 = 一次模型请求 + 工具，步骤内事件按 `startedAt` 排序；思考 / 工具折叠且共用一个展开槽位；工具按 `toolCallId` 回填；最终正文常驻。
+- [ ] 轨迹：消息 → 步骤 → 事件树；点击整行只更新右侧详情，箭头负责展开；步骤详情展示模型请求信息，事件详情不重复；工具-only 步骤也能查看 telemetry。
 - [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
 - [ ] 终止：`abortRequested` → 取消交互 → `agent.abort`；Loop 每轮检查 `isSessionAborted`；进程退出按 interrupted / 运行时异常结算。
 - [ ] 超时：主对话 2min；摘要 / 记忆 2~3min；MCP 6min；Shell 60s、Browser 8~30s；草稿 3s 落库。

@@ -134,6 +134,8 @@ function toMessageDTO(row: MessageRow): StoredMessage {
     content: row.content,
     attachments: parseAttachments(row.attachmentsJson),
     error: row.error,
+    startedAt: row.startedAt,
+    endedAt: row.endedAt,
     addTime: row.addTime,
     updateTime: row.updateTime
   }
@@ -355,10 +357,10 @@ export function getConversation(sessionId: number): SessionConversation {
   return { messages: listMessages(sessionId), events: listEvents(sessionId) }
 }
 
-/* 会话消息分页：按消息倒序，每页 10 条，事件随本页消息返回 */
+/* 会话消息分页：按消息 ID 正序，每页默认 20 条，事件随本页消息返回 */
 export function getConversationMessages(query: SessionMessagePageQuery): SessionMessagePage {
   const sessionId = Number(query.sessionId) || 0
-  const pageSize = Math.min(Math.max(Math.trunc(Number(query.pageSize)) || 10, 1), 100)
+  const pageSize = Math.min(Math.max(Math.trunc(Number(query.pageSize)) || 20, 1), 100)
   if (!sessionId) {
     return { messages: [], events: [], total: 0, page: 1, pageSize }
   }
@@ -375,7 +377,7 @@ export function getConversationMessages(query: SessionMessagePageQuery): Session
     .select()
     .from(messageTable)
     .where(eq(messageTable.sessionId, sessionId))
-    .orderBy(desc(messageTable.id))
+    .orderBy(asc(messageTable.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize)
     .all()
@@ -699,8 +701,6 @@ interface RawMessage {
   content?: Array<{
     type?: string
     text?: string
-    thinking?: string
-    redacted?: boolean
     id?: string
     name?: string
     arguments?: unknown
@@ -716,14 +716,6 @@ interface RawMessage {
   timestamp?: number
   /* 模型请求 trace：仅用于落库 llm_data，不进入模型历史 */
   requestTrace?: unknown
-}
-
-/* 思考文本：只取未脱敏的 thinking 块，写入 llm_data.reasoning */
-function reasoningOf(raw: RawMessage): string {
-  return (raw.content ?? [])
-    .filter((part) => part.type === 'thinking' && !part.redacted)
-    .map((part) => part.thinking ?? '')
-    .join('')
 }
 
 /* 安全解析 */
@@ -793,6 +785,21 @@ function assistantMessageOf(tx: DbTx, sessionId: number, turnId: number): Messag
     .get()
 }
 
+/* 本轮已使用的最大步骤号：缺失事件按 0 处理 */
+function maxStepNoOf(tx: DbTx, sessionId: number, messageId: number): number {
+  return tx
+    .select({ stepNo: messageEventTable.stepNo })
+    .from(messageEventTable)
+    .where(
+      and(
+        eq(messageEventTable.sessionId, sessionId),
+        eq(messageEventTable.messageId, messageId)
+      )
+    )
+    .all()
+    .reduce((max, event) => Math.max(max, event.stepNo), 0)
+}
+
 /* 写入 / 更新模型事件 */
 function upsertModelEvent(
   tx: DbTx,
@@ -817,8 +824,7 @@ function upsertModelEvent(
     request?: unknown
     contextBreakdown?: unknown
   } | null
-  /* llm_data 保留原始请求 / 原始响应，reasoning 单独提供 */
-  const reasoning = reasoningOf(raw)
+  /* llm_data 保留原始请求 / 原始响应；思考、正文、工具调用统一由原始响应派生 */
   const responseRaw = parseRaw(message.data)
   if (responseRaw) {
     delete (responseRaw as Record<string, unknown>).requestTrace
@@ -829,7 +835,6 @@ function upsertModelEvent(
     modelId: typeof trace?.modelId === 'string' ? trace.modelId : '',
     httpStatus: 0,
     request: typeof trace?.request === 'string' ? trace.request : '',
-    reasoning,
     response,
     contextWindow: Number(trace?.contextWindow) || 0,
     contextBreakdown: trace?.contextBreakdown ?? null
@@ -1110,6 +1115,7 @@ export function startTurn(
         content: text,
         attachmentsJson: JSON.stringify(attachments),
         startedAt: addTime,
+        endedAt: addTime,
         addTime,
         updateTime: now
       })
@@ -1180,6 +1186,8 @@ export function appendTurnMessages(
     const last = messages[messages.length - 1]
     const raw = parseRaw(last.data)
     const status = statusOfData('assistant', last.data)
+    /* 终态错误独立成步骤：沿用当前最大步骤号顺延，避免依赖渲染层补号 */
+    const stepNo = maxStepNoOf(tx, sessionId, assistant.id) + 1
     if (appended) {
       tx.update(messageTable)
         .set({
@@ -1198,7 +1206,9 @@ export function appendTurnMessages(
         messageId: assistant.id,
         eventType: 'error',
         status: status === 'aborted' ? 'aborted' : 'error',
+        stepNo,
         error: appended || raw?.errorMessage || '',
+        startedAt: now,
         endedAt: now,
         addTime: now,
         updateTime: now
@@ -1215,7 +1225,8 @@ export function appendTurnNotice(
   sessionId: number,
   turnId: number,
   text: string,
-  eventType: 'notice' | 'retry' = 'notice'
+  eventType: 'notice' | 'retry' = 'notice',
+  status: StoredMessageEvent['status'] = 'success'
 ): void {
   if (!sessionId || !turnId || !text.trim()) {
     return
@@ -1228,23 +1239,13 @@ export function appendTurnNotice(
       return
     }
     const before = aggregateMessageEvents(tx, sessionId, assistant.id)
-    const stepNo = tx
-      .select()
-      .from(messageEventTable)
-      .where(
-        and(
-          eq(messageEventTable.sessionId, sessionId),
-          eq(messageEventTable.messageId, assistant.id)
-        )
-      )
-      .all()
-      .reduce((max, event) => Math.max(max, event.stepNo), 0)
+    const stepNo = maxStepNoOf(tx, sessionId, assistant.id)
     tx.insert(messageEventTable)
       .values({
         sessionId,
         messageId: assistant.id,
         eventType,
-        status: 'success',
+        status,
         stepNo,
         notice: text,
         startedAt: now,

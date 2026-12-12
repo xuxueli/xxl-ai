@@ -31,6 +31,20 @@ interface StreamBuffer {
 /* 增量刷新节流间隔（毫秒），避免逐 token 触发重渲染 */
 const FLUSH_INTERVAL = 80
 
+/* 生成工具调用：此前模型正文属于过程，不进入最终正文 */
+function markProcessText(message: UiMessage): void {
+  let changed = false
+  for (const part of message.parts) {
+    if (part.type === 'text' && !part.processOnly) {
+      part.processOnly = true
+      changed = true
+    }
+  }
+  if (changed) {
+    refreshContent(message)
+  }
+}
+
 /* 创建对话流式状态机 */
 export function createChatStream(context: ChatStreamContext) {
   /* 各会话的当前流式目标（sessionId → 本地助手消息 id） */
@@ -178,6 +192,8 @@ export function createChatStream(context: ChatStreamContext) {
         flushBuffers(sessionId)
         const assistant = streamAssistant(sessionId)
         if (assistant) {
+          /* 进入工具调用说明此前正文只是过程，不进入最终正文 */
+          markProcessText(assistant)
           const tool: ToolCallState = {
             id: event.toolCallId ?? uid(),
             name: event.toolName ?? 'tool',
@@ -206,7 +222,7 @@ export function createChatStream(context: ChatStreamContext) {
         break
       }
       case 'notice': {
-        /* 非致命异常：写入异常备注并标记该段为 error，本轮继续执行 */
+        /* 运行提示属于过程：不进入最终正文；中止/错误提示用错误态展示 */
         flushBuffers(sessionId)
         const assistant = streamAssistant(sessionId)
         const note = event.message ?? ''
@@ -214,7 +230,8 @@ export function createChatStream(context: ChatStreamContext) {
           appendPart(assistant, {
             type: 'text',
             text: note,
-            error: true
+            error: event.status === 'aborted' || event.status === 'error',
+            processOnly: true
           })
           refreshContent(assistant)
         }

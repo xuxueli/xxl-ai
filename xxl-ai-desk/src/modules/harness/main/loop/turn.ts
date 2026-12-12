@@ -263,7 +263,13 @@ export async function runTurn(
     }
     /* 运行提示 / 重试提示落库：会话观测按步骤展示，不单独计步 */
     if ((event.type === 'notice' || event.type === 'retry') && turnId) {
-      store.appendTurnNotice(sessionId, turnId, event.message, event.type)
+      store.appendTurnNotice(
+        sessionId,
+        turnId,
+        event.message,
+        event.type,
+        event.type === 'notice' ? (event.status ?? 'success') : 'success'
+      )
     }
     /* 用户已终止：错误事件转成正常结束，避免弹出「调用失败」 */
     if (event.type === 'error' && abortRequested.has(sessionId)) {
@@ -366,10 +372,9 @@ export async function runTurn(
       tools: agent.tools
     })
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
-    /* 模型上下文与完整历史分离：无摘要时取最近窗口，有摘要时取上次摘要后的全部增量 */
-    const historyRows = summary.summary
-      ? store.listHistoryMessagesAfter(sessionId, summary.lastMessageId)
-      : store.listHistoryMessages(sessionId)
+    /* 模型上下文与完整历史分离：历史只取本轮开始前的消息，当前提问由 prompt 单独下发，避免重复 */
+    const historyAfterId = Math.max(summary.lastMessageId, turnId)
+    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId)
     const history = buildHistory(historyRows, language, Boolean(summary.summary))
 
     /*
