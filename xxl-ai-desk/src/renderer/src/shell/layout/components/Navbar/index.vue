@@ -11,6 +11,7 @@ import ChatSidebarToggle from '@renderer/shell/layout/components/Navbar/ChatSide
 import { useChatStore } from '@modules/chat/renderer'
 import { AgentAvatar, useAgentStore } from '@modules/plugin/agent/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
+import { useBotStore } from '@modules/bot/renderer'
 import { NAV_SECTIONS, sectionOfPath } from '@renderer/shell/config/nav'
 import { appOfPath } from '@modules/appCenter/appCenter/shared'
 import { t } from '@renderer/shell/i18n'
@@ -20,6 +21,7 @@ const router = useRouter()
 const chat = useChatStore()
 const agentStore = useAgentStore()
 const settings = useSettingsStore()
+const botStore = useBotStore()
 /* 搜索命令面板显隐（顶栏入口与面板共享） */
 const { visible: commandPaletteVisible } = useCommandPalette()
 
@@ -45,6 +47,9 @@ const pageTitle = computed(() => {
   }
   if (currentApp.value) {
     return t(currentApp.value.titleKey)
+  }
+  if (section.value === 'bot') {
+    return botStore.bot?.name || t('bot.title')
   }
   return t(NAV_SECTIONS[section.value].titleKey)
 })

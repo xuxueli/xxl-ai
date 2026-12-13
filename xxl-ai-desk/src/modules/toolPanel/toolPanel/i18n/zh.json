@@ -71,7 +71,8 @@
       "contextBreakdown": "上下文分项",
       "toolName": "工具名",
       "selectNode": "选择左侧消息或事件查看详情",
-      "telemetry": "模型请求"
+      "telemetry": "模型请求",
+      "triggerBot": "Bot 委派"
     }
   },
   "panel": {

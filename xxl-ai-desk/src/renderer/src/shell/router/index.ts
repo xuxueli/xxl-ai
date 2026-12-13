@@ -25,6 +25,25 @@ const router = createRouter({
       component: () => import('@modules/chat/renderer/pages/index.vue')
     },
     {
+      path: '/bot',
+      redirect: '/bot/chat'
+    },
+    {
+      path: '/bot/chat',
+      name: 'bot-chat',
+      component: () => import('@modules/bot/renderer/pages/chat/index.vue')
+    },
+    {
+      path: '/bot/tasks',
+      name: 'bot-tasks',
+      component: () => import('@modules/bot/renderer/pages/tasks/index.vue')
+    },
+    {
+      path: '/bot/config',
+      name: 'bot-config',
+      component: () => import('@modules/bot/renderer/pages/config/index.vue')
+    },
+    {
       path: '/schedule',
       redirect: '/schedule/tasks'
     },

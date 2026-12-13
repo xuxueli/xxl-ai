@@ -1,13 +1,17 @@
 /*
  * 定时任务示例种子：首次初始化写入 2 个面向普通用户的示例任务，默认停用。
  *   - 只在从未播种过、且任务表为空时写入，用户删除后不再回填；
- *   - 绑定首个项目与内置 Agent；供应商 / 模型留空，需在任务编辑中选择后才能运行；
+ *   - 绑定首个项目与内置 Agent；供应商 / 模型在供应商播种后由 applySeedTaskDefaultModel 补齐；
  *   - 示例只读写会话工作目录，涉及权限审批的动作由运行时自动拒绝。
  * @author xuxueli 2026-11-15
  */
 
+import { and, eq } from 'drizzle-orm'
 import type Database from 'better-sqlite3'
+import { getDb } from '@modules/common/main/db'
 import { translate } from '@modules/common/shared/i18n'
+import { defaultSessionTarget } from '@modules/settings/provider/main'
+import { scheduledTaskTable } from './schema'
 
 /* 示例播种标记：写入成功后不再重复，避免用户删除示例后被重置 */
 const SCHEDULE_SEED_KEY = 'seed.schedule'
@@ -87,4 +91,26 @@ export function seedExampleScheduledTasks(db: Database.Database): void {
     }
     markSeeded.run(SCHEDULE_SEED_KEY, now)
   })()
+}
+
+/*
+ * 示例任务默认模型：供应商播种在数据库初始化之后，种子阶段拿不到供应商主键，
+ * 因此在供应商就绪后补齐；只处理仍为空的记录（保存时强制要求供应商与模型）。
+ */
+export function applySeedTaskDefaultModel(): void {
+  const target = defaultSessionTarget()
+  if (!target.providerId || !target.modelId) {
+    return
+  }
+  getDb()
+    .update(scheduledTaskTable)
+    .set({
+      handleProviderId: target.providerId,
+      handleModelId: target.modelId,
+      updateTime: new Date().toISOString()
+    })
+    .where(
+      and(eq(scheduledTaskTable.handleProviderId, 0), eq(scheduledTaskTable.handleModelId, ''))
+    )
+    .run()
 }

@@ -71,7 +71,8 @@
       "contextBreakdown": "Context Breakdown",
       "toolName": "Tool Name",
       "selectNode": "Select a message or event on the left",
-      "telemetry": "Model Request"
+      "telemetry": "Model Request",
+      "triggerBot": "Bot delegation"
     }
   },
   "panel": {

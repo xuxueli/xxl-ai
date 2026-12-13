@@ -19,7 +19,8 @@ export default defineConfig({
         /* 双入口：主进程 + 会话 Harness 运行时进程（utilityProcess） */
         input: {
           index: resolve('src/main/index.ts'),
-          'harness/worker/entry': resolve('src/modules/harness/worker/entry.ts')
+          'harness/worker/entry': resolve('src/modules/harness/worker/entry.ts'),
+          'bot/worker/entry': resolve('src/modules/bot/worker/entry.ts')
         }
       }
     }

@@ -38,7 +38,8 @@ interface InfoRow {
 const TRIGGER_LABEL_KEYS: Record<SessionTriggerType, string> = {
   manual: 'toolPanel.observation.triggerManual',
   schedule: 'toolPanel.observation.triggerSchedule',
-  resume: 'toolPanel.observation.triggerResume'
+  resume: 'toolPanel.observation.triggerResume',
+  bot: 'toolPanel.observation.triggerBot'
 }
 
 const chat = useChatStore()

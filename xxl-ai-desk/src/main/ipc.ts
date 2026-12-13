@@ -25,6 +25,7 @@ import { registerMcpIpc } from '@modules/plugin/mcp/main/ipc'
 import { registerSkillIpc } from '@modules/plugin/skill/main/ipc'
 import { registerObservationIpc } from '@modules/toolPanel/observation/main/ipc'
 import { registerScheduleIpc } from '@modules/schedule/main/ipc'
+import { registerBotIpc } from '@modules/bot/main/ipc'
 import { countSessionsByAgents } from '@modules/chat/main'
 import { configureHarnessRuntime } from './harnessWiring'
 
@@ -52,4 +53,5 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerSkillIpc(ipc)
   registerObservationIpc(ipc)
   registerScheduleIpc(ipc)
+  registerBotIpc(ipc)
 }

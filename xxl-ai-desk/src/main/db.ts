@@ -21,9 +21,10 @@ import { SETTINGS_DDL } from '@modules/settings/settings/main/ddl'
 import { SCHEDULE_DDL } from '@modules/schedule/main/ddl'
 import { seedExampleScheduledTasks } from '@modules/schedule/main/seed'
 import { SKILL_DDL } from '@modules/plugin/skill/main/ddl'
+import { BOT_DDL } from '@modules/bot/main/ddl'
 
 /* 各领域建表片段按依赖顺序拼接 */
-const DDL = [PROVIDER_DDL, PROJECT_DDL, MEMORY_DDL, KNOWLEDGE_DDL, CHAT_DDL, SETTINGS_DDL, MCP_DDL, SKILL_DDL, AGENT_DDL, APP_CENTER_DDL, SCHEDULE_DDL].join('\n')
+const DDL = [PROVIDER_DDL, PROJECT_DDL, MEMORY_DDL, KNOWLEDGE_DDL, CHAT_DDL, SETTINGS_DDL, MCP_DDL, SKILL_DDL, AGENT_DDL, APP_CENTER_DDL, SCHEDULE_DDL, BOT_DDL].join('\n')
 
 /* 初始化本地数据库（应用就绪后调用）：返回旧库备份重建结果 */
 export function initDatabaseFromModules(): DatabaseInitResult {

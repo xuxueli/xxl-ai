@@ -230,6 +230,28 @@ function seedModels(models: Array<{ id: string; type: ModelType }>): ProviderMod
   return models.map((model) => ({ ...model, contextWindow: CONTEXT_WINDOW_DEFAULT }))
 }
 
+/*
+ * 默认会话目标：优先 OpenCodeGo / deepseek-v4.1-flash，其次首个启用供应商的首个会话模型。
+ * 供安装初始化（会话默认值 / Bot / 示例定时任务）共用，避免各自维护一套回退规则。
+ */
+export function defaultSessionTarget(): { providerId: number; modelId: string } {
+  const providers = listProviders().filter((item) => item.enabled)
+  const preferred = providers.find((item) => item.name === 'OpenCodeGo')
+  const preferredModel = preferred?.models.find(
+    (model) => model.id === 'deepseek-v4.1-flash' && isSessionModel(model)
+  )
+  if (preferred && preferredModel) {
+    return { providerId: preferred.id, modelId: preferredModel.id }
+  }
+  for (const provider of providers) {
+    const model = provider.models.find((item) => isSessionModel(item))
+    if (model) {
+      return { providerId: provider.id, modelId: model.id }
+    }
+  }
+  return { providerId: 0, modelId: '' }
+}
+
 /* 首次运行播种预设供应商（与平台种子保持一致；OpenCodeGo 使用 {session} 会话头） */
 export function ensureSeedProviders(): void {
   const db = getDb()
@@ -333,15 +355,15 @@ export function ensureSeedProviders(): void {
 
   presets.forEach((preset) => saveProvider(preset))
 
-  /* 默认选中首个供应商与模型 */
+  /* 默认选中可用的会话模型（优先 OpenCodeGo / deepseek-v4.1-flash） */
   const settings = getSettings()
-  const first = listProviders()[0]
-  if (first && !settings.sessionDefaults.providerId) {
+  const target = defaultSessionTarget()
+  if (!settings.sessionDefaults.providerId && target.providerId) {
     saveSettings({
       sessionDefaults: {
         ...settings.sessionDefaults,
-        providerId: first.id,
-        modelId: first.models.find((model) => isSessionModel(model))?.id ?? ''
+        providerId: target.providerId,
+        modelId: target.modelId
       }
     })
   }

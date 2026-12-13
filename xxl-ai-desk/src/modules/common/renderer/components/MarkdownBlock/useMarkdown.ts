@@ -50,6 +50,8 @@ md.core.ruler.push('source_line_anchor', (state) => {
 const MAX_HIGHLIGHT_LENGTH = 20000
 /* 超过该行数时折叠代码块，避免长代码撑满对话区 */
 const COLLAPSE_MIN_LINES = 18
+/* 单行字符数阈值：按每行约 80 字符折算，长单行 JSON 开启换行后同样会撑高对话区 */
+const COLLAPSE_MIN_CHARS = COLLAPSE_MIN_LINES * 80
 
 /* 复制按钮（GitHub 风格的代码块头部图标） */
 const COPY_ICON =
@@ -78,8 +80,9 @@ md.renderer.rules.fence = (tokens, index) => {
         : highlightAuto(code)
   /* 头部语言标签：保留原始标识，未知/缺省时展示本地化占位 */
   const label = rawLanguage || t('common.plainText')
-  /* 长代码默认折叠，由「展开」按钮切换 */
-  const collapsible = code.split('\n').length > COLLAPSE_MIN_LINES
+  /* 长代码默认折叠，由「展开」按钮切换；长单行也判定为可折叠 */
+  const collapsible =
+    code.split('\n').length > COLLAPSE_MIN_LINES || code.length > COLLAPSE_MIN_CHARS
   const expandLabel = t('common.expand')
   const wrapLabel = t('common.wrap')
   const copyLabel = t('common.copy')

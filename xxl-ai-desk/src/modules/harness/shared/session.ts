@@ -10,11 +10,11 @@
 export const SESSION_SUMMARY_MAX_CHARS = 2000
 
 /* 会话触发来源：用户手动对话 / 定时任务调度 / 中断续跑 */
-export const SESSION_TRIGGER_TYPES = ['manual', 'schedule', 'resume'] as const
+export const SESSION_TRIGGER_TYPES = ['manual', 'schedule', 'resume', 'bot'] as const
 export type SessionTriggerType = (typeof SESSION_TRIGGER_TYPES)[number]
 
 export function normalizeSessionTriggerType(value: unknown): SessionTriggerType {
-  return value === 'schedule' || value === 'resume' ? value : 'manual'
+  return value === 'schedule' || value === 'resume' || value === 'bot' ? value : 'manual'
 }
 
 /* 人机协同：询问用户时交互请求推送渲染层；自主决策时由主进程无人值守结算 */
@@ -57,7 +57,9 @@ export function resolveSessionCollaborationMode(session: {
   triggerType: SessionTriggerType
   collaborationMode: SessionCollaborationMode
 }): SessionCollaborationMode {
-  return session.triggerType === 'schedule' ? 'autonomous' : session.collaborationMode
+  return session.triggerType === 'schedule' || session.triggerType === 'bot'
+    ? 'autonomous'
+    : session.collaborationMode
 }
 
 /* 消息来源：仅运行时注入消息写入，常规消息保持为空 */

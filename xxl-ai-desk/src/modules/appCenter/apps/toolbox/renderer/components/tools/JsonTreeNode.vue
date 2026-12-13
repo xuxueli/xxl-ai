@@ -172,6 +172,7 @@ watch(
 
 /* 键名沿用编辑器 JSON 的 property 色，避免与值同灰或对比不足 */
 .json-node-key {
+  flex-shrink: 0;
   color: var(--code-blue);
 }
 
@@ -180,16 +181,25 @@ watch(
 }
 
 .json-node-colon {
+  flex-shrink: 0;
   color: var(--desk-text-tertiary);
 }
 
 .json-node-brace {
+  flex-shrink: 0;
   color: var(--desk-text-tertiary);
 }
 
 .json-node-count,
 .json-node-ellipsis {
+  flex-shrink: 0;
   color: var(--desk-text-tertiary);
+}
+
+/* 值独占行内剩余宽度并在该宽度内换行，否则 flex 收缩会把它压成一字一列的竖排 */
+.json-node-value {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .json-node-value.string {

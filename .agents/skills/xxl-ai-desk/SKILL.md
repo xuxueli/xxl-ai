@@ -1,6 +1,6 @@
 ---
 name: xxl-ai-desk
-description: 在 XXL-AI 本地版（xxl-ai-desk，Electron + Vue3 + Pi + SQLite/Drizzle 三进程桌面端）新增或改造模块时使用；覆盖模块分层、会话/消息/事件模型、会话文件上传与文件卡片、Harness 运行时、调度、会话观测、界面外壳与校验清单。
+description: 在 XXL-AI 本地版（xxl-ai-desk，Electron + Vue3 + Pi + SQLite/Drizzle 三进程桌面端）新增或改造模块时使用；覆盖模块分层、会话/消息/事件模型、Bot 任务与同步消息、会话文件上传与文件卡片、Harness 运行时、调度、会话观测、界面外壳与校验清单。
 ---
 
 # XXL-AI-Desk · 本地版开发 Skill
@@ -59,6 +59,12 @@ src/
 │   │   ├── worker/                   # entry / loop / content / session / tool / runtime / model / memory / mcp / skill
 │   │   └── i18n/                     # 领域词条
 │   ├── schedule/                     # 定时任务（desk_scheduled_task / desk_scheduled_log）
+│   ├── bot/                          # 个人总控 Bot（desk_bot / desk_bot_message / desk_bot_task）
+│   │   ├── shared/                   # 定义 / 消息 / 任务 / 操作事件枚举 / IPC / Api
+│   │   ├── main/                     # botService / messageService / taskService / delegation / supervisor / turn
+│   │   ├── preload/                  # DeskApi 片段
+│   │   ├── renderer/                 # pages（chat/tasks/config）/ components（TaskCard/EventCard）/ store
+│   │   └── i18n/                     # 领域词条
 │   ├── plugin/
 │   │   ├── plugin/                   # 分组主体（页面壳 / 公共文案）
 │   │   ├── agent/                    # Agent 配置（desk_agent）
@@ -206,6 +212,9 @@ modules/{module}/
 | 工作区文件下载 | `platform/main/saveFileService.ts` + `api.shell.saveFile` |
 | 会话消息 / 跟踪 | `chat/shared/step.ts` + `chat/renderer/utils/turnSteps.ts` + `chat/renderer/config/stepView.ts` |
 | 会话观测 | `toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue` |
+| Bot 定义 / 消息 / 任务 | `bot/{shared,main,preload}`（`desk_bot` / `desk_bot_message` / `desk_bot_task`） |
+| Bot 对话 / 工作台 / 配置 | `bot/renderer/pages/{chat,tasks,config}` + `bot/renderer/store.ts` |
+| Bot 操作事件 / 同步卡片 | `bot/shared/contracts.ts#BOT_EVENT` + `bot/main/messageService.ts#appendOperation` + `bot/renderer/components/BotEventCard.vue` |
 | Harness 能力 | `harness/{main,worker}/{loop,content,session,tool,runtime,model,memory,mcp,skill}` |
 
 ## 2. 数据与契约
@@ -371,6 +380,31 @@ modules/{module}/
 - 调度器固定 croner：每任务一个 `Cron`，统一在 `schedule/main/taskJob.ts` 的 Map；表达式走 `schedule/shared/rule.ts#toCronerExpression`。
 - 轮次统一 `turn-start`：手动与定时共用；渲染层以 `streamingIds` 去重，外部轮次补建消息并接入同一流。
 - 无人值守在主进程结算：`harness/main/runtime/interactionPolicy.ts#resolveUnattendedInteraction`，审批 `declined`、提问 `autonomous`。
+
+### 2.6 Bot 任务与同步消息（硬）
+
+- 归属：Bot 只在 `modules/bot`，不新增 Harness 组件；`turn.ts` 负责对话与 `bot-action` 解析，`delegation.ts` 负责子会话委派，`supervisor.ts` 负责巡检推进，`taskService.ts` 唯一读写任务表。
+- 表：
+  - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
+  - `desk_bot_message`：`user | bot | notice`；`event_json` 存操作事件；`notice` 只用于系统级错误。
+  - `desk_bot_task`：`plan_json / progress_json / status / timeout_minutes / progress_fail_count / replan_count`；当前步骤、百分比、摘要由 DTO 派生，不落库。
+- 操作事件：`BOT_EVENT` 单一定义，禁止散落字符串。
+  - 对话消息：`chat.reply`，创建任务时追加 `task.create`。
+  - 同步消息：`task.dispatch / task.retry / task.progress / task.replan / task.complete / task.fail / task.timeout / task.cancel / task.summary`。
+  - `event_json` 每项固定 `{ seq, eventType, eventValue, at }`；`eventValue` 只存定位信息（`taskId / stepNo / attempts / reason / percent / sessionId` 等 JSON），禁止复制任务全文；解析统一走 `parseBotEventValue`。
+- 消息规则：
+  - 同步消息一事件一消息，正文由模板生成；分配、重试、进展、重规划、完成、失败、超时、取消、汇总都必须落消息。
+  - 任务主卡只负责持续状态（步骤时间线、进度原地更新）；事件卡只负责本轮变化，二者不重复步骤列表。
+  - 普通对话回复走 Markdown；不得把 Bot 动作折叠后再另发独立卡片，形成两套链路。
+- 推进规则：
+  - 步骤重试复用 `state.sessionId` 的旧会话（要求项目 / Agent 一致），仅会话缺失或绑定变更时新建；任务级重试重置进度后重新执行。
+  - 首次委派发 `task.dispatch`；验收未通过发 `task.retry`（scope=step）；任务命令发 `task.retry / task.cancel`（scope=task）。
+  - 步骤通过发 `task.progress`；最后一步通过改发 `task.complete`，随后 `summarizeTask` 写 `task.summary`。
+- 历史隔离：`listMessagesAfter` 只返回用户消息与带 `chat.reply` 的对话回复；任务同步消息不进入模型上下文。
+- 渲染：
+  - `BotMessageItem`：`chat.reply` → Markdown；`task.create` → `BotTaskCard`；其余事件 → `BotEventCard`。
+  - `BotTaskCard` 从任务表实时读，随 `onChanged({ type: 'task' })` 刷新；`BotEventCard` 按 `eventType` 固定布局，不另写事件解析。
+  - 文案全部在 `bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
 
 ## 3. Harness 运行时
 
@@ -576,6 +610,16 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 文档编辑抽屉：名称 + Markdown 正文；正文变化时主进程清空旧向量并回到未处理；向量检测仅对当前知识库执行，命中展示文档 / 分片 / 相似度 / 内容。
 - 文档名称统一不含扩展名，下载时由 `fileType` 补回；页面不再二次剥后缀。
 
+### 4.7 Bot 会话界面
+
+- 入口：`/bot/chat`、`/bot/tasks`、`/bot/config`；导航与文案走 `shell/config/nav.ts` + `bot/i18n`。
+- 会话页：参考普通会话的消息宽度、导航刻度与输入区；只保留 Bot 对话能力（模型切换、推理强度、发送队列、停止）。
+- 消息区：`chat.reply` 渲染 Markdown；`task.create` 挂任务主卡；其余事件渲染 `BotEventCard`。同步消息不再套一层正文，避免同一操作出现两次。
+- 任务主卡：标题 / 状态 / 进度 + 步骤时间线；运行步骤脉冲，完成打勾；验收摘要按步骤展开，带「打开子会话」。
+- 事件卡：统一外壳，类型只决定 body；分配、重试、进展、计划、结果、汇总各一种布局，不新增平行卡片组件。
+- 工作台：按状态查看任务与步骤进展，详情抽屉只读；配置页负责身份 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
+- 视觉：复用 `--desk-*` 令牌与紧凑面板密度；事件卡与任务卡圆角 / 边框一致，不引入独立配色体系。
+
 ## 5. 代码规范
 
 ### 5.1 规模与拆分（软）
@@ -642,6 +686,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
 | 知识库 / RAG | `plugin/knowledge/{shared,main,preload,renderer}` + `main/db.ts`（DDL）+ `harness/shared/ports.ts`（retrieveKnowledge）+ `harness/main/loop/turn.ts` + `plugin/agent`（kb_ids）+ 步骤模型（`ragSearch` / `toolSource=rag`） |
+| Bot 事件 / 同步消息 | `bot/shared/contracts.ts`（BOT_EVENT / BotEvent / parseBotEventValue）→ `bot/main/messageService.ts`（appendOperation / 历史过滤）→ `bot/renderer/components/BotEventCard.vue` + `bot/i18n` |
+| Bot 任务推进 | `bot/main/{turn,delegation,supervisor,taskService}.ts` + `bot/renderer/components/BotTaskCard.vue` + `bot/renderer/store.ts` |
 | 文案 | `i18n/zh` + `i18n/en` + 组合根 |
 | 路由 / 导航 | `shell/router` + `shell/config/nav.ts` |
 | 应用注册 | `appCenter/shared/registry.ts` + `shell/appSettings.ts` |
@@ -676,6 +722,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 调度：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算。
 - [ ] Harness：Loop 只在 `harness`；9 组件收口；Chat / Schedule 只调公共出口；提示词统一生成；能力只从绑定 Agent 读取。
 - [ ] 知识库：表 / 文件 / 解析 / 嵌入 / 检索只在 `plugin/knowledge`；Harness 只经 `retrieveKnowledge` 端口；Agent 只存 `kb_ids`；向量配置变化清空向量并重置状态；RAG 事件 `toolSource=rag` 且附着首个步骤；上下文只拼首轮提问，不进系统提示词与指纹。
+- [ ] Bot 事件：`BOT_EVENT` 单一枚举；对话消息带 `chat.reply`，创建任务追加 `task.create`；同步事件一事件一消息；`event_value` 只存定位信息，详情读任务表；同步消息不进入模型历史。
+- [ ] Bot 任务：巡检推进必须落同步消息；步骤重试复用原 `sessionId`，任务级重试重置进度；任务主卡原地更新，标准化事件走 `BotEventCard`；不得恢复「动作折叠 + 独立卡片」两套链路。
 - [ ] 交互：输入框内联、按会话隔离、多问题 `1/N`；定时固定 `autonomous`。
 - [ ] 观测：2 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；会话轨迹为消息 → 步骤 → 事件树；复用 `buildMessageSteps`；轮询仅当前 Tab 可见。
 - [ ] 渲染：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；弹层 `append-to-body`。
@@ -699,3 +747,4 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/knowledgeDocService.ts,main/retrievalService.ts,main/embedding.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
+- Bot：`bot/{shared/contracts.ts,main/{turn,delegation,supervisor,taskService,messageService}.ts,preload/index.ts,renderer/{store.ts,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotEventCard}.vue}}`、`bot/i18n/{zh,en}.json`

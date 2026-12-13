@@ -1,0 +1,49 @@
+/*
+ * Bot 主进程 ⇄ Bot Worker 协议：流式对话、一次补全与中止。
+ * @author xuxueli 2026-12-13
+ */
+
+import type { ReasoningLevel } from '@modules/common/shared/model'
+import type { BotProviderConfig } from './provider'
+
+/* 流式对话入参 */
+export interface BotChatInput {
+  requestId: string
+  provider: BotProviderConfig
+  modelId: string
+  reasoningLevel: ReasoningLevel
+  systemPrompt: string
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>
+  language: 'zh' | 'en'
+  temperature?: number
+  maxTokens?: number
+  timeoutMs?: number
+}
+
+/* 一次补全入参（记忆 / 规划 / 验收） */
+export interface BotGenerateInput {
+  requestId: string
+  provider: BotProviderConfig
+  modelId: string
+  reasoningLevel: ReasoningLevel
+  systemPrompt: string
+  userContent: string
+  language: 'zh' | 'en'
+  temperature?: number
+  maxTokens?: number
+  timeoutMs?: number
+}
+
+/* 主进程 → Worker */
+export type BotWorkerRequest =
+  | { type: 'chat'; input: BotChatInput }
+  | { type: 'generate'; input: BotGenerateInput }
+  | { type: 'abort'; requestId: string }
+  | { type: 'shutdown' }
+
+/* Worker → 主进程 */
+export type BotWorkerMessage =
+  | { type: 'delta'; requestId: string; text: string }
+  | { type: 'done'; requestId: string; content: string }
+  | { type: 'error'; requestId: string; message: string }
+  | { type: 'aborted'; requestId: string; content?: string }
