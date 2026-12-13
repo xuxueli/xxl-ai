@@ -2150,7 +2150,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 11、【性能】首token耗时优化：优化Harness性能，禁用中间代理缓冲、保证首个事件立即下发，解决小概率下首token耗时长问题;
 - 12、【修复】Spring-AI 2.1默认60s超时覆盖问题修复；
 
-### v2.0.0 Release Notes[ING]
+### v2.0.0 Release Notes[2026-12-14]
 
 **【本地版（Desk 桌面端）】**
 
