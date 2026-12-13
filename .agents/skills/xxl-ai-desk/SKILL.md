@@ -66,6 +66,7 @@ src/
 │   │   ├── skill/                    # SKILL 安装与数据（desk_skill）
 │   │   ├── project/                  # 项目（desk_project，1:1 绑定本地目录）
 │   │   ├── memory/                   # 长期记忆（desk_memory，独立表与菜单）
+│   │   ├── knowledge/                # 知识库（desk_knowledge_base/doc/chunk，文档解析 / 向量化 / 检索）
 │   │   └── tool/                     # 内置工具产品目录（只读白名单，仅 renderer）
 │   ├── appCenter/
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
@@ -150,6 +151,7 @@ modules/{module}/
 - `chat`：`main` 增加 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 增加 `metrics.ts`、`step.ts`；`renderer` 增加 `config/stepView.ts`、`utils/turnSteps.ts`。
 - `harness`：固定 9 组件；`worker/tool` 按 `fs / shell / browser / skill / interaction` 分组（skill 组实现在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
+- `plugin/knowledge`：知识库 / 文档 / 分块与解析、向量化、检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
 - `toolPanel/observation`：不建 trace 表；会话轨迹读 `desk_message` + `desk_message_event`，只保留摘要 IPC。
 
 ### 1.3 分层依赖（硬）
@@ -196,6 +198,8 @@ modules/{module}/
 | 内置应用 | `appCenter/apps/{appId}` + `appCenter/appCenter` |
 | Agent 配置 | `plugin/agent/main/{agentService,seed}.ts` |
 | 长期记忆 | `plugin/memory/main/{schema,ddl,memoryService}.ts`（`desk_memory`） |
+| 知识库 / 文档 / 检索 | `plugin/knowledge/{shared,main,preload,renderer}`（`desk_knowledge_base/doc/chunk`） |
+| 知识库运行时注入 | `harness/main/loop/turn.ts`（`HarnessDataSource.retrieveKnowledge` + `rag` 工具事件） |
 | 会话指标 / 上下文 | `chat/main/{metricsService,eventService}.ts` |
 | 会话文件上传 | `toolPanel/file/{shared/upload,main/fsService}.ts`（复制到 `<project>/tmp`） |
 | 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` + `chat`（`attachments_json` / `UiMessage.attachments` / `MessageItem`） + `chat/renderer/components/FileCard.vue` |
@@ -252,6 +256,7 @@ modules/{module}/
 - `llm_data`: 模型请求 / 原始响应 / 上下文；`tool_data`: 工具结果；`token_data`: Token 分项。
 - `notice`: `notice` / `retry` 提示文本；`error`: `error` 错误文本。
 - 事件只属于助手消息；终止提示写 `aborted`，重试提示写 `success`。
+- 工具来源 `toolSource`: `builtin | mcp | rag`；知识库检索由主进程在提问前预执行，写 `rag` 工具事件并附着首个步骤（`step_no=1`），不来自运行时快照。
 
 `Step / StepItem`：
 
@@ -301,7 +306,7 @@ modules/{module}/
 - 构建：`chat/renderer/utils/turnSteps.ts#buildMessageSteps(message, events)`。
 - 展示注册表：`chat/renderer/config/stepView.ts`（标题 / 图标 / 参数摘要 / MCP 展示名）。
 - `model` 事件：建立步骤，写入状态 / 时间 / 耗时 / `telemetry`；从 `llm_data.response` 派生思考（未脱敏 thinking）与正文（text）；没有 thinking / text 时步骤只保留工具子项。
-- `tool` 事件：按 `step_no` 挂到同一步骤；工具失败或中止提升步骤状态；工具展示名 / 来源 / 参数摘要由 `stepView` 统一给出。
+- `tool` 事件：按 `step_no` 挂到同一步骤；工具失败或中止提升步骤状态；工具展示名 / 来源 / 参数摘要由 `stepView` 统一给出；知识库检索为 `ragSearch` 类型（`toolSource=rag`），附着首个模型步骤。
 - `notice / retry`：附着到当前最大步骤，不单独计步；中止提示状态 `aborted`，重试提示状态 `success`。
 - `error`：写入 `max(step_no) + 1`，作为末尾合成步骤；步骤状态 `error / aborted`。
 - 步骤内事件按 `startedAt` 稳定排序，同一时间保持构建顺序；不得依赖事件自增 id 表达时序。
@@ -390,6 +395,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | Mcp | `mcp/index.ts` | `mcp/` | MCP 连接生命周期与工具装配 |
 | Skill | `skill/index.ts` | `skill/tool.ts` | SKILL 索引注入与 `read_skill` |
 
+- 知识库检索不新增组件：Loop 在 `startTurn` 后经 `HarnessDataSource.retrieveKnowledge` 预执行，自身只负责拼上下文与写 `rag` 事件；解析 / 嵌入 / 检索实现属于 `plugin/knowledge`。
 - Pi 模型请求超时统一 `2min`：主对话 `REQUEST_TIMEOUT_MS`、摘要 / 记忆 `timeoutMs`，并在 `worker/model/build.ts` 给 Pi API 注入默认 `timeoutMs`（调用方显式传入时以其为准）。
 
 #### 3.1.1 重试与终止判定
@@ -410,6 +416,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 主对话模型请求 | 2min | `loop/index.ts#REQUEST_TIMEOUT_MS` + `worker/model/build.ts` 默认注入 | 超时按请求异常进入连续重试 |
 | 摘要 / 记忆补全 | 2min（worker）；主进程 IPC 3min | `worker/session/summary.ts`、`worker/memory/generate.ts`、`host.GENERATE_REQUEST_TIMEOUT` | 失败只记日志 / 保留旧摘要，不阻断对话 |
 | MCP 请求 | 6min | `host.MCP_REQUEST_TIMEOUT` | 覆盖 stdio 首次下载依赖 |
+| 嵌入请求 | 60s | `plugin/knowledge/main/embedding.ts#EMBED_TIMEOUT_MS` | 单批嵌入超时按失败处理，文档状态置失败 |
 | Shell / Browser 工具 | 60s / 8s（≤30s） | `worker/tool/shell.ts`、`browser/tools.ts` | 工具自身超时，不进入对话重试 |
 | 流式草稿落库 | 3s | `loop/turn.ts#DRAFT_PERSIST_INTERVAL` | 长回复中途异常仍可恢复已输出内容 |
 | 应用退出 | 6s 进程退出等待 | `host.disposeRuntime` | 未完成运行按 interrupted 结算 |
@@ -428,6 +435,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 提示词统一经 `harness/main/content/prompt.ts#buildSystemPrompt(ContentSources)`，顺序：Agent 指令 → 记忆 → 摘要 → SKILL → MCP → 资源权限 → 工具约束 → 人机交互。
 - `SystemPromptSources` 是提示词唯一数据源；不得把资源权限 / 工具字段移出或在 worker 另建提示词装配。
 - 提示词计入装配指纹；配置变化后下一轮自动重建，配置模块不调用运行时清理。
+- 知识库检索结果不是系统提示词：作为 `RunAgentInput.knowledgeContext` 只拼到首轮提问前，不进入 `buildSystemPrompt` 与装配指纹。
 
 ### 3.3 工具与沙箱（硬）
 
@@ -453,7 +461,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 3.5 Agent / 记忆 / 内置工具目录
 
-- `desk_agent` 持有指令、`skill_ids / mcp_ids`、四类工具开关：`fs / shell / browser / interaction`；MCP / SKILL 保留数据域，执行在 Harness。
+- `desk_agent` 持有指令、`skill_ids / mcp_ids / kb_ids`、四类工具开关：`fs / shell / browser / interaction`；MCP / SKILL / 知识库保留数据域，执行在 Harness。
 - 新建会话必须选项目与 Agent；`agent_id` 创建后不可改；运行时能力只从绑定 Agent 读取。
 - 权限来源唯一：`chat/main/sessionService.ts` 只从 Agent 取能力，禁止读全局工具开关或复制到会话；Agent 缺失报 `runtime.agentMissing`。
 - Agent 保存 / 记忆变更后清理绑定会话运行时，下一轮按装配指纹重新装配。
@@ -484,6 +492,18 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 内置工具 | `harness/worker/tool/*`（实现）+ `plugin/tool/renderer`（目录） |
 | MCP / SKILL | `plugin/{mcp,skill}/worker`（适配）+ `harness/worker/{mcp,skill}`（装配） |
 | 协议变更 | `harness/shared/{event,protocol}.ts` → `worker/entry` → `worker/loop` → `main/runtime/host` |
+
+### 3.8 知识库（RAG）（硬）
+
+- **归属**：知识库 / 文档 / 分块、文件解析、嵌入调用与检索实现全部在 `plugin/knowledge`；Harness 只经 `HarnessDataSource.retrieveKnowledge(baseIds, query)` 调用，不读知识库表、不实现向量算法；不新增第 10 个组件。
+- **存储**：`desk_knowledge_base`（嵌入供应商 / 模型、分片与检索参数）、`desk_knowledge_doc`（名称不含扩展名、解析正文、状态 0/1/2）、`desk_knowledge_chunk`（正文 + Float32 BLOB + 维度）；原文件落 `<dataDir>/knowledge/{baseId}/{docId}.{ext}`，上传临时文件落 `.tmp/`。
+- **参数**：常量统一在 `plugin/knowledge/shared/contracts.ts`；默认分片 500 / 重叠 50 / TopK 5，范围 100~2000 / 0~499（且小于分片）/ 1~20；单文件 ≤20MB、正文 ≤2M 字符、注入上下文 ≤8000 字符、单条命中展示 ≤4000 字符。
+- **上传**：只走主进程系统对话框；先复制到临时目录解析，入库后移动到知识库目录；移动失败回滚文档记录。批量上传单文件失败不阻断其它文件，结果汇总 `docs / failed`。
+- **向量化**：按分片批量调用 OpenAI 兼容 `/embeddings`（每批 16、超时 60s）；成功覆盖写入分块并记 `chunkCount / status=vectorized`，失败清空分块并记 `failed`。嵌入模型或分片参数变化时清空旧向量并把全库文档重置为未处理；TopK 变化只影响检索。
+- **检索**：按库取 TopK、余弦相似度排序后全局合并并限制注入正文总量；单库失败返回 `degraded`，不影响其它库。向量检测 `search` 只查单库并要求成功，失败直接报可读错误。
+- **运行时注入**：每轮 `startTurn` 后、运行时下发前检索 Agent 的 `kbIds`；命中片段格式化后拼到首轮提问前（重试续写不重复注入），不进入系统提示词与装配指纹；检索过程写 `rag` 工具事件与降级 `notice`，聊天区展示为「查询知识库」步骤。
+- **Agent 绑定**：能力只存 `desk_agent.kb_ids`（JSON 数组）；保存时过滤已删除的知识库，运行时只读绑定 Agent。
+- **种子**：知识库表为空且存在 Ollama 嵌入模型时创建默认知识库；找不到模型则跳过，不阻断启动。
 
 ## 4. 界面
 
@@ -547,6 +567,14 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 助手交付文件约定项目相对路径的 `[文件名](相对路径)` 或 `![描述](相对路径)`；提示词段落 `harness.prompt.fileDelivery` 仅在存在工具（内置 / 技能 / MCP）时下发，渲染层不解析裸文本路径。图片 / 音视频 / 独立媒体链接与 raw HTML（`img` 的 `src`、`video/audio/source/track`、`a[href]`）都按项目根解析为 `desk-file://`，本地链接点击走系统默认应用打开。
 - 卡片本身不可点击、无手型；预览文字入口走系统默认应用打开，下载文字入口走系统「另存为」，主进程校验源路径属于已登记本地根目录；取消返回空串，不提示错误。
 - 不做拖拽上传、Office 在线预览与图片多模态内联。
+
+### 4.6 知识库页面
+
+- 入口：扩展中心 → 知识库（`/plugin/knowledge`），与 MCP / SKILL / 内置工具 / 长期记忆同级；列表与文档管理通过 `query.baseId` 切换，不新增路由。
+- 列表：名称 / 描述 / 嵌入模型 / 文档数 / 更新时间；搜索为前端过滤并重置分页；抽屉统一 720px，表单含嵌入模型与分片参数。
+- 文档管理：返回列表、查看目录、上传文档、全部向量化、向量检测；表格展示名称（不含扩展名）/ 类型 / 状态 / 分片数 / 更新时间。
+- 文档编辑抽屉：名称 + Markdown 正文；正文变化时主进程清空旧向量并回到未处理；向量检测仅对当前知识库执行，命中展示文档 / 分片 / 相似度 / 内容。
+- 文档名称统一不含扩展名，下载时由 `fileType` 补回；页面不再二次剥后缀。
 
 ## 5. 代码规范
 
@@ -613,6 +641,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `chat/main/sessionService` → `chat/renderer` |
 | 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
+| 知识库 / RAG | `plugin/knowledge/{shared,main,preload,renderer}` + `main/db.ts`（DDL）+ `harness/shared/ports.ts`（retrieveKnowledge）+ `harness/main/loop/turn.ts` + `plugin/agent`（kb_ids）+ 步骤模型（`ragSearch` / `toolSource=rag`） |
 | 文案 | `i18n/zh` + `i18n/en` + 组合根 |
 | 路由 / 导航 | `shell/router` + `shell/config/nav.ts` |
 | 应用注册 | `appCenter/shared/registry.ts` + `shell/appSettings.ts` |
@@ -640,12 +669,13 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 轨迹：消息 → 步骤 → 事件树；点击整行只更新右侧详情，箭头负责展开；步骤详情展示模型请求信息，事件详情不重复；工具-only 步骤也能查看 telemetry。
 - [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
 - [ ] 终止：`abortRequested` → 取消交互 → `agent.abort`；Loop 每轮检查 `isSessionAborted`；进程退出按 interrupted / 运行时异常结算。
-- [ ] 超时：主对话 2min；摘要 / 记忆 2~3min；MCP 6min；Shell 60s、Browser 8~30s；草稿 3s 落库。
+- [ ] 超时：主对话 2min；摘要 / 记忆 2~3min；MCP 6min；嵌入请求 60s；Shell 60s、Browser 8~30s；草稿 3s 落库。
 - [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；只按保留期清理 `llm_data.request`。
 - [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
 - [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
 - [ ] 调度：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算。
 - [ ] Harness：Loop 只在 `harness`；9 组件收口；Chat / Schedule 只调公共出口；提示词统一生成；能力只从绑定 Agent 读取。
+- [ ] 知识库：表 / 文件 / 解析 / 嵌入 / 检索只在 `plugin/knowledge`；Harness 只经 `retrieveKnowledge` 端口；Agent 只存 `kb_ids`；向量配置变化清空向量并重置状态；RAG 事件 `toolSource=rag` 且附着首个步骤；上下文只拼首轮提问，不进系统提示词与指纹。
 - [ ] 交互：输入框内联、按会话隔离、多问题 `1/N`；定时固定 `autonomous`。
 - [ ] 观测：2 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；会话轨迹为消息 → 步骤 → 事件树；复用 `buildMessageSteps`；轮询仅当前 Tab 可见。
 - [ ] 渲染：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；弹层 `append-to-body`。
@@ -668,3 +698,4 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 会话文件：`common/shared/fileTypes.ts`、`toolPanel/file/{shared/upload,main/fsService}.ts`、`platform/main/saveFileService.ts`、`chat/renderer/components/FileCard.vue`、`common/renderer/components/MarkdownBlock/{index.vue,useMarkdown.ts}`
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`
+- 知识库：`plugin/knowledge/{shared/contracts.ts,main/knowledgeDocService.ts,main/retrievalService.ts,main/embedding.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`

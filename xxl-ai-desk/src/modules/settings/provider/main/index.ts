@@ -3,5 +3,5 @@
  * @author xuxueli 2026-11-07
  */
 
-export { ensureSeedProviders, getProvider } from './providerService'
+export { ensureSeedProviders, getProvider, listProviders, syncProvidersFromBackup } from './providerService'
 export { decryptSecret, encryptSecret } from './securityService'

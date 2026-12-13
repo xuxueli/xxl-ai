@@ -110,7 +110,7 @@ async function onReveal(): Promise<void> {
   <el-drawer
     v-model="visible"
     :title="detail?.name || t('plugin.skillCenter.detailTitle')"
-    size="600px"
+    size="720px"
     append-to-body
   >
     <div v-loading="loading" class="detail-body">

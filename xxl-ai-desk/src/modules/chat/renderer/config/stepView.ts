@@ -26,6 +26,7 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   retry: { titleKey: 'chat.step.retry', icon: 'RefreshRight', chatVisible: true },
   error: { titleKey: 'chat.step.error', icon: 'CircleClose', chatVisible: true },
   mcpTool: { titleKey: 'chat.tool.mcp', icon: 'Connection', chatVisible: true },
+  ragSearch: { titleKey: 'chat.tool.knowledge', icon: 'Collection', chatVisible: true },
   skillLoad: { titleKey: 'chat.tool.readSkill', icon: 'Reading', chatVisible: true },
   runCommand: { titleKey: 'chat.tool.command', icon: 'Monitor', chatVisible: true },
   fileRead: { titleKey: 'chat.tool.readFile', icon: 'Document', chatVisible: true },
@@ -122,6 +123,8 @@ export function stepDetail(
   switch (kind) {
     case 'mcpTool':
       return clip(toolLabel || pick(args, 'tool') || '')
+    case 'ragSearch':
+      return clip(pick(args, 'query'))
     case 'skillLoad':
       return clip(
         pick(args, 'name') ? `${pick(args, 'name')} / ${pick(args, 'path') || 'SKILL.md'}` : pick(args, 'path')

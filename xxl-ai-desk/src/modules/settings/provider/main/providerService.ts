@@ -2,8 +2,12 @@
  * 供应商服务：管理 OpenAI 兼容端点的配置（地址、密钥、模型列表等）。
  *   - 密钥经 security 编解码后入库；模型/请求头以 JSON 文本存储。
  *   - 首次运行播种预设供应商，供新用户开箱可用。
+ *   - 结构不兼容备份重建后，从旧库备份尽力恢复供应商与模型。
  */
 
+import { existsSync } from 'fs'
+import Database from 'better-sqlite3'
+import log from 'electron-log/main'
 import { eq } from 'drizzle-orm'
 import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
@@ -340,5 +344,76 @@ export function ensureSeedProviders(): void {
         modelId: first.models.find((model) => isSessionModel(model))?.id ?? ''
       }
     })
+  }
+}
+
+/* 备份行 → 新表记录：只同步新旧版本同名字段，缺失字段回退默认值 */
+function toBackupProviderRecord(
+  row: Record<string, unknown>,
+  sourceColumns: Set<string>
+): typeof providerTable.$inferInsert {
+  const read = (column: string): unknown => (sourceColumns.has(column) ? row[column] : undefined)
+  const text = (value: unknown, fallback = ''): string =>
+    typeof value === 'string' ? value : value === null || value === undefined ? fallback : String(value)
+  const id = Number(read('id'))
+  const enabled = Number(read('enabled'))
+  const sort = Number(read('sort'))
+  const record: typeof providerTable.$inferInsert = {
+    name: text(read('name')),
+    baseUrl: text(read('base_url')),
+    apiKey: text(read('api_key')),
+    headers: text(read('headers'), '{}'),
+    models: JSON.stringify(parseModels(text(read('models'), '[]'))),
+    enabled: Number.isFinite(enabled) && enabled === 0 ? 0 : 1,
+    sort: Number.isFinite(sort) ? Math.trunc(sort) : 0,
+    addTime: text(read('add_time')),
+    updateTime: text(read('update_time'))
+  }
+  /* 保留原主键，便于同轮重建的其它数据继续引用 */
+  return Number.isInteger(id) && id > 0 ? { id, ...record } : record
+}
+
+/*
+ * 从旧库备份同步供应商与模型：结构不兼容备份重建后尽力恢复用户配置。
+ * 仅在新库为空时执行；备份缺失、旧表缺列或单条数据非法都只跳过，不阻断启动。
+ */
+export function syncProvidersFromBackup(backupFile?: string): void {
+  if (!backupFile || !existsSync(backupFile)) {
+    return
+  }
+  let source: Database.Database | null = null
+  try {
+    source = new Database(backupFile, { readonly: true, fileMustExist: true })
+    const sourceColumns = new Set(
+      (source.prepare('PRAGMA table_info("desk_provider")').all() as Array<{ name: string }>).map(
+        (column) => column.name
+      )
+    )
+    if (sourceColumns.size === 0) {
+      return
+    }
+    const rows = source.prepare('SELECT * FROM "desk_provider"').all() as Array<Record<string, unknown>>
+    if (rows.length === 0) {
+      return
+    }
+    const db = getDb()
+    /* 新库已有供应商时以现库为准，避免覆盖种子或重复导入 */
+    if (db.select().from(providerTable).all().length > 0) {
+      return
+    }
+    let synced = 0
+    for (const row of rows) {
+      try {
+        db.insert(providerTable).values(toBackupProviderRecord(row, sourceColumns)).run()
+        synced += 1
+      } catch {
+        /* 单条旧数据不合法时跳过，保证其余供应商仍可恢复 */
+      }
+    }
+    log.info(`[provider] 已从备份同步供应商 ${synced}/${rows.length} 条：${backupFile}`)
+  } catch (error) {
+    log.warn(`[provider] 从备份同步供应商失败：${backupFile}`, error)
+  } finally {
+    source?.close()
   }
 }

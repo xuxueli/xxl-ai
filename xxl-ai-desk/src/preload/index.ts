@@ -16,6 +16,7 @@ import { gitApi } from '@modules/toolPanel/git/preload'
 import { mcpApi } from '@modules/plugin/mcp/preload'
 import { projectApi } from '@modules/plugin/project/preload'
 import { memoryApi } from '@modules/plugin/memory/preload'
+import { knowledgeApi } from '@modules/plugin/knowledge/preload'
 import { providerApi } from '@modules/settings/provider/preload'
 import { settingsApi } from '@modules/settings/settings/preload'
 import { scheduleApi } from '@modules/schedule/preload'
@@ -31,6 +32,7 @@ const api: DeskApi = {
   provider: providerApi,
   project: projectApi,
   memory: memoryApi,
+  knowledge: knowledgeApi,
   git: gitApi,
   session: sessionApi,
   chat: chatApi,

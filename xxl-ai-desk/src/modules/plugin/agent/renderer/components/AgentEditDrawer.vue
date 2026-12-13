@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * Agent 编辑抽屉：标识 / 名称 / 描述 / 指令 / SKILL / MCP / 内置工具。
+ * Agent 编辑抽屉：标识 / 名称 / 描述 / 指令 / 知识库 / SKILL / MCP / 内置工具。
  * @author xuxueli 2026-11-07
  */
 import { computed, ref, watch } from 'vue'
@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { useAgentStore } from '@modules/plugin/agent/renderer/store'
 import { useMcpStore } from '@modules/plugin/mcp/renderer'
 import { useSkillStore } from '@modules/plugin/skill/renderer'
+import { useKnowledgeStore } from '@modules/plugin/knowledge/renderer'
 import { BUILTIN_TOOL_CATEGORIES, type BuiltinToolCategoryKey } from '@modules/plugin/tool/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
@@ -35,6 +36,7 @@ const emit = defineEmits<{ saved: [agent: AgentDTO] }>()
 const agentStore = useAgentStore()
 const skillStore = useSkillStore()
 const mcpStore = useMcpStore()
+const knowledgeStore = useKnowledgeStore()
 
 /* 表单状态 */
 const form = ref({
@@ -45,6 +47,7 @@ const form = ref({
   systemPrompt: '',
   skillIds: [] as string[],
   mcpIds: [] as number[],
+  kbIds: [] as number[],
   tools: { ...EMPTY_AGENT_TOOLS } as AgentToolSwitches
 })
 const saving = ref(false)
@@ -67,6 +70,7 @@ function resetForm(): void {
     systemPrompt: draft?.systemPrompt ?? '',
     skillIds: [...(draft?.skillIds ?? [])],
     mcpIds: [...(draft?.mcpIds ?? [])],
+    kbIds: [...(draft?.kbIds ?? [])],
     tools: { ...(draft?.tools ?? EMPTY_AGENT_TOOLS) }
   }
 }
@@ -77,6 +81,7 @@ function applyAgentPreset(preset: AgentAvatarPreset): void {
   form.value.avatar = preset.id
   form.value.skillIds = []
   form.value.mcpIds = []
+  form.value.kbIds = []
   if (!preset.preset) {
     form.value.name = ''
     form.value.description = ''
@@ -90,14 +95,17 @@ function applyAgentPreset(preset: AgentAvatarPreset): void {
   form.value.tools = { ...(preset.preset.tools ?? DEFAULT_AGENT_TOOLS) }
 }
 
-/* 工具开关：分类标识即 Agent 工具开关字段 */
-function isToolEnabled(key: BuiltinToolCategoryKey): boolean {
-  return form.value.tools[key]
-}
-
-function setToolEnabled(key: BuiltinToolCategoryKey, value: boolean): void {
-  form.value.tools = { ...form.value.tools, [key]: value }
-}
+/* 内置工具：分类开关映射为多选值 */
+const toolKeys = computed<BuiltinToolCategoryKey[]>({
+  get: () => BUILTIN_TOOL_CATEGORIES.filter((category) => form.value.tools[category.key]).map((category) => category.key),
+  set: (keys) => {
+    const tools = { ...EMPTY_AGENT_TOOLS }
+    for (const key of keys) {
+      tools[key] = true
+    }
+    form.value.tools = tools
+  }
+})
 
 /* 保存 */
 async function onSave(): Promise<void> {
@@ -115,6 +123,7 @@ async function onSave(): Promise<void> {
       systemPrompt: form.value.systemPrompt,
       skillIds: form.value.skillIds,
       mcpIds: form.value.mcpIds,
+      kbIds: form.value.kbIds,
       tools: form.value.tools
     })
     ElMessage.success(t('common.saved'))
@@ -139,11 +148,14 @@ watch([visible, () => props.draft], ([opened]) => {
   if (!mcpStore.loaded) {
     void mcpStore.loadServers()
   }
+  if (!knowledgeStore.loaded) {
+    void knowledgeStore.loadBases()
+  }
 })
 </script>
 
 <template>
-  <el-drawer v-model="visible" :title="title" size="640px" class="agent-drawer" append-to-body>
+  <el-drawer v-model="visible" :title="title" size="720px" class="agent-drawer" append-to-body>
     <div class="agent-form">
       <!-- 预设 Agent：点击一键完善下方整套配置 -->
       <section class="form-section">
@@ -193,71 +205,110 @@ watch([visible, () => props.draft], ([opened]) => {
         <el-input
           v-model="form.systemPrompt"
           type="textarea"
-          :rows="8"
+          :rows="5"
           :maxlength="AGENT_INSTRUCTION_MAX_CHARS"
           show-word-limit
           :placeholder="t('agent.instructionsPlaceholder')"
         />
       </section>
 
+      <!-- 知识库 -->
+      <section class="form-section">
+        <div class="section-title">{{ t('agent.kbLabel') }}</div>
+        <div class="section-tip">{{ t('agent.kbTip') }}</div>
+        <el-select
+          v-model="form.kbIds"
+          multiple
+          filterable
+          fit-input-width
+          popper-class="agent-select-popper"
+          :placeholder="t('agent.kbPlaceholder')"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="item in knowledgeStore.bases"
+            :key="item.id"
+            :label="item.name"
+            :value="item.id"
+          >
+            <div class="select-option-name">{{ item.name }}</div>
+            <div class="select-option-desc">{{ item.description }}</div>
+          </el-option>
+        </el-select>
+      </section>
+
       <!-- SKILL -->
       <section class="form-section">
         <div class="section-title">{{ t('agent.skillLabel') }}</div>
         <div class="section-tip">{{ t('agent.skillTip') }}</div>
-        <el-checkbox-group v-model="form.skillIds" class="choice-list">
-          <el-checkbox
+        <el-select
+          v-model="form.skillIds"
+          multiple
+          filterable
+          fit-input-width
+          popper-class="agent-select-popper"
+          :placeholder="t('agent.skillPlaceholder')"
+          style="width: 100%"
+        >
+          <el-option
             v-for="item in skillStore.skills"
             :key="item.id"
+            :label="item.name"
             :value="item.id"
-            class="choice-item"
           >
-            <span class="choice-name">{{ item.name }}</span>
-            <span class="choice-desc" :title="item.description">{{ item.description }}</span>
-          </el-checkbox>
-        </el-checkbox-group>
-        <el-empty
-          v-if="skillStore.skills.length === 0"
-          :description="t('agent.skillEmpty')"
-          :image-size="60"
-        />
+            <div class="select-option-name">{{ item.name }}</div>
+            <div class="select-option-desc">{{ item.description }}</div>
+          </el-option>
+        </el-select>
       </section>
 
       <!-- MCP -->
       <section class="form-section">
         <div class="section-title">{{ t('agent.mcpLabel') }}</div>
         <div class="section-tip">{{ t('agent.mcpTip') }}</div>
-        <el-checkbox-group v-model="form.mcpIds" class="choice-list">
-          <el-checkbox
+        <el-select
+          v-model="form.mcpIds"
+          multiple
+          filterable
+          fit-input-width
+          popper-class="agent-select-popper"
+          :placeholder="t('agent.mcpPlaceholder')"
+          style="width: 100%"
+        >
+          <el-option
             v-for="item in mcpStore.servers"
             :key="item.id"
+            :label="item.name"
             :value="item.id"
-            class="choice-item"
           >
-            <span class="choice-name">{{ item.name }}</span>
-            <span class="choice-desc" :title="item.remark">{{ item.remark }}</span>
-          </el-checkbox>
-        </el-checkbox-group>
-        <el-empty
-          v-if="mcpStore.servers.length === 0"
-          :description="t('agent.mcpEmpty')"
-          :image-size="60"
-        />
+            <div class="select-option-name">{{ item.name }}</div>
+            <div class="select-option-desc">{{ item.remark }}</div>
+          </el-option>
+        </el-select>
       </section>
 
       <!-- 内置工具 -->
       <section class="form-section">
         <div class="section-title">{{ t('agent.toolsLabel') }}</div>
         <div class="section-tip">{{ t('agent.toolsTip') }}</div>
-        <div v-for="category in BUILTIN_TOOL_CATEGORIES" :key="category.key" class="tool-row">
-          <div class="tool-info">
-            <div class="tool-title">{{ t(category.titleKey) }}</div>
-            <div class="tool-desc">{{ t(category.descriptionKey) }}</div>
-          </div>
-          <el-switch
-            :model-value="isToolEnabled(category.key)"
-            @update:model-value="(value: boolean) => setToolEnabled(category.key, value)"
-          />
-        </div>
+        <el-select
+          v-model="toolKeys"
+          multiple
+          fit-input-width
+          popper-class="agent-select-popper"
+          :placeholder="t('agent.toolsPlaceholder')"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="category in BUILTIN_TOOL_CATEGORIES"
+            :key="category.key"
+            :label="t(category.titleKey)"
+            :value="category.key"
+          >
+            <div class="select-option-name">{{ t(category.titleKey) }}</div>
+            <div class="select-option-desc">{{ t(category.descriptionKey) }}</div>
+          </el-option>
+        </el-select>
       </section>
     </div>
 
@@ -284,13 +335,6 @@ watch([visible, () => props.draft], ([opened]) => {
 /* 抽屉正文禁止横向滚动：超长内容用省略号与悬浮提示表达 */
 :global(.agent-drawer .el-drawer__body) {
   overflow-x: hidden;
-  padding-top: 12px;
-}
-
-/* 标题与正文之间收紧留白 */
-:global(.agent-drawer .el-drawer__header) {
-  margin-bottom: 8px;
-  padding-bottom: 0;
 }
 
 .preset-grid {
@@ -333,6 +377,11 @@ watch([visible, () => props.draft], ([opened]) => {
   border-bottom: 1px solid var(--desk-border);
 }
 
+/* 首个分组不再叠加顶部内边距：抽屉标题与正文间距由全局统一控制 */
+.form-section:first-child {
+  padding-top: 0;
+}
+
 .form-section:last-child {
   border-bottom: none;
 }
@@ -350,73 +399,28 @@ watch([visible, () => props.draft], ([opened]) => {
   color: var(--desk-text-tertiary);
 }
 
-.choice-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 100%;
-}
-
-.choice-item {
-  display: flex;
-  align-items: flex-start;
-  width: 100%;
+/* 下拉选项：跟随输入框宽度，名称 / 描述单行截断 */
+:global(.agent-select-popper .el-select-dropdown__item) {
   height: auto;
-  margin-right: 0;
-  padding: 6px 0;
+  padding: 8px 12px;
   overflow: hidden;
-}
-
-.choice-item :deep(.el-checkbox__input) {
-  flex-shrink: 0;
-}
-
-.choice-item :deep(.el-checkbox__label) {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  overflow: hidden;
-}
-
-.choice-name {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--desk-text);
-}
-
-.choice-desc {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
   line-height: 1.4;
 }
 
-.tool-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 8px 0;
-}
-
-.tool-info {
-  min-width: 0;
-}
-
-.tool-title {
+:global(.agent-select-popper .select-option-name) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--desk-text);
 }
 
-.tool-desc {
+:global(.agent-select-popper .select-option-desc) {
+  display: block;
   margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
   line-height: 1.4;

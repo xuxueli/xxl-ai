@@ -4,6 +4,7 @@
     "mcp": "MCP Tools",
     "skill": "SKILL Skills",
     "builtin": "Built-in Tools",
+    "knowledge": "Knowledge Base",
     "memory": "Long-term Memory",
     "mcpCenter": {
       "tabManage": "MCP Management",

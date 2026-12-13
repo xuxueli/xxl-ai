@@ -13,6 +13,7 @@ import { getProvider } from '@modules/settings/provider/main'
 import { getProject } from '@modules/plugin/project/main'
 import { getMemoryState, saveMemory } from '@modules/plugin/memory/main'
 import { getAgentById } from '@modules/plugin/agent/main'
+import { retrieveKnowledge } from '@modules/plugin/knowledge/main'
 import { listMcpRuntimeConfigs } from '@modules/plugin/mcp/main'
 import { listSkillsForRuntime } from '@modules/plugin/skill/main'
 import { buildMcpRuntimePath, buildRuntimePath } from '@modules/platform/main'
@@ -20,6 +21,7 @@ import { getSkillsDir } from '@modules/common/main/config/paths'
 import {
   appendTurnMessages,
   appendTurnNotice,
+  appendTurnToolEvent,
   countTurnsAfter,
   getSession,
   getSessionSummary,
@@ -78,7 +80,8 @@ export function configureHarnessRuntime(
     getSettings,
     getRuntimePath: buildRuntimePath,
     getMcpRuntimePath: buildMcpRuntimePath,
-    getSkillsDir
+    getSkillsDir,
+    retrieveKnowledge
   }
 
   configureHarness({
@@ -88,6 +91,7 @@ export function configureHarnessRuntime(
       replaceTurnMessages,
       appendTurnMessages,
       appendTurnNotice,
+      appendTurnToolEvent,
       updateSessionStatus,
       updateSessionTitle: (sessionId, title) => {
         updateSession(sessionId, { title })
@@ -147,6 +151,7 @@ function toAgentSnapshot(agentId: number): HarnessAgentSnapshot | null {
     systemPrompt: agent.systemPrompt,
     skillIds: agent.skillIds,
     mcpIds: agent.mcpIds,
+    kbIds: agent.kbIds,
     tools: agent.tools
   }
 }

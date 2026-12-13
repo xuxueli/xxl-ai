@@ -176,7 +176,8 @@ async function handleRun(input: RunAgentInput): Promise<void> {
         emitEvent(input.sessionId, normalized)
       },
       input.sessionId,
-      input.language
+      input.language,
+      input.knowledgeContext ?? ''
     )
     /* 结束前冲刷残余增量，保证文本完整落库/展示 */
     flushDelta(input.sessionId)

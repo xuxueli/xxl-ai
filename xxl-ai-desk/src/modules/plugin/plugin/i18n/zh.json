@@ -4,6 +4,7 @@
     "mcp": "MCP工具",
     "skill": "SKILL技能",
     "builtin": "内置工具",
+    "knowledge": "知识库",
     "memory": "长期记忆",
     "mcpCenter": {
       "tabManage": "MCP 管理",

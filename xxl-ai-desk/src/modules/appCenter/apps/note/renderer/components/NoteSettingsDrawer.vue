@@ -105,7 +105,7 @@ async function openDir(path: string): Promise<void> {
   <el-drawer
     v-model="visible"
     :title="t('note.settings')"
-    size="480px"
+    size="720px"
     append-to-body
     :close-on-click-modal="false"
     class="note-settings-drawer"

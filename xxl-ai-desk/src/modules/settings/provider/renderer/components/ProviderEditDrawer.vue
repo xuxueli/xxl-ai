@@ -213,7 +213,7 @@ async function submit(): Promise<void> {
     v-model="visible"
     class="settings-drawer"
     :title="title"
-    size="640px"
+    size="720px"
     append-to-body
   >
     <el-form label-position="top">
@@ -313,13 +313,6 @@ async function submit(): Promise<void> {
 /* 抽屉正文禁止横向滚动：模型行已按弹性宽度收敛 */
 :global(.settings-drawer .el-drawer__body) {
   overflow-x: hidden;
-  padding-top: 12px;
-}
-
-/* 标题与正文之间收紧留白 */
-:global(.settings-drawer .el-drawer__header) {
-  margin-bottom: 8px;
-  padding-bottom: 0;
 }
 
 .drawer-footer {

@@ -49,7 +49,8 @@ export type {
   SessionMessagePage,
   SessionMessagePageQuery,
   StoredMessage,
-  StoredMessageEvent
+  StoredMessageEvent,
+  TurnToolEventInput
 } from './session'
 export type { FileKind, WorkspaceFile } from './session'
 export type { Step, StepItem, StepKind, StepStatus, StepTelemetry } from './step'

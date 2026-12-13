@@ -24,6 +24,7 @@ export {
 export {
   appendTurnMessages,
   appendTurnNotice,
+  appendTurnToolEvent,
   countTurnsAfter,
   getSessionSummary,
   replaceTurnMessages,

@@ -17,7 +17,9 @@ import enGit from '@modules/toolPanel/git/i18n/en.json'
 import zhPlugin from '@modules/plugin/plugin/i18n/zh.json'
 import enPlugin from '@modules/plugin/plugin/i18n/en.json'
 import zhProject from '@modules/plugin/project/i18n/zh.json'
+import zhKnowledge from '@modules/plugin/knowledge/i18n/zh.json'
 import enProject from '@modules/plugin/project/i18n/en.json'
+import enKnowledge from '@modules/plugin/knowledge/i18n/en.json'
 import zhSchedule from '@modules/schedule/i18n/zh.json'
 import enSchedule from '@modules/schedule/i18n/en.json'
 import zhSettings from '@modules/settings/settings/i18n/zh.json'
@@ -26,6 +28,6 @@ import zhToolPanel from '@modules/toolPanel/toolPanel/i18n/zh.json'
 import enToolPanel from '@modules/toolPanel/toolPanel/i18n/en.json'
 
 configureMessages({
-  zh: { ...zhAgent, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhSchedule, ...zhSettings, ...zhToolPanel },
-  en: { ...enAgent, ...enHarness, ...enApp, ...enChat, ...enGit, ...enPlugin, ...enProject, ...enSchedule, ...enSettings, ...enToolPanel }
+  zh: { ...zhAgent, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhKnowledge, ...zhSchedule, ...zhSettings, ...zhToolPanel },
+  en: { ...enAgent, ...enHarness, ...enApp, ...enChat, ...enGit, ...enPlugin, ...enProject, ...enKnowledge, ...enSchedule, ...enSettings, ...enToolPanel }
 })

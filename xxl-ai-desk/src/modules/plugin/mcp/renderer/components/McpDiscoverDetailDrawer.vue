@@ -89,7 +89,7 @@ function onAdd(): void {
   <el-drawer
     v-model="visible"
     :title="props.item?.name || t('plugin.mcpCenter.discoverDetail')"
-    size="560px"
+    size="720px"
     append-to-body
   >
     <div v-loading="loading" class="detail-body">

@@ -16,6 +16,7 @@ export const STEP_KINDS = [
   'retry',
   'error',
   'mcpTool',
+  'ragSearch',
   'skillLoad',
   'runCommand',
   'fileRead',
@@ -138,6 +139,9 @@ const TOOL_KIND_BY_NAME: Record<string, StepKind> = {
 
 /* 工具 → 步骤类型：唯一映射入口 */
 export function resolveToolStepKind(source: ToolSource | undefined, toolName: string): StepKind {
+  if (source === 'rag') {
+    return 'ragSearch'
+  }
   if (source === 'mcp' || toolName.startsWith('mcp_')) {
     return 'mcpTool'
   }

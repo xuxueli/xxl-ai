@@ -74,6 +74,8 @@ export interface RunAgentInput {
   tools: AgentToolSwitches
   /* 本轮用户输入 */
   text: string
+  /* 本轮知识库检索上下文（命中片段，已格式化；无命中时为空） */
+  knowledgeContext?: string
 }
 
 /* 长期记忆生成入参（主进程组装提示词，运行时进程只调用模型） */

@@ -47,7 +47,8 @@ export type {
   SessionCollaborationMode,
   SessionRunMode,
   SessionStatus,
-  SessionTriggerType
+  SessionTriggerType,
+  TurnToolEventInput
 } from '@modules/harness/shared'
 
 /* 用户消息附件由 common/shared 统一提供，这里保持本域出口 */

@@ -84,19 +84,21 @@ export const useChatUiStore = defineStore('chatUi', () => {
     }
   }
 
-  /* 取或创建某会话的对话 UI 状态 */
+  /*
+   * 取或创建某会话的对话 UI 状态。
+   * 必须回读 slices.value 拿到响应式代理：直接返回新建的原始对象会让上层
+   * 计算属性 / 渲染失去依赖追踪，输入草稿写入后界面不更新。
+   */
   function ensure(sessionId: string): ChatUiState {
-    let state = slices.value[sessionId]
-    if (!state) {
-      state = readStored(sessionId) ?? createState()
-      slices.value[sessionId] = state
+    if (!slices.value[sessionId]) {
+      slices.value[sessionId] = readStored(sessionId) ?? createState()
     }
-    return state
+    return slices.value[sessionId]!
   }
 
   /* 读取某会话状态（不存在时创建） */
   function sliceOf(sessionId: string): ChatUiState {
-    return slices.value[sessionId] ?? ensure(sessionId)
+    return ensure(sessionId)
   }
 
   /* 写入输入草稿 */

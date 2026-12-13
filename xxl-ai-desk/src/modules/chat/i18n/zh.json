@@ -77,6 +77,7 @@
       "search": "检索文件内容",
       "command": "执行命令",
       "readSkill": "读取技能",
+      "knowledge": "查询知识库",
       "openBrowser": "打开网页",
       "readBrowser": "读取网页",
       "snapshotBrowser": "读取页面结构",

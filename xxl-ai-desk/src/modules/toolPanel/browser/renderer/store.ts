@@ -154,16 +154,18 @@ export const useBrowserSessionStore = defineStore('browserSession', () => {
     { deep: true }
   )
 
-  /* 取或创建某会话的浏览器状态（优先恢复本地持久化标签页） */
+  /*
+   * 取或创建某会话的浏览器状态（优先恢复本地持久化标签页）。
+   *  - 必须回读 sessions.value 拿到响应式代理：
+   *  - 直接返回新建的原始对象会让上层计算属性 / 渲染失去依赖追踪，标签与地址变更后界面不更新。
+   */
   function ensure(sessionId: string): BrowserSessionState {
-    let state = sessions.value[sessionId]
-    if (!state) {
-      state = readStoredTabs(sessionId) ?? (() => {
-        const tab = createBrowserTab()
-        return { tabs: [tab], activeId: tab.id, lastUsed: Date.now() }
-      })()
-      sessions.value[sessionId] = state
+    if (!sessions.value[sessionId]) {
+      const tab = createBrowserTab()
+      sessions.value[sessionId] =
+        readStoredTabs(sessionId) ?? { tabs: [tab], activeId: tab.id, lastUsed: Date.now() }
     }
+    const state = sessions.value[sessionId]!
     if (!state.tabs.some((tab) => tab.id === state.activeId)) {
       state.activeId = state.tabs[state.tabs.length - 1]?.id ?? ''
     }
@@ -172,7 +174,7 @@ export const useBrowserSessionStore = defineStore('browserSession', () => {
 
   /* 读取某会话的浏览器状态（不存在时创建） */
   function sliceOf(sessionId: string): BrowserSessionState {
-    return sessions.value[sessionId] ?? ensure(sessionId)
+    return ensure(sessionId)
   }
 
   /* 更新最近使用时间 */

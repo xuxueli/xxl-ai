@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS desk_agent (
   system_prompt    TEXT NOT NULL DEFAULT '',
   skill_ids        TEXT NOT NULL DEFAULT '[]',
   mcp_ids          TEXT NOT NULL DEFAULT '[]',
+  kb_ids           TEXT NOT NULL DEFAULT '[]',
   tool_fs          INTEGER NOT NULL DEFAULT 1,
   tool_shell       INTEGER NOT NULL DEFAULT 1,
   tool_browser     INTEGER NOT NULL DEFAULT 1,

@@ -117,6 +117,11 @@ export function ensureSkillsDir(): void {
   mkdirSync(getSkillsDir(), { recursive: true })
 }
 
+/* 知识库根目录（数据目录下的 knowledge，每个知识库一个子目录） */
+export function getKnowledgeDir(): string {
+  return join(getDataDir(), 'knowledge')
+}
+
 /* 项目默认根目录（数据目录下的 projects） */
 export function getProjectsDir(): string {
   return join(getDataDir(), 'projects')

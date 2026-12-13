@@ -29,20 +29,21 @@ export const useToolPanelStore = defineStore('toolPanel', () => {
     }
   }
 
-  /* 取或创建某会话的工具面板状态（优先读取本地持久化） */
+  /*
+   * 取或创建某会话的工具面板状态（优先读取本地持久化）。
+   * 必须回读 slices.value 拿到响应式代理：直接返回新建的原始对象会让上层
+   * 计算属性 / 渲染失去依赖追踪，面板状态变更后界面不更新。
+   */
   function ensure(key: string): ToolPanelState {
-    const existing = slices.value[key]
-    if (existing) {
-      return existing
+    if (!slices.value[key]) {
+      slices.value[key] = readStored(key) ?? createState()
     }
-    const state = readStored(key) ?? createState()
-    slices.value[key] = state
-    return state
+    return slices.value[key]!
   }
 
   /* 读取某会话的工具面板状态（不存在时创建默认值） */
   function sliceOf(key: string): ToolPanelState {
-    return slices.value[key] ?? ensure(key)
+    return ensure(key)
   }
 
   const panelActions = createPanelActions(sliceOf, persist)

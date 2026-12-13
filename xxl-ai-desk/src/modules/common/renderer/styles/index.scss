@@ -1178,6 +1178,16 @@ html.dark .el-button--primary {
   -webkit-app-region: no-drag;
 }
 
+/* 抽屉：标题与正文间距统一（参考 Agent 编辑抽屉） */
+.el-drawer__header {
+  margin-bottom: 8px;
+  padding-bottom: 0;
+}
+
+.el-drawer__body {
+  padding-top: 26px;
+}
+
 body:has(.el-overlay:not([style*='display: none'])) .desk-topbar {
   -webkit-app-region: no-drag;
 }

@@ -54,6 +54,7 @@ import type {
   StoredMessage,
   StoredMessageEvent,
   ToolSource,
+  TurnToolEventInput,
   WorkspaceFile
 } from '@modules/chat/shared'
 import {
@@ -1210,6 +1211,57 @@ export function appendTurnMessages(
         error: appended || raw?.errorMessage || '',
         startedAt: now,
         endedAt: now,
+        addTime: now,
+        updateTime: now
+      })
+      .run()
+    const after = aggregateMessageEvents(tx, sessionId, assistant.id)
+    applyMessageAggregateDelta(tx, sessionId, before, after)
+  })
+  emitSessionMetrics(sessionId)
+}
+
+/* 追加工具事件：用于主进程预执行、不来自运行时快照的工具（如知识库检索） */
+export function appendTurnToolEvent(
+  sessionId: number,
+  turnId: number,
+  input: TurnToolEventInput
+): void {
+  if (!sessionId || !turnId || !input.toolCallId) {
+    return
+  }
+  const db = getDb()
+  const now = new Date().toISOString()
+  const durationMs = Math.max(0, Math.round(input.durationMs ?? 0))
+  const endedAt = Date.now()
+  const startedAt = new Date(endedAt - durationMs).toISOString()
+  const toolData = JSON.stringify({
+    toolCallId: input.toolCallId,
+    toolName: input.toolName,
+    toolSource: input.toolSource,
+    toolLabel: input.toolLabel ?? '',
+    args: input.args,
+    result: input.result ?? '',
+    isError: Boolean(input.isError),
+    details: input.details
+  })
+  db.transaction((tx) => {
+    const assistant = assistantMessageOf(tx, sessionId, turnId)
+    if (!assistant) {
+      return
+    }
+    const before = aggregateMessageEvents(tx, sessionId, assistant.id)
+    tx.insert(messageEventTable)
+      .values({
+        sessionId,
+        messageId: assistant.id,
+        eventType: 'tool',
+        status: input.isError ? 'error' : 'success',
+        stepNo: input.stepNo ?? 0,
+        toolData,
+        durationMs,
+        startedAt,
+        endedAt: new Date(endedAt).toISOString(),
         addTime: now,
         updateTime: now
       })

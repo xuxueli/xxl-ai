@@ -15,7 +15,8 @@ import type {
   StepStatus,
   StepTelemetry,
   StoredMessage,
-  StoredMessageEvent
+  StoredMessageEvent,
+  ToolSource
 } from '@modules/chat/shared'
 
 /* 模型请求数据 */
@@ -102,10 +103,14 @@ function stepStatus(status: string): StepStatus {
     : 'running'
 }
 
+/* 工具来源：只接受已知值，历史 / 脏数据回落 undefined */
+function toolSourceOf(value: string | undefined): ToolSource | undefined {
+  return value === 'builtin' || value === 'mcp' || value === 'rag' ? value : undefined
+}
+
 /* 工具事件的步骤类型 */
 function toolStepKind(tool: ToolData): StepKind {
-  const source = tool.toolSource === 'mcp' ? 'mcp' : tool.toolSource === 'builtin' ? 'builtin' : undefined
-  return resolveToolStepKind(source, tool.toolName ?? '')
+  return resolveToolStepKind(toolSourceOf(tool.toolSource), tool.toolName ?? '')
 }
 
 /* 模型请求 → telemetry */
@@ -212,10 +217,7 @@ export function buildMessageSteps(message: StoredMessage, events: StoredMessageE
         status: (tool.isError ? 'error' : stepStatus(event.status)) as StepStatus,
         toolName: tool.toolName,
         toolLabel: resolveToolLabel(tool.toolLabel, tool.details),
-        source: (tool.toolSource === 'mcp' ? 'mcp' : tool.toolSource === 'builtin' ? 'builtin' : undefined) as
-          | 'builtin'
-          | 'mcp'
-          | undefined,
+        source: toolSourceOf(tool.toolSource),
         result: tool.result,
         details: tool.details,
         durationMs: event.durationMs,

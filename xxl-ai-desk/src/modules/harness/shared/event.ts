@@ -9,14 +9,14 @@
 
 import type { SessionStatus } from './session'
 
-/* 工具来源：内置工具 / MCP 工具，供事件、落库与界面按类型区分 */
-export type ToolSource = 'builtin' | 'mcp'
+/* 工具来源：内置工具 / MCP 工具 / 知识库检索，供事件、落库与界面按类型区分 */
+export type ToolSource = 'builtin' | 'mcp' | 'rag'
 
 /* 运行时进程向主进程推送的对话流式事件 */
 export type HostEvent =
   | { type: 'delta'; text: string } /* 增量文本 */
   | { type: 'thinking'; text: string } /* 思考文本 */
-  | { type: 'tool_start'; toolCallId: string; toolName: string; toolSource: ToolSource; toolLabel?: string; args: unknown } /* 工具开始（toolSource 区分内置 / MCP，toolLabel 为工具展示名） */
+  | { type: 'tool_start'; toolCallId: string; toolName: string; toolSource: ToolSource; toolLabel?: string; args: unknown } /* 工具开始（toolSource 区分内置 / MCP / 知识库检索，toolLabel 为工具展示名） */
   | { type: 'tool_end'; toolCallId: string; toolName: string; isError: boolean; result?: string; details?: unknown; durationMs?: number } /* 工具结束 */
   | { type: 'usage'; used: number; window: number; systemTokens?: number; toolTokens?: number; messageTokens?: number } /* 上下文用量（每次模型响应结束后回传；分项为估算值） */
   | { type: 'checkpoint'; messages: unknown[] } /* 本轮已完成消息快照（每条消息结束时回传，供主进程增量落库） */

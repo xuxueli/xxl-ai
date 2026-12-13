@@ -264,7 +264,7 @@ watch(visible, (value) => {
 </script>
 
 <template>
-  <el-drawer v-model="visible" :title="title" size="560px" class="mcp-drawer" append-to-body>
+  <el-drawer v-model="visible" :title="title" size="720px" class="mcp-drawer" append-to-body>
     <el-form label-position="top" class="mcp-form">
       <el-form-item :label="t('plugin.mcpCenter.name')" required>
         <el-input v-model="form.name" clearable :placeholder="t('plugin.mcpCenter.namePlaceholder')" />

@@ -59,11 +59,31 @@ watch(
   }
 )
 
+/* 聚焦输入框：面板激活挂载、或禁用解除（供应商晚于输入框加载）时使用 */
+function focusInput(): void {
+  if (props.disabled) {
+    return
+  }
+  inputRef.value?.focus()
+}
+
+/* 禁用解除后补一次聚焦：输入框挂载时数据可能尚未就绪 */
+watch(
+  () => props.disabled,
+  (disabled) => {
+    if (!disabled) {
+      focusInput()
+    }
+  }
+)
+
 /* 输入框宽度变化（窗口 / 侧栏 / 工具面板调整）后重算 autosize，避免占位文案换行后高度不更新 */
 let resizeObserver: ResizeObserver | null = null
 let lastWidth = 0
 
 onMounted(() => {
+  /* 面板激活时输入框重新挂载：主动聚焦，避免切换 / 新建会话后按键丢失 */
+  focusInput()
   if (!boxRef.value) {
     return
   }
@@ -90,7 +110,7 @@ function editText(content: string): void {
   nextTick(() => inputRef.value?.focus())
 }
 
-defineExpose({ editText })
+defineExpose({ editText, focusInput })
 
 /* 已存在会话时锁定为所属项目（项目不可改）；新建对话时可自由选择 */
 const locked = computed(() => Boolean(chat.currentId))
@@ -273,8 +293,11 @@ function onSend(): void {
   attachments.value = []
 }
 
-/* 键盘处理：Enter 发送，Shift+Enter 保留换行 */
+/* 键盘处理：Enter 发送，Shift+Enter 保留换行；输入法组合态（中文候选）不拦截 */
 function onKeydown(event: KeyboardEvent): void {
+  if (event.isComposing || event.keyCode === 229) {
+    return
+  }
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault()
     onSend()

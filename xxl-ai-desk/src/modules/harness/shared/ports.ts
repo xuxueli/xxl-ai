@@ -17,8 +17,10 @@ import type { MessageSource, SessionStatus } from './session'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
 import type { MemoryState } from '@modules/plugin/memory/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
+import type { KnowledgeRetrieval } from '@modules/plugin/knowledge/shared'
 import type { HarnessEventPayload } from './protocol'
 import type { HarnessProviderConfig } from './provider'
+import type { ToolSource } from './event'
 
 /* 供应商运行时配置由 Harness 单一定义，这里保持端口出口 */
 export type { HarnessProviderConfig } from './provider'
@@ -42,6 +44,7 @@ export interface HarnessAgentSnapshot {
   systemPrompt: string
   skillIds: string[]
   mcpIds: number[]
+  kbIds: number[]
   tools: AgentToolSwitches
 }
 
@@ -123,6 +126,22 @@ export interface HarnessDataSource {
   getRuntimePath(): string
   getMcpRuntimePath(): string
   getSkillsDir(): string
+  /* 检索 Agent 关联的知识库：命中片段与单库降级原因 */
+  retrieveKnowledge(baseIds: number[], query: string): Promise<KnowledgeRetrieval>
+}
+
+/* 主进程预执行的工具事件：不来自运行时快照，由 Harness 直接落库 */
+export interface TurnToolEventInput {
+  toolCallId: string
+  toolName: string
+  toolSource: ToolSource
+  toolLabel?: string
+  args?: unknown
+  result?: string
+  details?: unknown
+  isError?: boolean
+  durationMs?: number
+  stepNo?: number
 }
 
 /* 写入侧会话存储 */
@@ -142,6 +161,8 @@ export interface HarnessSessionStore {
     eventType?: 'notice' | 'retry',
     status?: 'success' | 'aborted' | 'error'
   ): void
+  /* 追加主进程预执行的工具事件（如知识库检索） */
+  appendTurnToolEvent(sessionId: number, turnId: number, input: TurnToolEventInput): void
   updateSessionStatus(sessionId: number, status: SessionStatus): void
   updateSessionTitle(sessionId: number, title: string): void
   saveContextUsage(

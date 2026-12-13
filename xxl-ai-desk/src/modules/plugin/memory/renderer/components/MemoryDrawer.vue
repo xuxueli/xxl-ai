@@ -75,7 +75,7 @@ async function onSave(): Promise<void> {
 </script>
 
 <template>
-  <el-drawer v-model="visible" :title="title" size="640px" append-to-body class="memory-drawer">
+  <el-drawer v-model="visible" :title="title" size="720px" append-to-body class="memory-drawer">
     <MarkdownBlock v-if="mode === 'view'" :content="memory.content" class="memory-view" />
     <el-input
       v-else
@@ -109,17 +109,11 @@ async function onSave(): Promise<void> {
   font-size: var(--desk-font-base);
 }
 
-:global(.memory-drawer .el-drawer__header) {
-  margin-bottom: 8px;
-  padding-bottom: 0;
-}
-
 /* 正文改为纵向 flex：查看区 / 编辑区自行占满剩余高度，避免双滚动 */
 :global(.memory-drawer .el-drawer__body) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-top: 12px;
 }
 
 /* 编辑区撑满抽屉正文高度，避免输入框偏矮 */

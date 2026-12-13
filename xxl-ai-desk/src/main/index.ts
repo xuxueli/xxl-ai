@@ -13,6 +13,7 @@ import { purgeExpiredEventPayloads } from '@modules/chat/main'
 import { registerIpc } from '@main/ipc'
 import { cleanupGithubArchiveTemps } from '@modules/plugin/skill/main'
 import { ensureSeedProviders } from '@modules/settings/provider/main'
+import { ensureDefaultKnowledgeBase } from '@modules/plugin/knowledge/main'
 import {
   applyAppIcon,
   registerLocalFileProtocol,
@@ -80,6 +81,7 @@ async function bootstrap(): Promise<void> {
     purgeExpiredEventPayloads()
     cleanupGithubArchiveTemps()
     ensureSeedProviders()
+    ensureDefaultKnowledgeBase()
     registerLocalFileProtocol()
     registerIpc(() => mainWindow)
 

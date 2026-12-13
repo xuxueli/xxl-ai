@@ -172,7 +172,8 @@ export async function runPrompt(
   text: string,
   sink: (event: HostEvent) => void,
   sessionId = 0,
-  language: AppLanguage = 'zh'
+  language: AppLanguage = 'zh',
+  knowledgeContext = ''
 ): Promise<RuntimeMessage[]> {
   const tr = (key: string, params?: Array<string | number>): string =>
     translate(language, key, params)
@@ -271,7 +272,11 @@ export async function runPrompt(
 
       let thrown: unknown = null
       const continuePrompt = !first
-      const promptText = first ? text : tr('runtime.continuePrompt')
+      const promptText = first
+        ? knowledgeContext
+          ? `${knowledgeContext}\n\n${text}`
+          : text
+        : tr('runtime.continuePrompt')
       const beforeCount = (agent.state.messages as RuntimeMessage[]).length
       first = false
       try {

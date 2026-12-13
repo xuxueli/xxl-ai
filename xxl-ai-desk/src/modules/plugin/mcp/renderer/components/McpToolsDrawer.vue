@@ -39,7 +39,7 @@ watch(visible, async (value) => {
   <el-drawer
     v-model="visible"
     :title="props.server?.name || t('plugin.mcpCenter.tools')"
-    size="520px"
+    size="720px"
     append-to-body
   >
     <div v-loading="loading" class="tools-body">

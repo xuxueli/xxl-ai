@@ -60,7 +60,7 @@ function formatInstalls(value: number): string {
   <el-drawer
     v-model="visible"
     :title="props.item?.name || t('plugin.skillCenter.detailTitle')"
-    size="560px"
+    size="720px"
     append-to-body
   >
     <div v-if="props.item" v-loading="loading" class="detail-body">

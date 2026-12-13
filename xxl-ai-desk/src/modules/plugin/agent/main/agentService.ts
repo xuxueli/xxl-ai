@@ -9,6 +9,7 @@ import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
 import { agentTable } from '@modules/plugin/agent/main/schema'
 import { resolveAgentAvatar } from '@modules/plugin/agent/shared/agentPresets'
+import { listKnowledgeBaseIds } from '@modules/plugin/knowledge/main'
 import {
   AGENT_DESCRIPTION_MAX_CHARS,
   AGENT_INSTRUCTION_MAX_CHARS,
@@ -88,6 +89,7 @@ export function toAgentDTO(row: AgentRow): AgentDTO {
     systemPrompt: row.systemPrompt,
     skillIds: parseIds(row.skillIds),
     mcpIds: parseNumberIds(row.mcpIds),
+    kbIds: parseNumberIds(row.kbIds),
     tools: {
       fs: row.toolFs === 1,
       shell: row.toolShell === 1,
@@ -143,6 +145,12 @@ export function saveAgent(input: AgentSaveInput): AgentDTO {
 
   const now = new Date().toISOString()
   const tools = normalizeTools(input.tools, existing ? toAgentDTO(existing).tools : DEFAULT_AGENT_TOOLS)
+  /* 知识库绑定只保留仍存在的 id，避免删除知识库后残留脏引用 */
+  const knownKnowledgeIds = new Set(listKnowledgeBaseIds())
+  const kbIds = normalizeNumberIds(
+    input.kbIds,
+    existing ? parseNumberIds(existing.kbIds) : []
+  ).filter((id) => knownKnowledgeIds.has(id))
   const record = {
     name,
     description: (input.description ?? existing?.description ?? '').trim().slice(0, AGENT_DESCRIPTION_MAX_CHARS),
@@ -150,6 +158,7 @@ export function saveAgent(input: AgentSaveInput): AgentDTO {
     systemPrompt: (input.systemPrompt ?? existing?.systemPrompt ?? '').slice(0, AGENT_INSTRUCTION_MAX_CHARS),
     skillIds: JSON.stringify(normalizeIds(input.skillIds, existing ? parseIds(existing.skillIds) : [])),
     mcpIds: JSON.stringify(normalizeNumberIds(input.mcpIds, existing ? parseNumberIds(existing.mcpIds) : [])),
+    kbIds: JSON.stringify(kbIds),
     toolFs: tools.fs ? 1 : 0,
     toolShell: tools.shell ? 1 : 0,
     toolBrowser: tools.browser ? 1 : 0,

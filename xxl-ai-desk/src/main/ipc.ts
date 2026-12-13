@@ -14,6 +14,7 @@ import { registerAgentIpc } from '@modules/plugin/agent/main/ipc'
 import { registerProviderIpc } from '@modules/settings/provider/main/ipc'
 import { registerProjectIpc } from '@modules/plugin/project/main/ipc'
 import { registerMemoryIpc } from '@modules/plugin/memory/main/ipc'
+import { registerKnowledgeIpc } from '@modules/plugin/knowledge/main/ipc'
 import { registerChatIpc } from '@modules/chat/main/ipc'
 import { registerGitIpc } from '@modules/toolPanel/git/main/ipc'
 import { registerTerminalIpc } from '@modules/toolPanel/terminal/main/ipc'
@@ -40,6 +41,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerProviderIpc(ipc)
   registerProjectIpc(ipc)
   registerMemoryIpc(ipc)
+  registerKnowledgeIpc(ipc)
   registerChatIpc(ipc)
   registerGitIpc(ipc)
   registerTerminalIpc(ipc)

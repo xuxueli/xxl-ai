@@ -17,7 +17,7 @@
 XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种同源同品牌、能力互补的交付形态，可按团队规模与使用场景独立选用，也可组合使用：
 
 > - **云版**：以 Agent 编排为中枢，标准化扩展「MCP + SKILL + RAG」，配套多供应商、空间隔离、RBAC 权限与流式对话等工程化底座，可快速构建并一键发布 Agent。开源、开箱即用，支持集群部署与生产落地。
-> - **本地版**：跨平台桌面客户端：面向个人的本地工作台，围绕本机项目目录提供对话、文件读写、终端命令、Git 审核与文件 / 浏览器工具面板等能力；支持多 Agent 编排、项目记忆，安装即用、离线可用，数据仅落本地 SQLite。
+> - **本地版**：跨平台桌面客户端：面向个人的本地工作台，围绕本机项目目录提供对话、文件读写、终端命令、Git 审核与文件 / 浏览器工具面板等能力；支持多 Agent 编排、知识库、长期记忆，安装即用、离线可用，数据仅落本地 SQLite。
 
 | 项 | 云版（Web 服务端） | 本地版（Desk 桌面端） |
 |---|---|---|
@@ -66,7 +66,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 
 - 1、安装即用：mac / win / linux 三平台一键安装，零服务依赖，断网也能正常对话；
 - 2、数据不出本机：会话、消息与配置只落单文件 SQLite，运行目录可自定义，不连接任何外部数据库；
-- 3、项目即工作区：项目 1:1 绑定本地目录、会话归属项目，Agent 直接在本机工程内工作；项目可单独开启项目记忆，跨会话沉淀偏好与决策；
+- 3、项目即工作区：项目 1:1 绑定本地目录、会话归属项目，Agent 直接在本机工程内工作；长期记忆可按项目开启，跨会话沉淀偏好与决策；
 - 4、会话不丢：提问发送即落库，完成消息按快照落库，流式草稿定时落库；异常退出后重开会话可恢复到最近一次完整内容；
 
 - **Agent 编排与扩展装配**
@@ -353,7 +353,7 @@ npm run build:win
 2. 进入 **设置 → 模型供应商** 新增或修改供应商（详见 3.2.2）；
 3. 在 **设置 → 常规** 配置主题 / 语言，在 **设置 → 个性化** 配置名称 / Slogan；
 4. 进入 **扩展中心 → Agent** 选择预设 Agent，或新建 Agent 并配置指令 / SKILL / MCP / 内置工具（详见 3.2.3）；
-5. 在 **扩展中心 → 项目记忆** 新建项目并选择本地目录，回到对话页选择项目与 Agent 即可开始聊天（详见 3.2.4）。
+5. 在 **扩展中心 → 长期记忆** 新建项目并选择本地目录，回到对话页选择项目与 Agent 即可开始聊天（详见 3.2.4）。
 
 ## 三、操作指南
 
@@ -512,20 +512,21 @@ npm run build:win
 
 #### 3.2.3 扩展中心与 Agent
 
-**扩展中心**（左侧「扩展中心」入口）包含 **Agent / MCP 工具 / SKILL 技能 / 内置工具 / 项目记忆** 五个子页：
+**扩展中心**（左侧「扩展中心」入口）包含 **Agent / MCP 工具 / SKILL 技能 / 知识库 / 内置工具 / 长期记忆** 六个子页：
 
-- **Agent**：新建 / 编辑 / 删除 Agent，配置名称、描述、图标、系统指令、SKILL、MCP 与内置工具分类；首次启动预置通用助手、编程助手、陪伴交流三个 Agent，默认 Agent 不可删除；
+- **Agent**：新建 / 编辑 / 删除 Agent，配置名称、描述、图标、系统指令、知识库、SKILL、MCP 与内置工具分类；首次启动预置通用助手、编程助手、陪伴交流三个 Agent，默认 Agent 不可删除；
 - **MCP 工具**：管理远程（Streamable HTTP）/ 本地（stdio）服务，支持连通测试、工具列举与市场发现；
 - **SKILL 技能**：管理本地技能，支持目录 / Zip 导入、GitHub 安装与 skills.sh 市场；导入要求 `SKILL.md` 的 `name` 必填、`description` 可空，同名禁止，一个 Zip 可导入多个技能，导入结果通过专用弹框展示成功 / 跳过明细；本地目录 / Zip 导入不做体积与数量限制（在线安装另有阈值）；
+- **知识库**：管理知识库与文档，支持新建 / 编辑 / 删除、文档上传 / 编辑 / 下载 / 删除、单文档与全库向量化、向量检测；上传前需选择嵌入供应商与模型，文档名统一不含扩展名；
 - **内置工具**：查看客户端内置能力目录（文件 / 终端 / 浏览器 / 人机交互 / 通用），是否启用由 Agent 配置决定；
-- **项目记忆**：按项目维度管理跨会话记忆，支持开关、查看 / 编辑与生成时间展示；每轮对话自动注入当前项目的记忆。
+- **长期记忆**：按项目维度管理跨会话记忆，支持开关、查看 / 编辑与生成时间展示；每轮对话自动注入当前项目的记忆。
 
-会话创建时绑定 Agent，运行时的系统指令、SKILL、MCP 与内置工具均取自该 Agent；Agent 保存后，绑定会话下一轮立即使用新配置，无需重建会话。
+会话创建时绑定 Agent，运行时的系统指令、知识库、SKILL、MCP 与内置工具均取自该 Agent；Agent 保存后，绑定会话下一轮立即使用新配置，无需重建会话。知识库需先完成文档向量化，Agent 绑定后每轮提问前自动检索并注入命中片段。
 
 #### 3.2.4 项目与会话
 
-- 侧栏「项目」区与 **扩展中心 → 项目记忆** 均可维护本地项目：项目 1:1 强绑定本地磁盘目录，可新建（目录选择）、重命名、在文件管理器中显示、删除（级联删除会话 / 消息 / 记忆）；
-- 项目列表支持**项目记忆**开关与记忆查看：开启后按项目维度沉淀跨会话偏好 / 事实 / 决策，并自动注入后续对话；
+- 侧栏「项目」区与 **扩展中心 → 长期记忆** 均可维护本地项目：项目 1:1 强绑定本地磁盘目录，可新建（目录选择）、重命名、在文件管理器中显示、删除（级联删除会话 / 消息 / 记忆）；
+- 项目列表支持**长期记忆**开关与记忆查看：开启后按项目维度沉淀跨会话偏好 / 事实 / 决策，并自动注入后续对话；
 - 会话必须归属某项目并绑定 Agent；新建对话需同时选择项目与 Agent，创建后归属不可修改；
 - 侧栏按项目分组会话，支持搜索、重命名、删除与排序；首条消息即时生成会话标题；生成中切换会话再切回不丢内容。
 
@@ -564,7 +565,7 @@ npm run build:win
 
 - **设置 → 常规**：外观 / 主题 / 语言、全局快捷键即时生效；
 - **设置 → 个性化**：配置应用名称、Slogan，以及品牌资源（Logo、会话区背景图与背景不透明度），详见 3.2.10；
-- **扩展中心 → 项目记忆**：维护项目列表、记忆开关与记忆内容；
+- **扩展中心 → 长期记忆**：维护项目列表、记忆开关与记忆内容；
 - **设置 → 运行设置**：配置 Node / Python 运行环境与开发者模式；
 - **应用设置**：已安装应用在「应用中心 → 我的应用」中点击「设置」打开各自配置（如笔记的存储目录与启用开关）；
 - **数据目录**：macOS / Linux 默认 `~/.config/xxl-ai-desk`，Windows 默认 `%APPDATA%\xxl-ai-desk`；可在设置中查看 / 浏览 / 打开 / 修改，修改后重启生效；自定义目录记录在固定引导目录下的 `xxl-ai-desk-config.json`；
@@ -641,12 +642,12 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 
 | 能力维度 | 云版（Web 服务端） | 本地版（Desk 桌面端） |
 |---|---|---|
-| Agent 编排与发布 | 模型 + 系统指令 + 知识库 + MCP + SKILL 组合，一键发布生成免登录公开地址 `/#/chat/{uuid}`，管理端可查看访客对话与消息记录 | 多 Agent 管理：扩展中心按 Agent 配置指令 / SKILL / MCP / 内置工具，会话创建即绑定 Agent，运行时按 Agent 实时装配 |
+| Agent 编排与发布 | 模型 + 系统指令 + 知识库 + MCP + SKILL 组合，一键发布生成免登录公开地址 `/#/chat/{uuid}`，管理端可查看访客对话与消息记录 | 多 Agent 管理：扩展中心按 Agent 配置指令 / 知识库 / SKILL / MCP / 内置工具，会话创建即绑定 Agent，运行时按 Agent 实时装配 |
 | 多模型供应商 | 供应商 + 模型两级管理，连通性测试、远程模型自动导入，区分对话 / 嵌入模型 | 供应商 + 模型本地配置，首次启动预置 OpenCodeGo / Ollama / Deepseek / 智谱GLM，支持 `{session}` 请求头占位与模型上下文窗口 |
 | 流式对话 | SSE + Redis Stream 无状态化，支持集群部署与断线 / 刷新续传；思考 / 工具 / 正文时间线、轮次状态与 Token 统计 | 主进程 / 运行时进程 IPC 事件流，思考 / 工具 / 正文按发生顺序时间线渲染，轮次耗时摘要、会话状态信息条、代码高亮 |
 | MCP 工具 | 远程（Streamable HTTP）与本地（stdio）在线管理、连通测试，运行时自动装配 | 扩展中心统一管理 + mcp.so 市场发现，按 Agent 勾选后装配 |
 | SKILL 技能 | 在线管理 `SKILL.md` + 文件树，支持本地上传 Zip（一包多技能、同名禁止），自动物化为可执行技能目录 | 扩展中心统一管理 + 目录 / Zip 导入 + skills.sh / GitHub 市场安装，按 Agent 勾选后装配 |
-| RAG 知识库 | 知识库 + 文档管理，分片向量化入库，对话自动检索注入 | / |
+| RAG 知识库 | 知识库 + 文档管理，分片向量化入库（Redis / Milvus），对话自动检索注入 | 知识库 + 文档管理，Markdown / Text / Word / PDF / PPT 解析，分片向量化入本地 SQLite，按 Agent 绑定并在每轮提问前检索注入 |
 | 本地系统能力 | 不直接操作本机文件 / 终端 / 浏览器 | **核心差异**：本地文件读写与检索、终端命令（node-pty + xterm）、Git 变更审核、统一工具面板（文件 / Git / 终端 / 浏览器） |
 | 读 / 写安全控制 | 空间归属 + RBAC + 审计日志 | **三档资源权限**：仅可查看全局读、工作区内修改限定项目与系统临时目录、完全权限全局读写；敏感操作统一拦截，越界在输入框位置内联展示审批「允许本次 / 本会话允许 / 拒绝」 |
 | 会话与上下文 | 会话 / 消息落 MySQL，按空间隔离；公开端以 `uuid` + `visitorId` 隔离 | 会话 / 消息落本地 SQLite，1:1 归属项目并绑定 Agent；生成中会话内存缓存，切换不丢流式增量；项目维度记忆 |
@@ -1317,7 +1318,7 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
 - **本地优先**：单机单用户、数据仅落本机 SQLite 单文件，零服务依赖、离线可用；项目直接绑定本机磁盘目录，Agent 在项目目录内读写文件、执行命令；
 - **进程隔离**：渲染进程无 Node 能力、运行时进程无 Electron 能力，敏感能力（密钥、审批编排）留在主进程，越界操作转人工审批；
 - **网关薄化**：主进程 `ipc.ts` 只做注册与兜底，业务编排下沉 `modules/{domain}/main/*`；
-- **能力收敛**：Agent 把「系统指令 + SKILL + MCP + 内置工具」编排为会话能力；MCP、SKILL、内置工具统一归一为 Pi 的 `AgentTool` 装配进同一会话 Agent，共用模式过滤、沙箱与审批、提示注入机制（见 6.4）；
+- **能力收敛**：Agent 把「系统指令 + 知识库 + SKILL + MCP + 内置工具」编排为会话能力；MCP、SKILL、内置工具统一归一为 Pi 的 `AgentTool` 装配进同一会话 Agent，共用模式过滤、沙箱与审批、提示注入机制；知识库检索由主进程预执行并按轮注入提问上下文（见 6.4）；
 - **权限即边界**：仅可查看不装配写 / 命令工具，工作区内修改限定项目与系统临时目录，完全权限全局读写；从工具装配与路径闸门两层限制副作用，而非依赖提示词约束。
 
 #### 6.1.3、技术选型
@@ -1350,13 +1351,16 @@ xxl-ai-desk/
     │   │   └── renderer/          # 渲染公共：api(window.desk) / components / composables / config / styles / types / utils
     │   ├── platform/              # shared · main · preload · renderer · i18n（外壳 / 更新 / 运行时 / 文件协议）
     │   ├── chat/                  # shared · main · preload · renderer · i18n
-    │   ├── harness/               # shared · main · worker（会话 Loop / 工具 / MCP / SKILL / 记忆）
+    │   ├── harness/               # shared · main · worker（会话 Loop / 工具 / MCP / SKILL / 记忆 / 知识库检索编排）
     │   ├── schedule/              # shared · main · preload · renderer · i18n（定时任务）
     │   ├── plugin/                # 扩展中心分组
     │   │   ├── plugin/            # 分组主体（壳）：renderer · i18n
     │   │   ├── agent/             # shared · main · preload · renderer · i18n（Agent 配置）
     │   │   ├── mcp/               # shared · main · preload · worker · renderer
     │   │   ├── skill/             # shared · main · preload · renderer
+    │   │   ├── project/           # shared · main · preload · renderer · i18n（项目）
+    │   │   ├── memory/            # shared · main · preload · renderer · i18n（长期记忆）
+    │   │   ├── knowledge/         # shared · main · preload · renderer · i18n（知识库 / 文档 / 向量检索）
     │   │   └── tool/              # renderer（内置工具能力目录）
     │   ├── appCenter/             # 应用中心分组
     │   │   ├── appCenter/         # 分组主体（应用配置管理）：shared · main · preload · renderer · i18n
@@ -1370,8 +1374,7 @@ xxl-ai-desk/
     │   │   └── observation/       # shared · main · preload · renderer
     │   └── settings/              # 设置分组
     │       ├── settings/          # 分组主体（常规系统设置）：shared · main · preload · renderer · i18n
-    │       ├── provider/          # shared · main · preload · renderer
-    │       └── project/           # shared · main · preload · renderer · i18n
+    │       └── provider/          # shared · main · preload · renderer（模型供应商）
     ├── main/                      # 主进程入口壳：index.ts · ipc.ts(聚合) · db.ts(聚合) · i18n.ts(聚合)
     ├── preload/                   # 预加载入口壳：index.ts(聚合) · deskApi.ts(类型聚合) · index.d.ts
     └── renderer/src/              # 渲染进程（Vue3，别名 @renderer）
@@ -1442,6 +1445,7 @@ Harness 是本地版 Agent 运行时，独立运行在 `utilityProcess` 中。�
 | 模型构建、调用、超时与 trace | 项目与文件监听、WebView 控制 |
 | 内置工具注册、执行、沙箱、审批 | 终端、工具面板、页面渲染 |
 | MCP / SKILL 装配、记忆与压缩 | 定时任务规则、并发策略、运行日志 |
+| 知识库检索编排与提问上下文注入 | 知识库 / 文档 CRUD、文件解析、向量化与检索实现 |
 
 **总体架构**
 
@@ -1468,7 +1472,7 @@ Harness 是本地版 Agent 运行时，独立运行在 `utilityProcess` 中。�
 ┌───────────────────────────────▼────────────────────────────────────┐
 │ 支撑层                                                              │
 │ chat · agent · project · provider · settings · observation          │
-│ file · browser · skill · mcp · terminal                             │
+│ file · browser · skill · mcp · knowledge · terminal                 │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1488,14 +1492,17 @@ Harness 是本地版 Agent 运行时，独立运行在 `utilityProcess` 中。�
 | Mcp | MCP 工具转换、装配、预算内等待、迟到追加、测试 / 列举 | 不实现 MCP 协议 |
 | Skill | SKILL 过滤装配、索引注入、`read_skill` | 不负责技能安装与发现 |
 
+> 知识库检索不新增组件：Loop 在用户提问落库后、运行时下发前，经 `HarnessDataSource.retrieveKnowledge(baseIds, query)` 预执行检索，自身只负责上下文格式化与 `rag` 工具事件写入；知识库、文档、分片、嵌入与检索算法全部属于 `plugin/knowledge`。
+
 **运行与状态**
 
-1. `runTurn` 读取会话、项目、Agent、供应商、记忆、摘要、SKILL、MCP 与设置。
+1. `runTurn` 读取会话、项目、Agent、供应商、记忆、摘要、SKILL、MCP、知识库与设置。
 2. Content 生成系统提示与历史，Session 计算 `runtimeFingerprint`。
 3. Session 落用户提问，发 `turn-start`，状态切到 `running`。
-4. Runtime 下发 `RunAgentInput`；Worker 按指纹创建或复用 Agent。
-5. Tool / Mcp / Skill 装配，Model 构建模型，Loop 执行 prompt 与重试。
-6. 事件回传并落库；结算最终消息与状态，异步触发会话压缩与记忆生成。
+4. Agent 绑定知识库时先检索：命中写 `rag` 工具事件与降级提示，格式化后的片段作为首轮提问上下文（不进入系统提示词与装配指纹）。
+5. Runtime 下发 `RunAgentInput`；Worker 按指纹创建或复用 Agent。
+6. Tool / Mcp / Skill 装配，Model 构建模型，Loop 执行 prompt 与重试。
+7. 事件回传并落库；结算最终消息与状态，异步触发会话压缩与记忆生成。
 
 状态机：
 
@@ -1512,7 +1519,7 @@ idle → running → completed
 
 | 端口 | 作用 |
 |---|---|
-| `HarnessDataSource` | 读取会话、Agent、项目、供应商、设置、记忆、SKILL、MCP、运行时路径 |
+| `HarnessDataSource` | 读取会话、Agent、项目、供应商、设置、记忆、SKILL、MCP、运行时路径；按 Agent 绑定知识库检索 |
 | `HarnessSessionStore` | 写入轮次、状态、上下文分项、摘要、记忆；读取历史 |
 | `HarnessEventSink` | 下发流式 / 状态事件、交互请求与取消 |
 
@@ -1527,21 +1534,22 @@ idle → running → completed
 
 #### 6.4.2、扩展中心
 
-扩展中心统一管理 Agent、MCP、SKILL、内置工具与项目记忆，只做配置管理，不直接调用运行时；保存后由 Harness 下一轮按装配指纹生效。
+扩展中心统一管理 Agent、MCP、SKILL、知识库、内置工具与长期记忆，只做配置管理，不直接调用运行时；保存后由 Harness 下一轮按装配指纹生效。
 
 | 类型 | 作用 | 运行形态 |
 |---|---|---|
-| Agent | 指令 + SKILL / MCP 引用 + 工具开关 | 配置实体，由 Harness 消费 |
+| Agent | 指令 + 知识库 / SKILL / MCP 引用 + 工具开关 | 配置实体，由 Harness 消费 |
 | MCP | 外部工具（远程 HTTP / 本地 stdio） | 协议连接 + 工具转换 |
 | SKILL | 流程知识（目录 + `SKILL.md`） | 索引常驻 + 正文按需读取 |
+| 知识库 | 文档托管、解析、分片向量化与语义检索 | 本地 SQLite 分块 + 主进程预检索 |
 | 内置工具 | 文件 / 命令 / 浏览器 / 人机交互 / 通用 | 本地 `AgentTool` |
-| 项目记忆 | 按项目沉淀跨会话的画像 / 偏好 / 事实 / 目标 / 进展 | 存于 `desk_project`，每轮注入 |
+| 长期记忆 | 按项目沉淀跨会话的画像 / 偏好 / 事实 / 目标 / 进展 | 存于 `desk_memory`，每轮注入 |
 
 ##### 6.4.2.1、Agent
 
-Agent 是**能力编排实体**，不是执行器：它把指令、SKILL、MCP 与内置工具开关组合成一套可复用能力，真正的运行由 Harness 完成。
+Agent 是**能力编排实体**，不是执行器：它把指令、知识库、SKILL、MCP 与内置工具开关组合成一套可复用能力，真正的运行由 Harness 完成。
 
-- **配置模型**：`desk_agent` 保存名称、描述、头像、系统指令、SKILL / MCP 引用与五类内置工具开关；默认内置 Agent 随应用播种。
+- **配置模型**：`desk_agent` 保存名称、描述、头像、系统指令、知识库 / SKILL / MCP 引用与四类内置工具开关（`fs / shell / browser / interaction`）；默认内置 Agent 随应用播种。
 - **会话绑定**：新建会话必须同时选择项目与 Agent；`desk_session.agent_id` 创建后不可修改，运行时只读取该 Agent 的指令与能力引用，禁止把配置复制进会话。
 - **生效方式**：保存 Agent 只落数据，下一轮由 `runtimeFingerprint` 自动重建会话 Agent，已发生消息不受影响。
 - **删除约束**：默认内置 Agent 禁删；仍被会话引用的 Agent 禁删，并提示关联会话数。
@@ -1591,18 +1599,30 @@ SKILL 是「文件即插件」的流程知识包：一个目录 + 一份 `SKILL.
 - **命令闸门**：`run_command` 仅在「工作区内修改」及以上可用；执行前匹配危险命令规则，命中直接拒绝。越界审批只针对命令中的**写入用途**路径：重定向目标、`cd` / `pushd` 作用域切换、写类命令（删除 / 创建 / 复制 / 移动 / 链接 / 同步 / 改属性 / 就地改写）的文件操作数、`--output` / `of=` 等显式输出参数、`find -delete`；`ls` / `cat` / `grep` / `find` / `stat` / `du` 等读取操作数全局放行，不触发审批。动态展开（`$VAR` / 命令替换）与代码文本（heredoc 正文、sed 地址表达式、正则、注释、URL）不参与判定，`/dev/null` 等无害设备与卷根目录不计入越界。命令在项目目录内执行，带超时、输出上限与终止信号。
 - **新增工具**：在 Tool 域文件定义 `AgentTool` 与 `ToolMeta`，在注册表登记工厂并同步 Agent 开关；需要产品目录展示时再登记扩展中心文案。
 
+##### 6.4.2.5、知识库
+
+知识库负责本地语义记忆：文档托管、解析、分片向量化与检索注入；数据全部落本机 SQLite 与数据目录，不依赖 Redis / Milvus。
+
+- **配置模型**：`desk_knowledge_base` 保存名称、描述、嵌入供应商 / 模型、分片大小 / 重叠与 TopK；`desk_knowledge_doc` 保存文档名称（不含扩展名）、解析正文、类型、分片数与处理状态；`desk_knowledge_chunk` 保存分片正文、Float32 向量与维度。
+- **文件与格式**：支持 Markdown / Text / Word / PDF / PPT；单文件 ≤20MB、正文 ≤200 万字符；原文件存 `<数据目录>/knowledge/{baseId}/{docId}.{ext}`，上传先落 `.tmp/` 解析，成功后再移动，失败回滚记录。
+- **解析与向量化**：txt / md 直接读取，其余经 `@firecrawl/anydoc` 本地转 Markdown（扫描版 PDF 需 OCR 时明确报错）；分片默认 500 / 重叠 50，按 OpenAI 兼容 `/embeddings` 以 16 条一批调用，向量以 Float32 BLOB 入库；单文档失败只标记该文档失败。
+- **失效规则**：嵌入模型或分片参数变化时清空全库向量并把文档重置为未处理；文档正文变化时只清空该文档向量；TopK 变化只影响检索。
+- **检索注入**：Agent 绑定 `kb_ids` 后，Harness 在每轮用户提问落库后、运行时下发前按库检索 TopK，分片按余弦相似度全局排序并限制注入总量（≤8000 字符）；命中片段拼到首轮提问前，不进入系统提示词与装配指纹。单库失败降级提示，不阻断其它库。
+- **过程可观测**：检索写入 `toolSource='rag'` 的工具事件（`search_knowledge`）并附着首个模型步骤，聊天区展示为「查询知识库」，会话轨迹可查看命中片段与降级原因。
+- **管理入口**：「扩展中心 → 知识库」支持列表搜索、新建 / 编辑 / 删除、文档上传 / 编辑 / 下载 / 删除、单文档与全库向量化、向量检测；文档名统一不含扩展名，下载时补回。
+
 #### 6.4.3、工作区及会话
 
 工作区以会话为单位组织「对话区 + 右侧工具面板」；会话之间面板状态、终端、浏览器标签相互隔离。
 
 | 对象 | 职责 |
 |---|---|
-| 项目 `desk_project` | 绑定本地目录，作为沙箱根与工具默认 `cwd`；`memory_enabled` 控制项目记忆 |
+| 项目 `desk_project` | 绑定本地目录，作为沙箱根与工具默认 `cwd`；长期记忆内容存 `desk_memory`，开关由 `desk_setting.memoryEnabled` 控制 |
 | 会话 `desk_session` | 归属项目并绑定 Agent，保存模型、权限、摘要、上下文分项与触发来源 |
 | 消息 `desk_message` | 用户输入 + 助手最终输出；`parent_message_id` 指向本轮用户消息；`started_at / ended_at` 记录轮次起止，`content` 只保存最终正文 |
 | 事件 `desk_message_event` | 模型请求 / 工具调用 / 运行提示 / 错误；`step_no` 标识模型步骤，`llm_data / tool_data / token_data` 保存原始过程 |
 
-步骤不落库：`Step` 由 `desk_message_event` 在渲染层聚合，一步 = 一次 `model` 请求 + 同 `step_no` 的工具事件；思考 / 回答 / 工具是步骤内事件，运行提示附着最新步骤，错误为末尾合成步骤。
+步骤不落库：`Step` 由 `desk_message_event` 在渲染层聚合，一步 = 一次 `model` 请求 + 同 `step_no` 的工具事件；思考 / 回答 / 工具是步骤内事件，运行提示附着最新步骤，错误为末尾合成步骤；知识库检索由主进程预执行，写 `toolSource='rag'` 的工具事件并附着首个步骤。
 
 - 用户提问在发送时立即落库；模型每完成一条消息按本轮快照落库；流式正文另有草稿定时落库，异常退出后可恢复到最近一次完整内容。
 - 会话的项目与 Agent 绑定创建后不可修改；定时任务会话额外记录 `trigger_type='schedule'` 与 `schedule_task_id`。
@@ -1619,7 +1639,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 - **生命周期**：用户终止、会话删除、运行时释放 / 退出才取消交互；配置变化、后台摘要与记忆不清理运行态，由下一轮重建生效。
 - **无人值守**：定时任务会话人机协同固定 `autonomous`（自主决策），权限审批自动拒绝，`ask_user` 交回模型自行决策，不进入渲染层交互队列。
 - **入口收敛**：会话输入框不再提供人机协同切换，非定时任务默认 `ask-user`（询问用户）、定时任务由 Harness 收敛为 `autonomous`；生效值只在会话观测面板展示。
-- **协议**：请求与结果按 `requestId` 配对；结果为 `submitted / denied / auto / cancelled` 四种终态，主进程只做配对与转发。
+- **协议**：请求与结果按 `requestId` 配对；结果固定 `answered / allowed / declined / autonomous / cancelled` 五种终态，主进程只做配对与转发。
 - **展示**：两类交互共用同一卡片布局；权限审批标题固定「权限审批申请」，`ask_user` 固定「用户确认」，渲染层按会话排队展示。
 
 #### 6.4.5、供应商
@@ -1633,9 +1653,9 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 - **变更生效**：供应商保存 / 删除、会话切换模型由装配指纹识别，下一轮重建模型与工具集合。
 - **运维能力**：设置页支持远程模型列表拉取、手工维护与供应商连通测试。
 
-#### 6.4.6、记忆：短期 / 项目记忆
+#### 6.4.6、记忆：短期 / 长期记忆
 
-本地版把上下文管理拆成会话压缩与项目记忆两层，二者都遵循「生成与消费解耦」：对话只读取已有结果，压缩 / 生成在后台异步完成。
+本地版把上下文管理拆成会话压缩与长期记忆两层，二者都遵循「生成与消费解耦」：对话只读取已有结果，压缩 / 生成在后台异步完成。
 
 ##### 6.4.6.1、短期记忆
 
@@ -1645,14 +1665,14 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 - 压缩输入为旧摘要 + 增量转录，只取用户 / 助手正文，输出固定五个章节；生成成功推进游标，失败保留旧摘要与游标。
 - 删除消息触及摘要覆盖区时清空摘要，避免与历史不一致。
 
-##### 6.4.6.2、项目记忆
+##### 6.4.6.2、长期记忆
 
-- 记忆以项目为唯一维度，随 `desk_project` 行保存，不单独建表。
+- 记忆以项目为唯一维度，存于独立表 `desk_memory`（每个项目一条），项目名称实时从项目域读取。
 - 触发条件：记忆为空、距上次生成超过 5 分钟、且游标后存在新消息；同一项目生成期间去重。
 - 游标为项目级时间戳，按项目内每个会话独立查询增量消息，再按发生时间排序，保证跨会话覆盖。
 - 生成在 Worker 内完成：低温度、固定四章节、输出截断到上限；失败保留旧记忆，游标不推进。
 - 注入时明确「可能过时的历史事实，与当前指令冲突以当前指令为准」；生成成功后下一轮按指纹重建生效。
-- 手动管理在「扩展中心 → 项目记忆」；关闭开关后不再注入或生成，删除项目时记忆随项目行删除。
+- 手动管理在「扩展中心 → 长期记忆」；关闭开关后不再注入或生成，删除项目时级联删除对应记忆记录。
 
 #### 6.4.7、定时任务
 
@@ -1731,8 +1751,9 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 
 | 表 | 说明 |
 |---|---|
-| `desk_project` | 本地项目（`id / name / path / memory_enabled / memory / memory_last_time / memory_update_time / add_time / update_time`，路径 1:1 唯一；项目记忆随项目行保存） |
-| `desk_agent` | Agent 配置（`id / name / description / avatar / system_prompt / skill_ids / mcp_ids / tool_* / builtin / add_time / update_time`） |
+| `desk_project` | 本地项目（`id / name / path / add_time / update_time`，路径 1:1 唯一） |
+| `desk_memory` | 长期记忆（`project_id / content / last_message_time / update_time`，每个项目一条，项目名称实时从项目域读取） |
+| `desk_agent` | Agent 配置（`id / name / description / avatar / system_prompt / skill_ids / mcp_ids / kb_ids / tool_* / builtin / add_time / update_time`） |
 | `desk_session` | 会话（`id / title / project_id / agent_id / provider_id / model_id / reasoning_level / resource_permission / collaboration_mode / run_mode / trigger_type / schedule_task_id / summary / summary_last_message_id / summary_update_time / context_breakdown / add_time / update_time`；`trigger_type` 区分手动 / 定时，`schedule_task_id` 关联定时任务） |
 | `desk_message` | 消息（`id / session_id / parent_message_id / role / source / visible / status / content / attachments_json / error / started_at / ended_at / add_time / update_time`；只存用户输入与助手最终输出，`parent_message_id` 指向本轮用户消息，`started_at / ended_at` 记录轮次起止） |
 | `desk_message_event` | 执行事件（`id / session_id / message_id / event_type / status / step_no / llm_data / tool_data / token_data / notice / error / duration_ms / started_at / ended_at / add_time / update_time`；`event_type` 为 `model / tool / notice / retry / error`，步骤在渲染层由 `step_no` 聚合，不落库） |
@@ -1740,11 +1761,14 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | `desk_setting` | 设置（`key / value`） |
 | `desk_skill` | 技能状态（`id` 目录名 / `name / description / version / source / source_id / enabled`，目录内容为权威） |
 | `desk_mcp` | MCP 服务（`name / type / transport / url / headers / command / args / env / cwd / config / remark / enabled / health`） |
+| `desk_knowledge_base` | 知识库（`id / name / description / embed_provider_id / embed_model_id / chunk_size / chunk_overlap / top_k / add_time / update_time`） |
+| `desk_knowledge_doc` | 知识文档（`id / base_id / name / content / file_type / chunk_count / status / add_time / update_time`；`status` 为未处理 / 已向量化 / 失败，名称不含扩展名） |
+| `desk_knowledge_chunk` | 知识分块（`id / base_id / doc_id / chunk_index / content / embedding / embedding_dim / add_time`；`embedding` 为 Float32 BLOB） |
 | `desk_scheduled_task` | 定时任务（`id / name / handle_prompt / handle_project_id / handle_agent_id / handle_provider_id / handle_model_id / handle_reasoning_level / handle_resource_permission / trigger_expression / handle_session_mode / handle_session_block_policy / trigger_expired_policy / handle_timeout_minutes / trigger_enabled / trigger_last_at / handle_last_status / handle_last_error / handle_last_session_id / add_time / update_time`） |
 | `desk_scheduled_log` | 运行日志（`id / task_id / trigger_type / slot_at / status / session_id / error / add_time / update_time`；`(task_id, slot_at)` 局部唯一，记录每次触发与失败跳过原因；不自动裁剪，按任务 + 时间范围手动清理，删除任务时一并清理） |
 | `desk_app_setting` | 应用状态（`app_id / installed / enabled / config / add_time / update_time`，安装与启用分离，`config` 为应用各自 JSON） |
 
-- **系统配置项**：应用名称 / Slogan / 品牌资源、主题（浅色 / 深色 / 跟随系统 + 多主题配色）、语言（中 / 英）、Node / Python 运行环境 PATH、开发者模式、定时任务不休眠 / 最大并发 / 巡检间隔等，统一存 `desk_setting`；Agent 指令与能力开关存 `desk_agent`，项目记忆开关与内容存 `desk_project`，会话摘要存 `desk_session`，定时任务存 `desk_scheduled_task`，应用安装 / 启用 / 配置存 `desk_app_setting`；
+- **系统配置项**：应用名称 / Slogan / 品牌资源、主题（浅色 / 深色 / 跟随系统 + 多主题配色）、语言（中 / 英）、Node / Python 运行环境 PATH、开发者模式、定时任务不休眠 / 最大并发 / 巡检间隔等，统一存 `desk_setting`；Agent 指令与能力开关存 `desk_agent`，长期记忆内容存 `desk_memory`（开关存 `desk_setting`），知识库配置 / 文档 / 分块存 `desk_knowledge_*`，会话摘要存 `desk_session`，定时任务存 `desk_scheduled_task`，应用安装 / 启用 / 配置存 `desk_app_setting`；
 - **数据目录**：macOS / Linux 默认 `~/.config/xxl-ai-desk`，Windows 默认 `%APPDATA%\xxl-ai-desk`；可自定义，配置写入固定引导目录下的 `xxl-ai-desk-config.json`，修改后重启生效。
 
 #### 6.5.3、数据目录设计
@@ -1774,6 +1798,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 ├── xxl-ai-desk.sqlite   # 数据库
 ├── skills/              # SKILL
 ├── projects/default/    # 项目根目录（含默认项目空间）
+├── knowledge/           # 知识库（每个知识库一个子目录，存原文件与上传临时文件）
 ├── notes/               # 笔记
 └── tmp/log/             # 临时文件与日志（便于用户直接查看）
 
@@ -1806,7 +1831,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 本地版的对话落库目标是「**已产生的内容尽量不丢**」，而不是等整轮结束再一次性写入。持久化分三层：
 
-1. **用户提问即时落库**：`harness/main/loop/turn.ts#runTurn` 校验会话后，先调用 `sessionService#startTurn` 写入用户消息并取得本轮 `turnId`，再解析模型目标、组装历史与执行运行时；模型调用、工具执行、冷启动期间异常退出，用户已发送内容都能恢复；
+1. **用户提问即时落库**：`harness/main/loop/turn.ts#runTurn` 校验会话后，先调用 `sessionService#startTurn` 写入用户消息并取得本轮 `turnId`，再解析模型目标、按需检索知识库、组装历史与执行运行时；模型调用、工具执行、冷启动期间异常退出，用户已发送内容都能恢复；
 2. **完成消息快照落库**：worker 在 `message_end` 回传 `checkpoint` 事件（本轮截至当前的全部新增消息）。主进程按 `turnId` 幂等重写本轮助手 / 工具消息：保留用户提问行，删除本轮其余旧行后按最新快照重建（`replaceTurnMessages`），因此工具调用与工具结果都在完成时立即持久化；
 3. **流式草稿定时落库**：主进程聚合 `delta / thinking`，每 3 秒把当前未结束的回复作为草稿写入本轮，草稿只包含正文 / 思考，不包含未完成的工具调用；长回复执行中途异常时仍能恢复已输出内容。
 
@@ -1835,8 +1860,9 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 1. 关闭当前连接，先复制旧库到同目录备份文件 `{原文件名}-backup-{yyyyMMdd-HHmmss}{后缀}`；同一秒多次重建时追加序号，避免覆盖；
 2. 删除数据库文件及其 `-wal` / `-shm` / `-journal`，按最新 DDL 重建并执行各域种子；
-3. 业务数据目录初始化时补齐 `projects/default` 等默认数据，保证启动后至少有一个可用项目；
-4. 重建成功后弹出启动提示，说明原因、结构差异、备份文件路径与日志目录；重建失败则弹出启动失败提示并退出，避免停留在白屏。
+3. 重建后主动尝试从备份库读取 `desk_provider`，按新旧版本同名字段同步供应商与模型；新库已有供应商时跳过，备份缺失、旧表缺列或单条数据非法只记录日志，不阻断启动；
+4. 业务数据目录初始化时补齐 `projects/default` 等默认数据，保证启动后至少有一个可用项目；
+5. 重建成功后弹出启动提示，说明原因、结构差异、备份文件路径与日志目录；重建失败则弹出启动失败提示并退出，避免停留在白屏。
 
 按仓库约定，本地版**不为历史字段做迁移脚本**：结构不兼容时以备份 + 重建恢复可用性，旧数据保留在备份文件中。升级前的重要数据由用户按备份文件自行恢复；默认项目、数据目录与权限规则由初始化流程统一兜底。
 
@@ -2128,17 +2154,18 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 1、【优化】权限拦截逻辑优化：写操作意图识别增强，降低人工介入频率提升操作体验；
 - 2、【重构】会话步骤模型与渲染区重构：会话步骤模型统一为Message/Step/Event模型，会话过程、会话过程及会话轨迹渲染逻辑统一，提升可维护性和可扩展性；
 - 3、【性能】会话隔离及性能优化：会话区域及工具面板渲染隔离，避免会话切换卡顿；同时限制并行渲染会话数量，避免会话过度导致内存占用过高；
-- 4、【ING】知识库：新增支持知识库能力，支持Markdown、Text、Word、PDF、PPT等类型文档解析与向量化，通过Agent关联绑定、并在会话中检索使用；
-  - 新增知识库功能，放在扩展中心下面；
-  - 知识库，属性同云版，支持云版相同文件格式；知识库的文件，维护在数据目录下 knowledge 子目录下，每个知识库一个子目录；
-  - 知识文档管理，仅支持文件形式，可所选文件上传到知识库子目录下；知识查看知识库下的 文档数；
-  - 知识库，知识绑定嵌入模型，向量数据存储在 sqlite中；新建知识库 + 知识库文档表，同云版；
-  - Agent支持关联知识库，同云版；会话时，Agent可检索知识库文档内容，同云版；会话event中， 新增 检索知识库 事件，同云版；
+- 4、【新增】知识库：新增知识库能力，支持Markdown、Text、Word、PDF、PPT等丰富文档类型，支持文档自动解析与向量化检索；通过Agent关联绑定并在会话中检索使用，提升知识沉淀与复用能力；
 - 5、【ING】Bot功能：
   - 定位：拥有独立身份与长期记忆、可自主发起并持续执行任务，且行动受权限边界约束的个人助理实体。
   （区别：Agent 是“会什么”，Session 是“这一次”，Schedule 是“什么时候”，Bot/Personal Agent 是“谁在替你长期做事”。）
-  - 模型：新增 desk_bot/desk_bot_message/desk_bot_task；
-  - 能力：负责身份、指令、记忆、模型、项目配置、任务编排、活动摘要；不负责Loop、工具执行；
+  - 模型：
+    - desk_bot：Bot定义，暂定全局唯一/只有1条数据，维护指令、记忆、模型、可操作Agent、可操作项目等；
+    - desk_bot_message：用户和Bot之间的会话消息；Bot可以主动发起与普通会话，代理用户的身份；
+    - desk_bot_task：长程任务的定义和执行，包括：任务定义（任务目标 + 验收标准 + 动态规划步骤）、任务实例（任务实例 + 每步进展 + 当前步骤）；
+  - 能力：
+    - 任务委派监督：Bot是任务的委派方和监督者，自身不负责任务执行；通过新建会话分配给Agent执行任务，监督和验收Agent执行结果；
+    - 长程任务驱动：Bot通过循环检测/2min，持续驱动任务朝着目标执行；若任务失败、阻塞或中断等非预期情况，会主动推动任务朝着目标执行；同时会检测并避免死循环；
+- 6、【优化】升级兼容优化：识别系统模型变化时，在备份旧表初始化新表之后，主动尝试同步供应商模型表数据；
 
 
 **【云版（Web 服务端）】**
@@ -2200,64 +2227,15 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 | Skill    | 管理、发现	               | Yes	  | Yes  |
 | Mcp	      | 管理、发现	               | Yes	  | Yes  |
 | 工具	     | 文件、bash	               | Yes  | Yes  |
-| Rag	      | 资料、知识向量化	         | Yes  | No   |
+| Rag	      | 资料、知识向量化	         | Yes  | Yes   |
 | 模型	     | 对话、内嵌	               | Yes  | Yes  |
 | 项目	     | 项目、模式、文件	         | Yes  | Yes  |
 | 会话	     | 消息、压缩，+文件		  | Yes    | Yes |
-| 记忆	     | 长期记忆，		 | Yes项目   | Yes项目  |
+| 记忆	     | 长期记忆，		 | Yes访客xAgent   | Yes项目  |
 | 定时任务	 | 任务		                | No | Yes  |
 
-- 10、产品功能/菜单设计：
-
-```
-========= 云版：
-首页：
-Agent智能体：
-对话和记忆：
-    - 对话管理：（用户、Agent筛选，session 独立表筛选）
-    - 长期记忆：（用户 x Agent维度，memory独立表维护）
-定时任务：                                               【+功能：任务管理、任务日志】
-扩展中心：                                              
-    SKILL技能
-    MCP工具：
-    内置工具：                                           【+菜单：工具维护、按需配置】
-RAG知识库：                                             【+展示：资料管理/RAG展示】
-供应商模型：（对话/内嵌/多模态）
-系统管理：
-    - 业务空间：
-    - 用户管理：
-    - 配置管理：
-    - 审计日志：
-帮助中心：
-
-========= Desk：
-会话：（项目/会话）
-定时任务：
-    任务列表
-    运行日志
-    调度设置
-扩展中心：
-    Agent智能体：                    
-    MCP工具：
-    SKILL技能：
-    内置工具：
-应用中心：
-    我的应用：
-    应用市场：
-系统设置：
-    模型供应商：（对话/内嵌/多模态）
-    会话和记忆：
-        - 对话管理：（项目、Agent筛选，session；操作管理）    【+待重构，session表，配置】
-        - 项目记忆：（项目列表，memory属性；开关、管理）      【+待重构，独立表】
-    运行设置：
-    ---
-    常规：
-    个性化：
-    关于我们：
-```
-
-- 11、SKILL版本：SKILL支持版本管理，支持多版本内容管理和升级切换；
-- 12、Computer Use；
+- 10、SKILL版本：SKILL支持版本管理，支持多版本内容管理和升级切换；
+- 11、Computer Use；
 
 ## 八、其他
 

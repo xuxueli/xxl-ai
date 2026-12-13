@@ -262,7 +262,7 @@ async function onSave(): Promise<void> {
   <el-drawer
     v-model="visible"
     :title="title"
-    size="600px"
+    size="720px"
     class="schedule-drawer"
     append-to-body
     destroy-on-close
@@ -468,12 +468,6 @@ async function onSave(): Promise<void> {
 
 :global(.schedule-drawer .el-drawer__body) {
   overflow-x: hidden;
-  padding-top: 12px;
-}
-
-:global(.schedule-drawer .el-drawer__header) {
-  margin-bottom: 8px;
-  padding-bottom: 0;
 }
 
 .form-section {

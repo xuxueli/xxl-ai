@@ -45,7 +45,9 @@ export function appendPart(message: UiMessage, part: MessagePart): void {
         last.type !== 'text' ||
         part.type !== 'text' ||
         Boolean(last.retry) === Boolean(part.retry)
-      if (sameError && sameScope && sameRetry) {
+      /* 重试提示是独立事件：逐条成段展示，不能与上一条拼接成一行 */
+      const retryPart = part.type === 'text' && part.retry
+      if (sameError && sameScope && sameRetry && !retryPart) {
         last.text += part.text
         return
       }
@@ -134,12 +136,11 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
       /* 事件正文属于执行过程：展开时展示，最终正文只取 record.content */
       if (item.kind === 'answer') {
         if (!item.result) continue
-        if (
-          item.id === lastAnswerId &&
-          record.content &&
-          record.status !== 'error' &&
-          record.status !== 'aborted'
-        ) {
+        /*
+         * 最后一个模型步骤正文即最终正文（record.content 已包含失败 / 中断时追加的备注），
+         * 过程区不再重复展示，避免终态错误提示同时出现在过程与正文。
+         */
+        if (item.id === lastAnswerId && record.content) {
           continue
         }
         appendPart(message, { type: 'text', text: item.result, processOnly: true })

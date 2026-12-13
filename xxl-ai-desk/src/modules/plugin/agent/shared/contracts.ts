@@ -57,6 +57,8 @@ export interface AgentDTO {
   skillIds: string[]
   /* 选用的 MCP 服务 id 列表 */
   mcpIds: number[]
+  /* 关联的知识库 id 列表 */
+  kbIds: number[]
   /* 内置工具分类开关 */
   tools: AgentToolSwitches
   /* 是否默认内置 Agent（禁止删除） */
@@ -85,6 +87,8 @@ export interface AgentSaveInput {
   skillIds?: string[]
   /* MCP id 列表 */
   mcpIds?: number[]
+  /* 知识库 id 列表 */
+  kbIds?: number[]
   /* 内置工具分类开关 */
   tools?: Partial<AgentToolSwitches>
 }

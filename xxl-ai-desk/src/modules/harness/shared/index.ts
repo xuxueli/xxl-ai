@@ -17,7 +17,8 @@ export type {
   HarnessTurnMessage,
   HistoryMessage,
   ProjectMessageGroup,
-  ProjectMessages
+  ProjectMessages,
+  TurnToolEventInput
 } from './ports'
 export type {
   ApprovalInteractionRequest,

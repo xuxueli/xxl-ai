@@ -506,7 +506,7 @@ onBeforeUnmount(stopSummaryPolling)
       v-model="drawerVisible"
       class="summary-drawer"
       :title="t('toolPanel.observation.summary')"
-      size="640px"
+      size="720px"
       append-to-body
     >
       <MarkdownBlock v-if="!editing" :content="summary?.content || ''" class="summary-view" />
@@ -698,17 +698,11 @@ onBeforeUnmount(stopSummaryPolling)
   font-size: var(--desk-font-base);
 }
 
-:global(.summary-drawer .el-drawer__header) {
-  margin-bottom: 8px;
-  padding-bottom: 0;
-}
-
 /* 正文改为纵向 flex：查看区 / 编辑区自行占满剩余高度，避免双滚动 */
 :global(.summary-drawer .el-drawer__body) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding-top: 12px;
 }
 
 /* 编辑区撑满抽屉正文高度，避免输入框偏矮 */
