@@ -173,17 +173,17 @@ function onEditMemory(row: MemoryDTO): void {
       row-key="projectId"
     >
       <!--
-        列宽：项目 / 记忆内容弹性占用剩余空间，更新时间与操作列固定宽度，
-        避免宽窗口下操作列被拉空、窄窗口下其他列过于拥挤。
+        列宽：项目固定宽度、记忆内容弹性占用剩余空间，更新时间与操作列固定宽度，
+        保证操作列两个按钮完整展示，内容列拿到窗口加宽后的主要空间。
       -->
       <el-table-column
         :label="t('memory.project')"
-        min-width="140"
+        width="200"
         prop="projectName"
         show-overflow-tooltip
         class-name="memory-project-cell"
       />
-      <el-table-column :label="t('memory.content')" min-width="220">
+      <el-table-column :label="t('memory.content')" min-width="300">
         <template #default="{ row }">
           <el-tooltip
             placement="bottom-start"
@@ -202,12 +202,12 @@ function onEditMemory(row: MemoryDTO): void {
           </el-tooltip>
         </template>
       </el-table-column>
-      <el-table-column :label="t('memory.updateTime')" width="160" align="center">
+      <el-table-column :label="t('memory.updateTime')" width="170" align="center">
         <template #default="{ row }">
           {{ formatLocaleDateTime(row.updateTime, '-') }}
         </template>
       </el-table-column>
-      <el-table-column :label="t('common.actions')" width="120" align="center">
+      <el-table-column :label="t('common.actions')" width="150" align="center">
         <template #default="{ row }">
           <div class="row-actions">
             <el-button text type="primary" class="action-trigger" @click="onViewMemory(row)">
