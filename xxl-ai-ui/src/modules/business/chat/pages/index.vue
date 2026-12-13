@@ -862,6 +862,8 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     addTime: now
   }
   messages.value.push(assistantMsg)
+  /* 取回列表中的响应式代理：流式增量必须写入代理，直接改原始对象不会触发渲染 */
+  const liveAssistantMsg = messages.value[messages.value.length - 1]
   const currentSession = sessionList.value.find((item) => item.id === sessionId)
   if (currentSession) currentSession.status = 'running'
   submitting.value = false
@@ -872,7 +874,7 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
   try {
     const outcome = await sendMessage(
       { uuid: uuid.value, visitorId: visitorId.value, sessionId, content, attachments: files },
-      createStreamHandlers(assistantMsg, token)
+      createStreamHandlers(liveAssistantMsg, token)
     )
     if (activeToken !== token) return ok
     if (outcome === 'timeout') {
