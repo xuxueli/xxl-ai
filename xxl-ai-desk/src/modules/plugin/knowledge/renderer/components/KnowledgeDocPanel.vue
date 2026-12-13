@@ -4,6 +4,7 @@
  * @author xuxueli 2026-12-13
  */
 import { computed, onMounted, ref, watch } from 'vue'
+import type { CSSProperties } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@modules/common/renderer/api'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
@@ -28,6 +29,7 @@ const searchQuery = ref('')
 const searching = ref(false)
 const searched = ref(false)
 const searchHits = ref<KnowledgeHit[]>([])
+const hitTipWidth = ref(0) /* 命中内容浮层宽度：跟随表格列宽 */
 
 /* 编辑文档 */
 const editVisible = ref(false)
@@ -172,6 +174,17 @@ async function onSearch(): Promise<void> {
   }
 }
 
+/* 命中内容浮层样式：宽度与所在表格列宽一致 */
+const hitTipStyle = computed<CSSProperties>(() =>
+  hitTipWidth.value > 0 ? { width: `${hitTipWidth.value}px` } : {}
+)
+
+/* 记录命中内容列宽（单元格含内边距，浮层同宽以对齐表格列） */
+function syncHitTipWidth(event: MouseEvent): void {
+  const cell = (event.currentTarget as HTMLElement).closest('.el-table__cell')
+  hitTipWidth.value = cell ? Math.round(cell.getBoundingClientRect().width) : 0
+}
+
 /* 下载原文件 */
 async function onDownload(row: KnowledgeDocDTO): Promise<void> {
   try {
@@ -278,7 +291,6 @@ function statusLabel(status: number): string {
           <el-icon><UploadFilled /></el-icon>{{ uploading ? t('knowledge.uploading') : t('knowledge.upload') }}
         </el-button>
         <el-button
-          type="primary"
           :loading="vectorizingAll"
           :disabled="docs.length === 0 || uploading"
           @click="onVectorizeAll"
@@ -361,8 +373,10 @@ function statusLabel(status: number): string {
     <el-dialog
       v-model="searchVisible"
       :title="t('knowledge.vectorSearch')"
-      width="860px"
+      width="1080px"
+      class="knowledge-search-dialog"
       append-to-body
+      destroy-on-close
     >
       <div class="search-bar">
         <el-input
@@ -389,15 +403,16 @@ function statusLabel(status: number): string {
         <el-table-column :label="t('knowledge.score')" width="100">
           <template #default="{ row }">{{ Number(row.score).toFixed(4) }}</template>
         </el-table-column>
-        <el-table-column :label="t('knowledge.hitContent')" min-width="320">
+        <el-table-column :label="t('knowledge.hitContent')" min-width="480">
           <template #default="{ row }">
             <el-tooltip
               placement="top-start"
               popper-class="knowledge-hit-tooltip"
+              :popper-style="hitTipStyle"
               :show-after="200"
               :enterable="true"
             >
-              <span class="hit-text">{{ row.text }}</span>
+              <span class="hit-text" @mouseenter="syncHitTipWidth($event)">{{ row.text }}</span>
               <template #content>
                 <div class="hit-tooltip-content">{{ row.text }}</div>
               </template>
@@ -561,12 +576,23 @@ function statusLabel(status: number): string {
   resize: none;
 }
 
-/* 向量检测：查询栏 */
+/* 向量检测：查询栏（输入框占 70%，按钮紧随其后） */
 .search-bar {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
+}
+
+.search-bar :deep(.el-input) {
+  flex: 0 0 70%;
+  width: 70%;
+}
+
+/* 向量检测弹窗：字体与文档管理表格一致（弹层挂到 body，需全局声明） */
+:global(.knowledge-search-dialog) {
+  --el-font-size-base: var(--desk-font-base);
+  max-width: 92vw;
 }
 
 /* 命中内容：单行截断，悬浮框限宽滚动 */
@@ -578,11 +604,13 @@ function statusLabel(status: number): string {
 }
 
 :global(.knowledge-hit-tooltip) {
-  max-width: 420px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
 }
 
 :global(.knowledge-hit-tooltip .hit-tooltip-content) {
-  max-height: 240px;
+  max-height: min(240px, calc(100vh - 96px));
   overflow: auto;
   font-size: var(--desk-font-sm);
   line-height: 1.6;
