@@ -30,13 +30,15 @@ files:
   # 原生依赖的构建期产物不参与运行：两者运行期都直接加载 prebuilds 中的 .node
   - '!node_modules/better-sqlite3/{deps,src,build}/**'
   - '!node_modules/node-pty/{deps,src,third_party}/**'
-  # 编译原生模块用的 C++ 头文件，运行期不加载
-  - '!node_modules/node-addon-api/**'
+  # Windows 调试符号：node-pty 的 win32 prebuilds 中 .pdb 占一半以上体积，运行期不加载
+  - '!**/*.pdb'
+  # 编译原生模块用的 C++ 头文件，运行期不加载（含依赖内嵌套副本）
+  - '!**/node_modules/node-addon-api/**'
   # @google/genai 在 Node 下只走 dist/node 入口；dist 根与 web 变体是浏览器/多运行时产物
   - '!node_modules/@google/genai/dist/{index.cjs,index.mjs}'
   - '!node_modules/@google/genai/dist/web/**'
-  # fetch-blob 仅在缺少全局 ReadableStream 时才会降级使用，Electron 运行时始终自带
-  - '!node_modules/web-streams-polyfill/**'
+  # fetch-blob 仅在缺少全局 ReadableStream 时才会降级使用，Electron 运行时始终自带（含依赖内嵌套副本）
+  - '!**/node_modules/web-streams-polyfill/**'
 # 仅保留中英文 Electron 运行时语言包，其余 locale 与业务无关
 electronLanguages:
   - zh-CN
