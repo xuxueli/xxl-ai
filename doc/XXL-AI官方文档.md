@@ -287,7 +287,7 @@ docker compose down
 
 支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：
 
-- **Docker镜像打包**：
+- **Docker镜像打包（可选）**：
 
 ```
 # 第一步：构建前端并同步产物（npm run build 构建 dist，npm run sync:dist 复制到 xxl-ai-api 静态资源目录）
