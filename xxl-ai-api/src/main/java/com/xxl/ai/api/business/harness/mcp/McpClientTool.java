@@ -203,8 +203,9 @@ public class McpClientTool {
     /**
      * Streamable HTTP 传输：url（完整消息端点） + headers
      *
-     * SDK 传输层按 「base = scheme://host:port、endpoint = url.path」构建，
-     * 保证配置的服务地址精确作为 MCP 消息端点使用（避免 resolve("/mcp") 覆盖路径导致的 404）
+     * SDK 传输层按 「base = scheme://host:port、endpoint = 路径 + 查询参数」构建，
+     * 保证配置的服务地址精确作为 MCP 消息端点使用（避免 resolve("/mcp") 覆盖路径导致的 404）。
+     * 查询参数必须原样保留，连通测试与 Agent 运行时共用此方法。
      */
     private McpClientTransport buildHttpTransport(McpConfig config) {
         if (config.url == null || config.url.isEmpty()) {
@@ -218,6 +219,11 @@ public class McpClientTool {
                 baseUri = uri.getScheme() + "://" + uri.getAuthority();
                 String path = uri.getPath();
                 endpoint = (path == null || path.isEmpty()) ? "/mcp" : path;
+                /* 密钥等参数在 query 上，拆成 path 后必须拼回，否则请求会丢鉴权 */
+                String query = uri.getRawQuery();
+                if (query != null && !query.isEmpty()) {
+                    endpoint = endpoint + "?" + query;
+                }
             }
         } catch (IllegalArgumentException e) {
             logger.warn("MCP 服务地址解析失败, 使用原样地址, err={}", e.getMessage());
