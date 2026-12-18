@@ -6,7 +6,7 @@
  * @author xuxueli 2026-11-07
  */
 
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, statSync } from 'fs'
 import { basename, dirname, extname, join } from 'path'
 import Database from 'better-sqlite3'
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3'
@@ -16,6 +16,11 @@ import { getDbFile, getSkillsDir } from '../config/paths'
 let sqlite: Database.Database | null = null
 /* Drizzle 实例（业务读写用） */
 let database: BetterSQLite3Database | null = null
+
+/* 数据库文件增量回收阈值：256MB */
+const DATABASE_RECLAIM_THRESHOLD_BYTES = 256 * 1024 * 1024
+/* WAL 日志文件体积上限：32MB */
+const WAL_SIZE_LIMIT_BYTES = 32 * 1024 * 1024
 
 /* 字段结构：是否必填、是否有默认值（用于识别旧版必填字段） */
 interface ColumnInfo {
@@ -80,6 +85,27 @@ export function getDb(): BetterSQLite3Database {
   return database
 }
 
+/* 检测数据库文件容量：超过阈值时执行增量回收，释放空闲页 */
+export function reclaimDatabaseSpaceIfNeeded(): void {
+  if (!sqlite) {
+    return
+  }
+  let fileSize = 0
+  try {
+    fileSize = statSync(getDbFile()).size
+  } catch {
+    return
+  }
+  if (fileSize <= DATABASE_RECLAIM_THRESHOLD_BYTES) {
+    return
+  }
+  const freePages = Number(sqlite.pragma('freelist_count', { simple: true })) || 0
+  if (freePages <= 0) {
+    return
+  }
+  sqlite.exec(`PRAGMA incremental_vacuum(${freePages})`)
+}
+
 /* 打开库并建表、校验结构、播种；返回失败原因，成功返回 null */
 function tryOpenDatabase(
   file: string,
@@ -91,7 +117,10 @@ function tryOpenDatabase(
   try {
     const connection = new Database(file)
     sqlite = connection
+    /* 增量回收模式必须在建表前设置；WAL 在 checkpoint 后按上限截断日志文件 */
+    connection.pragma('auto_vacuum = INCREMENTAL')
     connection.pragma('journal_mode = WAL')
+    connection.pragma(`journal_size_limit = ${WAL_SIZE_LIMIT_BYTES}`)
     connection.exec(ddl)
     /* 建表后仍有缺字段，说明是旧版表结构，新代码写入会失败 */
     const mismatch = describeMismatch(expected, readSchema(connection))

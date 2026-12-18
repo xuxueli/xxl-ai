@@ -371,6 +371,7 @@ onMounted(() => {
 }
 
 :deep(.el-dropdown-menu__item.picker-active) {
+  background: var(--el-dropdown-menuItem-hover-fill);
   color: var(--desk-primary);
   font-weight: 600;
 }

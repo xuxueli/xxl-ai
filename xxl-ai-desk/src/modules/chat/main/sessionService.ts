@@ -9,7 +9,7 @@
 import { and, asc, count, desc, eq, gt, inArray } from 'drizzle-orm'
 import { stat } from 'fs/promises'
 import { basename, relative, resolve } from 'path'
-import { getDb } from '@modules/common/main/db'
+import { getDb, reclaimDatabaseSpaceIfNeeded } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
 import { assertInside } from '@modules/common/main/utils/pathGuard'
 import { fileKindOf } from '@modules/common/shared/fileTypes'
@@ -321,6 +321,7 @@ export function deleteSession(id: number): void {
   })
   removedSessionIds.add(id)
   disposeTerminalsBySession(String(id))
+  reclaimDatabaseSpaceIfNeeded()
 }
 
 /* 会话消息（按 id 升序） */

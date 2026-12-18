@@ -424,6 +424,10 @@ function onKeydown(event: KeyboardEvent): void {
                     v-for="model in item.models"
                     :key="`${item.id}::${model.id}`"
                     class="model-choice"
+                    :class="{
+                      'picker-active':
+                        item.id === currentProviderId && model.id === currentModelId
+                    }"
                     :command="`${item.id}::${model.id}`"
                   >
                     {{ model.id }}
@@ -731,8 +735,9 @@ function onKeydown(event: KeyboardEvent): void {
   flex: 0 1 auto;
 }
 
-/* 选择器下拉：当前项高亮；下拉项图标与文案留白 */
+/* 选择器下拉：当前项与悬浮项同底色；下拉项图标与文案留白 */
 :deep(.el-dropdown-menu__item.picker-active) {
+  background: var(--el-dropdown-menuItem-hover-fill);
   color: var(--desk-primary);
   font-weight: 600;
 }

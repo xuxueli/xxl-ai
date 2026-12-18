@@ -7,6 +7,7 @@ import { BROWSER_IPC } from '@modules/toolPanel/browser/shared'
 import { getCacheDir, getDataDir } from '@modules/common/main/config/paths'
 import { initDatabaseFromModules } from '@main/db'
 import type { DatabaseInitResult } from '@modules/common/main/db'
+import { reclaimDatabaseSpaceIfNeeded } from '@modules/common/main/db'
 import { setMainLanguage } from '@modules/common/main/i18n'
 import { getBrandingAssets, getSettings } from '@modules/settings/settings/main'
 import { purgeExpiredEventPayloads } from '@modules/chat/main'
@@ -86,6 +87,8 @@ async function bootstrap(): Promise<void> {
     }
     /* 清理过期模型通讯记录 */
     purgeExpiredEventPayloads()
+    /* 重启检测数据库容量：超过阈值时执行增量回收 */
+    reclaimDatabaseSpaceIfNeeded()
     cleanupGithubArchiveTemps()
     ensureSeedProviders()
     /* 供应商就绪后补齐示例定时任务的默认模型 */

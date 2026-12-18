@@ -1147,6 +1147,10 @@ html.dark .el-button--primary {
   color: var(--desk-danger);
 }
 
+.permission-dropdown .el-dropdown-menu__item.permission-danger.picker-active {
+  background: color-mix(in srgb, var(--desk-danger) 8%, transparent);
+}
+
 .permission-dropdown .el-dropdown-menu__item.permission-danger.picker-active .el-icon {
   color: var(--desk-danger);
 }

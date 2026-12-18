@@ -68,7 +68,12 @@ const examples = [
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="__new__">+ {{ t('project.new') }}</el-dropdown-item>
-            <el-dropdown-item v-for="item in project.projects" :key="item.id" :command="item.id">
+            <el-dropdown-item
+              v-for="item in project.projects"
+              :key="item.id"
+              :command="item.id"
+              :class="{ 'picker-active': item.id === project.currentId }"
+            >
               {{ item.name }}
             </el-dropdown-item>
           </el-dropdown-menu>
@@ -85,7 +90,12 @@ const examples = [
         <template #dropdown>
           <el-dropdown-menu>
             <el-dropdown-item command="__new__">+ {{ t('agent.new') }}</el-dropdown-item>
-            <el-dropdown-item v-for="item in agent.agents" :key="item.id" :command="item.id">
+            <el-dropdown-item
+              v-for="item in agent.agents"
+              :key="item.id"
+              :command="item.id"
+              :class="{ 'picker-active': item.id === agent.currentId }"
+            >
               {{ item.name }}
             </el-dropdown-item>
           </el-dropdown-menu>
@@ -164,6 +174,13 @@ const examples = [
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 项目 / Agent 下拉：当前项与悬浮项同底色 */
+:deep(.el-dropdown-menu__item.picker-active) {
+  background: var(--el-dropdown-menuItem-hover-fill);
+  color: var(--desk-primary);
+  font-weight: 600;
 }
 
 /* 空态示例：与输入框同宽居中，纯文字入口（无背景框） */
