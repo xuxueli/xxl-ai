@@ -9,6 +9,7 @@ import { useSkillStore } from '@modules/plugin/skill/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import SkillDiscoverDetailDrawer from '@modules/plugin/skill/renderer/components/SkillDiscoverDetailDrawer.vue'
 import type { SkillDiscoverItem, SkillDTO } from '@modules/plugin/skill/shared'
 
@@ -224,7 +225,7 @@ onUnmounted(() => {
         </template>
       </el-skeleton>
 
-      <el-empty
+      <DeskEmpty
         v-else-if="!skill.discovering && skill.discoverItems.length === 0 && !skill.discoverError"
         :description="t('plugin.skillCenter.discoverEmpty')"
       />

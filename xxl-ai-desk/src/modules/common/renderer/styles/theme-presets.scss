@@ -24,21 +24,22 @@
  * ============================================================ */
 :root,
 [data-palette='minimal'] {
-  --theme-brand: #666666;
-  --theme-brand-strong: #444444;
+  /* 默认浅色：轻量冷灰白 + 柔和中灰层次，避免纯灰过重发闷 */
+  --theme-brand: #72727b;
+  --theme-brand-strong: #5f5f69;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #efefef;
-  --theme-sidebar: #f7f7f7;
+  --theme-chrome: #f4f4f5;
+  --theme-sidebar: #fcfcfc;
   --theme-content: #ffffff;
-  --theme-elevated: #fafafa;
-  --theme-border: #d9d9d9;
-  --theme-text: #444444;
-  --theme-text-secondary: #666666;
-  --theme-text-tertiary: #717171;
+  --theme-elevated: #fafafb;
+  --theme-border: #e9e9ec;
+  --theme-text: #4b4b51;
+  --theme-text-secondary: #6a6a70;
+  --theme-text-tertiary: #737379;
   --theme-success: #107c10;
   --theme-warning: #9a6700;
   --theme-danger: #d13438;
-  --theme-info: #666666;
+  --theme-info: #71717a;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #000000;
@@ -48,17 +49,17 @@
  * 石墨灰（Graphite）· 冷中性石墨灰，三档表面同为中性色温
  * ============================================================ */
 [data-palette='classic'] {
-  --theme-brand: #3f3f46;
-  --theme-brand-strong: #2a2a30;
+  --theme-brand: #70707c;
+  --theme-brand-strong: #5c5c69;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e2e4e7;
-  --theme-sidebar: #f1f3f5;
-  --theme-content: #fbfcfd;
-  --theme-elevated: #f4f6f8;
-  --theme-border: #d5d8dc;
-  --theme-text: #1f2328;
-  --theme-text-secondary: #4b5563;
-  --theme-text-tertiary: #676e7c;
+  --theme-chrome: #f0f0f2;
+  --theme-sidebar: #f7f8f9;
+  --theme-content: #fcfdfe;
+  --theme-elevated: #f6f8f9;
+  --theme-border: #e6e8ea;
+  --theme-text: #414a54;
+  --theme-text-secondary: #5d697a;
+  --theme-text-tertiary: #6b7280;
   --theme-success: #1f7a4d;
   --theme-warning: #8a6a16;
   --theme-danger: #d93025;
@@ -72,17 +73,17 @@
  * 冰蓝（Ice Blue）· 低彩度钢蓝，冷峻克制
  * ============================================================ */
 [data-palette='nord'] {
-  --theme-brand: #4a6f92;
-  --theme-brand-strong: #385a75;
+  --theme-brand: #4d7498;
+  --theme-brand-strong: #3c617e;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #dde5ef;
-  --theme-sidebar: #eef3f9;
-  --theme-content: #fcfdff;
-  --theme-elevated: #f3f7fc;
-  --theme-border: #cbd6e4;
-  --theme-text: #2e3440;
-  --theme-text-secondary: #55606f;
-  --theme-text-tertiary: #646f80;
+  --theme-chrome: #edf1f6;
+  --theme-sidebar: #f6f8fb;
+  --theme-content: #fdfeff;
+  --theme-elevated: #f5f8fc;
+  --theme-border: #e1e7ee;
+  --theme-text: #41495a;
+  --theme-text-secondary: #5d6979;
+  --theme-text-tertiary: #677283;
   --theme-success: #3f7d4e;
   --theme-warning: #9b6c1b;
   --theme-danger: #b25a63;
@@ -96,17 +97,17 @@
  * 湖蓝（Lake Blue）· 清澈天青蓝点缀，中性冷灰底
  * ============================================================ */
 [data-palette='onedark'] {
-  --theme-brand: #2f63c8;
-  --theme-brand-strong: #2048a0;
+  --theme-brand: #3a6dd1;
+  --theme-brand-strong: #2657c0;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #dde4ee;
-  --theme-sidebar: #eef2f8;
-  --theme-content: #fdfdff;
-  --theme-elevated: #f3f6fb;
-  --theme-border: #ccd6e4;
-  --theme-text: #383a42;
-  --theme-text-secondary: #5d616c;
-  --theme-text-tertiary: #696e79;
+  --theme-chrome: #edf0f5;
+  --theme-sidebar: #f6f8fb;
+  --theme-content: #fefeff;
+  --theme-elevated: #f6f8fb;
+  --theme-border: #e2e7ee;
+  --theme-text: #464953;
+  --theme-text-secondary: #646874;
+  --theme-text-tertiary: #6d727d;
   --theme-success: #40803f;
   --theme-warning: #9a6901;
   --theme-danger: #c44a3f;
@@ -120,17 +121,17 @@
  * 东京靛蓝（Tokyo Indigo）· 夜幕靛紫蓝，彩度更高
  * ============================================================ */
 [data-palette='tokyo-night'] {
-  --theme-brand: #4a3fc4;
-  --theme-brand-strong: #382fa3;
+  --theme-brand: #6a61cf;
+  --theme-brand-strong: #5349ca;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e2e4f3;
-  --theme-sidebar: #eff1fa;
-  --theme-content: #fcfcff;
-  --theme-elevated: #f4f5fc;
-  --theme-border: #d2d5ea;
-  --theme-text: #2f3556;
-  --theme-text-secondary: #595f83;
-  --theme-text-tertiary: #666c89;
+  --theme-chrome: #eeeff7;
+  --theme-sidebar: #f6f7fc;
+  --theme-content: #fdfdff;
+  --theme-elevated: #f6f7fc;
+  --theme-border: #e2e3f0;
+  --theme-text: #3e4671;
+  --theme-text-secondary: #5f668c;
+  --theme-text-tertiary: #69708e;
   --theme-success: #587539;
   --theme-warning: #8c6c3e;
   --theme-danger: #c93f63;
@@ -144,17 +145,17 @@
  * 松石青（Turquoise）· 青绿主色，冷调清新
  * ============================================================ */
 [data-palette='mint'] {
-  --theme-brand: #0b7d6c;
-  --theme-brand-strong: #086457;
+  --theme-brand: #0b806e;
+  --theme-brand-strong: #096b5d;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e1f1ed;
-  --theme-sidebar: #eef8f6;
-  --theme-content: #fcfefd;
-  --theme-elevated: #f4fbf9;
-  --theme-border: #c9e0da;
-  --theme-text: #102a28;
-  --theme-text-secondary: #4d6b67;
-  --theme-text-tertiary: #587672;
+  --theme-chrome: #eef6f4;
+  --theme-sidebar: #f6fbfa;
+  --theme-content: #fdfefe;
+  --theme-elevated: #f6fbfa;
+  --theme-border: #e2edea;
+  --theme-text: #1f524e;
+  --theme-text-secondary: #50706c;
+  --theme-text-tertiary: #5a7975;
   --theme-success: #0c855c;
   --theme-warning: #9f6a13;
   --theme-danger: #cd4548;
@@ -168,17 +169,17 @@
  * 林间绿（Forest Green）· 森林绿点缀，柔和的米白底
  * ============================================================ */
 [data-palette='everforest'] {
-  --theme-brand: #4a7043;
-  --theme-brand-strong: #3a5935;
+  --theme-brand: #517b49;
+  --theme-brand-strong: #42663d;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e1ebd5;
-  --theme-sidebar: #eff5e9;
-  --theme-content: #fcfff9;
-  --theme-elevated: #f4f8f0;
-  --theme-border: #cbdcc0;
-  --theme-text: #2f3a2a;
-  --theme-text-secondary: #5a6551;
-  --theme-text-tertiary: #67725e;
+  --theme-chrome: #f0f4eb;
+  --theme-sidebar: #f6f9f3;
+  --theme-content: #fdfffb;
+  --theme-elevated: #f7f9f4;
+  --theme-border: #e5ede0;
+  --theme-text: #3f4e38;
+  --theme-text-secondary: #606c56;
+  --theme-text-tertiary: #6a7560;
   --theme-success: #3f7d4e;
   --theme-warning: #9a6a12;
   --theme-danger: #c4443d;
@@ -192,17 +193,17 @@
  * 抹茶绿（Matcha）· 黄绿主色，暖白底带一点茶感
  * ============================================================ */
 [data-palette='matcha'] {
-  --theme-brand: #5f7a1e;
-  --theme-brand-strong: #4b6116;
+  --theme-brand: #607b1e;
+  --theme-brand-strong: #506717;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e8efd8;
-  --theme-sidebar: #f5f8ea;
-  --theme-content: #fdfef9;
-  --theme-elevated: #f8faf0;
-  --theme-border: #d0ddb8;
-  --theme-text: #30351f;
-  --theme-text-secondary: #5d6547;
-  --theme-text-tertiary: #6c7455;
+  --theme-chrome: #f3f6eb;
+  --theme-sidebar: #f9fbf4;
+  --theme-content: #fefefb;
+  --theme-elevated: #f9fbf4;
+  --theme-border: #e8eede;
+  --theme-text: #474e2e;
+  --theme-text-secondary: #656d4d;
+  --theme-text-tertiary: #6f7757;
   --theme-success: #4a7c1f;
   --theme-warning: #8a6a16;
   --theme-danger: #c04a3a;
@@ -216,17 +217,17 @@
  * 和纸黄（Washi Yellow）· 浮世绘和纸米黄表面 + 茶金主色
  * ============================================================ */
 [data-palette='kanagawa'] {
-  --theme-brand: #7c6b12;
-  --theme-brand-strong: #5f5108;
+  --theme-brand: #817013;
+  --theme-brand-strong: #6c5c09;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e9e1ba;
-  --theme-sidebar: #f5f0d8;
-  --theme-content: #fcf9e8;
-  --theme-elevated: #f8f4df;
-  --theme-border: #d5cb9c;
-  --theme-text: #43435a;
-  --theme-text-secondary: #61606b;
-  --theme-text-tertiary: #6d6c63;
+  --theme-chrome: #f5f2e3;
+  --theme-sidebar: #f9f7ec;
+  --theme-content: #fcfbf1;
+  --theme-elevated: #f9f6e9;
+  --theme-border: #edead9;
+  --theme-text: #46465f;
+  --theme-text-secondary: #686773;
+  --theme-text-tertiary: #727167;
   --theme-success: #607643;
   --theme-warning: #a95b00;
   --theme-danger: #c43f52;
@@ -240,17 +241,17 @@
  * 沙丘金（Dune Gold）· Solarized 奶油底 + 沙金主色
  * ============================================================ */
 [data-palette='solarized'] {
-  --theme-brand: #8f6600;
-  --theme-brand-strong: #745200;
+  --theme-brand: #916700;
+  --theme-brand-strong: #795600;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e6dcc0;
-  --theme-sidebar: #f2ebd6;
-  --theme-content: #fdf9ea;
-  --theme-elevated: #f7f1e1;
-  --theme-border: #d5c8a8;
-  --theme-text: #33403c;
-  --theme-text-secondary: #4f5f5a;
-  --theme-text-tertiary: #5f6c66;
+  --theme-chrome: #f3f0e5;
+  --theme-sidebar: #f8f5eb;
+  --theme-content: #fdfbf2;
+  --theme-elevated: #f8f5ea;
+  --theme-border: #ece7dc;
+  --theme-text: #3c4b46;
+  --theme-text-secondary: #596b65;
+  --theme-text-tertiary: #65736c;
   --theme-success: #5f7300;
   --theme-warning: #a06a00;
   --theme-danger: #bf3a2b;
@@ -264,17 +265,17 @@
  * 焦糖橙（Caramel）· 复古暖褐底 + 琥珀橙主色
  * ============================================================ */
 [data-palette='gruvbox'] {
-  --theme-brand: #af3a03;
-  --theme-brand-strong: #8f2f02;
+  --theme-brand: #c34103;
+  --theme-brand-strong: #a23502;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e8d5a4;
-  --theme-sidebar: #f4e6bd;
-  --theme-content: #fcf3d7;
-  --theme-elevated: #f8edc9;
-  --theme-border: #d8c392;
-  --theme-text: #3c3836;
-  --theme-text-secondary: #625850;
-  --theme-text-tertiary: #726555;
+  --theme-chrome: #f5eede;
+  --theme-sidebar: #f8f2e0;
+  --theme-content: #fcf7e6;
+  --theme-elevated: #f9f2db;
+  --theme-border: #eee7d7;
+  --theme-text: #494542;
+  --theme-text-secondary: #6e635a;
+  --theme-text-tertiary: #7a6c5b;
   --theme-success: #746f0d;
   --theme-warning: #966111;
   --theme-danger: #9d0006;
@@ -288,17 +289,17 @@
  * 薰衣草紫（Lavender）· Catppuccin 拿铁冷灰底 + 薰衣草紫
  * ============================================================ */
 [data-palette='catppuccin'] {
-  --theme-brand: #6d5bd0;
-  --theme-brand-strong: #5847b0;
+  --theme-brand: #705ed1;
+  --theme-brand-strong: #5c4bb6;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #dfe3ef;
-  --theme-sidebar: #eceff7;
-  --theme-content: #fbfbfe;
-  --theme-elevated: #f1f4fa;
-  --theme-border: #ced3e2;
-  --theme-text: #4c4f69;
-  --theme-text-secondary: #5b5e75;
-  --theme-text-tertiary: #686b81;
+  --theme-chrome: #edeff5;
+  --theme-sidebar: #f5f6fa;
+  --theme-content: #fcfcfe;
+  --theme-elevated: #f4f6fb;
+  --theme-border: #e3e5ed;
+  --theme-text: #43465d;
+  --theme-text-secondary: #63667f;
+  --theme-text-tertiary: #6c6f86;
   --theme-success: #358524;
   --theme-warning: #a36815;
   --theme-danger: #d20f39;
@@ -312,17 +313,17 @@
  * 葡萄紫（Grape）· 淡紫白底 + 葡萄紫主色
  * ============================================================ */
 [data-palette='dracula'] {
-  --theme-brand: #9b2fa8;
-  --theme-brand-strong: #7d2289;
+  --theme-brand: #b336c2;
+  --theme-brand-strong: #9729a6;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #e7e2f6;
-  --theme-sidebar: #f2effb;
-  --theme-content: #fdfcff;
-  --theme-elevated: #f5f2fc;
-  --theme-border: #d3cbeb;
-  --theme-text: #38354a;
-  --theme-text-secondary: #625e75;
-  --theme-text-tertiary: #6e6a84;
+  --theme-chrome: #f0edf8;
+  --theme-sidebar: #f8f6fc;
+  --theme-content: #fefdff;
+  --theme-elevated: #f7f5fc;
+  --theme-border: #e4dff1;
+  --theme-text: #494560;
+  --theme-text-secondary: #69657d;
+  --theme-text-tertiary: #726e89;
   --theme-success: #2f7d4f;
   --theme-warning: #9a6a12;
   --theme-danger: #c4364f;
@@ -336,17 +337,17 @@
  * 玫瑰粉（Dusty Rose）· Rosé Pine Dawn 暖粉底 + 玫瑰主色
  * ============================================================ */
 [data-palette='rose-pine'] {
-  --theme-brand: #a85670;
-  --theme-brand-strong: #8c435a;
+  --theme-brand: #a75670;
+  --theme-brand-strong: #8f455c;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #ecddd2;
-  --theme-sidebar: #f8efe8;
-  --theme-content: #fffcfa;
-  --theme-elevated: #fbf4ef;
-  --theme-border: #decdc1;
-  --theme-text: #4f4048;
-  --theme-text-secondary: #6c5c62;
-  --theme-text-tertiary: #79696f;
+  --theme-chrome: #f5eeea;
+  --theme-sidebar: #fbf6f3;
+  --theme-content: #fffdfc;
+  --theme-elevated: #fbf6f3;
+  --theme-border: #ede5e0;
+  --theme-text: #54444c;
+  --theme-text-secondary: #746369;
+  --theme-text-tertiary: #7d6d73;
   --theme-success: #2f7d5e;
   --theme-warning: #9a6822;
   --theme-danger: #c4364f;
@@ -366,14 +367,14 @@
   --theme-brand: #bdbdbd;
   --theme-brand-strong: #d9d9d9;
   --theme-brand-contrast: #1f1f1f;
-  --theme-chrome: #161616;
-  --theme-sidebar: #1f1f1f;
-  --theme-content: #292929;
-  --theme-elevated: #323232;
-  --theme-border: #3d3d3d;
-  --theme-text: #f2f2f2;
-  --theme-text-secondary: #bdbdbd;
-  --theme-text-tertiary: #909090;
+  --theme-chrome: #1e1e1e;
+  --theme-sidebar: #252525;
+  --theme-content: #2f2f2f;
+  --theme-elevated: #383838;
+  --theme-border: #454545;
+  --theme-text: #d9d9d9;
+  --theme-text-secondary: #b0b0b0;
+  --theme-text-tertiary: #979797;
   --theme-success: #6ccb5f;
   --theme-warning: #fce100;
   --theme-danger: #ff99a4;
@@ -390,14 +391,14 @@
   --theme-brand: #a1a1aa;
   --theme-brand-strong: #c4c4cc;
   --theme-brand-contrast: #18181b;
-  --theme-chrome: #0a0b0d;
-  --theme-sidebar: #15171a;
-  --theme-content: #1d2024;
-  --theme-elevated: #272a2f;
-  --theme-border: #34383e;
-  --theme-text: #e6e8eb;
-  --theme-text-secondary: #a8adb5;
-  --theme-text-tertiary: #828891;
+  --theme-chrome: #111215;
+  --theme-sidebar: #1b1d21;
+  --theme-content: #23262b;
+  --theme-elevated: #2d3036;
+  --theme-border: #3b4046;
+  --theme-text: #c8ccd3;
+  --theme-text-secondary: #a0a6ae;
+  --theme-text-tertiary: #888e96;
   --theme-success: #4cc38a;
   --theme-warning: #e5a54a;
   --theme-danger: #f2555a;
@@ -414,14 +415,14 @@
   --theme-brand: #88c0d0;
   --theme-brand-strong: #a3d4e0;
   --theme-brand-contrast: #242a34;
-  --theme-chrome: #212730;
-  --theme-sidebar: #2b323d;
-  --theme-content: #353e4c;
-  --theme-elevated: #414a5a;
-  --theme-border: #4c566a;
+  --theme-chrome: #282f38;
+  --theme-sidebar: #313844;
+  --theme-content: #3b4453;
+  --theme-elevated: #475060;
+  --theme-border: #545e72;
   --theme-text: #eceff4;
-  --theme-text-secondary: #cdd5e1;
-  --theme-text-tertiary: #9eaabc;
+  --theme-text-secondary: #c5cedc;
+  --theme-text-tertiary: #a8b2c3;
   --theme-success: #a3be8c;
   --theme-warning: #ebcb8b;
   --theme-danger: #d39298;
@@ -438,14 +439,14 @@
   --theme-brand: #61afef;
   --theme-brand-strong: #83c1f5;
   --theme-brand-contrast: #1e2229;
-  --theme-chrome: #191d23;
-  --theme-sidebar: #21262e;
-  --theme-content: #2b303a;
-  --theme-elevated: #353b46;
-  --theme-border: #3f4652;
+  --theme-chrome: #20242b;
+  --theme-sidebar: #272c35;
+  --theme-content: #313641;
+  --theme-elevated: #3b414d;
+  --theme-border: #464e5a;
   --theme-text: #d7dae0;
   --theme-text-secondary: #abb2bf;
-  --theme-text-tertiary: #9198a6;
+  --theme-text-tertiary: #99a0ad;
   --theme-success: #98c379;
   --theme-warning: #e5c07b;
   --theme-danger: #e1737b;
@@ -462,14 +463,14 @@
   --theme-brand: #a9a1f5;
   --theme-brand-strong: #c4bdff;
   --theme-brand-contrast: #1a1b26;
-  --theme-chrome: #12121a;
-  --theme-sidebar: #1a1b27;
-  --theme-content: #212538;
-  --theme-elevated: #2c3147;
-  --theme-border: #3b4261;
+  --theme-chrome: #191923;
+  --theme-sidebar: #20212e;
+  --theme-content: #272b3f;
+  --theme-elevated: #32374e;
+  --theme-border: #424a69;
   --theme-text: #c0caf5;
-  --theme-text-secondary: #a9b1d6;
-  --theme-text-tertiary: #848bb3;
+  --theme-text-secondary: #a2abd3;
+  --theme-text-tertiary: #8b92b7;
   --theme-success: #9ece6a;
   --theme-warning: #e0af68;
   --theme-danger: #f7768e;
@@ -486,14 +487,14 @@
   --theme-brand: #5fd3c0;
   --theme-brand-strong: #89e8d7;
   --theme-brand-contrast: #06201c;
-  --theme-chrome: #05100d;
-  --theme-sidebar: #0d1916;
-  --theme-content: #152422;
-  --theme-elevated: #1d2f2b;
-  --theme-border: #243a34;
-  --theme-text: #e5f4f1;
-  --theme-text-secondary: #a4c5c0;
-  --theme-text-tertiary: #71918c;
+  --theme-chrome: #091b16;
+  --theme-sidebar: #12211d;
+  --theme-content: #1a2b29;
+  --theme-elevated: #233632;
+  --theme-border: #2b423c;
+  --theme-text: #a6d9cf;
+  --theme-text-secondary: #84b0aa;
+  --theme-text-tertiary: #779691;
   --theme-success: #4cc38a;
   --theme-warning: #e5a54a;
   --theme-danger: #f0656a;
@@ -510,14 +511,14 @@
   --theme-brand: #a7c080;
   --theme-brand-strong: #bdd49b;
   --theme-brand-contrast: #232a2e;
-  --theme-chrome: #222a2e;
-  --theme-sidebar: #2b3339;
-  --theme-content: #353f45;
-  --theme-elevated: #414c52;
-  --theme-border: #4a555b;
+  --theme-chrome: #293236;
+  --theme-sidebar: #313940;
+  --theme-content: #3b454c;
+  --theme-elevated: #475258;
+  --theme-border: #525d63;
   --theme-text: #ded2b8;
-  --theme-text-secondary: #b7b19b;
-  --theme-text-tertiary: #9faca3;
+  --theme-text-secondary: #c9c4b4;
+  --theme-text-tertiary: #a9b5ac;
   --theme-success: #a7c080;
   --theme-warning: #dbbc7f;
   --theme-danger: #ef8a8c;
@@ -534,14 +535,14 @@
   --theme-brand: #c6d96a;
   --theme-brand-strong: #d8e888;
   --theme-brand-contrast: #161a0f;
-  --theme-chrome: #11150c;
-  --theme-sidebar: #1a1f13;
-  --theme-content: #232c1a;
-  --theme-elevated: #2d3722;
-  --theme-border: #38452a;
-  --theme-text: #e2e8cf;
-  --theme-text-secondary: #b3bc9c;
-  --theme-text-tertiary: #8b9479;
+  --theme-chrome: #191e12;
+  --theme-sidebar: #212618;
+  --theme-content: #29331f;
+  --theme-elevated: #333e28;
+  --theme-border: #404d31;
+  --theme-text: #d6debb;
+  --theme-text-secondary: #acb592;
+  --theme-text-tertiary: #939c83;
   --theme-success: #b5cc6a;
   --theme-warning: #d9b45a;
   --theme-danger: #e08070;
@@ -558,14 +559,14 @@
   --theme-brand: #e0cc6e;
   --theme-brand-strong: #f0dfa0;
   --theme-brand-contrast: #1f1f28;
-  --theme-chrome: #15151c;
-  --theme-sidebar: #1f1f28;
-  --theme-content: #2b2b39;
-  --theme-elevated: #383848;
-  --theme-border: #4a4a5e;
+  --theme-chrome: #1c1c24;
+  --theme-sidebar: #25252f;
+  --theme-content: #313140;
+  --theme-elevated: #3e3e4f;
+  --theme-border: #525266;
   --theme-text: #dcd7ba;
   --theme-text-secondary: #b9b4a0;
-  --theme-text-tertiary: #94948a;
+  --theme-text-tertiary: #9c9c93;
   --theme-success: #98bb6c;
   --theme-warning: #e6c384;
   --theme-danger: #ef6868;
@@ -582,14 +583,14 @@
   --theme-brand: #d9a521;
   --theme-brand-strong: #e6bc55;
   --theme-brand-contrast: #002b36;
-  --theme-chrome: #00222a;
-  --theme-sidebar: #052f3a;
-  --theme-content: #0a3d4b;
-  --theme-elevated: #124958;
-  --theme-border: #1d5a6a;
+  --theme-chrome: #022d37;
+  --theme-sidebar: #083744;
+  --theme-content: #0e4554;
+  --theme-elevated: #175060;
+  --theme-border: #246273;
   --theme-text: #d0d6cc;
-  --theme-text-secondary: #a0b0ac;
-  --theme-text-tertiary: #92a5a1;
+  --theme-text-secondary: #b3c0bd;
+  --theme-text-tertiary: #9eafab;
   --theme-success: #9bbf3a;
   --theme-warning: #d9a521;
   --theme-danger: #ef8271;
@@ -606,14 +607,14 @@
   --theme-brand: #fe8019;
   --theme-brand-strong: #ffa04d;
   --theme-brand-contrast: #282828;
-  --theme-chrome: #1b1d1e;
-  --theme-sidebar: #262625;
-  --theme-content: #333130;
-  --theme-elevated: #3f3a37;
-  --theme-border: #504945;
+  --theme-chrome: #222526;
+  --theme-sidebar: #2c2c2b;
+  --theme-content: #393736;
+  --theme-elevated: #45403d;
+  --theme-border: #58514d;
   --theme-text: #ebdbb2;
   --theme-text-secondary: #bdae93;
-  --theme-text-tertiary: #a69788;
+  --theme-text-tertiary: #ad9f91;
   --theme-success: #b8bb26;
   --theme-warning: #fabd2f;
   --theme-danger: #fc6b59;
@@ -630,14 +631,14 @@
   --theme-brand: #c4b5fd;
   --theme-brand-strong: #dcd0ff;
   --theme-brand-contrast: #1e1e2e;
-  --theme-chrome: #101019;
-  --theme-sidebar: #181825;
-  --theme-content: #202031;
-  --theme-elevated: #2c2d40;
-  --theme-border: #45475a;
-  --theme-text: #cdd6f4;
-  --theme-text-secondary: #a6adc8;
-  --theme-text-tertiary: #8388a0;
+  --theme-chrome: #161622;
+  --theme-sidebar: #1e1e2c;
+  --theme-content: #262638;
+  --theme-elevated: #323347;
+  --theme-border: #4d4f62;
+  --theme-text: #c4cef2;
+  --theme-text-secondary: #9ea6c3;
+  --theme-text-tertiary: #8a8fa5;
   --theme-success: #a6e3a1;
   --theme-warning: #f9e2af;
   --theme-danger: #f38ba8;
@@ -654,14 +655,14 @@
   --theme-brand: #e6a3f5;
   --theme-brand-strong: #f2c4fa;
   --theme-brand-contrast: #282a36;
-  --theme-chrome: #16171f;
-  --theme-sidebar: #20222c;
-  --theme-content: #2a2c39;
-  --theme-elevated: #373a4a;
-  --theme-border: #44475a;
-  --theme-text: #f8f8f2;
-  --theme-text-secondary: #b9bccb;
-  --theme-text-tertiary: #8c93b0;
+  --theme-chrome: #1d1e27;
+  --theme-sidebar: #262833;
+  --theme-content: #303240;
+  --theme-elevated: #3d4051;
+  --theme-border: #4c4f62;
+  --theme-text: #e0e0c6;
+  --theme-text-secondary: #b1b4c5;
+  --theme-text-tertiary: #949bb6;
   --theme-success: #8bd97f;
   --theme-warning: #f1d27a;
   --theme-danger: #ff7a8a;
@@ -678,14 +679,14 @@
   --theme-brand: #eb6f92;
   --theme-brand-strong: #f292ac;
   --theme-brand-contrast: #191724;
-  --theme-chrome: #0d0c19;
-  --theme-sidebar: #191724;
-  --theme-content: #211f31;
-  --theme-elevated: #2a2740;
-  --theme-border: #403d52;
-  --theme-text: #e0def4;
-  --theme-text-secondary: #b6b0c9;
-  --theme-text-tertiary: #8b85a1;
+  --theme-chrome: #131223;
+  --theme-sidebar: #1f1d2b;
+  --theme-content: #272538;
+  --theme-elevated: #302d47;
+  --theme-border: #48445a;
+  --theme-text: #cdcaed;
+  --theme-text-secondary: #aaa3c0;
+  --theme-text-tertiary: #928ca6;
   --theme-success: #9ccfd8;
   --theme-warning: #f6c177;
   --theme-danger: #f05d5e;

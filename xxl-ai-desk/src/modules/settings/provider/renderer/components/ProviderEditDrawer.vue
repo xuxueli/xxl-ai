@@ -294,10 +294,8 @@ async function submit(): Promise<void> {
       </el-form-item>
     </el-form>
     <template #footer>
-      <div class="drawer-footer">
-        <el-button @click="visible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" @click="submit">{{ t('common.save') }}</el-button>
-      </div>
+      <el-button @click="visible = false">{{ t('common.cancel') }}</el-button>
+      <el-button type="primary" @click="submit">{{ t('common.save') }}</el-button>
     </template>
   </el-drawer>
 </template>
@@ -313,12 +311,6 @@ async function submit(): Promise<void> {
 /* 抽屉正文禁止横向滚动：模型行已按弹性宽度收敛 */
 :global(.settings-drawer .el-drawer__body) {
   overflow-x: hidden;
-}
-
-.drawer-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 /* 模型动态多行编辑器 */

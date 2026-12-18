@@ -99,6 +99,23 @@ body.resizing-vertical {
   display: none;
 }
 
+/* Element Plus 默认深色 tooltip 统一为浅色卡片，与 DeskTooltip 视觉一致 */
+.el-popper.is-dark {
+  padding: 6px 10px;
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius-sm);
+  background: var(--desk-surface-elevated);
+  color: var(--desk-text);
+  font-size: var(--desk-font-sm);
+  line-height: 18px;
+  box-shadow: var(--desk-shadow);
+}
+
+.el-popper.is-dark .el-popper__arrow::before {
+  background: var(--desk-surface-elevated);
+  border: 1px solid var(--desk-border);
+}
+
 /*
  * 会话状态信息条弹层（会话统计 / Token 用量 / 上下文消耗）：
  * 点击输入框下方指标胶囊打开；弹层挂载 body，无法使用组件 scoped 样式，
@@ -1115,6 +1132,41 @@ select:focus {
   display: none;
 }
 
+/* --- 表格表头：弱化字重与字号，突出数据行 --- */
+.el-table th.el-table__cell {
+  font-size: var(--desk-font-sm);
+  font-weight: 500;
+}
+
+/* --- 分页：当前页沿用分段控件「浅品牌底 + 品牌字」选中态 --- */
+.el-pagination {
+  --el-pagination-font-size: var(--desk-font-sm);
+  --el-pagination-button-bg-color: transparent;
+}
+
+.el-pagination.is-background .el-pager li,
+.el-pagination.is-background .btn-prev,
+.el-pagination.is-background .btn-next {
+  border-radius: var(--desk-radius-sm);
+}
+
+.el-pagination.is-background .el-pager li.is-active {
+  border: 1px solid var(--desk-segment-border);
+  background: var(--desk-segment-bg);
+  color: var(--desk-segment-text);
+  font-weight: 600;
+}
+
+/* --- 空状态：统一文案层级与留白 --- */
+.el-empty {
+  padding: 24px 0;
+}
+
+.el-empty__description p {
+  font-size: var(--desk-font-sm);
+  color: var(--desk-text-secondary);
+}
+
 /* --- 表格行内操作：各列表页共用，统一间距与按钮内边距 --- */
 .desk-row-actions {
   display: flex;
@@ -1262,14 +1314,80 @@ a:focus-visible,
   -webkit-app-region: no-drag;
 }
 
-/* 抽屉：标题与正文间距统一（参考 Agent 编辑抽屉） */
+/* --- 表单：统一标签层级与项间距（顶对齐标签） --- */
+.el-form-item {
+  margin-bottom: 16px;
+}
+
+.el-form-item__label {
+  font-size: var(--desk-font-sm);
+  font-weight: 500;
+  color: var(--desk-text-secondary);
+}
+
+.el-form--label-top .el-form-item .el-form-item__label {
+  margin-bottom: 6px;
+  line-height: 20px;
+}
+
+/* --- 抽屉：标题 / 正文 / 底部操作三段式统一 --- */
 .el-drawer__header {
-  margin-bottom: 8px;
-  padding-bottom: 0;
+  margin-bottom: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--desk-border-soft);
+  color: var(--desk-text);
+  font-size: var(--desk-font-md);
+  font-weight: 600;
+  line-height: 22px;
 }
 
 .el-drawer__body {
-  padding-top: 26px;
+  padding: 16px 20px;
+}
+
+.el-drawer__footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--desk-border-soft);
+}
+
+/* --- 对话框：与抽屉保持同一套圆角、标题与底部操作样式 --- */
+.el-dialog {
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius-lg);
+  box-shadow: var(--desk-shadow);
+}
+
+.el-dialog__header {
+  margin-right: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--desk-border-soft);
+}
+
+.el-dialog__header.show-close {
+  padding-right: 44px;
+}
+
+.el-dialog__title {
+  color: var(--desk-text);
+  font-size: var(--desk-font-md);
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.el-dialog__headerbtn {
+  top: 7px;
+  right: 8px;
+  width: 40px;
+  height: 40px;
+}
+
+.el-dialog__body {
+  padding: 16px 20px;
+}
+
+.el-dialog__footer {
+  padding: 12px 20px;
+  border-top: 1px solid var(--desk-border-soft);
 }
 
 body:has(.el-overlay:not([style*='display: none'])) .desk-topbar {

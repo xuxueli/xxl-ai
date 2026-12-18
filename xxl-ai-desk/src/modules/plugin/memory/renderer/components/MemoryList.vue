@@ -11,6 +11,7 @@ import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import type { MemoryDTO } from '@modules/plugin/memory/shared'
 
 const store = useMemoryStore()
@@ -221,10 +222,7 @@ function onEditMemory(row: MemoryDTO): void {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty
-          :description="hasQuery ? t('memory.filterEmpty') : t('memory.empty')"
-          :image-size="80"
-        />
+        <DeskEmpty :description="hasQuery ? t('memory.filterEmpty') : t('memory.empty')" />
       </template>
     </el-table>
 

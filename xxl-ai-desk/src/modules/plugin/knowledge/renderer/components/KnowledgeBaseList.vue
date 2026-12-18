@@ -9,6 +9,7 @@ import { api } from '@modules/common/renderer/api'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import { useKnowledgeStore } from '@modules/plugin/knowledge/renderer/store'
 import KnowledgeBaseDrawer from './KnowledgeBaseDrawer.vue'
 import type { KnowledgeBaseDTO } from '@modules/plugin/knowledge/shared'
@@ -184,7 +185,7 @@ function onOpenDocs(row: KnowledgeBaseDTO): void {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty :description="t('knowledge.empty')" :image-size="80" />
+        <DeskEmpty :description="t('knowledge.empty')" />
       </template>
     </el-table>
 

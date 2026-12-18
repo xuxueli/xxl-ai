@@ -9,6 +9,7 @@ import { useSkillStore } from '@modules/plugin/skill/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import SkillGithubInstallDialog from '@modules/plugin/skill/renderer/components/SkillGithubInstallDialog.vue'
 import SkillImportResultDialog from '@modules/plugin/skill/renderer/components/SkillImportResultDialog.vue'
 import type { SkillDTO, SkillImportResult } from '@modules/plugin/skill/shared'
@@ -227,8 +228,7 @@ async function onRefresh(): Promise<void> {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty :description="t('plugin.skillCenter.emptyTitle')">
-          <div class="desk-empty-tip">{{ t('plugin.skillCenter.emptyTip') }}</div>
+        <DeskEmpty :description="t('plugin.skillCenter.emptyTitle')" :tip="t('plugin.skillCenter.emptyTip')">
           <el-button type="primary" :loading="skill.importing" @click="onImport('directory')">
             {{ t('plugin.skillCenter.installFromDir') }}
           </el-button>
@@ -238,7 +238,7 @@ async function onRefresh(): Promise<void> {
           <el-button @click="emit('discover')">
             {{ t('plugin.skillCenter.browseDiscover') }}
           </el-button>
-        </el-empty>
+        </DeskEmpty>
       </template>
     </el-table>
 

@@ -8,6 +8,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useMcpStore } from '@modules/plugin/mcp/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import type { McpDTO } from '@modules/plugin/mcp/shared'
 
 const emit = defineEmits<{
@@ -171,15 +172,14 @@ async function onDelete(row: McpDTO): Promise<void> {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty :description="t('plugin.mcpCenter.emptyTitle')">
-          <div class="desk-empty-tip">{{ t('plugin.mcpCenter.emptyTip') }}</div>
+        <DeskEmpty :description="t('plugin.mcpCenter.emptyTitle')" :tip="t('plugin.mcpCenter.emptyTip')">
           <el-button type="primary" @click="emit('create')">
             <el-icon><Plus /></el-icon>{{ t('plugin.mcpCenter.new') }}
           </el-button>
           <el-button @click="emit('discover')">
             {{ t('plugin.mcpCenter.browseDiscover') }}
           </el-button>
-        </el-empty>
+        </DeskEmpty>
       </template>
     </el-table>
   </div>

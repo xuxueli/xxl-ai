@@ -11,6 +11,7 @@ import { api } from '@modules/common/renderer/api'
 import { useSkillStore } from '@modules/plugin/skill/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import type { GithubSkillCandidate } from '@modules/plugin/skill/shared'
 
 const visible = defineModel<boolean>('visible', { default: false })
@@ -163,7 +164,7 @@ watch(visible, (open) => {
       <span>{{ t('plugin.skillCenter.githubScanning') }}</span>
     </div>
 
-    <el-empty
+    <DeskEmpty
       v-else-if="scanned && candidates.length === 0"
       :description="t('plugin.skillCenter.githubEmpty')"
     />

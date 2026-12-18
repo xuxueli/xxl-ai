@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { useMcpStore } from '@modules/plugin/mcp/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import type { McpDTO, McpToolMeta } from '@modules/plugin/mcp/shared'
 
 const visible = defineModel<boolean>('visible', { default: false })
@@ -44,7 +45,7 @@ watch(visible, async (value) => {
   >
     <div v-loading="loading" class="tools-body">
       <div v-if="loading" class="tools-loading-tip">{{ t('plugin.mcpCenter.toolsLoadingTip') }}</div>
-      <el-empty v-if="!loading && tools.length === 0" :description="t('plugin.mcpCenter.noTools')" />
+      <DeskEmpty v-if="!loading && tools.length === 0" :description="t('plugin.mcpCenter.noTools')" />
       <div v-for="tool in tools" :key="tool.name" class="tool-item">
         <div class="tool-head">
           <span class="tool-name">{{ tool.name }}</span>

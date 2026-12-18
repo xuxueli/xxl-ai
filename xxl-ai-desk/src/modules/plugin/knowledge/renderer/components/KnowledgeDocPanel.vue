@@ -10,6 +10,7 @@ import { api } from '@modules/common/renderer/api'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import { useKnowledgeStore } from '@modules/plugin/knowledge/renderer/store'
 import { KNOWLEDGE_DOC_NAME_MAX_CHARS, KNOWLEDGE_DOC_STATUS, type KnowledgeDocDTO, type KnowledgeHit } from '@modules/plugin/knowledge/shared'
 
@@ -365,7 +366,7 @@ function statusLabel(status: number): string {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty :description="t('knowledge.docEmpty')" :image-size="80" />
+        <DeskEmpty :description="t('knowledge.docEmpty')" />
       </template>
     </el-table>
 
@@ -421,9 +422,9 @@ function statusLabel(status: number): string {
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty
+          <DeskEmpty
             :description="searched ? t('knowledge.searchEmpty') : t('knowledge.vectorSearchTip')"
-            :image-size="60"
+            :size="60"
           />
         </template>
       </el-table>

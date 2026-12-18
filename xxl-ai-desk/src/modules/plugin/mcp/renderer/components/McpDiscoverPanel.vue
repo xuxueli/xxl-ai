@@ -7,6 +7,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useMcpStore } from '@modules/plugin/mcp/renderer'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import McpDiscoverDetailDrawer from '@modules/plugin/mcp/renderer/components/McpDiscoverDetailDrawer.vue'
 import type { McpDiscoverDetail, McpDiscoverItem, McpDiscoverSort } from '@modules/plugin/mcp/shared'
 
@@ -199,7 +200,7 @@ onUnmounted(() => {
         </template>
       </el-skeleton>
 
-      <el-empty
+      <DeskEmpty
         v-else-if="!mcp.discovering && mcp.discoverItems.length === 0 && !mcp.discoverError"
         :description="t('plugin.mcpCenter.discoverEmpty')"
       />

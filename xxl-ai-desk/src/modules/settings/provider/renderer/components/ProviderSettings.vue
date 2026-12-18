@@ -7,6 +7,7 @@ import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useProviderStore } from '@modules/settings/provider/renderer'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import ProviderEditDrawer from '@modules/settings/provider/renderer/components/ProviderEditDrawer.vue'
 import type { ProviderDTO } from '@modules/settings/provider/shared'
 
@@ -132,7 +133,7 @@ async function toggleProvider(row: ProviderDTO, value: boolean): Promise<void> {
         </template>
       </el-table-column>
       <template #empty>
-        <el-empty
+        <DeskEmpty
           :description="keyword ? t('settings.providerFilterEmpty') : t('common.empty')"
         />
       </template>

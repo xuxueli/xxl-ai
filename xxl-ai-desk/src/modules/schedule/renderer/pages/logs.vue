@@ -8,7 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useChatStore } from '@modules/chat/renderer'
 import { useScheduleStore } from '@modules/schedule/renderer'
-import { PageHeading } from '@modules/common/renderer/components'
+import { DeskEmpty, PageHeading } from '@modules/common/renderer/components'
 import { formatDateTime } from '@modules/common/renderer/utils/format'
 import { dayRangeBounds } from '@modules/schedule/renderer/utils/time'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
               </template>
             </el-table-column>
             <template #empty>
-              <el-empty :description="t('schedule.logs.empty')" />
+              <DeskEmpty :description="t('schedule.logs.empty')" />
             </template>
           </el-table>
         </div>

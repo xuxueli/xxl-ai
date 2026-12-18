@@ -11,7 +11,7 @@ import { useProjectStore } from '@modules/plugin/project/renderer'
 import SidebarHeader from '@renderer/shell/layout/components/Sidebar/SidebarHeader.vue'
 import SidebarRow from '@renderer/shell/layout/components/Sidebar/SidebarRow.vue'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
-import { DeskTooltip } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
 import ProjectGroup from '@modules/chat/renderer/components/ProjectGroup.vue'
 import type { SessionDTO } from '@modules/chat/shared'
@@ -178,7 +178,7 @@ async function onSelect(id: number): Promise<void> {
       @toggle="toggleProject(group.project.id)"
       @select="onSelect"
     />
-    <el-empty v-if="projectGroups.length === 0" :description="t('project.empty')" :image-size="60" />
+    <DeskEmpty v-if="projectGroups.length === 0" :description="t('project.empty')" :size="60" />
   </el-scrollbar>
 </template>
 
@@ -231,11 +231,6 @@ async function onSelect(id: number): Promise<void> {
 
 .project-icon-btn:hover {
   color: var(--desk-primary);
-}
-
-/* 空状态说明：对齐侧栏次要文案字号，避免 Element 默认 15px 盖过列表条目 */
-.sidebar-list :deep(.el-empty__description p) {
-  font-size: var(--desk-font-sm);
 }
 
 </style>

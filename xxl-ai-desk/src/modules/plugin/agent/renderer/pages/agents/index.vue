@@ -10,6 +10,7 @@ import { PluginCenterShell } from '@modules/plugin/plugin/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import type { AgentDTO } from '@modules/plugin/agent/shared'
 
 const agentStore = useAgentStore()
@@ -165,10 +166,7 @@ function toolCount(tools: AgentDTO['tools']): number {
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty
-            :description="keyword ? t('agent.filterEmpty') : t('agent.empty')"
-            :image-size="80"
-          />
+          <DeskEmpty :description="keyword ? t('agent.filterEmpty') : t('agent.empty')" />
         </template>
       </el-table>
     </div>
