@@ -4,15 +4,15 @@
     "defaultName": "Bot",
     "nav": {
       "chat": "Bot会话",
-      "tasks": "Bot工作台",
-      "config": "Bot配置"
+      "tasks": "工作看板",
+      "config": "运行配置"
     },
     "chat": {
       "placeholder": "随心输入，Enter 发送 / Shift+Enter 换行",
       "send": "发送",
       "stop": "停止",
       "empty": "告诉 Bot 需要帮你做什么？",
-      "setup": "请先在 Bot配置 中完成供应商、模型与项目绑定",
+      "setup": "请先在 运行配置 中完成供应商、模型与项目绑定",
       "running": "Bot 正在回复",
       "openConfig": "去配置",
       "copy": "复制",
@@ -29,7 +29,7 @@
       "aborted": "本轮已中止"
     },
     "config": {
-      "title": "Bot配置",
+      "title": "运行配置",
       "description": "配置 Bot 的身份与记忆、执行模型和可调度项目，设定任务巡检节奏",
       "identity": "身份与记忆",
       "name": "名称",
@@ -87,7 +87,7 @@
       "inspectionTimes": "巡检时间"
     },
     "task": {
-      "title": "Bot工作台",
+      "title": "工作看板",
       "description": "按状态查看 Bot 规划的任务与步骤进展，点击卡片查看详情",
       "empty": "暂无任务",
       "notPlanned": "尚未规划",

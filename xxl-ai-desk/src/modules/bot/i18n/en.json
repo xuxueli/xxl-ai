@@ -4,15 +4,15 @@
     "defaultName": "Bot",
     "nav": {
       "chat": "Bot Chat",
-      "tasks": "Bot Workbench",
-      "config": "Bot Config"
+      "tasks": "Work Board",
+      "config": "Runtime Config"
     },
     "chat": {
       "placeholder": "Type freely; Enter to send / Shift+Enter for a new line",
       "send": "Send",
       "stop": "Stop",
       "empty": "Tell the Bot what you need help with?",
-      "setup": "Complete provider, model and project bindings in Bot Config first",
+      "setup": "Complete provider, model and project bindings in Runtime Config first",
       "running": "Bot is replying",
       "openConfig": "Open config",
       "copy": "Copy",
@@ -29,7 +29,7 @@
       "aborted": "This turn was aborted"
     },
     "config": {
-      "title": "Bot Config",
+      "title": "Runtime Config",
       "description": "Configure the Bot's identity and memory, execution model and dispatchable projects, and set the task inspection cadence",
       "identity": "Identity & Memory",
       "name": "Name",
@@ -87,7 +87,7 @@
       "inspectionTimes": "Inspection times"
     },
     "task": {
-      "title": "Bot Workbench",
+      "title": "Work Board",
       "description": "Review Bot tasks and step progress by status; click a card for details",
       "empty": "No tasks",
       "notPlanned": "Not planned",
