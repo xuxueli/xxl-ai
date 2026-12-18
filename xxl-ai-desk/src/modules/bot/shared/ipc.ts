@@ -12,6 +12,7 @@ export const BOT_IPC = {
   messageRemove: 'desk:bot:message-remove',
   messageClear: 'desk:bot:message-clear',
   taskList: 'desk:bot:task-list',
+  taskCommand: 'desk:bot:task-command',
   taskDelete: 'desk:bot:task-delete',
   inspection: 'desk:bot:inspection',
   changed: 'desk:bot:changed'

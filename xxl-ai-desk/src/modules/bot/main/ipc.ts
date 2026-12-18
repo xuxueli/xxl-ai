@@ -10,9 +10,13 @@ import { BOT_IPC } from '../shared/ipc'
 import { getBot, saveBot } from './botService'
 import { configureBotRuntime } from './hooks'
 import { clearMessages, deleteMessages, listMessages } from './messageService'
-import { deleteTask, listTasks } from './taskService'
+import { deleteTask, listTasks, taskCommand as runTaskCommand } from './taskService'
 import { abortBotTurn, sendBotMessage } from './turn'
-import { getBotInspectionStatus, resyncBotSupervisor } from './supervisor'
+import {
+  getBotInspectionStatus,
+  resyncBotSupervisor,
+  runBotTaskNow
+} from './supervisor'
 
 export function registerBotIpc(ipc: IpcContext): void {
   configureBotRuntime({
@@ -38,6 +42,18 @@ export function registerBotIpc(ipc: IpcContext): void {
     clearMessages()
   })
   ipc.handle(BOT_IPC.taskList, () => listTasks())
+  ipc.handle(BOT_IPC.taskCommand, (_event, id: number, command: string) => {
+    const taskId = Number(id) || 0
+    const nextCommand = command === 'retry' ? 'retry' : 'cancel'
+    const sessionId = runTaskCommand(taskId, nextCommand)
+    if (nextCommand === 'cancel' && sessionId) {
+      void abortTurn(sessionId)
+    }
+    ipc.send(BOT_IPC.changed, { type: 'task', taskId })
+    if (nextCommand === 'retry') {
+      runBotTaskNow(taskId)
+    }
+  })
   ipc.handle(BOT_IPC.taskDelete, (_event, id: number) => {
     const taskId = Number(id) || 0
     const sessionId = deleteTask(taskId)

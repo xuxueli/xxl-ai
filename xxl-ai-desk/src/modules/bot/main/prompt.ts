@@ -11,12 +11,14 @@ import { getProject } from '@modules/plugin/project/main'
 import { getProvider } from '@modules/settings/provider/main'
 import {
   BOT_EVENT,
+  parseBotEventValue,
   type BotDTO,
   type BotMessageDTO,
   type BotProjectBinding,
   type BotTaskDTO,
   type BotTaskPlanStep
 } from '../shared/contracts'
+import { getTask } from './taskService'
 
 /* 对话上下文每个绑定项目最多展示的会话数：避免会话过多挤占模型上下文 */
 const CHAT_SESSION_LIMIT = 20
@@ -138,12 +140,54 @@ export function buildTaskIntro(action: Record<string, unknown>): string {
   return lines.join('\n')
 }
 
+/* 创建任务兜底修复：助手声称已创建任务但漏掉 bot-action 时，提取任务结构重试 */
+export function buildTaskRepairSystemPrompt(bot: BotDTO): string {
+  return t('bot.prompt.repairSystem', [
+    projectChatLines(bot) || t('bot.prompt.noBindings')
+  ])
+}
+
+/* 创建任务兜底修复用户提示词 */
+export function buildTaskRepairUserPrompt(userText: string, replyText: string): string {
+  return t('bot.prompt.repairUser', [userText, replyText])
+}
+
 /* 按会话 ID 查看正文的上下文回填文案 */
 export function buildSessionReadPrompt(sessionId: number, transcript: string): string {
   return t('bot.prompt.sessionReadContext', [
     String(sessionId),
     transcript.trim() || t('bot.prompt.sessionEmpty')
   ])
+}
+
+/* 助手历史正文补齐其真实执行过的任务创建动作，避免模型只模仿正文而忘记 bot-action */
+function assistantHistoryContent(message: BotMessageDTO): string {
+  let content = message.content
+  for (const event of message.events) {
+    if (event.eventType !== BOT_EVENT.taskCreate) {
+      continue
+    }
+    const taskId = Number(parseBotEventValue(event).taskId) || 0
+    const task = taskId ? getTask(taskId) : null
+    if (!task) {
+      continue
+    }
+    const action = {
+      action: 'create_task',
+      title: task.title,
+      goal: task.goal,
+      acceptance: task.acceptance,
+      ...(task.timeoutMinutes > 0 ? { timeoutMinutes: task.timeoutMinutes } : {}),
+      steps: task.plan.map((step) => ({
+        projectId: step.projectId,
+        title: step.title,
+        goal: step.goal,
+        acceptance: step.acceptance
+      }))
+    }
+    content += `\n\n\`\`\`bot-action\n${JSON.stringify(action)}\n\`\`\``
+  }
+  return content
 }
 
 /* 历史消息 → 模型消息；任务同步消息不进入模型上下文 */
@@ -161,7 +205,7 @@ export function toChatMessages(
     )
     .map((item) => ({
       role: item.role === 'user' ? 'user' : 'assistant',
-      content: item.content
+      content: item.role === 'bot' ? assistantHistoryContent(item) : item.content
     }))
 }
 

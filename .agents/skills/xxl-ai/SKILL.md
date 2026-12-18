@@ -51,7 +51,7 @@ xxl-ai-ui/src
 前置：JDK 17+、Maven 3.6+、Node 22+、MySQL 8、Redis（RAG 向量化另需 Milvus）。
 
 ```bash
-# 初始化数据库：执行 doc/db/tables_xxl_ai.sql（字符集要求见 8.1）
+# 初始化数据库：执行 doc/db/tables_xxl_ai.sql（字符集要求见 9.1）
 # 本地启动（连接配置见 xxl-ai-api/src/main/resources/application.properties，默认 admin/123456）
 cd xxl-ai-api && mvn spring-boot:run      # 8080
 cd xxl-ai-ui && npm i && npm run dev      # 3000（代理 /api → 8080）
@@ -167,23 +167,22 @@ business/harness
 5. 知识库检索：`RagTraceAdvisor` 在每次模型请求前包装 `QuestionAnswerAdvisor`，把检索过程写为 `source=rag` 的 `tool` 事件（`running` 先开步骤、`success/error` 回填命中片段与耗时）。它发生在模型请求前、属于当前步骤：**不作为轮次分界**，也不截断步骤耗时；模型事件先于检索事件落库，前端展示时固定把 `ragSearch` 排到步骤最前。
 6. 终态：写消息终态 + `notice/retry/error` 事件；助手正文只取最后一个模型步骤（截断取最后一步半截正文），过程正文只留 `model` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
 
-- **失败重试（对齐 Desk）**：所有未产生正文的异常统一重试，连续失败上限 5 次（首次 + 最多 4 次重试），间隔 3s；每次失败写 `retry` 事件，并按 `retry` 事件实时下发；失败尝试的正文不进入最终消息；仅达到连续失败上限才落 `error` 终态并展示原因。
-- **无不可重试错误**：所有未完成异常一律进入重试，不拆状态码 / 鉴权关键字；已产生正文且未收到结束原因的传输中断按 `truncated` 结束；模型结束原因由 `ChatFinishReasonEnum` 按 Spring AI 标准分类判定，仅明确失败（`FILTERED`、供应商原始 `error/failed`）转异常，其余分类放过并视为终止边界。
-
 > 运行时分工：`ChatTaskQueueTool` 只搬运任务队列（XADD/XREADGROUP/XACK/未 ACK 回收），`ChatSseMessageQueueTool` 只负责结果流读写、TTL 与 SSE 转发，`ChatEventCodec` 只组装事件 JSON；`ChatTool` 保留编排、重试与终态收尾，禁止把队列 / 结果流 / 事件结构重新塞回编排类。
 
-### 4.3.1 重试与终止判定
+### 4.4 重试与终止判定
 
-- 重试循环在 `ChatTool#handleTask`：每次尝试重新装配上下文并重放工具调用，再调用 `LlmChatTool#chat`（与 Desk 的原上下文续写不同）；未产生正文的 `Throwable` 进入重试，已产生正文的传输中断按 `truncated` 收敛，不做错误类型分类。
+- 重试循环在 `ChatTool#handleTask`：每次尝试重新装配上下文并重放工具调用，再调用 `LlmChatTool#chat`（与 Desk 的原上下文续写不同）。
+- **失败重试（对齐 Desk）**：所有未产生正文的异常统一重试，连续失败上限 5 次（首次 + 最多 4 次重试），间隔 3s；每次失败写 `retry` 事件，并按 `retry` 事件实时下发；失败尝试的正文不进入最终消息；仅达到连续失败上限才落 `error` 终态并展示原因。
+- **无不可重试错误**：所有未完成异常一律进入重试，不拆状态码 / 鉴权关键字；未产生正文的 `Throwable` 进入重试，已产生正文且未收到结束原因的传输中断按 `truncated` 结束，不做错误类型分类。模型结束原因由 `ChatFinishReasonEnum` 按 Spring AI 标准分类判定，仅明确失败（`FILTERED`、供应商原始 `error/failed`）转异常，其余分类放过并视为终止边界。
 - `failures` 是单轮局部连续计数：成功即结束本轮并置 `failure=null`，下一轮从 0 开始；达到 `MAX_CONSECUTIVE_FAILURES=5` 或用户取消才退出。
 - 每次失败：`closeFailedAttempt` 把未完成的模型步骤 / 工具事件收敛为 `error`/`aborted`，清理运行时工具进程，写 `retry` 事件（`chat_retry_notice`）并按 `retry` 事件实时下发；失败尝试正文从 `replyText` 截断，不进入最终消息，但保留在模型事件与指标中。
 - 失败步骤即回落库：`LlmChatTool` 在「无正文的中断」时同步回调 `ModelStepListener#onStepError`，由 `ChatTool` 以 `error`（用户已终止时 `aborted`）收敛该 `model` 事件并回填已产生的思考 / 正文 / 用量；`closeFailedAttempt` 只兜底尚未关闭的步骤与工具。
 - 达到上限：写 `error` 事件（`chat_retry_final` 带次数与原因），消息 `error`、会话 `failed`，继续下发 `session` 与 `done/error` 并 ACK。
-- 用户终止：`cancelTask(sessionId)` 置 `RunContext.cancelled` → 中断生成线程 → 取消 shell 进程；重试循环检测到取消立即退出，只把消息状态置 `aborted`、会话置 `aborted` 并下发 `session/done`（不写终止提示事件、不回写指标）。本节点无在途生成（排队中 / 跨节点）时，`cancelTask` 兜底把该会话 running 消息置 `aborted` 并补发 `session/done`，避免排队任务继续生成、前端等满超时；跨节点的在途生成由执行节点的终止感知线程（`checkCancelled`，5s）比对 DB 状态后终止。
+- 用户终止：`cancelTask(sessionId)` 置 `RunContext.cancelled` → 中断生成线程 → 取消 shell 进程；重试循环检测到取消立即退出（用户终止不计失败终态），只把消息状态置 `aborted`、会话置 `aborted` 并下发 `session/done`（不写终止提示事件、不回写指标）。本节点无在途生成（排队中 / 跨节点）时，`cancelTask` 兜底把该会话 running 消息置 `aborted` 并补发 `session/done`，避免排队任务继续生成、前端等满超时；跨节点的在途生成由执行节点的终止感知线程（`checkCancelled`，5s）比对 DB 状态后终止。
 - `finishReason` 分类：`COMPLETED/TRUNCATED` 为终止边界，`TOOL_CALL` 为正常中间结束，`FILTERED` 与供应商原始 `error/failed` 转异常重试，`OTHER/UNSPECIFIED` 放过；已收到终止边界后的流尾异常只记 `warn` 忽略，未完成前的异常才进入重试。
 - 启动不做全量恢复：集群部署下逐节点启动会把其它节点的在途生成误判为失败；遗留运行态由 `reclaimTasks`（未 ACK 回收）与 `timeoutProcess`（打开 / 续传时超时收尾）处理。
 
-### 4.3.2 超时与兜底
+### 4.5 超时与兜底
 
 | 场景 | 默认 | 位置 | 行为 |
 |---|---|---|---|
@@ -198,9 +197,9 @@ business/harness
 | 前端兜底对账 | 5s | `useSessionReconcile#startReconcile` | 后端已无 running 消息即断流并回读，防止永久等待 |
 | 终止请求 | 3 次，300/600ms | `index.vue#requestStop` | 失败提示后延迟回读，避免前后端状态不一致 |
 
-> 模型传输层细节（超时配置、尾部异常忽略、截断处理）见 4.5.1。
+> 模型传输层细节（超时配置、尾部异常忽略、截断处理）见 4.8。
 
-### 4.4 指标与快照
+### 4.6 指标与快照
 
 - `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown`（分项估算：系统提示词 / 工具定义 / 会话与输出）。
 - 上下文已用：每次请求先按「系统提示词 + 工具定义 + 会话消息」估算写入，模型返回后再与供应商提示词 Token（input + cacheRead + cacheWrite）取较大值；供应商未上报用量（失败 / 中断）时保留估算，重建时也按模型事件取较大值，避免占用被清零。
@@ -209,7 +208,7 @@ business/harness
 - 会话观测读取前调用 `ensureMetrics`，校验 `steps` 与 model 事件数、`turns` 与用户消息数、`lastEventId` 与最大事件 ID，不一致时全量重建。
 - 模型步骤/工具结束回写事件；正文与步骤按 3s 节流回写快照。
 
-### 4.5 SSE 协议
+### 4.7 SSE 协议与事件约定
 
 | 事件 | 数据 | 说明 |
 |---|---|---|
@@ -228,7 +227,7 @@ business/harness
 - 事件名单一来源：SSE 用后端 `ChatEventEnum` 与前端 `config/streamEvent.ts#CHAT_STREAM_EVENT`（两端一一对应）；落库事件类型用后端 `SessionEventTypeEnum` 与前端 `session/types#SESSION_EVENT_TYPE`；禁止在解析/渲染处写事件名字面量。
 - 前端解析入口 `useChatStream`：`sendMessage(payload, handlers)` / `resumeMessage(msgId, handlers)` 以 `ChatStreamHandlers` 对象承载思考 / 正文 / 工具 / retry / notice / session / stream 回调，禁止再扩成长参数列表。
 
-#### 4.5.1 模型流式传输
+### 4.8 模型流式传输
 
 - 模型请求超时按「建连 1min / 空闲读 5min / 整轮 10min」分段落配置，必须落在自建 `OpenAIClient` 的 `ClientOptions.timeout`（`LlmModelFactory#buildHttpClient` + `ClientOptions`），不能只依赖 `httpClientCustomizer`：Spring AI 在 `OpenAiChatOptions.timeout` 为空时用 `DEFAULT_TIMEOUT=60s` 构造 `ClientOptions`，请求时再以 `RequestOptions.timeout` 覆盖 OkHttp 客户端超时；也不能只设 `OpenAiChatOptions.timeout`，它会把 read / write / call 退化为同一个值。
 - SDK 自带重试关闭（`ClientOptions.maxRetries(0)`），重试统一交给 `ChatTool#handleTask` 的连续失败链路，避免 SDK 重试与业务重试叠加放大请求次数。
@@ -236,7 +235,7 @@ business/harness
 - 协议保持 OkHttp 默认：HTTPS 优先 ALPN 协商 `h2`，失败回退 `http/1.1`；不再强制 HTTP/1.1。
 - 流式用量：OpenAI 兼容协议默认不下发 usage，模型构建必须开启 `OpenAiChatOptions.streamUsage(true)`；usage 可能在结束原因后的独立块补发，步骤结算时需并入，否则 Token 用量恒为 0。
 
-#### 4.5.2 连接中断处理
+### 4.9 连接中断处理
 
 | 中断位置 | 当前行为 |
 |---|---|
@@ -249,7 +248,7 @@ business/harness
 
 - 当前不做「断流后续写」：已输出正文后断流只标记 `truncated`，不重新请求模型；若需要该能力，需单独设计「保留已完成步骤 + 续写」语义，不能简单重试整轮。
 
-### 4.6 前端步骤展示（Message / Step / Event，对齐 Desk）
+### 4.10 前端步骤展示（Message / Step / Event，对齐 Desk）
 
 - **三层模型**：`chat/types/step.ts` 定义 `Step / StepItem / StepTelemetry / StepKind / StepStatus / ToolSource`；`Turn` 即助手消息视图（步骤模型 + 最终正文）。不存在 `MessagePart` 中间层，组件直接消费 `Step[]`。
 - **唯一构建器**：`chat/utils/turnSteps.ts`。落库走 `buildMessageSteps(message, events)`（步骤 = 一次模型请求 + 其工具），实时流走 `applyThinking / appendContent / applyTool / appendNotice`，两条链路写入同一 `Step[]` 结构，保证刷新前后渲染一致。
@@ -266,7 +265,7 @@ business/harness
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
-### 4.7 前端终态收敛
+### 4.11 前端终态收敛
 
 - `stream` 事件回填助手消息 ID；`done/error` 回读消息（含事件）；`timeout` 先 `stopStream` 再等待回读；`stopped` 本地置 `aborted` 后延迟回读（500ms）。
 - 终态后释放 reader；生成中每 5s 兜底对账，后端已无 running 消息时回读并断开残留流，防止页面一直等待。
@@ -293,7 +292,7 @@ business/harness
 ## 6. 会话观测
 
 - 数据接口：`GET /chat/session/detail?sessionId=...`，返回 `ChatSessionDTO.metrics` 与 `.context`；公开访问与其它 `/chat/session/*` 一致。
-- `metrics_json`：`turns/steps/modelMs/toolMs/*Tokens/lastEventId`；`context_json`：`used/window/breakdown{systemTokens,toolTokens,messageTokens}`。
+- 指标 / 上下文 JSON 结构见 4.6（`context_json` 的 `breakdown` 含 `systemTokens / toolTokens / messageTokens`）。
 - 面板展示三组：会话统计（轮次 / 步数 / 模型用时 / 工具调用用时 / TPS）、Token 用量（总量 / 未缓存输入 / 缓存读取 / 输出 / 缓存命中）、上下文已用（已用 / 窗口 / 系统提示词 / 工具定义 / 会话与输出）。
 - TPS = `outputTokens / (modelMs / 1000)`；缓存命中 = `cacheReadTokens / (inputTokens + cacheReadTokens + cacheWriteTokens)`。
 - 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionTool#applySessionContextBreakdown` 与 `applySessionModelEvent` 维护（消息分项 = 已用 - 系统提示词 - 工具定义），已用取请求组成估算与供应商提示词 Token 的较大值。
@@ -305,29 +304,7 @@ business/harness
 - 模型类型编码保持历史兼容：`0-对话、1-嵌入`，扩展 `2-通用、3-文生图`；会话 / Agent 可选类型为 `0/2`，由 `ModelTypeEnum#isChat` 判断。
 - 前端 `SupplierModel` 维护 `contextWindow`；表格展示上下文窗口，编辑表单留空即使用默认值并展示默认值提示。
 
-## 8. 标准流程
-
-0. **需求落盘（先建立）**：按第 9 章在项目根 `xxl-ai-spec/{yyyyMMdd}-{business}/` 创建需求子目录，随后确认的需求结论、方案、SQL 全部落入该目录。
-1. **需求确认（第一步，必须）**：接到任务先不写代码，主动向用户确认需求细节，用户确认后再执行。至少确认：模块与业务命名（`{module}/{business}`）及目录归属；核心字段、状态/枚举下拉、是否需文件上传/富文本等特殊组件；页面形态（标准 CRUD / 详情页 / 多页签，仅动后端时则不动前端）；菜单+按钮+角色授权是否一并处理；验证范围与启动端口（api 8080 / vue 3000）。确认结果即时回填到子目录 `方案.md`。
-2. **建表**：按第 11 章建 `xxl_ai_*` 表，SQL 脚本写入该需求子目录（如 `{business}-table.sql`、`{business}-init.sql`）。
-3. **生成或手写代码**：平台内置代码生成器已下线，缺省由 AI 按模板直生等价代码落位（后端 6 件套 + 前端 vue3 文件），落位细则见第 10 / 12 章。
-4. **落位**：业务一级化——后端 Java 落 `business/{module}`（同名业务；多业务模块在模块下再分 `{business}`），Mapper XML 落 `resources/mapper/business/{module}/`；前端业务模块聚合落 `modules/business/{module}/`（pages/index.vue + api/index.ts + types/index.ts）。
-5. **菜单/权限**：在 `XxlRoleEnum#buildRoleResources` 对应角色分支追加菜单(type=1)；页面按钮 `v-hasPermi` 复用菜单权限标识（需按钮级细粒度时再追加 type=2 按钮资源）。
-6. **验证**：按第 15 章分组执行（先设计原则，再后端 / 前端 / 权限 / 边界，最后联调）；起 `xxl-ai-api`(8080) + `xxl-ai-ui`(3000，代理 /api→8080)，确认菜单可见、CRUD 可用、权限生效；验证结果回填 `方案.md`。
-
-### 8.1 SQL 执行规范（强制，防乱码）
-
-写/执行任何含中文的 SQL（建表、菜单/权限初始化、联调造测试数据 INSERT 等）前，必须确保连接字符集为 utf8mb4，否则中文 `COMMENT`/表名/`INSERT` 数据落库会乱码。本项目 MySQL 跑在 docker 容器（容器名 `xxl-ai-mysql`，docker-compose 定义），服务端已配置 utf8mb4，但 CLIENT 侧 CLI 默认连接字符集是 **latin1**，必须显式指定 utf8mb4：
-
-```bash
-# docker 容器内执行（密码见 docker/.env 的 MYSQL_ROOT_PASSWORD）
-docker exec -i xxl-ai-mysql mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" xxl_ai < xxx.sql
-
-# 宿主机 mysql 客户端执行
-mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3306 -uroot -p xxl_ai < xxx.sql
-```
-
-## 9. 需求落盘（xxl-ai-spec）
+## 8. 需求落盘（xxl-ai-spec）
 
 每个需求在项目根目录 `xxl-ai-spec/` 下生成一个需求子目录，把执行中产出的「方案 + SQL」沉淀其中，便于追溯与复用：
 
@@ -337,7 +314,7 @@ mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3306 -uroot -p xxl_ai < xxx.
 
 执行全程保持该目录与实现同步：先建目录落方案骨架 → 建表写 SQL → 落位实现 → 验证后回填结论。
 
-### 9.1 方案模板
+### 8.1 方案模板
 
 ```markdown
 # {业务名}开发方案（{module}/{business}）
@@ -402,6 +379,28 @@ SQL 脚本：`{business}-table.sql`
 - [ ] 前端 vue-tsc / eslint 通过
 - [ ] 联调：菜单可见、CRUD/搜索可用、无权限按钮隐藏、空参数友好提示
 - [ ] 变更记录（本次改动时间与说明）
+```
+
+## 9. 标准流程
+
+0. **需求落盘（先建立）**：按第 8 章在项目根 `xxl-ai-spec/{yyyyMMdd}-{business}/` 创建需求子目录，随后确认的需求结论、方案、SQL 全部落入该目录。
+1. **需求确认（第一步，必须）**：接到任务先不写代码，主动向用户确认需求细节，用户确认后再执行。至少确认：模块与业务命名（`{module}/{business}`）及目录归属；核心字段、状态/枚举下拉、是否需文件上传/富文本等特殊组件；页面形态（标准 CRUD / 详情页 / 多页签，仅动后端时则不动前端）；菜单+按钮+角色授权是否一并处理；验证范围与启动端口（api 8080 / vue 3000）。确认结果即时回填到子目录 `方案.md`。
+2. **建表**：按第 11 章建 `xxl_ai_*` 表，SQL 脚本写入该需求子目录（如 `{business}-table.sql`、`{business}-init.sql`）。
+3. **生成或手写代码**：平台内置代码生成器已下线，缺省由 AI 按模板直生等价代码落位（后端 6 件套 + 前端 vue3 文件），落位细则见第 10 / 12 章。
+4. **落位**：业务一级化——后端 Java 落 `business/{module}`（同名业务；多业务模块在模块下再分 `{business}`），Mapper XML 落 `resources/mapper/business/{module}/`；前端业务模块聚合落 `modules/business/{module}/`（pages/index.vue + api/index.ts + types/index.ts）。
+5. **菜单/权限**：在 `XxlRoleEnum#buildRoleResources` 对应角色分支追加菜单(type=1)；页面按钮 `v-hasPermi` 复用菜单权限标识（需按钮级细粒度时再追加 type=2 按钮资源）。
+6. **验证**：按第 15 章分组执行（先设计原则，再后端 / 前端 / 权限 / 边界，最后联调）；起 `xxl-ai-api`(8080) + `xxl-ai-ui`(3000，代理 /api→8080)，确认菜单可见、CRUD 可用、权限生效；验证结果回填 `方案.md`。
+
+### 9.1 SQL 执行规范（强制，防乱码）
+
+写/执行任何含中文的 SQL（建表、菜单/权限初始化、联调造测试数据 INSERT 等）前，必须确保连接字符集为 utf8mb4，否则中文 `COMMENT`/表名/`INSERT` 数据落库会乱码。本项目 MySQL 跑在 docker 容器（容器名 `xxl-ai-mysql`，docker-compose 定义），服务端已配置 utf8mb4，但 CLIENT 侧 CLI 默认连接字符集是 **latin1**，必须显式指定 utf8mb4：
+
+```bash
+# docker 容器内执行（密码见 docker/.env 的 MYSQL_ROOT_PASSWORD）
+docker exec -i xxl-ai-mysql mysql --default-character-set=utf8mb4 -uroot -p"$MYSQL_ROOT_PASSWORD" xxl_ai < xxx.sql
+
+# 宿主机 mysql 客户端执行
+mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3306 -uroot -p xxl_ai < xxx.sql
 ```
 
 ## 10. 后端落位清单（6 件套）

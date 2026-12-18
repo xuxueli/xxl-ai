@@ -9,6 +9,7 @@ import type {
   BotInspectionStatusDTO,
   BotMessageDTO,
   BotSaveInput,
+  BotTaskCommand,
   BotTaskDTO
 } from './contracts'
 
@@ -29,6 +30,8 @@ export interface BotApi {
   clearMessages(): Promise<void>
   /* 任务列表 */
   listTasks(): Promise<BotTaskDTO[]>
+  /* 任务命令：终止 / 重试 */
+  taskCommand(id: number, command: BotTaskCommand): Promise<void>
   /* 删除任务：运行中的当前步骤会话会一并终止 */
   deleteTask(id: number): Promise<void>
   /* 巡检运行状态（上次 / 下次巡检时间） */

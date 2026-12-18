@@ -121,7 +121,10 @@
         "replanCount": "Consecutive replans",
         "timeoutValue": "{0} min",
         "unlimited": "Unlimited",
-        "overallGoal": "Overall goal"
+        "overallGoal": "Overall goal",
+        "cancel": "Terminate task",
+        "cancelConfirm": "Terminate task \"{0}\"? The running step session will be stopped too.",
+        "cancelDone": "Task terminated"
       },
       "progressDone": "{0}/{1} steps done",
       "searchPlaceholder": "Search tasks",
@@ -169,7 +172,9 @@
       "memoryUser": "## Previous memory\n{0}\n\n## Bot conversation since the previous memory was generated\n{1}\n\nCombine both and regenerate the long-term memory (Markdown, max 8000 chars).",
       "summarySystem": "You are the master assistant. Summarize the task from real step results: what was completed, key outputs, risks or next steps. Never fabricate.",
       "summaryUser": "## Task\nTitle: {0}\nGoal: {1}\nAcceptance: {2}\n\n## Step results\n{3}\n\nOutput the final summary (concise Markdown).",
-      "summaryStep": "- Step {0} \"{1}\":\n{2}"
+      "summaryStep": "- Step {0} \"{1}\":\n{2}",
+      "repairSystem": "You are a task structure extractor. Extract create_task parameters from the user request and assistant reply. Output JSON only, no explanation:\n{\"action\":\"create_task\",\"title\":\"Task title\",\"goal\":\"Task goal\",\"acceptance\":\"Acceptance criteria\",\"steps\":[{\"projectId\":1,\"title\":\"Step title\",\"goal\":\"Step goal\",\"acceptance\":\"Step acceptance\"}]}\nprojectId must come from the bound projects below and keep step order consistent with the reply:\n{0}",
+      "repairUser": "## User request\n{0}\n\n## Assistant reply\n{1}\n\nOutput create_task JSON only."
     },
     "notice": {
       "sessionBlocked": "Session for step {0} is waiting for confirmation; open the session to handle it.",

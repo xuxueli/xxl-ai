@@ -16,6 +16,7 @@ export const botApi: BotApi = {
   removeMessage: (id: number) => ipcRenderer.invoke(BOT_IPC.messageRemove, id),
   clearMessages: () => ipcRenderer.invoke(BOT_IPC.messageClear),
   listTasks: () => ipcRenderer.invoke(BOT_IPC.taskList),
+  taskCommand: (id: number, command) => ipcRenderer.invoke(BOT_IPC.taskCommand, id, command),
   deleteTask: (id: number) => ipcRenderer.invoke(BOT_IPC.taskDelete, id),
   inspectionStatus: () => ipcRenderer.invoke(BOT_IPC.inspection),
   onChanged: (callback) => {

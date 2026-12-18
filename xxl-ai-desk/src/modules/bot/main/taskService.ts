@@ -463,6 +463,11 @@ export function taskCommand(id: number, command: BotTaskCommand): number {
   const current = progress.find((item) => item.status !== 'success')
   const now = new Date().toISOString()
   if (command === 'cancel') {
+    const current = progress.find((item) => item.status !== 'success')
+    if (current && current.status === 'running') {
+      current.status = 'failed'
+      saveProgress(id, progress)
+    }
     saveTaskState(id, { status: 'cancelled', endedAt: now })
     return current?.sessionId ?? 0
   }

@@ -228,6 +228,11 @@ export const useBotStore = defineStore('bot', () => {
     tasks.value = tasks.value.filter((item) => item.id !== id)
   }
 
+  async function taskCommand(id: number, command: 'cancel' | 'retry'): Promise<void> {
+    await api.bot.taskCommand(id, command)
+    await loadTasks()
+  }
+
   async function abort(): Promise<void> {
     queue.value = []
     await api.bot.abort()
@@ -268,6 +273,7 @@ export const useBotStore = defineStore('bot', () => {
     removeMessage,
     clearMessages,
     removeTask,
+    taskCommand,
     removeQueued
   }
 })

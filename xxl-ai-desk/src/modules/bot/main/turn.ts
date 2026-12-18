@@ -29,6 +29,7 @@ import {
   listMessages,
   updateMessage
 } from './messageService'
+import type { BotProviderConfig } from '../shared/provider'
 import { resolveBotChatTarget } from './modelTarget'
 import {
   createBoundSession,
@@ -39,9 +40,11 @@ import {
   buildChatSystemPrompt,
   buildSessionReadPrompt,
   buildTaskIntro,
+  buildTaskRepairSystemPrompt,
+  buildTaskRepairUserPrompt,
   toChatMessages
 } from './prompt'
-import { abortBotRequest, runBotChat } from './runtime'
+import { abortBotRequest, runBotChat, runBotGenerate } from './runtime'
 import { createTask, initPlan, listTasks, taskCommand } from './taskService'
 import { runBotTaskNow } from './supervisor'
 
@@ -91,6 +94,73 @@ function extractAction(content: string): {
     return { text, action }
   } catch {
     return { text: content, action: null }
+  }
+}
+
+/* 解析模型输出中的 JSON 对象 */
+function parseJsonObject(text: string): Record<string, unknown> | null {
+  const cleaned = text.replace(/```(?:json)?/gi, '').trim()
+  const start = cleaned.indexOf('{')
+  const end = cleaned.lastIndexOf('}')
+  if (start < 0 || end <= start) {
+    return null
+  }
+  try {
+    const value = JSON.parse(cleaned.slice(start, end + 1)) as unknown
+    return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
+  } catch {
+    return null
+  }
+}
+
+/* 模型回复看起来在创建任务但缺少 action 块 */
+function looksLikeTaskCreated(text: string): boolean {
+  return (
+    /(任务已创建|任务已提交|任务创建|已创建任务|任务说明)/.test(text) &&
+    /(执行步骤|步骤)/.test(text)
+  )
+}
+
+/* 兜底修复：模型只输出任务介绍却漏掉 bot-action 时，提取 create_task 参数 */
+async function repairTaskAction(
+  bot: BotDTO,
+  target: { provider: BotProviderConfig; modelId: string },
+  userText: string,
+  replyText: string
+): Promise<Record<string, unknown> | null> {
+  try {
+    const raw = await runBotGenerate({
+      provider: target.provider,
+      modelId: target.modelId,
+      reasoningLevel: bot.reasoningLevel,
+      systemPrompt: buildTaskRepairSystemPrompt(bot),
+      userContent: buildTaskRepairUserPrompt(userText, replyText),
+      language: getSettings().language,
+      temperature: 0.1,
+      maxTokens: 2000,
+      timeoutMs: 60_000
+    })
+    const parsed = parseJsonObject(raw)
+    if (!parsed) {
+      return null
+    }
+    const title = String(parsed.title ?? '').trim()
+    const goal = String(parsed.goal ?? '').trim()
+    const steps = actionSteps(bot, parsed.steps)
+    if (!title || !goal || steps.length === 0) {
+      return null
+    }
+    return {
+      action: 'create_task',
+      title,
+      goal,
+      acceptance: String(parsed.acceptance ?? '').trim(),
+      timeoutMinutes: Number(parsed.timeoutMinutes) || 0,
+      steps
+    }
+  } catch (error) {
+    log.warn('[bot] 任务创建动作修复失败', error)
+    return null
   }
 }
 
@@ -385,6 +455,10 @@ export async function sendBotMessage(text: string): Promise<void> {
       finalText = parsed.text
       finalAction = parsed.action
       break
+    }
+    /* 模型只输出任务介绍漏掉 action 时自动修复补建任务 */
+    if (!aborted && !finalAction && looksLikeTaskCreated(finalText)) {
+      finalAction = await repairTaskAction(bot, target, content, finalText)
     }
     if (!aborted) {
       /* 对话事件常驻；动作事件随最终消息一次写库 */

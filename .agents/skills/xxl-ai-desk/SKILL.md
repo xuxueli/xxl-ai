@@ -103,12 +103,11 @@ src/
 
 `resources/` 存放应用级静态资源（`icon.png` 兼安装包图标与 `extraResources`），渲染层经 `@resources/*` 引用。
 
-- `common`：被 ≥2 个领域复用且无业务规则；禁止领域 DTO / service / store / 页面 / 表结构。
+- **`common`**：被 ≥2 个领域复用且无业务规则；收录跨进程契约原语（含跨域文件引用 `WorkspaceFile / FileKind`）、跨域纯函数与常量、主进程基础设施、渲染公共；禁止领域 DTO / service / store / 页面 / 表结构、默认值 / 校验 / 状态机。
 - 分组主体只承载壳（页面壳、会话级 UI 状态、分组公共文案）；表、service、IPC、校验必须在子域。
 - 分组主体禁止与子模块平铺（`settings/{main,renderer,provider}` 违规，应为 `settings/settings/*` + `settings/provider/*`）；禁止三级嵌套与第五个分组。
 - 后文路径省略 `src/modules/` 前缀（如 `common/main/db` = `src/modules/common/main/db`）；`{module}` 泛指领域或分组子模块。
 - 每个模块内部按需包含切片：`shared` / `main` / `preload` / `renderer` / `worker` / `i18n`；实际存在性以目录为准，禁止预建空文件与空目录。
-- **`common` 收录**：跨进程契约原语（含跨域文件引用 `WorkspaceFile / FileKind`）、跨域纯函数与常量、主进程基础设施、渲染公共；禁止领域 DTO、service、store、页面、表结构、默认值 / 校验 / 状态机。
 - **判定顺序**：单域使用 → 归属模块；≥2 域且无规则 → `common`；跨进程但单域 → 该域 `shared`；出现第二份实现 → 先定唯一归属；不确定 → 先按领域归属。
 
 ### 1.2.1 单模块组成（标准业务模块）
@@ -186,7 +185,6 @@ modules/{module}/
 - 单向依赖；共享逻辑下沉 `common`，禁止模块互引与循环。
 - 命名同词根（`toolPanel` / `useToolPanelStore` / `toolPanel.*`）；禁止 `workspace` / `manager` 等泛化名。
 - 跨面板 / 跨页面的会话态放 `toolPanel/toolPanel/renderer/store` 与 `createSessionScopedStorage`。
-- 最近会话 key 与面板 LRU：key 只在对话页内维护，不持久化；页面卸载即释放挂载与消息缓存，重新进入按库重读。
 - 删除功能同步清理组件、composable、导出、i18n、样式、类名、文档；死代码只有「接入」或「删除」。
 - 无兼容层：不保留旧字段 / 旧前缀 / 旧通道 / 双读双写 / 迁移分支；确需兼容只在读取边界单点归一。
 
@@ -295,14 +293,14 @@ modules/{module}/
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
 - `HistoryMessage / ProjectMessageGroup / ProjectMessages` 由 `harness/shared/ports.ts` 单一定义，`chat/shared/session.ts` 只 re-export。
 
-### 2.2.0 模型类型与标签（硬）
+### 2.3 模型类型与标签（硬）
 
 - 单一来源 `common/shared/model.ts`：模型类型 `MODEL_TYPES = ['chat', 'embedding', 'text_to_image']`（`chat` 即「会话模型」，默认 `chat`）；模型标签 `MODEL_TAGS = ['reasoning', 'multimodal']`。
 - 标签适用类型：`reasoning` 仅 `chat`；`multimodal` 三类模型均适用。下拉只展示当前类型适用标签，切换类型时移除不适用标签；读写边界统一经 `normalizeModelTags` / `modelTypeOf` 归一，非法或缺失类型回退 `chat`。
 - 仅 `chat` 模型进入会话 / 定时任务 / Bot 可选范围；仅选中 `reasoning` 标签展示推理等级并向 Pi 开启 `reasoning`；仅选中 `multimodal` 标签在 Pi 模型构建时声明 `input: ['text', 'image']`，否则固定 `['text']`（否则 Pi 会将图片替换为不支持占位文案）。
 - 供应商模型 JSON 字段为 `{ id, contextWindow, type, tags }`，由 `settings/provider/main/providerService.ts` 归一；预设 OpenCodeGo `deepseek-v4.1-flash` 为 `chat` + `reasoning` + `multimodal`，其余预设模型类型默认 `chat`。
 
-### 2.2.1 会话文件与附件（硬）
+### 2.4 会话文件与附件（硬）
 
 - 上传只走主进程系统对话框：`api.fs.upload(projectId)` → 复制到 `<project>/tmp`；同名生成 `name (1).ext`，不覆盖已有文件；上传源路径不得由渲染层传入。
 - 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生（图片 / 音频 / 视频 / 文本 · Markdown / PDF / Office，与云版一致）；文件域只选择允许的分类子集，不另维护扩展名清单。
@@ -317,7 +315,7 @@ modules/{module}/
 - 文件卡片统一 `FileCard`（输入框 / 用户消息）；助手正文中的本地文件链接由 Markdown 渲染为同款卡片，下载统一走 `api.shell.saveFile`。
 - 不做拖拽上传、Office 在线预览；图片多模态仅作为模型内容块直传，不在界面内联展示。
 
-### 2.2.2 会话数据按需加载（硬）
+### 2.5 会话数据按需加载（硬）
 
 - 进入会话只加载正文：`api.session.conversation` / `getConversation` 只返回 `desk_message`（`SessionConversation` 仅 `messages`），不查询 `desk_message_event`；`ensureSessionMetrics` 只查水位与轮次计数。
 - 展开会话过程按需异步加载：首次展开助手消息调用 `api.session.messageEvents(sessionId, messageId)`，只查询该消息事件并重建步骤（`processLoaded / processLoading` 标记缓存与加载态）；未展开不查询事件。
@@ -325,9 +323,9 @@ modules/{module}/
 - 内部聚合只取必要列：`buildHistory` 只选历史重建字段；指标聚合只选 `event_type / status / duration_ms / token_data`，上下文单独取最近一次成功模型事件，禁止在聚合查询中读取整会话 `llm_data / tool_data`。
 - 事件步骤非必要不查询：聊天区与会话轨迹都不得在进入会话时一次性拉取事件正文。
 
-### 2.3 步骤模型与三块渲染区
+### 2.6 步骤模型与三块渲染区
 
-#### 2.3.1 步骤聚合规则
+#### 2.6.1 步骤聚合规则
 
 - 全局模型：`chat/shared/step.ts`（`Step / StepItem / StepKind / StepStatus / StepTelemetry`）。
 - 构建：`chat/renderer/utils/turnSteps.ts#buildMessageSteps(message, events)`。
@@ -340,7 +338,7 @@ modules/{module}/
 - 步骤内事件按 `startedAt` 稳定排序，同一时间保持构建顺序；不得依赖事件自增 id 表达时序。
 - 无事件但有 `message.content` 时兜底为 1 个 answer 步骤，时间取 `message.startedAt / endedAt`。
 
-#### 2.3.2 会话过程区（聊天 Event 区）
+#### 2.6.2 会话过程区（聊天 Event 区）
 
 - 数据：`messageMapping.ts` 进入会话用 `mapConversation` / `mapAssistantBody` 只映射最终正文（`processLoaded=false`），展开过程后由 `mapAssistantEvents` 把 `Step[]` 拍平为 `MessagePart[]`；聊天区不渲染步骤标题，只按顺序展示思考 / 过程正文 / 工具。
 - 展示：思考与工具折叠，共用一个展开槽位；过程正文为 `processOnly` 文本；最终正文常驻。
@@ -350,7 +348,7 @@ modules/{module}/
 - 折叠内容使用 `v-if`，不得用 `v-show` 让长思考 / 大工具结果常驻 DOM。
 - 实时流：`stream.ts` 按会话维护 80ms 节流缓冲，直接写入该会话的消息数组；`tool_start` 先把此前正文标记 `processOnly` 再插入工具；`tool_end` 按 `toolCallId` 回填；`notice` 以 `processOnly` 追加；`error / done` 落定缓冲并清理 pending。
 
-#### 2.3.3 会话正文区
+#### 2.6.3 会话正文区
 
 - 最终正文只取 `record.content`，不拼接事件正文。
 - `messageMapping` 对最后一条 `answer` 与 `record.content` 同源时跳过，避免重复；`error / aborted` 轮次保留失败尝试正文。
@@ -358,7 +356,7 @@ modules/{module}/
 - `error / truncated`：标记最后正文为错误；无正文时用 `record.error` 补终态错误文本；`aborted` 且无任何片段时补终止备注。
 - 失败 / 中止提示的唯一最终展示来源是 `record.content / record.error`；事件中的 `error` / 中止 `notice` 只供会话观测。
 
-#### 2.3.4 会话轨迹区
+#### 2.6.4 会话轨迹区
 
 - 数据：`SessionConversationPanel.vue` 复用 `buildMessageSteps`，构建「消息 → 步骤 → 事件」树；不得另写事件解析。
 - 步骤 = 一次模型请求 + 工具；选中步骤右侧展示模型请求信息（`telemetry`：模型 / 请求 / 响应 / Token / 上下文），事件详情不再重复展示。
@@ -369,8 +367,9 @@ modules/{module}/
 - 分页按消息 ID 正序；分页只取消息正文，助手消息展开时再异步加载该消息事件；轮询只刷新当前页正文与已展开消息事件，折叠消息不查事件，展开态与选中态按 key 恢复。
 - `request / response / Token / 上下文` 只在会话观测展示，聊天区不展示。
 
-#### 2.3.5 最近会话 key 与面板 LRU（硬）
+### 2.7 最近会话 key 与面板 LRU（硬）
 
+- 最近会话 key 只在对话页内维护，不持久化；页面卸载即释放挂载与消息缓存，重新进入按库重读。
 - 粒度是**会话面板整体**：`ChatRegion`（消息区）+ `ToolPanelLayout`（工具面板）同生共死；不拆成两套 LRU。
 - `chat/renderer/pages/index.vue` 按 `useRecentSessions` 的 key 列表渲染最近会话面板（`v-show` 切显隐），当前会话移到队首，超出上限从队尾淘汰。
 - 每个面板只绑定固定会话：`ChatRegion` 接收 `sessionId / sessionKey / active / projectRoot`，不得再从全局 `currentId` 推断自己的消息。
@@ -381,7 +380,7 @@ modules/{module}/
 - 多个面板可能监听同一项目：`DirectoryWatcher` 与 Git 项目监听必须引用计数，最后一个面板释放时才真正关闭。
 - LRU 不等于长历史优化：首次打开长会话仍是全量渲染，需要时单独做分页 / 虚拟滚动。
 
-### 2.4 数据与级联（硬）
+### 2.8 数据与级联（硬）
 
 - `schema.ts` / `ddl.ts` 成对同步，`src/main/db.ts` 聚合；只面向全新安装，不做旧库迁移。
 - SQLite 存储优化：启用 `auto_vacuum = INCREMENTAL`（已有库打开时若模式不是 INCREMENTAL 需执行一次 `VACUUM` 生效）、`journal_mode = WAL`、`journal_size_limit = 32MB`；启动与删除会话后，数据库主文件超过 256MB 时按 `freelist_count` 执行增量回收（`common/main/db#reclaimDatabaseSpaceIfNeeded`）。
@@ -391,7 +390,7 @@ modules/{module}/
 - 定时会话标记只由主进程写：`trigger_type / schedule_task_id` 仅在调度创建实例时设置。
 - 跨模块禁止读 `main/schema`；跨域统计 / 级联调所属域 `main/index.ts` 导出 service。
 
-### 2.5 调度（硬）
+### 2.9 调度（硬）
 
 - 至多一次 + 阻塞策略：同一任务串行；复用会话按 `session_block_policy` 处理；每次触发写 `desk_scheduled_log`，`(task_id, slot_at)` 唯一。
 - 运行态不落库：运行标记 / 开始时刻 / 待强制请求只在 `schedule/main/runState.ts`；`last_*` 只写真实结果（运行开始时重置为 `idle`）。
@@ -401,13 +400,18 @@ modules/{module}/
 - 轮次统一 `turn-start`：手动与定时共用；渲染层以 `streamingIds` 去重，外部轮次补建消息并接入同一流。
 - 无人值守在主进程结算：`harness/main/runtime/interactionPolicy.ts#resolveUnattendedInteraction`，审批 `declined`、提问 `autonomous`。
 
-### 2.6 Bot 任务与同步消息（硬）
+### 2.10 Bot 任务与同步消息（硬）
+
+#### 2.10.1 归属与表
 
 - 归属：Bot 只在 `modules/bot`，不新增 Harness 组件；`turn.ts` 负责对话与 `bot-action` 分发（各动作独立处理），`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取，`delegation.ts` 只做委派编排，`supervisor.ts` 负责巡检推进，`taskService.ts` 唯一读写任务表。
 - 表：
   - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
   - `desk_bot_message`：`user | bot | notice`；`event_json` 存操作事件；`notice` 只用于系统级错误。
   - `desk_bot_task`：`plan_json / progress_json / status / timeout_minutes / progress_fail_count / replan_count`；当前步骤、百分比、摘要由 DTO 派生，不落库。
+
+#### 2.10.2 操作事件与消息规则
+
 - 操作事件：`BOT_EVENT` 单一定义，禁止散落字符串；只保留 `chat.reply / task.create / task.complete / task.summary / session.create / session.send`。
   - 对话消息：`chat.reply`；创建任务追加 `task.create`（正文不足或省略时由 `buildTaskIntro` 按工作看板任务详情结构兜底）；任务完成汇总正文经 `messageService#appendChatReply` 一条消息携带 `chat.reply + task.complete + task.summary`。
   - 任务进度变化只刷新固定任务卡，不生成任何独立同步消息 / 事件卡；项目会话操作保留 `session.create / session.send` 消息。
@@ -418,27 +422,34 @@ modules/{module}/
   - 任务完成：`summarizeTask` 推送一条 Markdown 正文汇总完整执行结果（模型失败回退步骤摘要），同时固定任务卡缓慢闪烁 5s 后移除。
   - 任务创建可靠性：Bot 对话模型输出上限 6000 tokens（超时 180s），Prompt 明确要求完整任务介绍正文与 `bot-action` 代码块缺一不可、正文后必须紧接 action 块，同时保留 `buildTaskIntro` 正文兜底；模型只输出正文未输出 action 时任务不会创建，需排查截断 / 漏块。
   - 普通对话回复走 Markdown；不得把 Bot 动作折叠后再另发独立卡片，形成两套链路。
-- 推进规则：
-  - 巡检是主进程事件循环里的单链 `setTimeout` 状态机（`supervisor.ts`），不是独立线程：间隔取 `inspectionIntervalSeconds`（默认 10s，范围 5~600s），每轮最多同时推进 `BOT_MAX_CONCURRENT_TASKS=5` 个任务并用 `inFlight` 去重，支持多任务并行执行与多任务卡并行展示；配置保存后 `resyncBotSupervisor` 立即重排；另有 `BOT_INSPECTION_GUARD=10s` 看护定时器，超过「间隔 + 30s」未巡检时补跑一次。
-  - 空巡检（无 `pending / running` 任务）只更新 `lastRunAt`、执行一次 `listRunnableTasks` 查询并重排下一轮，不调模型、不读写会话；Bot 关闭时 `schedule()` 不排链（`nextRunAt=0`），仅看护定时器发现未启用后直接返回，不得忙等或轮询会话。
-  - 单任务一次只推进一步：未规划 → `planTask` 落计划；当前步骤 pending → `delegateStep`；running 且 `isTurnRunning` → 等待；子会话空闲 → 读取该会话最后一条 assistant 正文调 `reviewStep`。通过结算并 `notifyTask` 刷新固定卡片；最后一步进入完成流程；重试复用同 `sessionId`（步骤尝试上限 3，项目 / Agent 变更或会话缺失才新建）；replan / 连续处理失败均上限 20；`timeoutMinutes` 超时直接失败并刷新卡片。
-  - 会话状态感知：Harness `onSessionStatusChange` 在 `setSessionStatus` 后通知主进程订阅者；Bot 巡检启动时订阅、停止时取消。状态变化按 `sessionId` 定位到运行中任务步骤：`waiting-confirm` 只提示一次（`bot.notice.sessionBlocked`）并刷新任务，`running` 刷新任务，`completed / failed / aborted` 刷新任务并 `deferTaskInspect` 触发验收；Bot 会话 `triggerType='bot'` 固定 `autonomous`，审批 / 提问由主进程无人值守结算，不把阻塞留给用户。
-  - 及时推进：`delegateStep` 的 `runTurn` Promise 落定（`finally`）立即 `runBotTaskNow(taskId)`；规划完成、步骤通过（未完成）、步骤重试、重规划后经 `deferTaskInspect`（`setTimeout 0`，让出 `inFlight` 清理窗口）立即推进下一步；巡检保留作重启恢复 / 超时 / 失败兜底。
-  - 任务会话复用：单任务针对同一项目只维护一个会话，避免会话数随任务步骤激增；统一经 `projectSession.ts#resolveTaskSession` 解析（当前步骤会话优先，其次同任务历史步骤会话，要求会话存在且项目 / Agent 与绑定一致，缺失或绑定变更才新建），`delegation.ts` 不重复实现创建校验；任务级重试重置进度后重新执行。
-  - 委派提示词完整输入：任务标题 / 目标 / 验收、当前步骤标题 / 目标 / 验收与进度、历史步骤进展、上次反馈以及会话复用说明一次性下发，保障复用会话时信息完整传递。
-  - 委派 / 重试 / 进展 / 重规划 / 失败 / 超时 / 取消都只做 `notifyTask` 更新固定卡片，不写同步消息、不发事件卡；任务命令（cancel / retry）也只更新任务状态。
-  - 完成流程：全部步骤通过后先 `completeTask` 落终态，等待 `summarizeTask` 读各步骤子会话最后一条 assistant 正文与步骤进展生成汇总正文（模型失败或未配置时回退步骤摘要）并 `appendChatReply` 落一条 `chat.reply` 消息，随后 `notifyTask` 驱动 Dock 卡片缓慢闪烁 5s 后移除；汇总正文落库前卡片显示「正在汇总任务结果」。
+
+#### 2.10.3 推进规则
+
+- 巡检是主进程事件循环里的单链 `setTimeout` 状态机（`supervisor.ts`），不是独立线程：间隔取 `inspectionIntervalSeconds`（默认 10s，范围 5~600s），每轮最多同时推进 `BOT_MAX_CONCURRENT_TASKS=5` 个任务并用 `inFlight` 去重，支持多任务并行执行与多任务卡并行展示；配置保存后 `resyncBotSupervisor` 立即重排；另有 `BOT_INSPECTION_GUARD=10s` 看护定时器，超过「间隔 + 30s」未巡检时补跑一次。
+- 空巡检（无 `pending / running` 任务）只更新 `lastRunAt`、执行一次 `listRunnableTasks` 查询并重排下一轮，不调模型、不读写会话；Bot 关闭时 `schedule()` 不排链（`nextRunAt=0`），仅看护定时器发现未启用后直接返回，不得忙等或轮询会话。
+- 单任务一次只推进一步：未规划 → `planTask` 落计划；当前步骤 pending → `delegateStep`；running 且 `isTurnRunning` → 等待；子会话空闲 → 读取该会话最后一条 assistant 正文调 `reviewStep`。通过结算并 `notifyTask` 刷新固定卡片；最后一步进入完成流程；重试复用同 `sessionId`（步骤尝试上限 3，项目 / Agent 变更或会话缺失才新建）；replan / 连续处理失败均上限 20；`timeoutMinutes` 超时直接失败并刷新卡片。
+- 会话状态感知：Harness `onSessionStatusChange` 在 `setSessionStatus` 后通知主进程订阅者；Bot 巡检启动时订阅、停止时取消。状态变化按 `sessionId` 定位到运行中任务步骤：`waiting-confirm` 只提示一次（`bot.notice.sessionBlocked`）并刷新任务，`running` 刷新任务，`completed / failed / aborted` 刷新任务并 `deferTaskInspect` 触发验收；Bot 会话 `triggerType='bot'` 固定 `autonomous`，审批 / 提问由主进程无人值守结算，不把阻塞留给用户。
+- 及时推进：`delegateStep` 的 `runTurn` Promise 落定（`finally`）立即 `runBotTaskNow(taskId)`；规划完成、步骤通过（未完成）、步骤重试、重规划后经 `deferTaskInspect`（`setTimeout 0`，让出 `inFlight` 清理窗口）立即推进下一步；巡检保留作重启恢复 / 超时 / 失败兜底。
+- 任务会话复用：单任务针对同一项目只维护一个会话，避免会话数随任务步骤激增；统一经 `projectSession.ts#resolveTaskSession` 解析（当前步骤会话优先，其次同任务历史步骤会话，要求会话存在且项目 / Agent 与绑定一致，缺失或绑定变更才新建），`delegation.ts` 不重复实现创建校验；任务级重试重置进度后重新执行。
+- 委派提示词完整输入：任务标题 / 目标 / 验收、当前步骤标题 / 目标 / 验收与进度、历史步骤进展、上次反馈以及会话复用说明一次性下发，保障复用会话时信息完整传递。
+- 委派 / 重试 / 进展 / 重规划 / 失败 / 超时 / 取消都只做 `notifyTask` 更新固定卡片，不写同步消息、不发事件卡；任务命令（cancel / retry）也只更新任务状态。
+- 完成流程：全部步骤通过后先 `completeTask` 落终态，等待 `summarizeTask` 读各步骤子会话最后一条 assistant 正文与步骤进展生成汇总正文（模型失败或未配置时回退步骤摘要）并 `appendChatReply` 落一条 `chat.reply` 消息，随后 `notifyTask` 驱动 Dock 卡片缓慢闪烁 5s 后移除；汇总正文落库前卡片显示「正在汇总任务结果」。
+
+#### 2.10.4 项目会话与历史隔离
+
 - 项目会话统筹：Bot 对话上下文只通过绑定项目逐个查询会话（`listSessionsByProject`，每项目最多 20 条：`sessionId / 标题 / 状态 / 触发 / 更新时间`），禁止全量读取会话或透传非绑定项目会话；`bot-action` 支持 `session_create`（项目必须已绑定，沿用绑定的 Agent / 模型 / 权限，`triggerType='bot'`）、`session_send`（会话必须属于绑定项目）与 `session_read`（按 `sessionId` 读取绑定项目会话正文：可见用户 / 助手消息，超 12000 字仅保留最近部分，回填后继续同一轮模型回答，最多连续 3 次；中间动作与回填内容不展示、不落 Bot 历史）；`session_create / session_send` 执行后追加 `session.create / session.send` 同步消息，事件卡带 `sessionId` 可直接打开会话；会话创建 / 归属校验统一走 `projectSession.ts`，渲染层不直连 chat 主进程内部。
 - 历史隔离：`listMessagesAfter` 与 `toChatMessages` 只放行用户消息与带 `chat.reply` 的对话回复；任务同步消息不进入模型上下文；动作执行失败经 `appendNotice` 追加后必须推送渲染层。
-- 渲染：
-  - `BotMessageItem`：`chat.reply` / `task.summary` → Markdown 正文（完成汇总消息带 `chat.reply + task.complete + task.summary`）；`task.create` / `task.complete` 不在消息正文内联；仅 `session.create / session.send` 走 `BotEventCard`。
-  - `BotTaskCard` 从任务表实时读，随 `onChanged({ type: 'task' })` 刷新；固定展示在会话区底部 `BotTaskDock`（输入区上方、不随消息滚动、无全宽分隔线）：头部状态圆点 + 标题 + 状态胶囊 + 进度 / 步数，细进度条，当前步骤条（规划中显示动效、运行显示当前步骤与项目、终态显示结果），点击头部展开步骤时间线（步骤状态 / 项目 / 验收摘要 / 打开子会话）；多卡横向并排可滚动，按任务 id 固定排序，进度更新不跳动。
-  - Dock 多任务：顶部任务标签行（仅 >1 个任务时显示）支持切换查看不同任务卡，新任务创建自动选中；选中卡片单独展示，标签行与卡片均无全宽分隔线；多任务由后端并发推进（`BOT_MAX_CONCURRENT_TASKS=5`）。
-  - Dock 终态：任务进入终态后保留卡片并缓慢闪烁 5s（CSS `1s ease-in-out 5` + 定时器兜底）再移除；选中项移除后自动切到最新活跃任务，旧历史已完成任务不进 Dock。
-  - 流式隔离：`store.streaming` 只由当前对话占位消息（`streamingMessageId`）的 delta / 完成事件控制；后台任务完成汇总消息（`task.summary / task.complete`）只入消息列表，不得提前结束流式态、触发发送队列或导致 busy 卡住；`loadTasks` 按请求序号只采用最后一次结果，避免并发事件回写旧任务列表。
-  - 定时消失：选中卡片与任务标签的终态闪烁都以 `animationend` 结束（5s），面板卸载时清理退出定时器；选中任务移除后自动切到最新活跃任务。
-  - `BotEventCard` 只处理 `session.create / session.send` 项目会话操作；不再保留任务进度 / 完成 / 汇总事件渲染分支。
-  - 文案全部在 `bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
+
+#### 2.10.5 渲染
+
+- `BotMessageItem`：`chat.reply` / `task.summary` → Markdown 正文（完成汇总消息带 `chat.reply + task.complete + task.summary`）；`task.create` / `task.complete` 不在消息正文内联；仅 `session.create / session.send` 走 `BotEventCard`。
+- `BotTaskCard` 从任务表实时读，随 `onChanged({ type: 'task' })` 刷新；固定展示在会话区底部 `BotTaskDock`（输入区上方、不随消息滚动、无全宽分隔线）：头部状态圆点 + 标题 + 状态胶囊 + 进度 / 步数，细进度条，当前步骤条（规划中显示动效、运行显示当前步骤与项目、终态显示结果），点击头部展开步骤时间线（步骤状态 / 项目 / 验收摘要 / 打开子会话）；多卡横向并排可滚动，按任务 id 固定排序，进度更新不跳动。
+- Dock 多任务：顶部任务标签行（仅 >1 个任务时显示）支持切换查看不同任务卡，新任务创建自动选中；选中卡片单独展示，标签行与卡片均无全宽分隔线；多任务由后端并发推进（`BOT_MAX_CONCURRENT_TASKS=5`）。
+- Dock 终态：任务进入终态后保留卡片并缓慢闪烁 5s（CSS `1s ease-in-out 5` + 定时器兜底）再移除；选中项移除后自动切到最新活跃任务，旧历史已完成任务不进 Dock。
+- 流式隔离：`store.streaming` 只由当前对话占位消息（`streamingMessageId`）的 delta / 完成事件控制；后台任务完成汇总消息（`task.summary / task.complete`）只入消息列表，不得提前结束流式态、触发发送队列或导致 busy 卡住；`loadTasks` 按请求序号只采用最后一次结果，避免并发事件回写旧任务列表。
+- 定时消失：选中卡片与任务标签的终态闪烁都以 `animationend` 结束（5s），面板卸载时清理退出定时器；选中任务移除后自动切到最新活跃任务。
+- `BotEventCard` 只处理 `session.create / session.send` 项目会话操作；不再保留任务进度 / 完成 / 汇总事件渲染分支。
+- 文案全部在 `bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
 
 ## 3. Harness 运行时
 
@@ -634,10 +645,10 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 卡片结构固定：类型徽标 + 文件名 + 文字入口；`FileCard`（输入框 / 用户消息）另有体积与移除，助手正文卡片为预览 / 下载两个下划线文字入口；文件名超长省略，悬停展示完整路径。
 - 输入框待发送卡片与用户消息卡片使用 `FileCard`；助手正文中的工作区文件链接由 `MarkdownBlock` 渲染为同等视觉的卡片。
 - 两处卡片高度保持一致（当前徽标 22px + 上下内边距 3px）；CSS 各域独立维护，只有数值一致，不抽公共样式文件。
-- 输入框卡片可移除，移除即回收 tmp 副本；重复选择同名且同体积文件时提示并回收新副本。
+- 输入框卡片可移除，移除即回收 tmp 副本；重复选择同名且同体积文件时提示并回收新副本（上传规则见 2.4）。
 - 助手交付文件约定项目相对路径的 `[文件名](相对路径)` 或 `![描述](相对路径)`；提示词段落 `harness.prompt.fileDelivery` 仅在存在工具（内置 / 技能 / MCP）时下发，渲染层不解析裸文本路径。图片 / 音视频 / 独立媒体链接与 raw HTML（`img` 的 `src`、`video/audio/source/track`、`a[href]`）都按项目根解析为 `desk-file://`，本地链接点击走系统默认应用打开。
 - 卡片本身不可点击、无手型；预览文字入口走系统默认应用打开，下载文字入口走系统「另存为」，主进程校验源路径属于已登记本地根目录；取消返回空串，不提示错误。
-- 不做拖拽上传、Office 在线预览与界面内联多模态图片；图片多模态只在模型输入侧按标签直传。
+- 不做拖拽上传、Office 在线预览与界面内联多模态图片；图片多模态只在模型输入侧按标签直传（见 2.4）。
 
 ### 4.6 知识库页面
 
@@ -651,12 +662,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - 入口：`/bot/chat`、`/bot/tasks`、`/bot/config`；导航与文案走 `shell/config/nav.ts` + `bot/i18n`。
 - 会话页：参考普通会话的消息宽度、导航刻度与输入区；只保留 Bot 对话能力（模型切换、推理强度、发送队列、停止）。
-- 三阶段交互：
-  - 发送任务：Bot 正文完整介绍任务（标题 / 目标 / 验收 / 步骤及项目 / 步骤目标 / 步骤验收，参考工作看板任务详情），同时 Dock 入场生成任务卡。
-  - 任务进度：固定卡片实时体现步骤变化、当前步骤、进度与状态，不推送独立进度卡；卡片可展开查看步骤时间线。
-  - 任务完成：推送任务结果汇总正文；固定任务卡缓慢闪烁 5s 后消失。
+- 三阶段交互（发送任务 / 任务进度 / 任务完成）的消息与任务卡行为见 2.10.2 / 2.10.3。
 - 消息区：`chat.reply` / 任务汇总正文渲染 Markdown；`task.create` 与任务生命周期事件不生成消息卡；项目会话操作渲染 `BotEventCard`。
-- 任务主卡：固定在会话区底部 Dock（输入区上方，无分隔线），多任务时顶部标签行切换查看，新任务创建自动选中；选中卡片折叠态展示标题 / 状态 / 进度 / 当前步骤，展开态展示步骤时间线与验收摘要，带「打开子会话」；终态缓慢闪烁 5s 消失，选中项移除后自动切换到最新活跃任务。
+- 任务主卡：固定在会话区底部 Dock（输入区上方，无分隔线），多任务时顶部标签行切换查看，新任务创建自动选中；选中卡片折叠态展示标题 / 状态 / 进度 / 当前步骤，展开态展示步骤时间线与验收摘要，带「打开子会话」；终态缓慢闪烁 5s 消失，选中项移除后自动切换到最新活跃任务（渲染细节见 2.10.5）。
 - 事件卡：仅项目会话操作卡（`session.create / session.send`）；不新增任务进度事件卡或平行卡片组件。
 - 工作台：按状态查看任务与步骤进展，详情抽屉只读；配置页负责身份 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
 - 视觉：复用 `--desk-*` 令牌与紧凑面板密度；事件卡与任务卡圆角 / 边框一致，不引入独立配色体系。
@@ -751,6 +759,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 **设计原则不过，其余视为未通过。**
 
+### 7.1 设计原则与架构
+
 - [ ] DRY / KISS / 单一职责：无预建抽象、无重复实现、一个文件一个变更理由。
 - [ ] 结构：仅 `src/modules` 两级；分组主体在同名子目录；`common` 无领域内容；无三级嵌套 / 第五分组。
 - [ ] 落位：DTO / 通道 / Api 在 `shared`，实现与 IPC 在 `main`，页面与状态在 `renderer`；无预建空文件。
@@ -758,10 +768,20 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 无兼容层：无旧字段 / 旧前缀 / 旧通道 / 双读双写 / 迁移分支。
 - [ ] 无碎片化：无纯 re-export（模块 `index.ts` 除外）、无单行 wrapper、无单一调用方拆文件。
 - [ ] 闭环：同职责逻辑收拢到唯一归属，调用方只经公共入口。
+
+### 7.2 数据、会话与调度
+
 - [ ] 持久化：`getDb()` 唯一出口；`schema` / `ddl` 成对并聚合；删除手动级联并清理运行时；SQLite 启用增量回收、WAL 体积上限，启动 / 删除会话后超 256MB 自动增量回收。
 - [ ] 会话模型：`desk_message` 只存用户输入 + 最终输出；事件只挂助手消息；指标 / 上下文写入 JSON；历史可由事件重建。
 - [ ] 会话按需加载：进入会话只查正文；展开过程按消息异步加载事件（`messageEvents`），未展开 / 折叠消息不查事件；内部聚合不读整会话大字段。
 - [ ] 指标：轮次发送即 +1；模型响应成功才计步；Token / 耗时 / 上下文按步骤更新；`lastEventId` 水位可触发重建。
+- [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；`llm_data.request` 仅开发者模式开启时存储，关闭时置空并清空历史请求体。
+- [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
+- [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
+- [ ] 调度：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算。
+
+### 7.3 渲染与会话面板
+
 - [ ] 渲染分层：最终正文只取 `record.content`；模型中间正文 / notice / retry 以 `processOnly` 过程片段展示；error 与中止类 notice 只在观测展示，正文由 `record.content / record.error` 展示；最后一条事件正文与最终正文同源时去重。
 - [ ] 会话面板：LRU 粒度是「对话区 + 工具面板」整体；最近会话用 `v-show` 常驻，淘汰即卸载并按库重读；LRU key 不持久化。
 - [ ] 多面板隔离：消息 / loading / streaming / 交互 / 草稿 / 待发送附件 / 滚动位置按会话；仅激活面板运行输入框、搜索、自动吸底、计时与轮询。
@@ -769,19 +789,24 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 长历史：LRU 不替代长会话渲染优化；超长历史需分页 / 虚拟滚动，禁止以“已常驻”为由跳过。
 - [ ] 步骤：`buildMessageSteps` 唯一解析；步骤 = 一次模型请求 + 工具，步骤内事件按 `startedAt` 排序；思考 / 工具折叠且共用一个展开槽位；工具按 `toolCallId` 回填；最终正文常驻。
 - [ ] 轨迹：消息 → 步骤 → 事件树；点击整行只更新右侧详情，箭头负责展开；步骤详情展示模型请求信息，事件详情不重复；工具-only 步骤也能查看 telemetry。
+
+### 7.4 Harness 与交互
+
 - [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
 - [ ] 终止：`abortRequested` → 取消交互 → `agent.abort`；Loop 每轮检查 `isSessionAborted`；进程退出按 interrupted / 运行时异常结算。
 - [ ] 超时：Bot 对话 3min（maxTokens 6000，创建任务需正文 + action 双输出）；主对话 2min；摘要 / 记忆 2~3min；MCP 6min；嵌入请求 60s；Shell 60s、Browser 8~30s；草稿 3s 落库。
-- [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；`llm_data.request` 仅开发者模式开启时存储，关闭时置空并清空历史请求体。
-- [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
-- [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
-- [ ] 调度：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算。
 - [ ] Harness：Loop 只在 `harness`；9 组件收口；Chat / Schedule 只调公共出口；提示词统一生成；能力只从绑定 Agent 读取。
+- [ ] 交互：输入框内联、按会话隔离、多问题 `1/N`；定时 / Bot 固定 `autonomous`。
+
+### 7.5 知识库与 Bot
+
 - [ ] 知识库：表 / 文件 / 解析 / 嵌入 / 检索只在 `plugin/knowledge`；Harness 只经 `retrieveKnowledge` 端口；Agent 只存 `kb_ids`；向量配置变化清空向量并重置状态；RAG 事件 `toolSource=rag` 且附着首个步骤；上下文只拼首轮提问，不进系统提示词与指纹。
 - [ ] Bot 事件：`BOT_EVENT` 只保留 `chat.reply / task.create / task.complete / task.summary / session.create / session.send`；对话消息带 `chat.reply`，创建任务追加 `task.create`（正文不足时 `buildTaskIntro` 兜底），任务完成汇总用 `chat.reply + task.complete + task.summary` 一条正文消息携带；项目会话操作为 `session.create / session.send` 并带 `sessionId`；任务进度变化不写消息、不生成事件卡；`event_value` 只存定位信息，详情读任务表；同步消息不进入模型历史（完成汇总因带 `chat.reply` 属于对话正文）。
 - [ ] Bot 项目会话：对话上下文只按绑定项目查询并包含其最近会话（禁止全量会话透传）；同步历史过滤任务同步消息；`session_create / session_send / session_read` 校验项目绑定与会话归属，会话解析 / 复用 / 创建统一走 `projectSession.ts`，创建沿用绑定 Agent / 模型 / 权限且 `triggerType='bot'`；`session_read` 只回填可见正文（截断保留最近 12000 字、最多连续 3 次）且中间过程不展示不落库。
 - [ ] Bot 任务：巡检默认 10s（5~600s）、单轮最多并行 5 个任务、`inFlight` 去重、`resyncBotSupervisor` 保存后重排、10s 看护兜底；空巡检只更新状态与查询待办后重排，不调模型/不碰会话，停用时停链；订阅 `onSessionStatusChange` 感知会话 `waiting-confirm / running / completed / failed / aborted` 并刷新任务，阻塞仅提示一次且 Bot 会话固定 `autonomous`；委派会话 `runTurn` 落定、规划完成、步骤通过 / 重试 / 重规划后立即推进验收或下一步，巡检保留兜底；单任务同项目复用同一会话且委派完整携带任务目标 / 历史步骤进展 / 新步骤要求；任务进度只 `notifyTask` 更新固定卡片，不产生独立消息 / 事件卡；步骤尝试上限 3、replan / 连续失败上限 20；完成必须发一条汇总正文（失败回退步骤摘要），固定 Dock 多任务标签可切换 / 新任务自动选中、无全宽分隔线、可展开步骤时间线、终态缓慢闪烁 5s 后移除，不得在消息内联任务卡；`BotEventCard` 只保留项目会话操作；`streaming` 仅由当前对话占位消息结算，后台汇总消息不得干扰发送 / 队列；不得恢复「动作折叠 + 独立卡片」两套链路。
-- [ ] 交互：输入框内联、按会话隔离、多问题 `1/N`；定时 / Bot 固定 `autonomous`。
+
+### 7.6 观测与界面
+
 - [ ] 观测：2 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；会话轨迹为消息 → 步骤 → 事件树；复用 `buildMessageSteps`；消息事件按展开异步加载；轮询仅当前 Tab 可见且折叠消息不查事件。
 - [ ] 渲染：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；空状态统一 `DeskEmpty`；弹层 `append-to-body`。
 - [ ] 尺寸：单源于 `layout.ts` / `tokens.scss`；跨进程常量共享；无魔法数。
@@ -789,11 +814,17 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 控件密度：日期 / 时间 `el-date-picker`；紧凑面板控件 28px / 6px / 12px；teleport 弹层限定作用域。
 - [ ] 目录监听 / 文件：复用 `DirectoryWatcher`；页面 `bindWatcher/unbindWatcher`；本地文件走 `toLocalFileUrl`，新增类型同步 CSP。
 - [ ] 本地存储：键统一取 `common/renderer/config/storageKeys.ts`，格式 `desk:{domain}:{key}`；会话级前缀后接 key；结构版本仅不兼容时升级。
+
+### 7.7 文件、模型与工具目录
+
 - [ ] 会话文件：上传只走主进程对话框并落 `<project>/tmp`；同名不覆盖；允许类型由 `FILE_KIND_EXTENSIONS` 派生；`WorkspaceFile` 单一定义。
 - [ ] 会话附件：`attachments_json` 只存元数据；模型输入由 `buildAttachmentPrompt` 单点生成，多模态模型图片直传 `image` 内容块、其余仅传工作区路径；历史按当前模型能力还原；路径 / 图片不写回消息正文；`kind` 主进程重算；IPC 前转纯对象。
 - [ ] 模型元数据：类型只用 `chat / embedding / text_to_image`（默认 `chat`）；标签 `reasoning` 仅 `chat`、`multimodal` 三类均可用并按类型过滤；仅 `reasoning` 显示推理等级，仅 `multimodal` 将 Pi 模型 `input` 设为 `['text', 'image']`。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
 - [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash` 与 `browser / browser_read / browser_interact`）；动作式浏览器工具的步骤映射读取 `args.action`；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
+
+### 7.8 打包与交付
+
 - [ ] 打包 / 原生依赖：跨平台打包经 `install-target-deps.cjs` 补齐目标平台可选原生包（版本动态、幂等、不改 lock、不触发 `postinstall`）；`electron-builder.yml` 三平台裁剪规则同步；`postinstall` 不承担跨平台补包；主进程 / Worker 对可选原生包按需 `import()`。
 - [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。
 

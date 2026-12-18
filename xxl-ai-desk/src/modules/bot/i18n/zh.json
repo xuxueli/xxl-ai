@@ -121,7 +121,10 @@
         "replanCount": "连续重规划次数",
         "timeoutValue": "{0} 分钟",
         "unlimited": "不限",
-        "overallGoal": "整体目标"
+        "overallGoal": "整体目标",
+        "cancel": "终止任务",
+        "cancelConfirm": "确定终止任务「{0}」吗？运行中的当前步骤会话会一并中止。",
+        "cancelDone": "任务已终止"
       },
       "progressDone": "已完成 {0}/{1} 步",
       "searchPlaceholder": "搜索任务",
@@ -169,7 +172,9 @@
       "memoryUser": "## 上次记忆\n{0}\n\n## 上次记忆生成至今的 Bot 对话\n{1}\n\n请结合两者重新生成长期记忆（Markdown，不超过 8000 字）。",
       "summarySystem": "你是总控助理。请基于任务与各步骤的真实执行结果，输出简洁的汇总结论：已完成什么、关键产出与内容、是否有风险或后续建议。如实呈现，不得编造。",
       "summaryUser": "## 任务\n标题：{0}\n目标：{1}\n验收：{2}\n\n## 步骤结果\n{3}\n\n请输出最终汇总结论（Markdown，简洁）。",
-      "summaryStep": "- 步骤 {0}「{1}」：\n{2}"
+      "summaryStep": "- 步骤 {0}「{1}」：\n{2}",
+      "repairSystem": "你是任务结构提取器。根据用户需求与助手回复，提取创建任务所需参数，只输出 JSON，不要解释：\n{\"action\":\"create_task\",\"title\":\"任务标题\",\"goal\":\"任务目标\",\"acceptance\":\"验收标准\",\"steps\":[{\"projectId\":1,\"title\":\"步骤标题\",\"goal\":\"步骤目标\",\"acceptance\":\"步骤验收标准\"}]}\nprojectId 必须来自以下绑定项目，步骤顺序与助手回复保持一致：\n{0}",
+      "repairUser": "## 用户需求\n{0}\n\n## 助手回复\n{1}\n\n请只输出 create_task JSON。"
     },
     "notice": {
       "sessionBlocked": "步骤 {0} 的会话正在等待确认，请前往会话处理。",

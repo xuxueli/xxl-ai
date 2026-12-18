@@ -191,13 +191,7 @@ onMounted(() => {
           <el-button v-if="streaming" circle type="danger" @click="emit('stop')">
             <el-icon><VideoPause /></el-icon>
           </el-button>
-          <el-button
-            v-if="!streaming"
-            circle
-            type="primary"
-            :disabled="!canSend"
-            @click="onSend"
-          >
+          <el-button circle type="primary" :disabled="!canSend" @click="onSend">
             <el-icon><Promotion /></el-icon>
           </el-button>
         </div>

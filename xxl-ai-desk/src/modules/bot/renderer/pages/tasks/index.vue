@@ -189,10 +189,42 @@ async function removeTask(task: BotTaskDTO): Promise<void> {
   }
 }
 
-/* 卡片右上角菜单：删除任务 */
+/* 运行中任务可终止 */
+function isActiveTask(task: BotTaskDTO): boolean {
+  return task.status === 'pending' || task.status === 'running'
+}
+
+/* 终止任务：写取消状态并中断当前步骤子会话 */
+async function cancelTask(task: BotTaskDTO): Promise<void> {
+  try {
+    await ElMessageBox.confirm(
+      t('bot.task.detail.cancelConfirm', [task.title]),
+      t('bot.task.detail.cancel'),
+      {
+        type: 'warning',
+        confirmButtonText: t('common.confirm'),
+        cancelButtonText: t('common.cancel')
+      }
+    )
+  } catch {
+    return
+  }
+  try {
+    await store.taskCommand(task.id, 'cancel')
+    ElMessage.success(t('bot.task.detail.cancelDone'))
+  } catch (error) {
+    ElMessage.error((error as Error).message)
+  }
+}
+
+/* 卡片右上角菜单：终止 / 删除任务 */
 function onTaskCommand(task: BotTaskDTO, command: string): void {
   if (command === 'delete') {
     void removeTask(task)
+    return
+  }
+  if (command === 'cancel') {
+    void cancelTask(task)
   }
 }
 
@@ -282,6 +314,12 @@ onBeforeUnmount(() => {
                   </button>
                   <template #dropdown>
                     <el-dropdown-menu>
+                      <el-dropdown-item
+                        v-if="isActiveTask(task)"
+                        command="cancel"
+                      >
+                        <el-icon><VideoPause /></el-icon>{{ t('bot.task.detail.cancel') }}
+                      </el-dropdown-item>
                       <el-dropdown-item command="delete">
                         <el-icon><Delete /></el-icon>{{ t('bot.task.detail.delete') }}
                       </el-dropdown-item>
@@ -447,6 +485,9 @@ onBeforeUnmount(() => {
         </section>
 
         <div class="detail-actions">
+          <el-button v-if="selected && isActiveTask(selected)" plain @click="cancelTask(selected)">
+            {{ t('bot.task.detail.cancel') }}
+          </el-button>
           <el-button type="danger" plain @click="removeTask(selected)">
             {{ t('bot.task.detail.delete') }}
           </el-button>
