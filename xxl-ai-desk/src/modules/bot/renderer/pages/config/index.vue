@@ -7,12 +7,13 @@
  * @author xuxueli 2026-12-13
  */
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import { MarkdownBlock, PageHeading } from '@modules/common/renderer/components'
 import { useDocumentVisible } from '@modules/common/renderer/composables/useDocumentVisible'
-import { formatDateTimeSeconds } from '@modules/common/renderer/utils/format'
+import { formatDateTime, formatDateTimeSeconds } from '@modules/common/renderer/utils/format'
 import {
   isReasoningModel,
   isSessionModel,
@@ -23,6 +24,7 @@ import { REASONING_LABEL_KEYS } from '@modules/common/renderer/utils/sessionOpti
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
+import { STATUS_LABEL_KEYS, useChatStore } from '@modules/chat/renderer'
 import type { ProviderDTO } from '@modules/settings/provider/shared'
 import type { BotProjectBinding, BotSaveInput } from '../../../shared'
 import { useBotStore } from '../../store'
@@ -37,11 +39,14 @@ interface BindingForm {
   resourcePermission: ResourcePermission
 }
 
+const router = useRouter()
 const store = useBotStore()
 const projectStore = useProjectStore()
 const agentStore = useAgentStore()
+const chatStore = useChatStore()
 const providers = ref<ProviderDTO[]>([])
 const saving = ref(false)
+const creatingProjectId = ref(0)
 const memoryVisible = ref(false)
 const memoryMode = ref<'view' | 'edit'>('view')
 const memoryDraft = ref('')
@@ -79,7 +84,7 @@ const form = reactive({
   memory: '',
   memoryMinIntervalMinutes: 5,
   memoryMessageThreshold: 20,
-  inspectionIntervalSeconds: 30,
+  inspectionIntervalSeconds: 10,
   providerId: undefined as number | undefined,
   modelId: '',
   reasoningLevel: 'default' as ReasoningLevel,
@@ -186,6 +191,44 @@ function restore(): void {
   ElMessage.info(t('bot.config.restored'))
 }
 
+/* 某绑定项目下的会话（最近更新优先） */
+function sessionsOf(projectId?: number) {
+  if (!projectId) {
+    return []
+  }
+  return chatStore.sessions
+    .filter((item) => item.projectId === projectId)
+    .sort((a, b) => b.updateTime.localeCompare(a.updateTime))
+}
+
+/* 在绑定项目下新建会话并进入对话页 */
+async function onCreateSession(binding: BindingForm): Promise<void> {
+  if (!binding.projectId) {
+    return
+  }
+  if (!store.bot?.projectBindings.some((item) => item.projectId === binding.projectId)) {
+    ElMessage.warning(t('bot.config.saveBeforeSession'))
+    return
+  }
+  creatingProjectId.value = binding.projectId
+  try {
+    const result = await api.bot.createSession(binding.projectId)
+    await chatStore.reloadSessions()
+    await chatStore.selectSession(result.sessionId)
+    await router.push('/')
+  } catch (error) {
+    ElMessage.error((error as Error).message)
+  } finally {
+    creatingProjectId.value = 0
+  }
+}
+
+/* 打开项目下已有会话并进入对话页 */
+async function onOpenSession(sessionId: number): Promise<void> {
+  await chatStore.selectSession(sessionId)
+  await router.push('/')
+}
+
 /* 清空 Bot 会话：只删对话消息，不影响任务与长期记忆 */
 async function clearChat(): Promise<void> {
   try {
@@ -271,7 +314,8 @@ onMounted(async () => {
         providers.value = list
       }),
       projectStore.loadProjects(),
-      agentStore.loadAgents()
+      agentStore.loadAgents(),
+      chatStore.loadSessions()
     ])
     fill()
   } catch (error) {
@@ -470,6 +514,40 @@ onBeforeUnmount(stopStatusTimer)
                     :value="level"
                   />
                 </el-select>
+              </div>
+            </div>
+            <div class="binding-sessions">
+              <div class="binding-sessions-head">
+                <span class="field-label">{{ t('bot.config.projectSessions') }}</span>
+                <el-button
+                  plain
+                  size="small"
+                  :loading="creatingProjectId === binding.projectId"
+                  :disabled="!binding.projectId"
+                  @click="onCreateSession(binding)"
+                >
+                  {{ t('bot.config.newSession') }}
+                </el-button>
+              </div>
+              <div v-if="sessionsOf(binding.projectId).length === 0" class="binding-sessions-empty">
+                {{ t('bot.config.noProjectSessions') }}
+              </div>
+              <div v-else class="binding-session-list">
+                <button
+                  v-for="session in sessionsOf(binding.projectId)"
+                  :key="session.id"
+                  type="button"
+                  class="binding-session"
+                  @click="onOpenSession(session.id)"
+                >
+                  <span class="binding-session-title">
+                    {{ session.title || t('chat.newChat') }}
+                  </span>
+                  <span class="binding-session-meta">
+                    {{ t(STATUS_LABEL_KEYS[session.status]) }} ·
+                    {{ formatDateTime(session.updateTime) }}
+                  </span>
+                </button>
               </div>
             </div>
           </div>
@@ -752,6 +830,66 @@ onBeforeUnmount(stopStatusTimer)
   border-radius: var(--desk-radius-md);
   text-align: center;
   font-size: var(--desk-font-xs);
+  color: var(--desk-text-tertiary);
+}
+
+.binding-sessions {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--desk-border);
+}
+
+.binding-sessions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.binding-sessions-empty {
+  margin-top: 8px;
+  font-size: var(--desk-font-xs);
+  color: var(--desk-text-tertiary);
+}
+
+.binding-session-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 180px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.binding-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--desk-radius-sm);
+  background: transparent;
+  color: var(--desk-text-primary);
+  font-size: var(--desk-font-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--desk-motion-fast) ease;
+}
+
+.binding-session:hover {
+  background: var(--desk-primary-soft);
+}
+
+.binding-session-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.binding-session-meta {
+  flex-shrink: 0;
   color: var(--desk-text-tertiary);
 }
 

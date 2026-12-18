@@ -23,9 +23,13 @@ export const BOT_MEMORY_THRESHOLD_MIN = 1
 export const BOT_MEMORY_THRESHOLD_MAX = 200
 
 /* 任务巡检默认间隔（秒）与范围 */
-export const BOT_INSPECTION_DEFAULT_SECONDS = 30
+export const BOT_INSPECTION_DEFAULT_SECONDS = 10
 export const BOT_INSPECTION_MIN_SECONDS = 5
 export const BOT_INSPECTION_MAX_SECONDS = 600
+
+/* 按会话 ID 查看正文：单次读取上限（字符）与连续查看轮数上限 */
+export const BOT_SESSION_READ_MAX_CHARS = 12_000
+export const BOT_SESSION_READ_MAX_ROUNDS = 3
 
 /* 任务驱动与死循环防护 */
 export const BOT_INSPECTION_GUARD = 10_000
@@ -116,7 +120,9 @@ export const BOT_EVENT = {
   taskFail: 'task.fail',
   taskTimeout: 'task.timeout',
   taskCancel: 'task.cancel',
-  taskSummary: 'task.summary'
+  taskSummary: 'task.summary',
+  sessionCreate: 'session.create',
+  sessionSend: 'session.send'
 } as const
 
 export type BotEventType = (typeof BOT_EVENT)[keyof typeof BOT_EVENT]
@@ -232,6 +238,11 @@ export interface BotTaskDTO {
 
 /* 任务命令：仅由 Bot 对话触发 */
 export type BotTaskCommand = 'cancel' | 'retry'
+
+/* 新建项目会话结果：仅暴露会话主键，会话数据由 chat 域读取 */
+export interface BotSessionCreateResult {
+  sessionId: number
+}
 
 /* Bot 变化事件 */
 export type BotChangedEvent =

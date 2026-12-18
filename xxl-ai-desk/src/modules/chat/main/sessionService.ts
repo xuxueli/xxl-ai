@@ -181,6 +181,19 @@ export function listSessions(): SessionDTO[] {
   return rows.map(toSessionDTO).sort((a, b) => b.updateTime.localeCompare(a.updateTime))
 }
 
+/* 按项目查询会话（最近更新优先，仅返回该项目下会话） */
+export function listSessionsByProject(projectId: number): SessionDTO[] {
+  if (!projectId) {
+    return []
+  }
+  const rows = getDb()
+    .select()
+    .from(sessionTable)
+    .where(eq(sessionTable.projectId, projectId))
+    .all()
+  return rows.map(toSessionDTO).sort((a, b) => b.updateTime.localeCompare(a.updateTime))
+}
+
 /* 校验会话归属项目 */
 function assertProject(projectId: number): void {
   if (!projectId || !getProject(projectId)) {

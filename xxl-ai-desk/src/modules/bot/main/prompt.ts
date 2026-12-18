@@ -3,36 +3,72 @@
  * @author xuxueli 2026-12-13
  */
 
+import { listSessionsByProject } from '@modules/chat/main'
+import type { SessionDTO } from '@modules/chat/shared'
 import { t } from '@modules/common/main/i18n'
 import { getAgentById } from '@modules/plugin/agent/main'
 import { getProject } from '@modules/plugin/project/main'
 import { getProvider } from '@modules/settings/provider/main'
-import type {
-  BotDTO,
-  BotMessageDTO,
-  BotProjectBinding,
-  BotTaskDTO,
-  BotTaskPlanStep
+import {
+  BOT_EVENT,
+  type BotDTO,
+  type BotMessageDTO,
+  type BotProjectBinding,
+  type BotTaskDTO,
+  type BotTaskPlanStep
 } from '../shared/contracts'
 
-/* 项目绑定展示文案 */
+/* 对话上下文每个绑定项目最多展示的会话数：避免会话过多挤占模型上下文 */
+const CHAT_SESSION_LIMIT = 20
+
+/* 单个项目绑定展示文案 */
+function projectBindingLine(bot: BotDTO, binding: BotProjectBinding): string {
+  const project = getProject(binding.projectId)
+  const agent = getAgentById(binding.agentId)
+  const providerName =
+    (binding.providerId
+      ? getProvider(binding.providerId)?.name
+      : getProvider(bot.providerId)?.name) ?? ''
+  const model = binding.modelId || bot.modelId || t('bot.config.defaultModel')
+  return t('bot.prompt.projectLine', [
+    binding.projectId,
+    project?.name ?? t('bot.error.projectMissing'),
+    agent?.name ?? t('bot.error.agentMissing'),
+    binding.resourcePermission,
+    providerName ? `${providerName}/${model}` : model
+  ])
+}
+
+/* 项目绑定展示文案（规划用，不含会话列表） */
 export function projectBindingLines(bot: BotDTO): string {
+  return bot.projectBindings.map((binding) => projectBindingLine(bot, binding)).join('\n')
+}
+
+/*
+ * 对话上下文项目文案：绑定项目 + 其下最近会话（按更新时间倒序）。
+ * 会话只能按绑定项目逐个查询，禁止全量读取会话后透传给模型。
+ */
+export function projectChatLines(bot: BotDTO): string {
   return bot.projectBindings
     .map((binding) => {
-      const project = getProject(binding.projectId)
-      const agent = getAgentById(binding.agentId)
-      const providerName =
-        (binding.providerId
-          ? getProvider(binding.providerId)?.name
-          : getProvider(bot.providerId)?.name) ?? ''
-      const model = binding.modelId || bot.modelId || t('bot.config.defaultModel')
-      return t('bot.prompt.projectLine', [
-        binding.projectId,
-        project?.name ?? t('bot.error.projectMissing'),
-        agent?.name ?? t('bot.error.agentMissing'),
-        binding.resourcePermission,
-        providerName ? `${providerName}/${model}` : model
-      ])
+      const lines = [projectBindingLine(bot, binding)]
+      const projectSessions = listSessionsByProject(binding.projectId).slice(0, CHAT_SESSION_LIMIT)
+      if (projectSessions.length === 0) {
+        lines.push(`  ${t('bot.prompt.noSessions')}`)
+        return lines.join('\n')
+      }
+      for (const session of projectSessions) {
+        lines.push(
+          `  ${t('bot.prompt.sessionLine', [
+            String(session.id),
+            session.title || t('bot.prompt.untitledSession'),
+            session.status,
+            session.triggerType,
+            session.updateTime
+          ])}`
+        )
+      }
+      return lines.join('\n')
     })
     .join('\n')
 }
@@ -63,18 +99,32 @@ export function buildChatSystemPrompt(bot: BotDTO, tasks: BotTaskDTO[]): string 
     bot.name,
     bot.instruction.trim() || t('bot.prompt.emptyInstruction'),
     bot.memory.trim() || t('bot.prompt.emptyMemory'),
-    projectBindingLines(bot) || t('bot.prompt.noBindings'),
+    projectChatLines(bot) || t('bot.prompt.noBindings'),
     taskInfoText(tasks)
   ])
 }
 
-/* 历史消息 → 模型消息 */
+/* 按会话 ID 查看正文的上下文回填文案 */
+export function buildSessionReadPrompt(sessionId: number, transcript: string): string {
+  return t('bot.prompt.sessionReadContext', [
+    String(sessionId),
+    transcript.trim() || t('bot.prompt.sessionEmpty')
+  ])
+}
+
+/* 历史消息 → 模型消息；任务同步消息不进入模型上下文 */
 export function toChatMessages(
   messages: BotMessageDTO[]
 ): Array<{ role: 'user' | 'assistant'; content: string }> {
   return messages
-    .filter((item) => item.role === 'user' || item.role === 'bot')
-    .filter((item) => item.content.trim().length > 0)
+    .filter(
+      (item) =>
+        (item.role === 'user' || item.role === 'bot') &&
+        item.content.trim().length > 0 &&
+        (item.role === 'user' ||
+          item.events.length === 0 ||
+          item.events.some((event) => event.eventType === BOT_EVENT.chatReply))
+    )
     .map((item) => ({
       role: item.role === 'user' ? 'user' : 'assistant',
       content: item.content
@@ -105,19 +155,19 @@ function completedStepsText(task: BotTaskDTO, stepNo: number): string {
 export function buildDelegationPrompt(
   task: BotTaskDTO,
   step: BotTaskPlanStep,
-  binding: BotProjectBinding,
+  session: SessionDTO,
   previousFeedback: string
 ): string {
-  const project = getProject(binding.projectId)
-  const agent = getAgentById(binding.agentId)
+  const project = getProject(session.projectId)
+  const agent = getAgentById(session.agentId)
   return t('bot.prompt.delegation', [
     task.title,
     task.goal,
     task.acceptance || t('bot.prompt.emptyAcceptance'),
     `${step.no}/${task.plan.length}`,
-    project?.name ?? String(binding.projectId),
-    agent?.name ?? String(binding.agentId),
-    binding.resourcePermission,
+    project?.name ?? String(session.projectId),
+    agent?.name ?? String(session.agentId),
+    session.resourcePermission,
     step.title,
     step.goal,
     step.acceptance || t('bot.prompt.emptyAcceptance'),

@@ -257,15 +257,15 @@ export async function inspectTask(taskId: number): Promise<void> {
     completeWithCard(task)
     return
   }
-  /* 待执行：委派 */
+  /* 待执行：委派，本轮会话结束后立即推进验收（巡检仍作兜底） */
   if (current.state.status === 'pending') {
-    delegateStep(bot, task, current.plan, current.state)
+    delegateStep(bot, task, current.plan, current.state, () => runBotTaskNow(task.id))
     return
   }
   /* 执行中：等待或验收 */
   if (current.state.status === 'running') {
     if (!current.state.sessionId) {
-      delegateStep(bot, task, current.plan, current.state)
+      delegateStep(bot, task, current.plan, current.state, () => runBotTaskNow(task.id))
       return
     }
     if (isTurnRunning(current.state.sessionId)) {

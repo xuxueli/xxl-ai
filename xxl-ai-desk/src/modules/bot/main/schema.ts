@@ -14,7 +14,7 @@ export const botTable = sqliteTable('desk_bot', {
   memoryLastMessageId: integer('memory_last_message_id').notNull().default(0),
   memoryConfigJson: text('memory_config_json').notNull().default(''),
   /* 任务巡检间隔（秒） */
-  inspectionIntervalSeconds: integer('inspection_interval_seconds').notNull().default(30),
+  inspectionIntervalSeconds: integer('inspection_interval_seconds').notNull().default(10),
   providerId: integer('provider_id').notNull().default(0),
   modelId: text('model_id').notNull().default(''),
   reasoningLevel: text('reasoning_level').notNull().default('default'),

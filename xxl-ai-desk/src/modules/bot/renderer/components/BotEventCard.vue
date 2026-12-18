@@ -125,7 +125,9 @@ const statusType = computed(() => {
   background: var(--desk-surface-panel);
 }
 
-.event-card.dispatch {
+.event-card.dispatch,
+.event-card.create,
+.event-card.send {
   border-left-color: var(--desk-primary);
 }
 
@@ -242,6 +244,7 @@ const statusType = computed(() => {
   font-weight: 500;
   line-height: 1.6;
   color: var(--desk-text);
+  white-space: pre-wrap;
   word-break: break-word;
 }
 

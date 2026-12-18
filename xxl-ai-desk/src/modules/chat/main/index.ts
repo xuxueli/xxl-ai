@@ -12,6 +12,7 @@ export {
   getConversation,
   getSession,
   isSessionRemoved,
+  listSessionsByProject,
   listHistoryMessages,
   listMessageEvents,
   listHistoryMessagesAfter,

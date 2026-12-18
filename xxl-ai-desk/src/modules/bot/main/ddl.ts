@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS desk_bot (
   memory                  TEXT NOT NULL DEFAULT '',
   memory_last_message_id  INTEGER NOT NULL DEFAULT 0,
   memory_config_json      TEXT NOT NULL DEFAULT '',
-  inspection_interval_seconds INTEGER NOT NULL DEFAULT 30, -- 任务巡检间隔（秒）
+  inspection_interval_seconds INTEGER NOT NULL DEFAULT 10, -- 任务巡检间隔（秒）
   provider_id             INTEGER NOT NULL DEFAULT 0,
   model_id                TEXT NOT NULL DEFAULT '',
   reasoning_level         TEXT NOT NULL DEFAULT 'default',

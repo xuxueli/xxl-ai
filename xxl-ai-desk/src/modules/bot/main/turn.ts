@@ -3,12 +3,15 @@
  * @author xuxueli 2026-12-13
  */
 
+import log from 'electron-log/main'
 import { t } from '@modules/common/main/i18n'
 import { getSettings } from '@modules/settings/settings/main'
-import { abortTurn } from '@modules/harness'
+import { abortTurn, runTurn } from '@modules/harness'
+import { getProject } from '@modules/plugin/project/main'
 import {
   BOT_EVENT,
   BOT_HISTORY_LIMIT,
+  BOT_SESSION_READ_MAX_ROUNDS,
   type BotDTO,
   type BotEvent,
   type BotEventType,
@@ -27,7 +30,16 @@ import {
   updateMessage
 } from './messageService'
 import { resolveBotChatTarget } from './modelTarget'
-import { buildChatSystemPrompt, toChatMessages } from './prompt'
+import {
+  createBoundSession,
+  readBoundSessionTranscript,
+  requireBoundSession
+} from './projectSession'
+import {
+  buildChatSystemPrompt,
+  buildSessionReadPrompt,
+  toChatMessages
+} from './prompt'
 import { abortBotRequest, runBotChat } from './runtime'
 import { createTask, initPlan, listTasks, taskCommand } from './taskService'
 import { runBotTaskNow } from './supervisor'
@@ -112,56 +124,154 @@ function buildEvent(seq: number, eventType: BotEventType, eventValue: string): B
   return { seq, eventType, eventValue, at: new Date().toISOString() }
 }
 
+/* 追加系统级提示并推送给渲染层 */
+function notifyNotice(content: string): void {
+  const message = appendNotice(content)
+  botHooks().notifyChanged({ type: 'message', message })
+}
+
+/* 执行 create_task 动作 */
+function applyCreateTask(
+  action: Record<string, unknown>,
+  bot: BotDTO,
+  startSeq: number
+): BotEvent[] {
+  const steps = actionSteps(bot, action.steps)
+  try {
+    const task = createTask({
+      title: String(action.title ?? '').trim(),
+      goal: String(action.goal ?? '').trim(),
+      acceptance: String(action.acceptance ?? '').trim(),
+      timeoutMinutes: Number(action.timeoutMinutes) || 0
+    })
+    if (steps.length > 0) {
+      initPlan(task.id, steps)
+    }
+    botHooks().notifyChanged({ type: 'task', taskId: task.id })
+    runBotTaskNow(task.id)
+    return [buildEvent(startSeq, BOT_EVENT.taskCreate, JSON.stringify({ taskId: task.id }))]
+  } catch (error) {
+    notifyNotice((error as Error).message)
+    return []
+  }
+}
+
+/* 执行 task_command 动作 */
+function applyTaskCommand(action: Record<string, unknown>): BotEvent[] {
+  const taskId = Number(action.taskId) || 0
+  const command = String(action.command ?? '') as BotTaskCommand
+  if (!taskId || !['cancel', 'retry'].includes(command)) {
+    return []
+  }
+  try {
+    const sessionId = taskCommand(taskId, command)
+    if (command === 'cancel' && sessionId) {
+      void abortTurn(sessionId)
+    }
+    botHooks().notifyChanged({ type: 'task', taskId })
+    if (command === 'retry') {
+      runBotTaskNow(taskId)
+    }
+    const message = appendOperation(
+      command === 'cancel' ? BOT_EVENT.taskCancel : BOT_EVENT.taskRetry,
+      { taskId, scope: 'task', stepNo: 0 },
+      t(command === 'cancel' ? 'bot.operation.taskCancel' : 'bot.operation.taskRetry')
+    )
+    botHooks().notifyChanged({ type: 'message', message })
+    return []
+  } catch (error) {
+    notifyNotice((error as Error).message)
+    return []
+  }
+}
+
+/* 执行 session_create 动作 */
+function applySessionCreate(
+  action: Record<string, unknown>,
+  bot: BotDTO
+): BotEvent[] {
+  const projectId = Number(action.projectId) || 0
+  const title = String(action.title ?? '').trim()
+  const text = String(action.text ?? '').trim()
+  try {
+    const session = createBoundSession(bot, projectId, title)
+    const projectName = getProject(session.projectId)?.name ?? String(session.projectId)
+    botHooks().notifySessionChanged(session.id)
+    if (text) {
+      void runTurn({ sessionId: session.id, text }).catch((error) => {
+        log.error(`[bot] 项目会话执行失败 session=${session.id}`, error)
+      })
+    }
+    const message = appendOperation(
+      BOT_EVENT.sessionCreate,
+      {
+        sessionId: session.id,
+        projectId: session.projectId,
+        title: session.title,
+        hasText: Boolean(text)
+      },
+      `${t('bot.operation.sessionCreate', [
+        projectName,
+        session.title || t('bot.prompt.untitledSession')
+      ])}${text ? `\n${text}` : ''}`
+    )
+    botHooks().notifyChanged({ type: 'message', message })
+    return []
+  } catch (error) {
+    notifyNotice((error as Error).message)
+    return []
+  }
+}
+
+/* 执行 session_send 动作 */
+function applySessionSend(
+  action: Record<string, unknown>,
+  bot: BotDTO
+): BotEvent[] {
+  const sessionId = Number(action.sessionId) || 0
+  const text = String(action.text ?? '').trim()
+  if (!sessionId || !text) {
+    return []
+  }
+  try {
+    const { session, projectName } = requireBoundSession(bot, sessionId)
+    void runTurn({ sessionId: session.id, text }).catch((error) => {
+      log.error(`[bot] 项目会话执行失败 session=${session.id}`, error)
+    })
+    const message = appendOperation(
+      BOT_EVENT.sessionSend,
+      {
+        sessionId: session.id,
+        projectId: session.projectId,
+        title: session.title
+      },
+      `${t('bot.operation.sessionSend', [
+        projectName,
+        session.title || t('bot.prompt.untitledSession')
+      ])}\n${text}`
+    )
+    botHooks().notifyChanged({ type: 'message', message })
+    return []
+  } catch (error) {
+    notifyNotice((error as Error).message)
+    return []
+  }
+}
+
 /* 执行 action，返回本次新建任务的事件；命令类动作直接更新任务卡 */
 function applyAction(action: Record<string, unknown>, bot: BotDTO, startSeq: number): BotEvent[] {
   const type = String(action.action ?? '')
   if (type === 'create_task') {
-    const title = String(action.title ?? '').trim()
-    const steps = actionSteps(bot, action.steps)
-    try {
-      const task = createTask({
-        title,
-        goal: String(action.goal ?? '').trim(),
-        acceptance: String(action.acceptance ?? '').trim(),
-        timeoutMinutes: Number(action.timeoutMinutes) || 0
-      })
-      if (steps.length > 0) {
-        initPlan(task.id, steps)
-      }
-      botHooks().notifyChanged({ type: 'task', taskId: task.id })
-      runBotTaskNow(task.id)
-      return [buildEvent(startSeq, BOT_EVENT.taskCreate, JSON.stringify({ taskId: task.id }))]
-    } catch (error) {
-      appendNotice((error as Error).message)
-      return []
-    }
+    return applyCreateTask(action, bot, startSeq)
   }
   if (type === 'task_command') {
-    const taskId = Number(action.taskId) || 0
-    const command = String(action.command ?? '') as BotTaskCommand
-    if (!taskId || !['cancel', 'retry'].includes(command)) {
-      return []
-    }
-    try {
-      const sessionId = taskCommand(taskId, command)
-      if (command === 'cancel' && sessionId) {
-        void abortTurn(sessionId)
-      }
-      botHooks().notifyChanged({ type: 'task', taskId })
-      if (command === 'retry') {
-        runBotTaskNow(taskId)
-      }
-      const message = appendOperation(
-        command === 'cancel' ? BOT_EVENT.taskCancel : BOT_EVENT.taskRetry,
-        { taskId, scope: 'task', stepNo: 0 },
-        t(command === 'cancel' ? 'bot.operation.taskCancel' : 'bot.operation.taskRetry')
-      )
-      botHooks().notifyChanged({ type: 'message', message })
-      return []
-    } catch (error) {
-      appendNotice((error as Error).message)
-      return []
-    }
+    return applyTaskCommand(action)
+  }
+  if (type === 'session_create') {
+    return applySessionCreate(action, bot)
+  }
+  if (type === 'session_send') {
+    return applySessionSend(action, bot)
   }
   return []
 }
@@ -173,8 +283,7 @@ export async function sendBotMessage(text: string): Promise<void> {
     return
   }
   if (running) {
-    const message = appendNotice(t('bot.error.replyBusy'))
-    botHooks().notifyChanged({ type: 'message', message })
+    notifyNotice(t('bot.error.replyBusy'))
     return
   }
   const bot = getBot()
@@ -200,54 +309,95 @@ export async function sendBotMessage(text: string): Promise<void> {
 
     const tasks = listTasks()
     const systemPrompt = buildChatSystemPrompt(bot, tasks)
-    let buffer = ''
-    /* 已推送到渲染层的可见长度：动作标记之后的内容不再下发 */
-    let sentLength = 0
-    let lastPersist = 0
-    const result = await runBotChat(
-      {
-        provider: target.provider,
-        modelId: target.modelId,
-        reasoningLevel: bot.reasoningLevel,
-        systemPrompt,
-        messages: toChatMessages(history),
-        language: getSettings().language,
-        temperature: 0.7,
-        maxTokens: 3000,
-        timeoutMs: 120_000
-      },
-      (delta) => {
-        buffer += delta
-        const visibleEnd = visibleEndOf(buffer)
-        if (visibleEnd > sentLength) {
-          botHooks().notifyChanged({
-            type: 'message-delta',
-            id: placeholder.id,
-            text: buffer.slice(sentLength, visibleEnd)
-          })
-          sentLength = visibleEnd
+    let messages = toChatMessages(history)
+    let sessionReads = 0
+    let finalText = ''
+    let finalAction: Record<string, unknown> | null = null
+    let aborted = false
+    for (;;) {
+      let buffer = ''
+      /* 已推送到渲染层的可见长度：动作标记之后的内容不再下发 */
+      let sentLength = 0
+      let lastPersist = 0
+      const result = await runBotChat(
+        {
+          provider: target.provider,
+          modelId: target.modelId,
+          reasoningLevel: bot.reasoningLevel,
+          systemPrompt,
+          messages,
+          language: getSettings().language,
+          temperature: 0.7,
+          maxTokens: 3000,
+          timeoutMs: 120_000
+        },
+        (delta) => {
+          buffer += delta
+          const visibleEnd = visibleEndOf(buffer)
+          if (visibleEnd > sentLength) {
+            botHooks().notifyChanged({
+              type: 'message-delta',
+              id: placeholder.id,
+              text: buffer.slice(sentLength, visibleEnd)
+            })
+            sentLength = visibleEnd
+          }
+          const now = Date.now()
+          if (now - lastPersist > 3000) {
+            lastPersist = now
+            updateMessage(placeholder.id, { content: buffer.slice(0, visibleEnd) })
+          }
         }
-        const now = Date.now()
-        if (now - lastPersist > 3000) {
-          lastPersist = now
-          updateMessage(placeholder.id, { content: buffer.slice(0, visibleEnd) })
-        }
+      )
+      if (result.aborted) {
+        aborted = true
+        const content = result.content || buffer
+        updateMessage(placeholder.id, {
+          content: content.slice(0, visibleEndOf(content)),
+          status: 'aborted'
+        })
+        break
       }
-    )
-    if (result.aborted) {
-      const content = result.content || buffer
-      updateMessage(placeholder.id, {
-        content: content.slice(0, visibleEndOf(content)),
-        status: 'aborted'
-      })
-    } else {
-      const parsed = extractAction(result.content || buffer)
+      const raw = result.content || buffer
+      const parsed = extractAction(raw)
+      const actionType = parsed.action ? String(parsed.action.action ?? '') : ''
+      /* 查看会话正文：把结果回填给模型继续回答，中间过程不展示、不落库 */
+      if (actionType === 'session_read') {
+        if (sessionReads >= BOT_SESSION_READ_MAX_ROUNDS) {
+          finalText = parsed.text || t('bot.error.sessionReadLimit')
+          break
+        }
+        sessionReads += 1
+        const sessionId = Number(parsed.action?.sessionId) || 0
+        let transcript = ''
+        try {
+          transcript = buildSessionReadPrompt(sessionId, readBoundSessionTranscript(bot, sessionId))
+        } catch (error) {
+          transcript = t('bot.error.sessionReadFailed', [(error as Error).message])
+        }
+        messages = [
+          ...messages,
+          { role: 'assistant', content: raw },
+          { role: 'user', content: transcript }
+        ]
+        updateMessage(placeholder.id, { content: '' })
+        const cleared = getMessage(placeholder.id)
+        if (cleared) {
+          botHooks().notifyChanged({ type: 'message', message: cleared })
+        }
+        continue
+      }
+      finalText = parsed.text
+      finalAction = parsed.action
+      break
+    }
+    if (!aborted) {
       /* 对话事件常驻；动作事件随最终消息一次写库 */
       const events: BotEvent[] = [buildEvent(1, BOT_EVENT.chatReply, JSON.stringify({}))]
-      if (parsed.action) {
-        events.push(...applyAction(parsed.action, bot, events.length + 1))
+      if (finalAction) {
+        events.push(...applyAction(finalAction, bot, events.length + 1))
       }
-      updateMessage(placeholder.id, { content: parsed.text, status: 'success', events })
+      updateMessage(placeholder.id, { content: finalText, status: 'success', events })
     }
     /* 按 id 回读：动作可能已追加同步消息，按 id 回读取本轮最新消息 */
     const finalMessage = getMessage(placeholder.id)

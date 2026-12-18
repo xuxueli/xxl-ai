@@ -9,6 +9,7 @@ import type {
   BotInspectionStatusDTO,
   BotMessageDTO,
   BotSaveInput,
+  BotSessionCreateResult,
   BotTaskDTO
 } from './contracts'
 
@@ -35,6 +36,8 @@ export interface BotApi {
   deleteTask(id: number): Promise<void>
   /* 巡检运行状态（上次 / 下次巡检时间） */
   inspectionStatus(): Promise<BotInspectionStatusDTO>
+  /* 在 Bot 绑定项目下新建会话（沿用绑定的 Agent / 模型 / 权限） */
+  createSession(projectId: number): Promise<BotSessionCreateResult>
   /* Bot 定义 / 消息增量 / 任务变化 */
   onChanged(cb: (payload: BotChangedEvent) => void): () => void
 }
