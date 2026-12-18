@@ -1,7 +1,8 @@
 /*
- * 安装后置处理：安装 Electron 运行时、按 Electron 版本重建原生依赖，
- * 并确保 node-pty 的 spawn-helper 具备可执行权限（缺失会导致终端报 posix_spawnp failed）。
- * 权限修复放在最后且不受前面步骤失败影响；任一步失败时整体返回非 0，不掩盖异常。
+ * 安装后置处理：
+ *    - 安装 Electron 运行时、按 Electron 版本重建原生依赖，
+ *    - 并确保 node-pty 的 spawn-helper 具备可执行权限（缺失会导致终端报 posix_spawnp failed）。
+ *    - 权限修复放在最后且不受前面步骤失败影响；任一步失败时整体返回非 0，不掩盖异常。
  */
 
 const { spawnSync } = require('child_process')
@@ -45,11 +46,15 @@ function fixPtyPermissions() {
 
 let failedCount = 0
 for (const step of STEPS) {
-  /* Windows 下可执行文件为 .cmd，需要经 shell 解析 */
-  const result = spawnSync(step.command, step.args, {
-    stdio: 'inherit',
-    shell: process.platform === 'win32'
-  })
+  /* Windows 下可执行文件为 .cmd，经 cmd 解析；避免 shell:true + args 的弃用告警 */
+  const result =
+    process.platform === 'win32'
+      ? spawnSync(
+          process.env.ComSpec || 'cmd.exe',
+          ['/d', '/s', '/c', [step.command, ...step.args].join(' ')],
+          { stdio: 'inherit' }
+        )
+      : spawnSync(step.command, step.args, { stdio: 'inherit' })
   if (result.status !== 0) {
     failedCount += 1
     console.error(`[postinstall] 步骤失败：${step.command} ${step.args.join(' ')}`.trim())

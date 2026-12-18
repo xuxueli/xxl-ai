@@ -1,5 +1,5 @@
 /*
- * 浏览器工具结果格式化：页面标题 / 地址、快照节点与文本摘要。
+ * 浏览器工具结果格式化：页面标题 / 地址与快照节点。
  * 仅负责把结构化结果转成模型可读文本，不参与页面动作。
  *
  * @author xuxueli 2026-10-31
@@ -34,10 +34,7 @@ export function snapshotText(result: BrowserActionResult, context: ToolContext):
     (result.totalNodes ?? 0) > nodes.length
       ? `\n${tr(context, 'runtime.tool.snapshotTruncated', [result.totalNodes ?? 0, nodes.length])}`
       : ''
-  const textTip = result.text
-    ? `\n\n${tr(context, 'runtime.tool.snapshotText')}\n${result.text}`
-    : ''
   const body = lines.join('\n') || tr(context, 'runtime.tool.snapshotEmpty')
   const header = tr(context, 'runtime.tool.interactiveElements')
-  return `${pageHeader(result, context)}\n\n${header}\n${body}${truncatedTip}${textTip}`
+  return `${pageHeader(result, context)}\n\n${header}\n${body}${truncatedTip}`
 }

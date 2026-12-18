@@ -8,7 +8,8 @@ import type {
   BrowserActionResult,
   BrowserActionRequest,
   BrowserKeyInput,
-  BrowserOpenTabRequest
+  BrowserOpenTabRequest,
+  BrowserUploadResult
 } from './contracts'
 
 export interface BrowserApi {
@@ -18,4 +19,10 @@ export interface BrowserApi {
   respondAction(requestId: string, result: BrowserActionResult): Promise<void>
   onShortcutKey(cb: (input: BrowserKeyInput) => void): () => void
   setPanelActive(active: boolean): Promise<void>
+  uploadFiles(
+    webContentsId: number,
+    ref: string | undefined,
+    selector: string | undefined,
+    files: string[]
+  ): Promise<BrowserUploadResult>
 }

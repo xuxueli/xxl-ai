@@ -155,7 +155,7 @@ modules/{module}/
 模块特例：
 
 - `chat`：`main` 增加 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 增加 `metrics.ts`、`step.ts`；`renderer` 增加 `config/stepView.ts`、`utils/turnSteps.ts`。
-- `harness`：固定 9 组件；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合文件读写 `fsRead.ts` / `fsWrite.ts` 与终端 `shell.ts`，skill 组实现在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
+- `harness`：固定 9 组件；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合文件读写 `fsRead.ts` / `fsWrite.ts` 与终端 `shell.ts`，`browser/tools.ts` 实现 `browser / browser_read`，`browserInteract.ts` 实现 `browser_interact`，skill 组实现在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
 - `plugin/knowledge`：知识库 / 文档 / 分块与解析、向量化、检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
 - `toolPanel/observation`：不建 trace 表；会话轨迹读 `desk_message` + `desk_message_event`，只保留摘要 IPC。
@@ -334,6 +334,7 @@ modules/{module}/
 - 展示注册表：`chat/renderer/config/stepView.ts`（标题 / 图标 / 参数摘要 / MCP 展示名）。
 - `model` 事件：建立步骤，写入状态 / 时间 / 耗时 / `telemetry`；从 `llm_data.response` 派生思考（未脱敏 thinking）与正文（text）；没有 thinking / text 时步骤只保留工具子项。
 - `tool` 事件：按 `step_no` 挂到同一步骤；工具失败或中止提升步骤状态；工具展示名 / 来源 / 参数摘要由 `stepView` 统一给出；知识库检索为 `ragSearch` 类型（`toolSource=rag`），附着首个模型步骤。
+- 动作式工具步骤类型：`resolveToolStepKind(source, toolName, args)` 按 `args.action` 推导（`browser / browser_read / browser_interact` 映射到原有 `browser*` 步骤类型），调用方（`turnSteps` / `useToolView`）必须传入 `args`，保证聊天与观测显示具体动作标题。
 - `notice / retry`：附着到当前最大步骤，不单独计步；中止提示状态 `aborted`，重试提示状态 `success`。
 - `error`：写入 `max(step_no) + 1`，作为末尾合成步骤；步骤状态 `error / aborted`。
 - 步骤内事件按 `startedAt` 稳定排序，同一时间保持构建顺序；不得依赖事件自增 id 表达时序。
@@ -494,6 +495,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - 工具域固定：`fileTerminal / browser / skill / interaction`；除 `skill` 恒启用外，其余三类按 Agent 开关。
 - 工具元信息：`group / readOnly / resourcePermissions / requiresApproval / maxOutput`；结果文本统一由注册表按 `maxOutput` 截断。
+- 浏览器工具固定 3 个（能力并入 `action`，禁止再按动作拆平行工具）：`browser`（只读：`goto / reload / back / forward / tab_list / tab_select / tab_close / wait`）、`browser_read`（只读：`read / snapshot / screenshot / inspect`，按动作运行时裁剪结果上限）、`browser_interact`（写：`click / fill / type / press / hover / drag / scroll / upload / dialog`）；元素定位优先 `browser_read` 的 snapshot 返回的 ref；`wait` 使用 `wait_url`，`dialog` 使用 `dialog_action`，避免与顶层 `action` / `url` 冲突。
 - 路径校验唯一闸门：`guardPath / guardPaths` → `hitl` → 主进程 → 渲染层；禁止自写路径判断。
 - 权限档位：`read-only` 全局可读、禁止写 / 命令；`workspace-write` 仅项目目录与系统临时目录直接写；`full-access` 全局读写。
 - 信任域：项目目录与技能库 `{dataDir}/skills` 完全信任；敏感路径即使 `full-access` 也禁写，由 `protectedPathOf` 兜底。
@@ -521,7 +523,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
 - 长期记忆入口在「扩展中心 → 长期记忆」，按项目展示已有记录；不在 Agent 页另建。
 - 「扩展中心 → 内置工具」是产品能力目录，不是注册表镜像；只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 重复的能力；分类固定 `fileTerminal / browser / interaction`。
-- 内置工具命名与 Pi 对齐：文件与终端分组固定 4 个工具 `read / write / edit / bash`，工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
+- 内置工具命名与 Pi 对齐：文件与终端分组固定 4 个工具 `read / write / edit / bash`，浏览器分组固定 3 个动作式工具 `browser / browser_read / browser_interact`；工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
 
 ### 3.6 SKILL 导入（硬）
 
@@ -690,10 +692,23 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | `npm run dev` | Electron 三进程开发热更 |
 | `npm run type-check` | `tsc`（node）+ `vue-tsc`（web） |
 | `npm run build` | 类型检查 + 三进程构建 |
+| `npm run build:mac` | 补齐 macOS arm64 目标原生依赖 + 构建 + 打 dmg / zip |
+| `npm run build:win` | 补齐 Windows x64 目标原生依赖 + 构建 + 打 NSIS（Mac 上可直接交叉打包） |
+| `npm run pack` | 类型检查 + 三进程构建 + 生成未打包目录（`electron-builder --dir`） |
 
 必须手工验证：窗口拖拽 / 面板缩放、`append-to-body` 弹层与关闭按钮、i18n 缺 key、开发者模式会话观测、应用图标栏启用 / 停用。
 
-### 6.2 变更影响面
+### 6.2 打包与原生依赖（硬）
+
+打包相关收口在 `xxl-ai-desk/electron-builder.yml`、`scripts/postinstall.cjs`、`scripts/install-target-deps.cjs`：
+
+- `postinstall.cjs`：`npm install` 后执行 `install-electron` 与 `electron-builder install-app-deps`（重建 `better-sqlite3` / `node-pty`），并修复 `node-pty` 的 `spawn-helper` 可执行权限；Windows 通过 `cmd.exe /d /s /c` 执行 `.cmd`（禁止 `shell:true` + args，避免 Node 弃用告警）；不承担跨平台补包。
+- 单包多平台 prebuild 依赖（`better-sqlite3` / `node-pty`）：`electron-builder.yml` 各平台 `files` 排除非目标平台 `prebuilds` 及构建期产物（`deps / src / build`）；新增同类依赖须同步 win / mac / linux 三处排除规则。
+- 按平台拆包的原生依赖（NAPI-RS，如 `@firecrawl/anydoc-*`）：npm 按本机 os/cpu 只装当前平台包；跨平台打包前由 `node scripts/install-target-deps.cjs <platform> <arch> [libc]` 用 `npm pack` 下载目标平台包并解压到 `node_modules`，版本从已安装依赖的 `optionalDependencies` 读取、不改 `package.json` / lock、不触发 `postinstall`、同版本且入口文件存在时幂等跳过；禁止在构建脚本里写 `npm install --force`，禁止塞进 `postinstall` 无条件安装；新增此类依赖须同步该脚本与三平台裁剪规则；`build:mac` / `build:win` 均先调用补包脚本。
+- 可选原生包必须按需加载（如 `plugin/knowledge/main/documentParse.ts` 动态 `import('@firecrawl/anydoc')`）：禁止在主进程 / Worker 顶层静态导入，缺包时只让该功能报错，不阻断应用启动。
+- 验证：Mac 打 Windows 包后确认 `app.asar` 含 `node_modules/@firecrawl/anydoc-win32-x64-msvc/anydoc.win32-x64-msvc.node`，且不混入其它平台 `@firecrawl/anydoc-*`；Windows 本机已 `npm install` 时补包脚本应输出「已存在，跳过」。
+
+### 6.3 变更影响面
 
 | 改动 | 同步点 |
 |---|---|
@@ -759,7 +774,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 会话附件：`attachments_json` 只存元数据；模型输入由 `buildAttachmentPrompt` 单点生成，多模态模型图片直传 `image` 内容块、其余仅传工作区路径；历史按当前模型能力还原；路径 / 图片不写回消息正文；`kind` 主进程重算；IPC 前转纯对象。
 - [ ] 模型元数据：类型只用 `chat / embedding / text_to_image`（默认 `chat`）；标签 `reasoning` 仅 `chat`、`multimodal` 三类均可用并按类型过滤；仅 `reasoning` 显示推理等级，仅 `multimodal` 将 Pi 模型 `input` 设为 `['text', 'image']`。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
-- [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash`）；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
+- [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash` 与 `browser / browser_read / browser_interact`）；动作式浏览器工具的步骤映射读取 `args.action`；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
+- [ ] 打包 / 原生依赖：跨平台打包经 `install-target-deps.cjs` 补齐目标平台可选原生包（版本动态、幂等、不改 lock、不触发 `postinstall`）；`electron-builder.yml` 三平台裁剪规则同步；`postinstall` 不承担跨平台补包；主进程 / Worker 对可选原生包按需 `import()`。
 - [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。
 
 ## 8. 参考实现
@@ -774,3 +790,4 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty}`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/knowledgeDocService.ts,main/retrievalService.ts,main/embedding.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
 - Bot：`bot/{shared/contracts.ts,main/{turn,delegation,supervisor,taskService,messageService}.ts,preload/index.ts,renderer/{store.ts,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotEventCard}.vue}}`、`bot/i18n/{zh,en}.json`
+- 打包 / 原生依赖：`xxl-ai-desk/{electron-builder.yml,package.json,scripts/postinstall.cjs,scripts/install-target-deps.cjs}`、`plugin/knowledge/main/documentParse.ts`（可选原生包动态 `import()`）

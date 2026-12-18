@@ -5,13 +5,16 @@
  * @author xuxueli 2026-10-25
  */
 
+import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import {
   buildClickScript,
   buildClearScript,
   buildCoordinateClickScript,
-  buildCoordinateMoveScript,
+  buildDialogScript,
+  buildDragScript,
   buildFillScript,
+  buildMoveScript,
   buildPressScript,
   buildProbeScript,
   buildReadScript,
@@ -43,7 +46,9 @@ import {
   BROWSER_READ_MAX_CHARS,
   type BrowserActionResult,
   type BrowserSnapshotNode,
-  type BrowserFillField
+  type BrowserFillField,
+  type BrowserModifier,
+  type BrowserTarget
 } from '@modules/toolPanel/browser/shared'
 import type { BrowserTab } from '@modules/toolPanel/browser/renderer'
 
@@ -58,7 +63,7 @@ function currentUrlOf(view: WebviewElement): string {
 
 /*
  * 等待页面真正可读：webview 已 dom-ready、不在加载中、且已离开 about:blank。
- * open_browser 与 read_browser 可能同批并行，必须等导航落地后再取正文。
+ * browser 的 goto 与 browser_read 的 read 可能同批并行，必须等导航落地后再取正文。
  */
 async function waitForPageReady(
   tab: BrowserTab,
@@ -207,17 +212,13 @@ export async function snapshotActiveTab(
       url?: string
       nodes?: BrowserSnapshotNode[]
       totalNodes?: number
-      text?: string
-      truncated?: boolean
     }
     return {
       ok: true,
       title: raw?.title ?? tab.title,
       url: raw?.url ?? tab.currentUrl,
       nodes: raw?.nodes ?? [],
-      totalNodes: raw?.totalNodes ?? 0,
-      text: raw?.text ?? '',
-      truncated: Boolean(raw?.truncated)
+      totalNodes: raw?.totalNodes ?? 0
     }
   } catch (error) {
     return { ok: false, error: t('chat.browser.snapshotFailed', [(error as Error).message]) }
@@ -236,10 +237,16 @@ interface LocatedTarget {
 /* 定位目标元素：ref 优先，selector 兜底；focus=true 时缺省回落到当前焦点 */
 async function locateTarget(
   view: WebviewElement,
-  target: { ref?: string; selector?: string; focus?: boolean }
+  target: { ref?: string; selector?: string; focus?: boolean },
+  scroll = true
 ): Promise<LocatedTarget | null> {
   const raw = (await view.executeJavaScript(
-    buildTargetScript({ ref: target.ref, selector: target.selector, focus: target.focus })
+    buildTargetScript({
+      ref: target.ref,
+      selector: target.selector,
+      focus: target.focus,
+      scroll
+    })
   )) as (LocatedTarget & { ok?: boolean }) | undefined
   if (!raw?.ok) {
     return null
@@ -266,15 +273,17 @@ async function performClick(
     forceSynthetic?: boolean
     ref?: string
     selector?: string
+    modifiers?: BrowserModifier[]
   }
 ): Promise<{ ok: boolean; error?: string }> {
   if (canSendRealInput(view) && input.forceSynthetic !== true) {
     const x = Math.round(input.x)
     const y = Math.round(input.y)
-    view.sendInputEvent({ type: 'mouseMove', x, y })
+    const modifiers = input.modifiers
+    view.sendInputEvent({ type: 'mouseMove', x, y, modifiers })
     for (let index = 1; index <= input.count; index += 1) {
-      view.sendInputEvent({ type: 'mouseDown', x, y, button: input.button, clickCount: index })
-      view.sendInputEvent({ type: 'mouseUp', x, y, button: input.button, clickCount: index })
+      view.sendInputEvent({ type: 'mouseDown', x, y, button: input.button, clickCount: index, modifiers })
+      view.sendInputEvent({ type: 'mouseUp', x, y, button: input.button, clickCount: index, modifiers })
     }
     return { ok: true }
   }
@@ -283,13 +292,15 @@ async function performClick(
         x: input.x,
         y: input.y,
         button: input.button,
-        count: input.count
+        count: input.count,
+        modifiers: input.modifiers
       })
     : buildClickScript({
         ref: input.ref,
         selector: input.selector,
         button: input.button,
-        count: input.count
+        count: input.count,
+        modifiers: input.modifiers
       })
   const raw = (await view.executeJavaScript(script)) as { ok?: boolean; error?: string }
   return raw?.ok ? { ok: true } : { ok: false, error: raw?.error }
@@ -338,20 +349,32 @@ async function typeIntoPage(
   return { ok: true, typed: chars.length }
 }
 
-/* 移动鼠标：把指针移到视口坐标并停住，用于触发 hover 二级菜单 / 提示框等悬停效果 */
+/* 悬停：定位元素或坐标后移动鼠标并停住，触发 hover 效果 */
 export async function moveActiveTab(
   sessionId: string,
-  action: { x: number; y: number }
+  action: { ref?: string; selector?: string; x?: number; y?: number }
 ): Promise<BrowserActionResult> {
   const page = await resolveActivePage(sessionId)
   if ('ok' in page) {
     return page
   }
   const { tab, view } = page
-  const x = Math.round(Number(action.x))
-  const y = Math.round(Number(action.y))
-  if (!Number.isFinite(x) || !Number.isFinite(y)) {
-    return { ok: false, error: t('chat.browser.moveNeedPoint') }
+  const hasTarget = Boolean(action.ref || action.selector)
+  const byPoint = !hasTarget && Number.isFinite(action.x) && Number.isFinite(action.y)
+  let x = byPoint ? Math.round(Number(action.x)) : 0
+  let y = byPoint ? Math.round(Number(action.y)) : 0
+  let targetName = ''
+  if (!byPoint) {
+    if (!hasTarget) {
+      return { ok: false, error: t('chat.browser.moveNeedPoint') }
+    }
+    const target = await locateTarget(view, { ref: action.ref, selector: action.selector })
+    if (!target) {
+      return { ok: false, error: t('chat.browser.targetMissing') }
+    }
+    x = Math.round(target.x)
+    y = Math.round(target.y)
+    targetName = targetLabelOf(action, target.name)
   }
   /* 坐标必须落在内容区内，避免动作看似成功却停在页面外 */
   const bounds = view.getBoundingClientRect()
@@ -377,7 +400,7 @@ export async function moveActiveTab(
     } else {
       /* 隐藏标签页收不到真实指针：页面内合成悬停事件，保证 hover 效果仍能触发 */
       const raw = (await view.executeJavaScript(
-        buildCoordinateMoveScript({ x, y })
+        buildMoveScript({ ref: action.ref, selector: action.selector, x, y })
       )) as { ok?: boolean }
       if (!raw?.ok) {
         endBrowserAction(sessionId, actionId, { ok: false })
@@ -396,7 +419,9 @@ export async function moveActiveTab(
     ok: true,
     title: tab.title,
     url: tab.currentUrl,
-    summary: t('chat.browser.moved', [x, y])
+    summary: targetName
+      ? t('chat.browser.movedTo', [targetName])
+      : t('chat.browser.moved', [x, y])
   }
 }
 
@@ -410,6 +435,7 @@ export async function clickActiveTab(
     y?: number
     button?: 'left' | 'right'
     clickCount?: number
+    modifiers?: BrowserModifier[]
   }
 ): Promise<BrowserActionResult> {
   const page = await resolveActivePage(sessionId)
@@ -419,7 +445,9 @@ export async function clickActiveTab(
   const { tab, view } = page
   const button = action.button === 'right' ? 'right' : 'left'
   const count = Math.min(Math.max(Math.floor(action.clickCount ?? 1), 1), 3)
-  const byPoint = Number.isFinite(action.x) && Number.isFinite(action.y)
+  const modifiers = action.modifiers ?? []
+  const hasTarget = Boolean(action.ref || action.selector)
+  const byPoint = !hasTarget && Number.isFinite(action.x) && Number.isFinite(action.y)
   /* 动作可视化记录 ID（失败时为占位，可视化不影响动作结果） */
   let actionId = ''
   let targetName = ''
@@ -461,7 +489,8 @@ export async function clickActiveTab(
       byPoint,
       forceSynthetic: !byPoint && Boolean(target && (target.width <= 0 || target.height <= 0)),
       ref: action.ref,
-      selector: action.selector
+      selector: action.selector,
+      modifiers
     })
     if (!result.ok) {
       const error = result.error || t('chat.browser.clickNotFound')
@@ -603,8 +632,9 @@ export async function typeActiveTab(
 /* 按键：聚焦目标元素后发送真实键盘事件；隐藏页面降级为页面内合成事件 */
 export async function pressActiveTab(
   sessionId: string,
-  action: { key: string; ref?: string; selector?: string }
+  action: { key: string; ref?: string; selector?: string; modifiers?: BrowserModifier[] }
 ): Promise<BrowserActionResult> {
+  const modifiers = action.modifiers ?? []
   const page = await resolveActivePage(sessionId)
   if ('ok' in page) {
     return page
@@ -626,14 +656,22 @@ export async function pressActiveTab(
     })
     if (canSendRealInput(view)) {
       const printable = action.key.length === 1
-      view.sendInputEvent({ type: 'keyDown', keyCode: action.key })
-      if (printable) {
-        view.sendInputEvent({ type: 'char', keyCode: action.key })
+      const hasCommandModifier = modifiers.some(
+        (item) => item === 'control' || item === 'alt' || item === 'meta'
+      )
+      view.sendInputEvent({ type: 'keyDown', keyCode: action.key, modifiers })
+      if (printable && !hasCommandModifier) {
+        view.sendInputEvent({ type: 'char', keyCode: action.key, modifiers })
       }
-      view.sendInputEvent({ type: 'keyUp', keyCode: action.key })
+      view.sendInputEvent({ type: 'keyUp', keyCode: action.key, modifiers })
     } else {
       const raw = (await view.executeJavaScript(
-        buildPressScript({ key: action.key, ref: action.ref, selector: action.selector })
+        buildPressScript({
+          key: action.key,
+          ref: action.ref,
+          selector: action.selector,
+          modifiers
+        })
       )) as { ok?: boolean }
       if (!raw?.ok) {
         const error = t('chat.browser.targetMissing')
@@ -656,41 +694,61 @@ export async function pressActiveTab(
   }
 }
 
-/* 滚动页面：up / down / top / bottom */
+/* 滚动页面或滚动到元素：提供 ref / selector 时滚到元素，否则按方向滚动 */
 export async function scrollActiveTab(
   sessionId: string,
-  action: { direction: 'up' | 'down' | 'top' | 'bottom'; amount?: number }
+  action: {
+    direction?: 'up' | 'down' | 'top' | 'bottom'
+    amount?: number
+    ref?: string
+    selector?: string
+  }
 ): Promise<BrowserActionResult> {
   const page = await resolveActivePage(sessionId)
   if ('ok' in page) {
     return page
   }
   const { tab, view } = page
-  /* 滚动只切换图标与文案，不移动光标：连续滚动时指针不应反复跳到页面中心 */
-  const keys = {
+  const hasTarget = Boolean(action.ref || action.selector)
+  if (!hasTarget && !action.direction) {
+    return { ok: false, error: t('chat.browser.scrollNeedTarget') }
+  }
+  const targetLabel = hasTarget
+    ? targetLabelOf(action)
+    : ''
+  const directionKeys = {
     up: { label: 'browser.action.scrollUp', status: 'browser.action.scrollingUp' },
     down: { label: 'browser.action.scrollDown', status: 'browser.action.scrollingDown' },
     top: { label: 'browser.action.scrollTop', status: 'browser.action.scrollingTop' },
     bottom: { label: 'browser.action.scrollBottom', status: 'browser.action.scrollingBottom' }
-  }[action.direction]
+  }[action.direction ?? 'down']
   const actionId = beginBrowserAction({
     sessionId,
     kind: 'scroll',
-    label: t(keys.label),
-    status: t(keys.status)
+    label: hasTarget
+      ? t('browser.action.scrollTo', [targetLabel])
+      : t(directionKeys.label),
+    status: hasTarget
+      ? t('browser.action.scrollingTo', [targetLabel])
+      : t(directionKeys.status)
   })
-  let raw: { ok?: boolean; scrollY?: number } | undefined
+  let raw: { ok?: boolean; scrollY?: number; target?: boolean } | undefined
   try {
     raw = (await view.executeJavaScript(
-      buildScrollScript({ direction: action.direction, amount: action.amount })
-    )) as { ok?: boolean; scrollY?: number }
+      buildScrollScript({
+        direction: action.direction,
+        amount: action.amount,
+        ref: action.ref,
+        selector: action.selector
+      })
+    )) as { ok?: boolean; scrollY?: number; target?: boolean }
   } catch (error) {
     const message = (error as Error).message
     endBrowserAction(sessionId, actionId, { ok: false, error: message })
     return { ok: false, error: t('chat.browser.scrollFailedDetail', [message]) }
   }
   if (!raw?.ok) {
-    const error = t('chat.browser.scrollFailed')
+    const error = hasTarget ? t('chat.browser.targetMissing') : t('chat.browser.scrollFailed')
     endBrowserAction(sessionId, actionId, { ok: false, error })
     return { ok: false, error }
   }
@@ -699,7 +757,172 @@ export async function scrollActiveTab(
     ok: true,
     title: tab.title,
     url: tab.currentUrl,
-    summary: t('chat.browser.scrolled', [String(raw.scrollY ?? 0)])
+    summary: hasTarget
+      ? t('chat.browser.scrolledTo', [targetLabel])
+      : t('chat.browser.scrolled', [String(raw.scrollY ?? 0)])
+  }
+}
+
+/* 拖拽：元素或坐标之间执行鼠标拖动 */
+export async function dragActiveTab(
+  sessionId: string,
+  action: { from: BrowserTarget; to: BrowserTarget }
+): Promise<BrowserActionResult> {
+  const page = await resolveActivePage(sessionId)
+  if ('ok' in page) {
+    return page
+  }
+  const { tab, view } = page
+  const resolvePoint = async (
+    target: BrowserTarget,
+    scroll: boolean
+  ): Promise<{ x: number; y: number } | null> => {
+    if (target.ref || target.selector) {
+      const located = await locateTarget(
+        view,
+        { ref: target.ref, selector: target.selector },
+        scroll
+      )
+      return located ? { x: located.x, y: located.y } : null
+    }
+    if (Number.isFinite(target.x) && Number.isFinite(target.y)) {
+      return { x: Number(target.x), y: Number(target.y) }
+    }
+    return null
+  }
+  const from = await resolvePoint(action.from, true)
+  const to = await resolvePoint(action.to, false)
+  if (!from || !to) {
+    return { ok: false, error: t('chat.browser.dragTargetMissing') }
+  }
+  const bounds = view.getBoundingClientRect()
+  for (const point of [from, to]) {
+    if (point.x < 0 || point.y < 0 || point.x > bounds.width || point.y > bounds.height) {
+      return {
+        ok: false,
+        error: t('chat.browser.clickOutOfRange', [
+          Math.round(bounds.width),
+          Math.round(bounds.height)
+        ])
+      }
+    }
+  }
+  const label = `${pointLabel(from.x, from.y)} → ${pointLabel(to.x, to.y)}`
+  const actionId = beginBrowserAction({
+    sessionId,
+    kind: 'drag',
+    label: t('browser.action.drag', [label]),
+    status: t('browser.action.dragging', [label]),
+    point: { x: from.x, y: from.y }
+  })
+  try {
+    if (canSendRealInput(view)) {
+      const startX = Math.round(from.x)
+      const startY = Math.round(from.y)
+      const endX = Math.round(to.x)
+      const endY = Math.round(to.y)
+      view.sendInputEvent({ type: 'mouseMove', x: startX, y: startY })
+      view.sendInputEvent({ type: 'mouseDown', x: startX, y: startY, button: 'left', clickCount: 1 })
+      const steps = 8
+      for (let index = 1; index <= steps; index += 1) {
+        const x = Math.round(startX + ((endX - startX) * index) / steps)
+        const y = Math.round(startY + ((endY - startY) * index) / steps)
+        view.sendInputEvent({ type: 'mouseMove', x, y, button: 'left' })
+        await sleep(16)
+      }
+      view.sendInputEvent({ type: 'mouseUp', x: endX, y: endY, button: 'left', clickCount: 1 })
+    } else {
+      const raw = (await view.executeJavaScript(
+        buildDragScript({ from: action.from, to: action.to })
+      )) as { ok?: boolean }
+      if (!raw?.ok) {
+        const error = t('chat.browser.dragTargetMissing')
+        endBrowserAction(sessionId, actionId, { ok: false, error })
+        return { ok: false, error }
+      }
+    }
+  } catch (error) {
+    const message = (error as Error).message
+    endBrowserAction(sessionId, actionId, { ok: false, error: message })
+    return { ok: false, error: t('chat.browser.dragFailedDetail', [message]) }
+  }
+  await settlePage(sessionId, tab.id)
+  endBrowserAction(sessionId, actionId, { ok: true })
+  return {
+    ok: true,
+    title: tab.title,
+    url: tab.currentUrl,
+    summary: t('chat.browser.dragged', [label])
+  }
+}
+
+/* 上传文件：向页面文件输入框注入本地文件路径（主进程经 CDP 设置） */
+export async function uploadActiveTab(
+  sessionId: string,
+  action: { ref?: string; selector?: string; files: string[] }
+): Promise<BrowserActionResult> {
+  const page = await resolveActivePage(sessionId)
+  if ('ok' in page) {
+    return page
+  }
+  const { tab, view } = page
+  if (!action.ref && !action.selector) {
+    return { ok: false, error: t('chat.browser.uploadNeedTarget') }
+  }
+  if (!action.files || action.files.length === 0) {
+    return { ok: false, error: t('chat.browser.uploadFilesEmpty') }
+  }
+  try {
+    const result = await api.browser.uploadFiles(
+      view.getWebContentsId(),
+      action.ref,
+      action.selector,
+      action.files
+    )
+    if (!result.ok) {
+      return { ok: false, error: result.error || t('chat.browser.uploadFailed') }
+    }
+    await settlePage(sessionId, tab.id, 150)
+    return {
+      ok: true,
+      title: tab.title,
+      url: tab.currentUrl,
+      uploaded: action.files.length,
+      summary: t('chat.browser.uploaded', [action.files.length])
+    }
+  } catch (error) {
+    return { ok: false, error: t('chat.browser.uploadFailedDetail', [(error as Error).message]) }
+  }
+}
+
+/* 原生对话框：查看已记录对话框，或设置下一次 confirm / prompt 的应答策略 */
+export async function dialogActiveTab(
+  sessionId: string,
+  action: { action: 'list' | 'accept' | 'dismiss'; promptText?: string }
+): Promise<BrowserActionResult> {
+  const page = await resolveActivePage(sessionId)
+  if ('ok' in page) {
+    return page
+  }
+  const { tab, view } = page
+  try {
+    const raw = (await view.executeJavaScript(
+      buildDialogScript(action.action, action.promptText)
+    )) as { dialogs?: BrowserActionResult['dialogs'] }
+    return {
+      ok: true,
+      title: tab.title,
+      url: tab.currentUrl,
+      dialogs: raw?.dialogs ?? [],
+      summary:
+        action.action === 'accept'
+          ? t('chat.browser.dialogAcceptSet')
+          : action.action === 'dismiss'
+            ? t('chat.browser.dialogDismissSet')
+            : t('chat.browser.dialogsTitle', [raw?.dialogs?.length ?? 0])
+    }
+  } catch (error) {
+    return { ok: false, error: t('chat.browser.dialogFailed', [(error as Error).message]) }
   }
 }
 

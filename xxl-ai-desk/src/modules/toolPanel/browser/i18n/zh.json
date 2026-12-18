@@ -44,7 +44,15 @@
       "goingBack": "正在后退",
       "goingForward": "正在前进",
       "reloading": "正在刷新页面",
-      "duration": "{0}ms"
+      "duration": "{0}ms",
+      "scrollTo": "滚动到 · {0}",
+      "scrollingTo": "正在滚动到 · {0}",
+      "drag": "拖拽 · {0}",
+      "dragging": "正在拖拽 · {0}",
+      "upload": "上传文件",
+      "uploading": "正在上传文件",
+      "dialog": "处理对话框",
+      "dialogRunning": "正在处理对话框"
     }
   }
 }

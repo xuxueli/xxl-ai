@@ -11,6 +11,7 @@ import {
   setBrowserActionSender
 } from './browserBridge'
 import { setBrowserPanelActive } from './shortcut'
+import { uploadBrowserFiles } from './upload'
 
 export function registerBrowserIpc(ipc: IpcContext): void {
   setBrowserActionSender((request) => {
@@ -26,4 +27,14 @@ export function registerBrowserIpc(ipc: IpcContext): void {
   ipc.handle(BROWSER_IPC.setPanelActive, (_event, active: boolean) => {
     setBrowserPanelActive(active === true)
   })
+  ipc.handle(
+    BROWSER_IPC.uploadFiles,
+    (
+      _event,
+      webContentsId: number,
+      ref: string | undefined,
+      selector: string | undefined,
+      files: string[]
+    ) => uploadBrowserFiles(webContentsId, ref, selector, files)
+  )
 }

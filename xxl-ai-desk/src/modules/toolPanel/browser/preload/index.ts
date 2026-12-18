@@ -34,5 +34,7 @@ export const browserApi: BrowserApi = {
     ipcRenderer.on(BROWSER_IPC.shortcutKey, listener)
     return () => ipcRenderer.removeListener(BROWSER_IPC.shortcutKey, listener)
   },
-  setPanelActive: (active: boolean) => ipcRenderer.invoke(BROWSER_IPC.setPanelActive, active)
+  setPanelActive: (active: boolean) => ipcRenderer.invoke(BROWSER_IPC.setPanelActive, active),
+  uploadFiles: (webContentsId, ref, selector, files) =>
+    ipcRenderer.invoke(BROWSER_IPC.uploadFiles, webContentsId, ref, selector, files)
 }

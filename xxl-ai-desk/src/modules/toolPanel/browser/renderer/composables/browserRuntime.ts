@@ -42,6 +42,8 @@ import {
 import {
   clickActiveTab,
   diagnosticsActiveTab,
+  dialogActiveTab,
+  dragActiveTab,
   fillActiveTab,
   historyActiveTab,
   moveActiveTab,
@@ -52,9 +54,11 @@ import {
   snapshotActiveTab,
   tabLabel,
   typeActiveTab,
+  uploadActiveTab,
   waitActiveTab,
   withActivity
 } from '@modules/toolPanel/browser/renderer/composables/browserActions'
+import { buildDialogHookScript } from '@modules/toolPanel/browser/renderer/utils/browserScripts'
 import type { BrowserAction, BrowserActionResult, BrowserTabInfo } from '@modules/toolPanel/browser/shared'
 
 /* 事件负载 */
@@ -279,6 +283,8 @@ function ensureWebview(id: string, sessionId: string): WebviewElement | null {
     if (current && current.zoom !== 1) {
       el.setZoomFactor(current.zoom)
     }
+    /* 注入原生对话框拦截：记录并默认取消，避免 confirm / alert 阻塞页面 */
+    void el.executeJavaScript(buildDialogHookScript()).catch(() => undefined)
     /* guest 就绪后执行等待中的导航（新标签刚创建时的导航走这里） */
     const queued = pendingNav.get(id)
     if (queued) {
@@ -493,8 +499,30 @@ async function runBrowserAction(
       return typeActiveTab(sessionId, action)
     case 'press':
       return pressActiveTab(sessionId, action)
+    case 'drag':
+      return dragActiveTab(sessionId, action)
     case 'scroll':
       return scrollActiveTab(sessionId, action)
+    case 'upload':
+      return withActivity(
+        sessionId,
+        {
+          kind: 'upload',
+          label: t('browser.action.upload'),
+          status: t('browser.action.uploading')
+        },
+        () => uploadActiveTab(sessionId, action)
+      )
+    case 'dialog':
+      return withActivity(
+        sessionId,
+        {
+          kind: 'dialog',
+          label: t('browser.action.dialog'),
+          status: t('browser.action.dialogRunning')
+        },
+        () => dialogActiveTab(sessionId, action)
+      )
     case 'wait': {
       const detail = (action.selector || action.text || action.url || '').slice(0, 60)
       return withActivity(

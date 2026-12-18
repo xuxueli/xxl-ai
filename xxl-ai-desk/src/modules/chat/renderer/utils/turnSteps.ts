@@ -110,7 +110,7 @@ function toolSourceOf(value: string | undefined): ToolSource | undefined {
 
 /* 工具事件的步骤类型 */
 function toolStepKind(tool: ToolData): StepKind {
-  return resolveToolStepKind(toolSourceOf(tool.toolSource), tool.toolName ?? '')
+  return resolveToolStepKind(toolSourceOf(tool.toolSource), tool.toolName ?? '', tool.args)
 }
 
 /* 模型请求 → telemetry */

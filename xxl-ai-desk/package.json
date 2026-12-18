@@ -19,8 +19,8 @@
     "type-check:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "type-check:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
     "pack": "npm run build && electron-builder --dir",
-    "build:mac": "npm run build && electron-builder --mac --arm64",
-    "build:win": "npm run build && electron-builder --win --x64 --config.npmRebuild=false",
+    "build:mac": "node scripts/install-target-deps.cjs darwin arm64 && npm run build && electron-builder --mac --arm64",
+    "build:win": "node scripts/install-target-deps.cjs win32 x64 && npm run build && electron-builder --win --x64 --config.npmRebuild=false",
     "postinstall": "node scripts/postinstall.cjs"
   },
   "dependencies": {

@@ -15,6 +15,8 @@ export type BrowserActionKind =
   | 'fill'
   | 'type'
   | 'press'
+  | 'drag'
+  | 'upload'
   | 'scroll'
   | 'read'
   | 'snapshot'
@@ -23,6 +25,7 @@ export type BrowserActionKind =
   | 'screenshot'
   | 'tabs'
   | 'history'
+  | 'dialog'
 
 /* 目标元素轮廓（webview 视口坐标） */
 export interface BrowserCursorBox {

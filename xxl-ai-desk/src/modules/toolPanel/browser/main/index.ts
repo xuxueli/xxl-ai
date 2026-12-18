@@ -5,3 +5,4 @@
 
 export { cancelBrowserActionsOf, disposeBrowserActions, requestBrowserAction } from './browserBridge'
 export { bindBrowserShortcut } from './shortcut'
+export { uploadBrowserFiles } from './upload'

@@ -160,7 +160,7 @@
       },
       "categoryDesc": {
         "fileTerminal": "Read, create and edit project files and run shell commands; reads are always allowed, while writes and commands require Workspace write or Full access, and out-of-root writes require approval.",
-        "browser": "Navigate, read and operate browser tabs: content and page structure, click and fill, scroll, wait, screenshot and diagnose.",
+        "browser": "Navigate, read and operate browser pages: content and structure, hover, click, fill, keyboard, drag, scroll, upload, wait, screenshot and diagnostics.",
         "interaction": "Let the user decide between candidate options."
       },
       "desc": {
@@ -168,20 +168,10 @@
         "writeFile": "Create or overwrite a file, creating parent directories automatically",
         "editFile": "Replace exact text in a file with new text, optionally replacing every occurrence",
         "command": "Run a shell command inside the project directory and return output; dangerous commands are blocked and out-of-root writes require approval",
-        "openBrowser": "Open a page or search keywords in the right-side Browser panel; supports reload, back and forward",
-        "readBrowser": "Read the title, URL and content of the current tab",
-        "snapshotBrowser": "List interactive elements with stable refs plus a text summary",
-        "moveBrowser": "Move the mouse to a page coordinate and hold it there to trigger hover-only submenus and tooltips",
-        "clickBrowser": "Click a page element or viewport coordinate, including right-click and repeated clicks",
-        "fillBrowser": "Fill inputs, selects and checkboxes, optionally submitting the form",
-        "typeBrowser": "Type text character by character with real keyboard events, for inputs, chat boxes and rich text",
-        "pressBrowser": "Send a key to the focused or specified element, such as Enter, Tab or Escape",
-        "scrollBrowser": "Scroll the page: up / down / top / bottom",
-        "waitBrowser": "Wait for a selector, page text or URL condition",
-        "screenshotBrowser": "Capture the visible page for layout and visual verification",
-        "inspectBrowser": "Read console warnings / errors and failed page loads",
-        "browserTabs": "List, switch or close browser tabs",
-        "askUser": "Let the user decide among candidate options, with single or multiple selection and an \"Other\" free-form entry"
+        "askUser": "Let the user decide among candidate options, with single or multiple selection and an \"Other\" free-form entry",
+        "browser": "Open, navigate or search pages; reload / back / forward; manage tabs and wait for page conditions",
+        "browserRead": "Read page text and structure snapshots, capture screenshots, and inspect console warnings/errors and failed loads",
+        "browserInteract": "Click, fill forms, type text and press keys, hover, drag, scroll, upload files and handle native dialogs"
       }
     },
     "agent": "Agent"

@@ -6,7 +6,6 @@
  */
 
 import { readFile } from 'fs/promises'
-import { toMarkdown } from '@firecrawl/anydoc'
 import { t } from '@modules/common/main/i18n'
 
 /* anydoc 错误码 */
@@ -52,6 +51,8 @@ export async function parseDocument(path: string, fileType: string): Promise<str
     return normalizeMarkdown(await readFile(path, 'utf8'))
   }
   try {
+    /* 按需加载原生依赖：平台原生包缺失时仅解析失败，不阻断主进程启动 */
+    const { toMarkdown } = await import('@firecrawl/anydoc')
     return normalizeMarkdown(await toMarkdown(path, { ocr: 'reject' }))
   } catch (error) {
     throw describeParseError(error as ConvertError)

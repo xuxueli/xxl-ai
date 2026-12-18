@@ -60,6 +60,7 @@ win:
     - '!node_modules/node-pty/build/**'
     - '!node_modules/better-sqlite3/prebuilds/{darwin-*,linux-*,linuxmusl-*}.node'
     - '!node_modules/node-pty/prebuilds/{darwin-*,linux-*}/**'
+    - '!node_modules/@firecrawl/anydoc-{darwin-*,linux-*}/**'
 # macOS 安装包（dmg + zip，zip 用于自动更新）；icon 同时用于 App、Dock 与 DMG 卷
 mac:
   target:
@@ -74,6 +75,7 @@ mac:
     - '!node_modules/node-pty/build/**'
     - '!node_modules/better-sqlite3/prebuilds/{linux-*,linuxmusl-*,win32-*}.node'
     - '!node_modules/node-pty/prebuilds/{linux-*,win32-*}/**'
+    - '!node_modules/@firecrawl/anydoc-{win32-*,linux-*}/**'
 # Linux 安装包（AppImage + deb）
 linux:
   target:
@@ -87,6 +89,7 @@ linux:
     - '!resources/**'
     - '!node_modules/better-sqlite3/prebuilds/{darwin-*,win32-*}.node'
     - '!node_modules/node-pty/prebuilds/{darwin-*,win32-*}/**'
+    - '!node_modules/@firecrawl/anydoc-{darwin-*,win32-*}/**'
 # 安装时针对 Electron 版本重新编译原生依赖（better-sqlite3 / node-pty）
 npmRebuild: true
 

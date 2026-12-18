@@ -22,19 +22,20 @@ export const STEP_KINDS = [
   'fileRead',
   'fileWrite',
   'fileEdit',
-  'browserOpen',
+  'browserPage',
   'browserRead',
   'browserSnapshot',
   'browserMove',
+  'browserDialog',
   'browserClick',
   'browserFill',
-  'browserType',
-  'browserPress',
+  'browserKeyboard',
+  'browserDrag',
   'browserScroll',
+  'browserUpload',
   'browserWait',
   'browserScreenshot',
   'browserInspect',
-  'browserTabs',
   'askUser',
   'unknownTool'
 ] as const
@@ -111,29 +112,76 @@ const TOOL_KIND_BY_NAME: Record<string, StepKind> = {
   edit: 'fileEdit',
   bash: 'runCommand',
   read_skill: 'skillLoad',
-  open_browser: 'browserOpen',
-  read_browser: 'browserRead',
-  snapshot_browser: 'browserSnapshot',
-  move_browser: 'browserMove',
-  click_browser: 'browserClick',
-  fill_browser: 'browserFill',
-  type_browser: 'browserType',
-  press_browser: 'browserPress',
-  scroll_browser: 'browserScroll',
-  wait_browser: 'browserWait',
-  screenshot_browser: 'browserScreenshot',
-  inspect_browser: 'browserInspect',
-  browser_tabs: 'browserTabs',
   ask_user: 'askUser'
 }
 
+/* 浏览器工具 action → 步骤类型：按动作还原聊天与观测中的展示标题 */
+const BROWSER_KIND_BY_ACTION: Record<string, Record<string, StepKind>> = {
+  browser: {
+    goto: 'browserPage',
+    reload: 'browserPage',
+    back: 'browserPage',
+    forward: 'browserPage',
+    tab_list: 'browserPage',
+    tab_select: 'browserPage',
+    tab_close: 'browserPage',
+    wait: 'browserWait'
+  },
+  browser_read: {
+    read: 'browserRead',
+    snapshot: 'browserSnapshot',
+    screenshot: 'browserScreenshot',
+    inspect: 'browserInspect'
+  },
+  browser_interact: {
+    click: 'browserClick',
+    fill: 'browserFill',
+    type: 'browserKeyboard',
+    press: 'browserKeyboard',
+    hover: 'browserMove',
+    drag: 'browserDrag',
+    scroll: 'browserScroll',
+    upload: 'browserUpload',
+    dialog: 'browserDialog'
+  }
+}
+
+/* 读取工具参数里的 action（非法结构返回空串） */
+function actionOf(args: unknown): string {
+  if (!args || typeof args !== 'object' || Array.isArray(args)) {
+    return ''
+  }
+  const action = (args as { action?: unknown }).action
+  return typeof action === 'string' ? action : ''
+}
+
+/* 浏览器工具 → 步骤类型：缺省 action 时按工具默认动作兜底 */
+function browserStepKind(toolName: string, action: string): StepKind | undefined {
+  const table = BROWSER_KIND_BY_ACTION[toolName]
+  if (!table) {
+    return undefined
+  }
+  if (!action && toolName === 'browser') {
+    return table.goto
+  }
+  return table[action]
+}
+
 /* 工具 → 步骤类型：唯一映射入口 */
-export function resolveToolStepKind(source: ToolSource | undefined, toolName: string): StepKind {
+export function resolveToolStepKind(
+  source: ToolSource | undefined,
+  toolName: string,
+  args?: unknown
+): StepKind {
   if (source === 'rag') {
     return 'ragSearch'
   }
   if (source === 'mcp' || toolName.startsWith('mcp_')) {
     return 'mcpTool'
   }
-  return TOOL_KIND_BY_NAME[toolName] ?? 'unknownTool'
+  const fixed = TOOL_KIND_BY_NAME[toolName]
+  if (fixed) {
+    return fixed
+  }
+  return browserStepKind(toolName, actionOf(args)) ?? 'unknownTool'
 }

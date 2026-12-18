@@ -32,19 +32,20 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   fileRead: { titleKey: 'chat.tool.readFile', icon: 'Document', chatVisible: true },
   fileWrite: { titleKey: 'chat.tool.writeFile', icon: 'DocumentAdd', chatVisible: true },
   fileEdit: { titleKey: 'chat.tool.editFile', icon: 'EditPen', chatVisible: true },
-  browserOpen: { titleKey: 'chat.tool.openBrowser', icon: 'Link', chatVisible: true },
+  browserPage: { titleKey: 'chat.tool.browserPage', icon: 'Link', chatVisible: true },
   browserRead: { titleKey: 'chat.tool.readBrowser', icon: 'View', chatVisible: true },
   browserSnapshot: { titleKey: 'chat.tool.snapshotBrowser', icon: 'Document', chatVisible: true },
   browserMove: { titleKey: 'chat.tool.moveBrowser', icon: 'SetUp', chatVisible: true },
+  browserDialog: { titleKey: 'chat.tool.dialogBrowser', icon: 'ChatLineSquare', chatVisible: true },
   browserClick: { titleKey: 'chat.tool.clickBrowser', icon: 'SetUp', chatVisible: true },
   browserFill: { titleKey: 'chat.tool.fillBrowser', icon: 'EditPen', chatVisible: true },
-  browserType: { titleKey: 'chat.tool.typeBrowser', icon: 'EditPen', chatVisible: true },
-  browserPress: { titleKey: 'chat.tool.pressBrowser', icon: 'EditPen', chatVisible: true },
+  browserKeyboard: { titleKey: 'chat.tool.keyboardBrowser', icon: 'EditPen', chatVisible: true },
+  browserDrag: { titleKey: 'chat.tool.dragBrowser', icon: 'Rank', chatVisible: true },
   browserScroll: { titleKey: 'chat.tool.scrollBrowser', icon: 'ArrowDown', chatVisible: true },
+  browserUpload: { titleKey: 'chat.tool.uploadBrowser', icon: 'Upload', chatVisible: true },
   browserWait: { titleKey: 'chat.tool.waitBrowser', icon: 'Clock', chatVisible: true },
   browserScreenshot: { titleKey: 'chat.tool.screenshotBrowser', icon: 'Monitor', chatVisible: true },
   browserInspect: { titleKey: 'chat.tool.inspectBrowser', icon: 'WarningFilled', chatVisible: true },
-  browserTabs: { titleKey: 'chat.tool.browserTabs', icon: 'FolderOpened', chatVisible: true },
   askUser: { titleKey: 'chat.tool.askUser', icon: 'ChatDotRound', chatVisible: true },
   unknownTool: { titleKey: 'chat.tool.generic', icon: 'Tools', chatVisible: true }
 }
@@ -67,13 +68,6 @@ function pick(args: Record<string, unknown> | undefined, key: string): string {
 function targetDetail(args: Record<string, unknown> | undefined): string {
   const point = pick(args, 'x') && pick(args, 'y') ? `(${pick(args, 'x')}, ${pick(args, 'y')})` : ''
   return clip(pick(args, 'ref') || pick(args, 'selector') || point)
-}
-
-/* 标签页操作文案 */
-const TAB_OPERATION_KEYS: Record<string, string> = {
-  list: 'tabsList',
-  select: 'tabsSelect',
-  close: 'tabsClose'
 }
 
 /* 步骤标题 */
@@ -130,32 +124,38 @@ export function stepDetail(
     case 'fileWrite':
     case 'fileEdit':
       return clip(pick(args, 'path'))
-    case 'browserOpen':
-      return clip(pick(args, 'url') || pick(args, 'action'))
+    case 'browserPage':
+      return clip(pick(args, 'url') || pick(args, 'tab_id') || pick(args, 'action'))
     case 'browserRead':
       return clip(pick(args, 'selector'))
     case 'browserMove':
     case 'browserClick':
       return targetDetail(args)
+    case 'browserDialog':
+      return clip(pick(args, 'dialog_action') || pick(args, 'prompt_text'))
     case 'browserFill': {
       const fields = Array.isArray(args?.fields) ? args.fields.length : 0
       return fields > 0 ? t('chat.toolFields', [fields]) : ''
     }
-    case 'browserType':
-      return clip(pick(args, 'text'))
-    case 'browserPress':
-      return clip(pick(args, 'key'))
+    case 'browserKeyboard':
+      return clip(pick(args, 'key') || pick(args, 'text'))
+    case 'browserDrag':
+      return clip(
+        pick(args, 'from_ref') ||
+          pick(args, 'from_selector') ||
+          pick(args, 'from_x') ||
+          pick(args, 'to_ref') ||
+          pick(args, 'to_selector') ||
+          pick(args, 'to_x')
+      )
     case 'browserScroll':
-      return clip(pick(args, 'direction'))
-    case 'browserWait':
-      return clip(pick(args, 'selector') || pick(args, 'text') || pick(args, 'url'))
-    case 'browserTabs': {
-      const operation = pick(args, 'operation')
-      const key = TAB_OPERATION_KEYS[operation]
-      const label = key ? t(`chat.tool.${key}`) : operation
-      const tabId = pick(args, 'tab_id')
-      return clip(tabId ? `${label} ${tabId}` : label)
+      return clip(targetDetail(args) || pick(args, 'direction'))
+    case 'browserUpload': {
+      const files = Array.isArray(args?.files) ? args.files : []
+      return clip(files.join(', '))
     }
+    case 'browserWait':
+      return clip(pick(args, 'selector') || pick(args, 'text') || pick(args, 'wait_url'))
     case 'askUser':
       return clip(pick(args, 'title'))
     case 'unknownTool':

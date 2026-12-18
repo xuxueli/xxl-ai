@@ -29,7 +29,7 @@ export interface ModelRequestTrace {
   contextWindow: number
   /* 最近一次模型请求的 HTTP 状态码（无响应时为 0） */
   httpStatus: number
-  /* 请求上下文（systemPrompt + messages）的 JSON 文本 */
+  /* 请求上下文（messages，首条 system 即系统提示词）的 JSON 文本 */
   request: string
   /* 上下文分项估算 */
   contextBreakdown?: unknown

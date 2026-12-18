@@ -7,7 +7,7 @@
 import { t } from '@modules/common/main/i18n'
 import type { BrowserAction, BrowserActionRequest, BrowserActionResult } from '@modules/toolPanel/browser/shared'
 
-/* 动作超时（毫秒）：覆盖 wait_browser 最长 30s 轮询与页面加载余量 */
+/* 动作超时（毫秒）：覆盖 browser 的 wait 最长 30s 轮询与页面加载余量 */
 const ACTION_TIMEOUT = 60000
 
 /* 渲染层发送函数（由 IPC 网关注入） */

@@ -19,8 +19,8 @@ export interface ToolView {
 
 /* 生成工具调用的展示视图 */
 export function toolView(tool: ToolCallState): ToolView {
-  const kind = resolveToolStepKind(tool.source, tool.name)
   const args = (tool.args ?? {}) as Record<string, unknown>
+  const kind = resolveToolStepKind(tool.source, tool.name, tool.args)
   return {
     icon: stepIcon(kind),
     title: stepTitle(kind),

@@ -44,7 +44,15 @@
       "goingBack": "Going back",
       "goingForward": "Going forward",
       "reloading": "Reloading page",
-      "duration": "{0} ms"
+      "duration": "{0} ms",
+      "scrollTo": "Scroll to · {0}",
+      "scrollingTo": "Scrolling to · {0}",
+      "drag": "Drag · {0}",
+      "dragging": "Dragging · {0}",
+      "upload": "Upload files",
+      "uploading": "Uploading files",
+      "dialog": "Handle dialog",
+      "dialogRunning": "Handling dialog"
     }
   }
 }

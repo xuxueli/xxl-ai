@@ -17,6 +17,7 @@ export type WebviewInputEvent =
       y: number
       button?: 'left' | 'right' | 'middle'
       clickCount?: number
+      modifiers?: Array<'shift' | 'control' | 'alt' | 'meta'>
     }
   | {
       type: 'keyDown' | 'keyUp' | 'char'
@@ -46,6 +47,7 @@ export interface WebviewElement extends HTMLElement {
   capturePage(): Promise<{ getSize(): { width: number; height: number }; toDataURL(): string }>
   executeJavaScript(code: string): Promise<unknown>
   sendInputEvent(event: WebviewInputEvent): void
+  getWebContentsId(): number
 }
 
 /* 页内查找结果事件（webview 的 found-in-page） */

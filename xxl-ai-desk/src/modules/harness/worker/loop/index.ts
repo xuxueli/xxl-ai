@@ -113,7 +113,6 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
         contextWindow: model.contextWindow,
         httpStatus: 0,
         request: JSON.stringify({
-          systemPrompt,
           messages: context.messages
         })
       }

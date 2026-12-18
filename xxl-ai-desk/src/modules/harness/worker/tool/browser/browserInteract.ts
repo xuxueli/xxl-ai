@@ -1,13 +1,15 @@
 /*
- * 浏览器交互类工具：移动鼠标、按键与滚动。
- *   - 与读取类工具一致，统一经动作桥转发渲染层执行；
- *   - 交互元素优先使用 snapshot_browser 返回的 ref，selector 兜底。
+ * 浏览器交互类工具：点击、填写、键盘、悬停、拖拽、滚动、上传与原生对话框。
+ *   - 统一经动作桥转发渲染层执行，交互元素优先使用 browser_read 的 snapshot 返回的 ref；
+ *   - 所有交互动作合并到 browser_interact 工具，通过 action 区分。
  *
- * @author xuxueli 2026-10-31
+ * @author xuxueli 2026-12-19
  */
 
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { describe, text, toolError, tr, type ToolContext } from '../toolkit'
+import { promises as fs } from 'fs'
+import type { BrowserModifier, BrowserTarget } from '@modules/toolPanel/browser/shared'
+import { createGuard, describe, text, toolError, tr, type ToolContext } from '../toolkit'
 import { pageHeader } from './browserFormat'
 import { runBrowserAction } from './browserBridgeClient'
 
@@ -19,171 +21,382 @@ export type BrowserSchemaBuilder = Pick<
   'obj' | 'str' | 'opt' | 'num' | 'bool' | 'oneOf' | 'arr'
 >
 
-/* 按键：向当前焦点元素或指定元素发送按键 */
-export function createPressBrowserTool(
-  Schema: BrowserSchemaBuilder,
-  context: ToolContext
-): AgentTool {
-  return {
-    name: 'press_browser',
-    label: '页面按键',
-    description: describe(
-      '向当前焦点或指定元素发送按键，如 Enter / Tab / Escape / ArrowDown；可先用 click_browser 聚焦',
-      'Send a key such as Enter, Tab, Escape or ArrowDown to the focused or specified element; focus an input with click_browser first when needed.'
-    ),
-    parameters: Schema.obj({
-      key: Schema.str({ description: '按键名，如 Enter / Tab / Escape / ArrowDown' }),
-      ref: Schema.opt(Schema.str({ description: '目标元素 ref，缺省为当前焦点元素' })),
-      selector: Schema.opt(Schema.str({ description: '目标元素 CSS 选择器' }))
-    }),
-    executionMode: 'sequential',
-    execute: async (_toolCallId, params) => {
-      const { key, ref, selector } = params as { key?: string; ref?: string; selector?: string }
-      if (!key?.trim()) {
-        return toolError(tr(context, 'runtime.tool.pressKeyRequired'))
-      }
-      const result = await runBrowserAction(context, {
-        type: 'press',
-        key: key.trim(),
-        ref: ref?.trim() || undefined,
-        selector: selector?.trim() || undefined
-      })
-      if (!result.ok) {
-        return toolError(result.error || tr(context, 'runtime.tool.pressFailed'))
-      }
-      return text(
-        `${result.summary || tr(context, 'runtime.tool.pressed', [key.trim()])}\n${pageHeader(result, context)}`,
-        { url: result.url ?? '', title: result.title ?? '', key: key.trim() }
-      )
-    }
-  }
+/* 修饰键 schema：键盘 / 鼠标组合键共用 */
+function modifiersSchema(Schema: BrowserSchemaBuilder) {
+  return Schema.opt(
+    Schema.arr(Schema.oneOf(['control', 'shift', 'alt', 'meta']), {
+      description: '修饰键：control / shift / alt / meta'
+    })
+  )
 }
 
-/* 逐字符输入：先聚焦目标，再按真实键盘事件输入文本 */
-export function createTypeBrowserTool(
+/* 页面操作：所有改变页面状态或触发交互副作用的动作统一入口 */
+export function createBrowserInteractTool(
   Schema: BrowserSchemaBuilder,
   context: ToolContext
 ): AgentTool {
+  const guard = createGuard(context)
   return {
-    name: 'type_browser',
-    label: '页面输入文本',
+    name: 'browser_interact',
+    label: '操作页面',
     description: describe(
-      '向当前焦点或指定元素逐字符输入文本，触发真实键盘事件（keydown / char / keyup），适合输入框、聊天框与富文本；可先用 click_browser 聚焦后省略 ref；text 中的 \\n 表示回车，clear=true 先清空原内容',
-      'Type text character by character into the focused or specified element with real keydown / char / keyup events; works for inputs, chat boxes and rich text editors. Focus with click_browser first to omit ref; \\n inserts Enter and clear=true clears existing content.'
+      '操作当前页面：click 点击元素或坐标；fill 批量填写表单；type 输入文本；press 发送按键；hover 悬停；drag 拖拽；scroll 滚动；upload 上传文件；dialog 处理原生对话框',
+      'Interact with the current page: click an element or coordinate; fill forms in bulk; type text; press keys; hover; drag; scroll; upload files; handle native dialogs.'
     ),
     parameters: Schema.obj({
-      text: Schema.str({ description: '要输入的文本，\\n 表示换行' }),
-      ref: Schema.opt(Schema.str({ description: '目标元素 ref，缺省为当前焦点元素' })),
-      selector: Schema.opt(Schema.str({ description: '目标元素 CSS 选择器' })),
-      clear: Schema.opt(Schema.bool({ description: '输入前是否清空原内容，默认 false' })),
-      delay_ms: Schema.opt(Schema.num({ description: '字符间隔毫秒数，默认 20，最多 200' }))
+      action: Schema.oneOf(
+        ['click', 'fill', 'type', 'press', 'hover', 'drag', 'scroll', 'upload', 'dialog'],
+        { description: '动作：click / fill / type / press / hover / drag / scroll / upload / dialog' }
+      ),
+      ref: Schema.opt(Schema.str({ description: 'browser_read 的 snapshot 返回的元素 ref，如 e12' })),
+      selector: Schema.opt(Schema.str({ description: 'CSS 选择器（ref 缺失时使用）' })),
+      x: Schema.opt(Schema.num({ description: '视口横坐标（像素，相对内容区左上角）' })),
+      y: Schema.opt(Schema.num({ description: '视口纵坐标（像素，相对内容区左上角）' })),
+      button: Schema.opt(Schema.oneOf(['left', 'right'], { description: 'click：鼠标按键，默认 left' })),
+      click_count: Schema.opt(Schema.num({ description: 'click：点击次数，默认 1，最多 3' })),
+      modifiers: modifiersSchema(Schema),
+      fields: Schema.opt(
+        Schema.arr(
+          Schema.obj({
+            ref: Schema.opt(Schema.str({ description: '元素 ref' })),
+            selector: Schema.opt(Schema.str({ description: 'CSS 选择器（ref 缺失时使用）' })),
+            value: Schema.opt(Schema.str({ description: '输入值或下拉选项值' })),
+            checked: Schema.opt(Schema.bool({ description: '复选框 / 单选框目标状态' }))
+          }),
+          { description: 'fill：待填写字段列表' }
+        )
+      ),
+      submit: Schema.opt(Schema.bool({ description: 'fill：填写后提交所属表单，默认 false' })),
+      text: Schema.opt(Schema.str({ description: 'type：输入文本；\\n 表示回车' })),
+      key: Schema.opt(Schema.str({ description: 'press：单键名，如 Enter / Tab / Escape / ArrowDown' })),
+      clear: Schema.opt(Schema.bool({ description: 'type：输入文本前清空原内容' })),
+      delay_ms: Schema.opt(Schema.num({ description: 'type：字符间隔毫秒，默认 20，最多 200' })),
+      from_ref: Schema.opt(Schema.str({ description: 'drag：起点元素 ref' })),
+      from_selector: Schema.opt(Schema.str({ description: 'drag：起点 CSS 选择器' })),
+      from_x: Schema.opt(Schema.num({ description: 'drag：起点横坐标（像素）' })),
+      from_y: Schema.opt(Schema.num({ description: 'drag：起点纵坐标（像素）' })),
+      to_ref: Schema.opt(Schema.str({ description: 'drag：终点元素 ref' })),
+      to_selector: Schema.opt(Schema.str({ description: 'drag：终点 CSS 选择器' })),
+      to_x: Schema.opt(Schema.num({ description: 'drag：终点横坐标（像素）' })),
+      to_y: Schema.opt(Schema.num({ description: 'drag：终点纵坐标（像素）' })),
+      direction: Schema.opt(
+        Schema.oneOf(['up', 'down', 'top', 'bottom'], { description: 'scroll：滚动方向' })
+      ),
+      amount: Schema.opt(Schema.num({ description: 'scroll：滚动像素，默认 0.8 倍视口高度' })),
+      files: Schema.opt(
+        Schema.arr(Schema.str({ description: '本地文件路径（相对项目目录或绝对路径）' }), {
+          description: 'upload：待上传文件路径列表'
+        })
+      ),
+      dialog_action: Schema.opt(
+        Schema.oneOf(['list', 'accept', 'dismiss'], {
+          description: 'dialog：操作，默认 list'
+        })
+      ),
+      prompt_text: Schema.opt(Schema.str({ description: 'dialog：prompt 确认时返回的文本' }))
     }),
+    /* 交互可能触发导航或页面变化：串行执行，避免与其它页面动作并发 */
     executionMode: 'sequential',
     execute: async (_toolCallId, params) => {
-      const { text: content, ref, selector, clear, delay_ms } = params as {
-        text?: string
+      const {
+        action,
+        ref,
+        selector,
+        x,
+        y,
+        button,
+        click_count,
+        modifiers,
+        fields,
+        submit,
+        text: content,
+        key,
+        clear,
+        delay_ms,
+        from_ref,
+        from_selector,
+        from_x,
+        from_y,
+        to_ref,
+        to_selector,
+        to_x,
+        to_y,
+        direction,
+        amount,
+        files,
+        dialog_action,
+        prompt_text
+      } = params as {
+        action:
+          | 'click'
+          | 'fill'
+          | 'type'
+          | 'press'
+          | 'hover'
+          | 'drag'
+          | 'scroll'
+          | 'upload'
+          | 'dialog'
         ref?: string
         selector?: string
+        x?: number
+        y?: number
+        button?: 'left' | 'right'
+        click_count?: number
+        modifiers?: BrowserModifier[]
+        fields?: Array<{ ref?: string; selector?: string; value?: string; checked?: boolean }>
+        submit?: boolean
+        text?: string
+        key?: string
         clear?: boolean
         delay_ms?: number
-      }
-      if (!content) {
-        return toolError(tr(context, 'runtime.tool.typeTextRequired'))
-      }
-      const result = await runBrowserAction(context, {
-        type: 'type',
-        text: content,
-        ref: ref?.trim() || undefined,
-        selector: selector?.trim() || undefined,
-        clear: clear === true,
-        delayMs: delay_ms
-      })
-      if (!result.ok) {
-        return toolError(result.error || tr(context, 'runtime.tool.typeFailed'))
-      }
-      return text(
-        `${result.summary || tr(context, 'runtime.tool.typed', [result.typed ?? 0])}\n${pageHeader(result, context)}`,
-        {
-          url: result.url ?? '',
-          title: result.title ?? '',
-          typed: result.typed ?? 0
-        }
-      )
-    }
-  }
-}
-
-/* 移动鼠标：把指针移到视口坐标并停住，触发悬停效果（二级菜单 / 提示框 / 悬浮按钮） */
-export function createMoveBrowserTool(
-  Schema: BrowserSchemaBuilder,
-  context: ToolContext
-): AgentTool {
-  return {
-    name: 'move_browser',
-    label: '移动鼠标',
-    description: describe(
-      '将鼠标移到视口坐标并停住（不点击），用于触发悬停才出现的二级菜单、提示框与悬浮按钮；坐标相对内容区左上角，可先截图定位',
-      'Move the pointer to a viewport coordinate without clicking to trigger hover-only submenus, tooltips and floating buttons. Coordinates are pixels relative to the content area; take a screenshot to locate them.'
-    ),
-    parameters: Schema.obj({
-      x: Schema.num({ description: '视口横坐标（像素，相对内容区左上角）' }),
-      y: Schema.num({ description: '视口纵坐标（像素，相对内容区左上角）' })
-    }),
-    executionMode: 'sequential',
-    execute: async (_toolCallId, params) => {
-      const { x, y } = params as { x?: number; y?: number }
-      if (!Number.isFinite(x) || !Number.isFinite(y)) {
-        return toolError(tr(context, 'runtime.tool.moveNeedPoint'))
-      }
-      const result = await runBrowserAction(context, {
-        type: 'move',
-        x: Number(x),
-        y: Number(y)
-      })
-      if (!result.ok) {
-        return toolError(result.error || tr(context, 'runtime.tool.moveFailed'))
-      }
-      return text(
-        `${result.summary || tr(context, 'runtime.tool.moved', [Number(x), Number(y)])}\n${pageHeader(result, context)}`,
-        { url: result.url ?? '', title: result.title ?? '', x: Number(x), y: Number(y) }
-      )
-    }
-  }
-}
-
-/* 滚动：滚轮方向或直达顶部 / 底部 */
-export function createScrollBrowserTool(
-  Schema: BrowserSchemaBuilder,
-  context: ToolContext
-): AgentTool {
-  return {
-    name: 'scroll_browser',
-    label: '滚动页面',
-    description: describe(
-      '滚动当前页面：direction 为 up / down / top / bottom，amount 为像素距离（默认一屏）',
-      'Scroll the current page: direction is up / down / top / bottom; amount is the pixel distance (default one screen).'
-    ),
-    parameters: Schema.obj({
-      direction: Schema.oneOf(['up', 'down', 'top', 'bottom'], { description: '滚动方向' }),
-      amount: Schema.opt(Schema.num({ description: '滚动像素，默认一屏' }))
-    }),
-    executionMode: 'sequential',
-    execute: async (_toolCallId, params) => {
-      const { direction, amount } = params as {
+        from_ref?: string
+        from_selector?: string
+        from_x?: number
+        from_y?: number
+        to_ref?: string
+        to_selector?: string
+        to_x?: number
+        to_y?: number
         direction?: 'up' | 'down' | 'top' | 'bottom'
         amount?: number
+        files?: string[]
+        dialog_action?: 'list' | 'accept' | 'dismiss'
+        prompt_text?: string
       }
-      if (!direction) {
-        return toolError(tr(context, 'runtime.tool.scrollDirectionRequired'))
+
+      if (action === 'fill') {
+        if (!fields || fields.length === 0) {
+          return toolError(tr(context, 'runtime.tool.fillFieldsEmpty'))
+        }
+        const result = await runBrowserAction(context, {
+          type: 'fill',
+          fields,
+          submit: submit === true
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.fillFailed'))
+        }
+        const missing =
+          result.missing && result.missing.length > 0
+            ? `\n${tr(context, 'runtime.tool.fillMissing', [result.missing.join('、')])}`
+            : ''
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.fillSummary', [result.filled ?? 0])}\n${pageHeader(result, context)}${missing}`,
+          {
+            url: result.url ?? '',
+            title: result.title ?? '',
+            filled: result.filled ?? 0,
+            missing: result.missing ?? []
+          }
+        )
       }
-      const result = await runBrowserAction(context, { type: 'scroll', direction, amount })
-      if (!result.ok) {
-        return toolError(result.error || tr(context, 'runtime.tool.scrollFailed'))
+
+      if (action === 'type') {
+        if (typeof content !== 'string' || content.length === 0) {
+          return toolError(tr(context, 'runtime.tool.typeTextRequired'))
+        }
+        const result = await runBrowserAction(context, {
+          type: 'type',
+          text: content,
+          ref: ref?.trim() || undefined,
+          selector: selector?.trim() || undefined,
+          clear: clear === true,
+          delayMs: delay_ms
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.typeFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.typed', [result.typed ?? 0])}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '', typed: result.typed ?? 0 }
+        )
       }
-      return text(
-        `${result.summary || tr(context, 'runtime.tool.scrolled', [direction])}\n${pageHeader(result, context)}`,
-        { url: result.url ?? '', title: result.title ?? '', direction }
-      )
+
+      if (action === 'press') {
+        const normalizedKey = key?.trim() ?? ''
+        if (!normalizedKey) {
+          return toolError(tr(context, 'runtime.tool.pressKeyRequired'))
+        }
+        const result = await runBrowserAction(context, {
+          type: 'press',
+          key: normalizedKey,
+          ref: ref?.trim() || undefined,
+          selector: selector?.trim() || undefined,
+          modifiers
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.pressFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.pressed', [normalizedKey])}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '', key: normalizedKey, modifiers: modifiers ?? [] }
+        )
+      }
+
+      if (action === 'hover') {
+        const hasTarget = Boolean(ref?.trim() || selector?.trim())
+        const hasPoint = Number.isFinite(x) && Number.isFinite(y)
+        if (!hasTarget && !hasPoint) {
+          return toolError(tr(context, 'runtime.tool.moveNeedPoint'))
+        }
+        /* ref / selector 优先，仅在未提供元素定位时才使用坐标 */
+        const byPoint = !hasTarget && hasPoint
+        const result = await runBrowserAction(context, {
+          type: 'move',
+          ref: byPoint ? undefined : ref?.trim() || undefined,
+          selector: byPoint ? undefined : selector?.trim() || undefined,
+          x: byPoint ? Number(x) : undefined,
+          y: byPoint ? Number(y) : undefined
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.moveFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.moved', [Number(x ?? 0), Number(y ?? 0)])}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '' }
+        )
+      }
+
+      if (action === 'drag') {
+        const fromHasTarget = Boolean(from_ref?.trim() || from_selector?.trim())
+        const toHasTarget = Boolean(to_ref?.trim() || to_selector?.trim())
+        const fromHasPoint = Number.isFinite(from_x) && Number.isFinite(from_y)
+        const toHasPoint = Number.isFinite(to_x) && Number.isFinite(to_y)
+        if ((!fromHasTarget && !fromHasPoint) || (!toHasTarget && !toHasPoint)) {
+          return toolError(tr(context, 'runtime.tool.dragNeedTarget'))
+        }
+        /* ref / selector 优先，仅在未提供元素定位时才使用坐标 */
+        const fromByPoint = !fromHasTarget && fromHasPoint
+        const toByPoint = !toHasTarget && toHasPoint
+        const from: BrowserTarget = fromByPoint
+          ? { x: Number(from_x), y: Number(from_y) }
+          : { ref: from_ref?.trim() || undefined, selector: from_selector?.trim() || undefined }
+        const to: BrowserTarget = toByPoint
+          ? { x: Number(to_x), y: Number(to_y) }
+          : { ref: to_ref?.trim() || undefined, selector: to_selector?.trim() || undefined }
+        const result = await runBrowserAction(context, { type: 'drag', from, to })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.dragFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.dragged')}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '' }
+        )
+      }
+
+      if (action === 'scroll') {
+        if (!ref && !selector && !direction) {
+          return toolError(tr(context, 'runtime.tool.scrollNeedTarget'))
+        }
+        const result = await runBrowserAction(context, {
+          type: 'scroll',
+          ref: ref?.trim() || undefined,
+          selector: selector?.trim() || undefined,
+          direction,
+          amount
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.scrollFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.scrolled', [direction ?? 'down'])}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '', direction: direction ?? '' }
+        )
+      }
+
+      if (action === 'upload') {
+        if (!ref?.trim() && !selector?.trim()) {
+          return toolError(tr(context, 'runtime.tool.uploadNeedTarget'))
+        }
+        if (!files || files.length === 0) {
+          return toolError(tr(context, 'runtime.tool.uploadFilesEmpty'))
+        }
+        const resolved: string[] = []
+        for (const file of files) {
+          const checked = await guard(file, 'read', 'browser_interact')
+          if (!checked.ok) {
+            return checked.result
+          }
+          try {
+            const info = await fs.stat(checked.abs)
+            if (!info.isFile()) {
+              return toolError(tr(context, 'runtime.tool.uploadFileMissing', [file]))
+            }
+          } catch {
+            return toolError(tr(context, 'runtime.tool.uploadFileMissing', [file]))
+          }
+          resolved.push(checked.abs)
+        }
+        const result = await runBrowserAction(context, {
+          type: 'upload',
+          ref: ref?.trim() || undefined,
+          selector: selector?.trim() || undefined,
+          files: resolved
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.uploadFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.uploaded', [files.length])}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '', files: files.length }
+        )
+      }
+
+      if (action === 'dialog') {
+        const command = dialog_action ?? 'list'
+        const result = await runBrowserAction(context, {
+          type: 'dialog',
+          action: command,
+          promptText: prompt_text
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.dialogFailed'))
+        }
+        const dialogs = result.dialogs ?? []
+        const lines = dialogs.map(
+          (entry) =>
+            `- [${entry.type}] ${entry.message} → ${entry.response}${entry.value !== undefined ? ` (${entry.value})` : ''}`
+        )
+        const body =
+          command === 'list'
+            ? `${tr(context, 'runtime.tool.dialogsTitle', [lines.length])}\n${lines.join('\n') || tr(context, 'runtime.tool.dialogEmpty')}`
+            : `${result.summary || ''}${dialogs.length > 0 ? `\n${tr(context, 'runtime.tool.dialogsTitle', [lines.length])}\n${lines.join('\n')}` : ''}`
+        return text(`${body}\n${pageHeader(result, context)}`, {
+          url: result.url ?? '',
+          title: result.title ?? '',
+          dialogs: dialogs.length
+        })
+      }
+
+      if (action === 'click') {
+        /* ref / selector 优先，仅在未提供元素定位时才使用坐标 */
+        const hasTarget = Boolean(ref?.trim() || selector?.trim())
+        const hasPoint = Number.isFinite(x) && Number.isFinite(y)
+        if (!hasTarget && !hasPoint) {
+          return toolError(tr(context, 'runtime.tool.clickNeedTarget'))
+        }
+        const byPoint = !hasTarget && hasPoint
+        const result = await runBrowserAction(context, {
+          type: 'click',
+          ref: byPoint ? undefined : ref?.trim() || undefined,
+          selector: byPoint ? undefined : selector?.trim() || undefined,
+          x: byPoint ? Number(x) : undefined,
+          y: byPoint ? Number(y) : undefined,
+          button,
+          clickCount: click_count,
+          modifiers
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'runtime.tool.clickFailed'))
+        }
+        return text(
+          `${result.summary || tr(context, 'runtime.tool.clicked')}\n${pageHeader(result, context)}`,
+          { url: result.url ?? '', title: result.title ?? '' }
+        )
+      }
+
+      return toolError(tr(context, 'runtime.tool.unsupportedAction', [String(action)]))
     }
   }
 }

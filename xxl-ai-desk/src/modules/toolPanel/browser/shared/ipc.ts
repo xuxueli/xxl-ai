@@ -12,5 +12,7 @@ export const BROWSER_IPC = {
   /* 渲染层同步面板激活态（仅激活时主进程拦截快捷键） */
   setPanelActive: 'desk:browser:set-panel-active',
   /* 主进程拦截到的面板快捷键（主 → 渲染） */
-  shortcutKey: 'desk:browser:shortcut-key'
+  shortcutKey: 'desk:browser:shortcut-key',
+  /* 向页面文件输入框上传本地文件（渲染 → 主进程 CDP） */
+  uploadFiles: 'desk:browser:upload-files'
 } as const

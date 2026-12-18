@@ -83,95 +83,25 @@ export const BUILTIN_TOOL_CATALOG: BuiltinToolCatalogItem[] = [
     readOnly: false
   },
   {
-    name: 'open_browser',
+    name: 'browser',
     category: 'browser',
-    titleKey: 'chat.tool.openBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.openBrowser',
+    titleKey: 'chat.tool.browser',
+    descriptionKey: 'plugin.builtinTool.desc.browser',
     readOnly: true
   },
   {
-    name: 'read_browser',
+    name: 'browser_read',
     category: 'browser',
-    titleKey: 'chat.tool.readBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.readBrowser',
+    titleKey: 'chat.tool.browserRead',
+    descriptionKey: 'plugin.builtinTool.desc.browserRead',
     readOnly: true
   },
   {
-    name: 'snapshot_browser',
+    name: 'browser_interact',
     category: 'browser',
-    titleKey: 'chat.tool.snapshotBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.snapshotBrowser',
-    readOnly: true
-  },
-  {
-    name: 'move_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.moveBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.moveBrowser',
-    readOnly: true
-  },
-  {
-    name: 'click_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.clickBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.clickBrowser',
+    titleKey: 'chat.tool.browserInteract',
+    descriptionKey: 'plugin.builtinTool.desc.browserInteract',
     readOnly: false
-  },
-  {
-    name: 'fill_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.fillBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.fillBrowser',
-    readOnly: false
-  },
-  {
-    name: 'type_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.typeBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.typeBrowser',
-    readOnly: false
-  },
-  {
-    name: 'press_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.pressBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.pressBrowser',
-    readOnly: false
-  },
-  {
-    name: 'scroll_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.scrollBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.scrollBrowser',
-    readOnly: true
-  },
-  {
-    name: 'wait_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.waitBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.waitBrowser',
-    readOnly: true
-  },
-  {
-    name: 'screenshot_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.screenshotBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.screenshotBrowser',
-    readOnly: true
-  },
-  {
-    name: 'inspect_browser',
-    category: 'browser',
-    titleKey: 'chat.tool.inspectBrowser',
-    descriptionKey: 'plugin.builtinTool.desc.inspectBrowser',
-    readOnly: true
-  },
-  {
-    name: 'browser_tabs',
-    category: 'browser',
-    titleKey: 'chat.tool.browserTabs',
-    descriptionKey: 'plugin.builtinTool.desc.browserTabs',
-    readOnly: true
   },
   {
     name: 'ask_user',

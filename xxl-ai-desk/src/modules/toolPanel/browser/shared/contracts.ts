@@ -8,6 +8,21 @@
 export const BROWSER_READ_DEFAULT_CHARS = 50000
 export const BROWSER_READ_MAX_CHARS = 80000
 
+/* 键盘 / 鼠标修饰键 */
+export type BrowserModifier = 'control' | 'shift' | 'alt' | 'meta'
+
+/* 元素或视口坐标目标（ref 优先，其次 selector，最后 x/y 像素） */
+export interface BrowserTarget {
+  /* snapshot 返回的元素引用 */
+  ref?: string
+  /* CSS 选择器 */
+  selector?: string
+  /* 视口横坐标（像素，相对内容区左上角） */
+  x?: number
+  /* 视口纵坐标（像素，相对内容区左上角） */
+  y?: number
+}
+
 /* 表单字段定位与目标值 */
 export interface BrowserFillField {
   /* snapshot 返回的元素引用（与 selector 二选一） */
@@ -20,12 +35,12 @@ export interface BrowserFillField {
   checked?: boolean
 }
 
-/* 浏览器动作：导航、读取、快照、移动、点击、填写、等待、截图、诊断、标签页与历史导航 */
+/* 浏览器动作：导航、读取、快照、悬停、点击、填写、键盘、拖拽、滚动、上传、等待、截图、诊断、标签页与历史导航 */
 export type BrowserAction =
   | { type: 'navigate'; url: string; newTab?: boolean } /* 打开网页 */
   | { type: 'read'; selector?: string; maxChars?: number } /* 读取正文 */
   | { type: 'snapshot'; maxNodes?: number } /* 交互元素快照 */
-  | { type: 'move'; x: number; y: number } /* 移动鼠标到视口坐标（悬停，不点击） */
+  | { type: 'move'; ref?: string; selector?: string; x?: number; y?: number } /* 悬停元素或视口坐标（不点击） */
   | {
       type: 'click'
       ref?: string
@@ -34,6 +49,7 @@ export type BrowserAction =
       y?: number
       button?: 'left' | 'right'
       clickCount?: number
+      modifiers?: BrowserModifier[]
     } /* 点击元素或视口坐标 */
   | { type: 'fill'; fields: BrowserFillField[]; submit?: boolean } /* 填写表单 */
   | {
@@ -44,8 +60,17 @@ export type BrowserAction =
       delayMs?: number
       clear?: boolean
     } /* 逐字符输入文本 */
-  | { type: 'press'; key: string; ref?: string; selector?: string } /* 按键 */
-  | { type: 'scroll'; direction: 'up' | 'down' | 'top' | 'bottom'; amount?: number } /* 滚轮滚动 */
+  | {
+      type: 'press'
+      key: string
+      ref?: string
+      selector?: string
+      modifiers?: BrowserModifier[]
+    } /* 按键（支持修饰键） */
+  | { type: 'drag'; from: BrowserTarget; to: BrowserTarget } /* 拖拽元素或坐标 */
+  | { type: 'scroll'; direction?: 'up' | 'down' | 'top' | 'bottom'; amount?: number; ref?: string; selector?: string } /* 滚动页面或滚动到元素 */
+  | { type: 'upload'; ref?: string; selector?: string; files: string[] } /* 向文件输入框上传本地文件 */
+  | { type: 'dialog'; action: 'list' | 'accept' | 'dismiss'; promptText?: string } /* 原生对话框：查看记录或设置下一次应答 */
   | { type: 'wait'; selector?: string; text?: string; url?: string; timeoutMs?: number } /* 等待条件 */
   | { type: 'screenshot' } /* 页面截图 */
   | { type: 'diagnostics' } /* 控制台与加载诊断 */
@@ -70,6 +95,20 @@ export interface BrowserSnapshotNode {
   href?: string
 }
 
+/* 原生对话框记录 */
+export interface BrowserDialogEntry {
+  /* 对话框类型 */
+  type: 'alert' | 'confirm' | 'prompt'
+  /* 提示文本 */
+  message: string
+  /* 应答结果 */
+  response: 'accept' | 'dismiss'
+  /* prompt 返回值（仅 prompt） */
+  value?: string
+  /* 发生时间戳（毫秒） */
+  at: number
+}
+
 /* 控制台诊断条目 */
 export interface BrowserConsoleEntry {
   /* 级别 */
@@ -92,6 +131,14 @@ export interface BrowserTabInfo {
   url: string
   /* 是否为当前激活标签页 */
   active: boolean
+}
+
+/* 文件上传结果（渲染层 → 主进程 CDP 设置 file input） */
+export interface BrowserUploadResult {
+  /* 是否成功 */
+  ok: boolean
+  /* 失败原因 */
+  error?: string
 }
 
 /* 打开标签页请求（主 → 渲染）：sessionId 为空表示页面内 window.open，由当前会话兜底 */
@@ -174,6 +221,10 @@ export interface BrowserActionResult {
   filled?: number
   /* 已输入字符数（type） */
   typed?: number
+  /* 已上传文件数（upload） */
+  uploaded?: number
+  /* 原生对话框记录（dialog） */
+  dialogs?: BrowserDialogEntry[]
   /* 未找到的字段定位（fill） */
   missing?: string[]
   /* 动作摘要（click / fill / history） */
