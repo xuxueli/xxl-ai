@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '@modules/common/renderer/api'
+import { BOT_EVENT } from '../shared'
 import type {
   BotChangedEvent,
   BotDTO,
@@ -36,6 +37,17 @@ export const useBotStore = defineStore('bot', () => {
   const loading = ref(false)
   let unbind: (() => void) | null = null
   let draining = false
+  let tasksSeq = 0
+  /* 当前 Bot 对话占位消息 id：只由本轮消息结算 streaming，后台任务汇总不干扰 */
+  let streamingMessageId = 0
+
+  /* 后台任务完成汇总消息：不控制对话流式态，也不触发发送队列 */
+  function isBackgroundReply(message: BotMessageDTO): boolean {
+    return message.events.some(
+      (event) =>
+        event.eventType === BOT_EVENT.taskSummary || event.eventType === BOT_EVENT.taskComplete
+    )
+  }
 
   /* 配置是否可用 */
   const configured = computed(
@@ -54,16 +66,37 @@ export const useBotStore = defineStore('bot', () => {
     } else {
       messages.value.push(message)
     }
-    if (message.role === 'bot' && message.status !== 'running') {
-      streaming.value = false
-      if (message.status === 'error') {
-        queue.value = []
+    if (message.role === 'notice') {
+      /* 主进程直接拒绝（如并发忙）没有占位消息：释放本轮发送态 */
+      if (streamingMessageId === 0) {
+        streaming.value = false
       }
-      /* 等主进程本轮 finally 收尾后再发下一条，避免 busy 提示 */
-      setTimeout(() => {
-        void drain()
-      }, 120)
+      return
     }
+    if (message.role !== 'bot') {
+      return
+    }
+    if (message.status === 'running') {
+      streamingMessageId = message.id
+      streaming.value = true
+      return
+    }
+    /* 后台任务汇总不改变当前对话流式态 */
+    if (isBackgroundReply(message)) {
+      return
+    }
+    if (streamingMessageId !== 0 && message.id !== streamingMessageId) {
+      return
+    }
+    streamingMessageId = 0
+    streaming.value = false
+    if (message.status === 'error') {
+      queue.value = []
+    }
+    /* 等主进程本轮 finally 收尾后再发下一条，避免 busy 提示 */
+    setTimeout(() => {
+      void drain()
+    }, 120)
   }
 
   /* 事件处理 */
@@ -80,8 +113,9 @@ export const useBotStore = defineStore('bot', () => {
       const message = messages.value.find((item) => item.id === event.id)
       if (message) {
         message.content += event.text
+        streamingMessageId = event.id
+        streaming.value = true
       }
-      streaming.value = true
       return
     }
     if (event.type === 'task') {
@@ -112,7 +146,12 @@ export const useBotStore = defineStore('bot', () => {
   }
 
   async function loadTasks(): Promise<void> {
-    tasks.value = await api.bot.listTasks()
+    const seq = ++tasksSeq
+    const list = await api.bot.listTasks()
+    /* 并发任务事件可能触发多次拉取：只采用最后一次请求结果 */
+    if (seq === tasksSeq) {
+      tasks.value = list
+    }
   }
 
   async function loadInspectionStatus(): Promise<void> {
@@ -126,6 +165,7 @@ export const useBotStore = defineStore('bot', () => {
       await api.bot.send(text)
     } catch (error) {
       streaming.value = false
+      streamingMessageId = 0
       queue.value = []
       throw error
     }
@@ -180,6 +220,7 @@ export const useBotStore = defineStore('bot', () => {
     messages.value = []
     queue.value = []
     streaming.value = false
+    streamingMessageId = 0
   }
 
   async function removeTask(id: number): Promise<void> {

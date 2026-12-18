@@ -164,11 +164,7 @@ async function openSession(sessionId: number): Promise<void> {
 }
 
 /* 删除任务：确认后移除记录，运行中的当前步骤由主进程终止 */
-async function removeTask(): Promise<void> {
-  const task = selected.value
-  if (!task) {
-    return
-  }
+async function removeTask(task: BotTaskDTO): Promise<void> {
   try {
     await ElMessageBox.confirm(
       t('bot.task.detail.deleteConfirm', [task.title]),
@@ -184,10 +180,19 @@ async function removeTask(): Promise<void> {
   }
   try {
     await store.removeTask(task.id)
-    detailVisible.value = false
+    if (selectedId.value === task.id) {
+      detailVisible.value = false
+    }
     ElMessage.success(t('bot.task.detail.deleted'))
   } catch (error) {
     ElMessage.error((error as Error).message)
+  }
+}
+
+/* 卡片右上角菜单：删除任务 */
+function onTaskCommand(task: BotTaskDTO, command: string): void {
+  if (command === 'delete') {
+    void removeTask(task)
   }
 }
 
@@ -257,16 +262,34 @@ onBeforeUnmount(() => {
           <span class="column-count">{{ tasksOf(column.status).length }}</span>
         </header>
         <div class="column-body">
-          <button
+          <div
             v-for="task in tasksOf(column.status)"
             :key="task.id"
-            type="button"
             class="task-card"
+            role="button"
+            tabindex="0"
             @click="openDetail(task)"
+            @keydown.enter="openDetail(task)"
           >
-            <el-tooltip :content="task.title" placement="top" :show-after="300">
-              <div class="task-title">{{ task.title }}</div>
-            </el-tooltip>
+            <div class="card-head">
+              <el-tooltip :content="task.title" placement="top" :show-after="300">
+                <div class="task-title">{{ task.title }}</div>
+              </el-tooltip>
+              <span class="card-menu" @click.stop>
+                <el-dropdown trigger="click" @command="(command: string) => onTaskCommand(task, command)">
+                  <button type="button" class="card-menu-btn" :aria-label="t('common.actions')">
+                    <el-icon><MoreFilled /></el-icon>
+                  </button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="delete">
+                        <el-icon><Delete /></el-icon>{{ t('bot.task.detail.delete') }}
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </span>
+            </div>
             <div class="progress-text">
               {{ t('bot.task.cardProgress', [successCount(task), task.plan.length, task.progressPercent]) }}
             </div>
@@ -289,7 +312,7 @@ onBeforeUnmount(() => {
               </div>
               <span class="card-time">{{ formatDateTime(taskTime(task)) || '-' }}</span>
             </div>
-          </button>
+          </div>
           <div v-if="tasksOf(column.status).length === 0" class="column-empty">
             {{ t('bot.task.emptyColumn') }}
           </div>
@@ -424,7 +447,7 @@ onBeforeUnmount(() => {
         </section>
 
         <div class="detail-actions">
-          <el-button type="danger" plain @click="removeTask">
+          <el-button type="danger" plain @click="removeTask(selected)">
             {{ t('bot.task.detail.delete') }}
           </el-button>
         </div>
@@ -543,13 +566,48 @@ onBeforeUnmount(() => {
   box-shadow: 0 4px 12px color-mix(in srgb, var(--desk-primary) 12%, transparent);
 }
 
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
 .task-title {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-size: var(--desk-font-xs);
   font-weight: 600;
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.card-menu {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin: -4px -6px -4px 0;
+}
+
+.card-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--desk-radius-sm);
+  background: transparent;
+  color: var(--desk-text-tertiary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.card-menu-btn:hover {
+  background: var(--desk-primary-soft);
+  color: var(--desk-primary);
 }
 
 .progress-text {
