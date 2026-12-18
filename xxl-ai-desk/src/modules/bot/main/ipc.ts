@@ -9,9 +9,8 @@ import { abortTurn } from '@modules/harness'
 import { BOT_IPC } from '../shared/ipc'
 import { getBot, saveBot } from './botService'
 import { configureBotRuntime } from './hooks'
-import { createBoundSession } from './projectSession'
 import { clearMessages, deleteMessages, listMessages } from './messageService'
-import { deleteTask, getTask, listTasks } from './taskService'
+import { deleteTask, listTasks } from './taskService'
 import { abortBotTurn, sendBotMessage } from './turn'
 import { getBotInspectionStatus, resyncBotSupervisor } from './supervisor'
 
@@ -39,7 +38,6 @@ export function registerBotIpc(ipc: IpcContext): void {
     clearMessages()
   })
   ipc.handle(BOT_IPC.taskList, () => listTasks())
-  ipc.handle(BOT_IPC.taskGet, (_event, id: number) => getTask(id))
   ipc.handle(BOT_IPC.taskDelete, (_event, id: number) => {
     const taskId = Number(id) || 0
     const sessionId = deleteTask(taskId)
@@ -49,9 +47,4 @@ export function registerBotIpc(ipc: IpcContext): void {
     ipc.send(BOT_IPC.changed, { type: 'task', taskId })
   })
   ipc.handle(BOT_IPC.inspection, () => getBotInspectionStatus())
-  ipc.handle(BOT_IPC.sessionCreate, (_event, projectId: number) => {
-    const session = createBoundSession(getBot(), Number(projectId) || 0)
-    ipc.send(SESSION_IPC.changed, { sessionId: session.id })
-    return { sessionId: session.id }
-  })
 }

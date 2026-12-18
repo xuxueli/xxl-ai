@@ -182,3 +182,24 @@ export function appendOperation(
   }
   return insertMessage('bot', 'success', content, '', [event])
 }
+
+/*
+ * 追加一条对话正文消息：带 chat.reply 进入模型历史，
+ * 同时挂载完成任务等关键操作事件，供 UI 与观测按需读取。
+ */
+export function appendChatReply(
+  content: string,
+  operations: Array<{ eventType: BotEventType; eventValue: Record<string, unknown> }>
+): BotMessageDTO {
+  const now = new Date().toISOString()
+  const events: BotEvent[] = [
+    { seq: 1, eventType: BOT_EVENT.chatReply, eventValue: '{}', at: now },
+    ...operations.map((item, index) => ({
+      seq: index + 2,
+      eventType: item.eventType,
+      eventValue: JSON.stringify(item.eventValue),
+      at: now
+    }))
+  ]
+  return insertMessage('bot', 'success', content, '', events)
+}

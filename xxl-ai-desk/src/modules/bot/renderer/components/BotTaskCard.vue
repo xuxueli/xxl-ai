@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * Bot 任务卡：常驻在创建任务的回复下方，随任务表原地更新规划与步骤进度。
+ * Bot 任务卡：固定在会话区 Dock，展示任务状态 / 进度 / 当前步骤与可展开的步骤时间线。
  * @author xuxueli 2026-12-13
  */
 import { computed, ref } from 'vue'
@@ -10,7 +10,6 @@ import type { BotTaskStatus, BotTaskStepStatus } from '../../shared'
 import { useBotStore } from '../store'
 
 const props = defineProps<{
-  /* 关联任务 id：步骤与状态实时读任务表 */
   taskId: number
 }>()
 const emit = defineEmits<{ open: [sessionId: number] }>()
@@ -18,25 +17,15 @@ const emit = defineEmits<{ open: [sessionId: number] }>()
 const store = useBotStore()
 const projectStore = useProjectStore()
 
-/* 已展开验收摘要的步骤序号 */
-const expanded = ref<Set<number>>(new Set())
+/* 卡片展开状态与步骤验收摘要展开状态 */
+const expanded = ref(false)
+const expandedSteps = ref<Set<number>>(new Set())
 
 const task = computed(() => store.tasks.find((item) => item.id === props.taskId) ?? null)
 const title = computed(() => task.value?.title ?? '')
 const status = computed<BotTaskStatus>(() => task.value?.status ?? 'pending')
 const statusLabel = computed(() => t(`bot.task.status.${status.value}`))
-const statusType = computed(() => {
-  if (status.value === 'completed') {
-    return 'success'
-  }
-  if (status.value === 'running') {
-    return 'warning'
-  }
-  if (status.value === 'failed') {
-    return 'danger'
-  }
-  return 'info'
-})
+const isActive = computed(() => status.value === 'pending' || status.value === 'running')
 
 /* 步骤 + 进度按序号对齐 */
 const rows = computed(() =>
@@ -50,14 +39,21 @@ const successCount = computed(
 )
 const total = computed(() => task.value?.plan.length ?? 0)
 const percent = computed(() => task.value?.progressPercent ?? 0)
-const progressColor = computed(() => {
-  if (status.value === 'completed') {
-    return 'var(--desk-success)'
-  }
+const currentRow = computed(
+  () => rows.value.find((row) => row.state?.status !== 'success') ?? null
+)
+/* 全部步骤已完成但结果汇总正文尚未落库：卡片显示汇总中，避免提前闪烁 */
+const isFinishing = computed(
+  () => isActive.value && total.value > 0 && currentRow.value === null
+)
+const failedRow = computed(
+  () => rows.value.find((row) => row.state?.status === 'failed') ?? null
+)
+const terminalText = computed(() => {
   if (status.value === 'failed') {
-    return 'var(--desk-danger)'
+    return failedRow.value?.step.title ?? task.value?.progressSummary ?? ''
   }
-  return status.value === 'running' ? 'var(--desk-warning)' : 'var(--desk-primary)'
+  return t('bot.task.progressDone', [successCount.value, total.value])
 })
 
 /* 项目名按 id 实时取，不落库 */
@@ -69,235 +65,240 @@ function stepStatus(status: BotTaskStepStatus | undefined): string {
   return t(`bot.task.stepStatus.${status ?? 'pending'}`)
 }
 
-function toggleSummary(no: number): void {
-  const next = new Set(expanded.value)
+function toggleStepSummary(no: number): void {
+  const next = new Set(expandedSteps.value)
   if (next.has(no)) {
     next.delete(no)
   } else {
     next.add(no)
   }
-  expanded.value = next
+  expandedSteps.value = next
 }
 </script>
 
 <template>
   <div class="task-card" :class="status">
-    <div class="card-head">
-      <div class="card-head-text">
-        <div class="card-title">{{ title || t('bot.event.task', [taskId]) }}</div>
-        <div class="card-sub">
-          <span>{{ t('bot.event.task', [taskId]) }}</span>
-          <span class="sub-sep">·</span>
-          <span>{{ t('bot.task.progressDone', [successCount, total]) }}</span>
-        </div>
-      </div>
-      <el-tag size="small" :type="statusType">{{ statusLabel }}</el-tag>
-    </div>
-
-    <div v-if="total > 0" class="card-progress">
-      <el-progress
-        class="progress-bar"
-        :percentage="percent"
-        :stroke-width="6"
-        :show-text="false"
-        :color="progressColor"
-      />
-      <span class="progress-text">{{ percent }}%</span>
-    </div>
-
-    <div v-if="rows.length === 0" class="card-empty">
-      {{ status === 'pending' || status === 'running' ? t('bot.taskCard.planning') : t('bot.task.notPlanned') }}
-    </div>
-
-    <ul v-else class="steps">
-      <li
-        v-for="row in rows"
-        :key="row.step.no"
-        class="step"
-        :class="row.state?.status ?? 'pending'"
-      >
-        <el-icon v-if="row.state?.status === 'success'" class="step-icon success">
-          <CircleCheckFilled />
-        </el-icon>
-        <el-icon v-else-if="row.state?.status === 'running'" class="step-icon running spin">
-          <Loading />
-        </el-icon>
-        <el-icon v-else-if="row.state?.status === 'failed'" class="step-icon failed">
+    <button
+      type="button"
+      class="card-main"
+      :aria-expanded="expanded"
+      :aria-label="expanded ? t('bot.taskCard.collapse') : t('bot.taskCard.expand')"
+      @click="expanded = !expanded"
+    >
+      <span class="status-orb" :class="status">
+        <el-icon v-if="status === 'completed'"><CircleCheckFilled /></el-icon>
+        <el-icon v-else-if="status === 'failed' || status === 'cancelled'">
           <CircleCloseFilled />
         </el-icon>
-        <el-icon v-else class="step-icon pending"><Circle /></el-icon>
+        <el-icon v-else class="spin"><Loading /></el-icon>
+      </span>
 
-        <div class="step-main">
-          <div class="step-title">
-            <span class="step-no">{{ row.step.no }}</span>
-            {{ row.step.title }}
-          </div>
-          <div class="step-sub">
-            <span class="step-project">{{ projectName(row.step.projectId) }}</span>
-            <button
-              v-if="row.state?.progress"
-              type="button"
-              class="summary-toggle"
-              @click="toggleSummary(row.step.no)"
-            >
-              {{ expanded.has(row.step.no) ? t('bot.taskCard.hideSummary') : t('bot.taskCard.showSummary') }}
-              <el-icon class="toggle-icon" :class="{ open: expanded.has(row.step.no) }">
-                <ArrowDown />
-              </el-icon>
-            </button>
-          </div>
-          <div v-if="expanded.has(row.step.no)" class="summary-text">{{ row.state?.progress }}</div>
-        </div>
+      <span class="card-text">
+        <span class="title-row">
+          <span class="card-title">{{ title || t('bot.event.task', [taskId]) }}</span>
+          <span class="status-pill" :class="status">{{ statusLabel }}</span>
+        </span>
+        <span class="sub-row">
+          <span>{{ t('bot.event.task', [taskId]) }}</span>
+          <i class="sub-dot" />
+          <span>{{ t('bot.task.progressDone', [successCount, total]) }}</span>
+          <span v-if="total > 0" class="sub-percent">{{ percent }}%</span>
+        </span>
+      </span>
 
-        <div class="step-side">
-          <span class="step-status">{{ stepStatus(row.state?.status) }}</span>
-          <el-tooltip v-if="row.state?.sessionId" :content="t('bot.taskCard.open')">
-            <el-button
-              link
-              class="step-open"
-              @click="emit('open', row.state.sessionId)"
+      <span class="expand-icon" :class="{ open: expanded }">
+        <el-icon><ArrowDown /></el-icon>
+      </span>
+    </button>
+
+    <div class="card-progress" :class="status">
+      <div v-if="total === 0" class="progress-shimmer" />
+      <div v-else class="progress-fill" :style="{ width: `${percent}%` }" />
+    </div>
+
+    <div v-if="isActive || terminalText" class="card-current">
+      <template v-if="isActive && (total === 0 || isFinishing)">
+        <span class="current-label">
+          {{ isFinishing ? t('bot.taskCard.summarizing') : t('bot.taskCard.planning') }}
+        </span>
+        <span class="typing-dots"><i /><i /><i /></span>
+      </template>
+      <template v-else-if="isActive && currentRow">
+        <span class="current-label">{{ t('bot.taskCard.currentStep') }}</span>
+        <span class="current-index">{{ currentRow.step.no }}/{{ total }}</span>
+        <span class="current-title">{{ currentRow.step.title }}</span>
+        <span class="current-project">{{ projectName(currentRow.step.projectId) }}</span>
+        <el-tooltip
+          v-if="currentRow.state?.sessionId"
+          :content="t('bot.taskCard.open')"
+          placement="top"
+        >
+          <button
+            type="button"
+            class="current-open"
+            :aria-label="t('bot.taskCard.open')"
+            @click.stop="emit('open', currentRow.state.sessionId)"
+          >
+            <el-icon><TopRight /></el-icon>
+          </button>
+        </el-tooltip>
+      </template>
+      <template v-else>
+        <span class="current-label" :class="status">{{ statusLabel }}</span>
+        <span class="current-title">{{ terminalText }}</span>
+      </template>
+    </div>
+
+    <div class="card-detail" :class="{ open: expanded }">
+      <div class="detail-inner">
+        <div class="detail-body">
+          <div v-if="rows.length === 0" class="card-empty">
+            {{ isActive ? t('bot.taskCard.planning') : t('bot.task.notPlanned') }}
+          </div>
+          <ul v-else class="step-list">
+            <li
+              v-for="row in rows"
+              :key="row.step.no"
+              class="step-item"
+              :class="row.state?.status ?? 'pending'"
             >
-              <el-icon><TopRight /></el-icon>
-            </el-button>
-          </el-tooltip>
+              <div class="step-rail">
+                <span class="step-node" :class="row.state?.status ?? 'pending'">
+                  <el-icon v-if="row.state?.status === 'success'"><CircleCheckFilled /></el-icon>
+                  <el-icon v-else-if="row.state?.status === 'failed'">
+                    <CircleCloseFilled />
+                  </el-icon>
+                  <el-icon v-else-if="row.state?.status === 'running'" class="spin">
+                    <Loading />
+                  </el-icon>
+                  <el-icon v-else><Circle /></el-icon>
+                </span>
+                <span class="step-line" />
+              </div>
+
+              <div class="step-content">
+                <div class="step-head">
+                  <span class="step-title">
+                    <span class="step-num">{{ row.step.no }}</span>
+                    {{ row.step.title }}
+                  </span>
+                  <span class="step-state">{{ stepStatus(row.state?.status) }}</span>
+                </div>
+                <div class="step-meta">
+                  <span class="project-chip">{{ projectName(row.step.projectId) }}</span>
+                  <button
+                    v-if="row.state?.progress"
+                    type="button"
+                    class="link-btn"
+                    @click.stop="toggleStepSummary(row.step.no)"
+                  >
+                    {{
+                      expandedSteps.has(row.step.no)
+                        ? t('bot.taskCard.hideSummary')
+                        : t('bot.taskCard.showSummary')
+                    }}
+                    <el-icon class="chev" :class="{ open: expandedSteps.has(row.step.no) }">
+                      <ArrowDown />
+                    </el-icon>
+                  </button>
+                  <button
+                    v-if="row.state?.sessionId"
+                    type="button"
+                    class="link-btn"
+                    @click.stop="emit('open', row.state.sessionId)"
+                  >
+                    <el-icon><TopRight /></el-icon>{{ t('bot.taskCard.open') }}
+                  </button>
+                </div>
+                <div v-if="expandedSteps.has(row.step.no)" class="step-summary">
+                  {{ row.state?.progress }}
+                </div>
+              </div>
+            </li>
+          </ul>
         </div>
-      </li>
-    </ul>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped lang="scss">
 .task-card {
-  padding: 14px 16px;
+  overflow: hidden;
   border: 1px solid var(--desk-border);
-  border-left: 3px solid var(--desk-primary);
-  border-radius: var(--desk-radius-md);
-  background: var(--desk-surface-panel);
+  border-radius: var(--desk-radius-lg);
+  background: var(--desk-surface-elevated);
+  box-shadow: var(--desk-shadow-soft);
+  transition:
+    border-color var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease;
+}
+
+.task-card.running {
+  border-color: color-mix(in srgb, var(--desk-primary) 26%, var(--desk-border));
 }
 
 .task-card.completed {
-  border-left-color: var(--desk-success);
+  border-color: color-mix(in srgb, var(--desk-success) 30%, var(--desk-border));
 }
 
 .task-card.failed {
-  border-left-color: var(--desk-danger);
+  border-color: color-mix(in srgb, var(--desk-danger) 30%, var(--desk-border));
 }
 
-.task-card.cancelled {
-  border-left-color: var(--desk-border);
-}
-
-.card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.card-head-text {
-  min-width: 0;
-}
-
-.card-title {
-  font-size: var(--desk-font-base);
-  font-weight: 600;
-  line-height: 1.5;
-  word-break: break-word;
-}
-
-.card-sub {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 3px;
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
-}
-
-.sub-sep {
-  opacity: 0.6;
-}
-
-.card-progress {
+.card-main {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 10px;
+  width: 100%;
+  padding: 12px 12px 9px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--desk-motion-fast) ease;
 }
 
-.progress-bar {
-  flex: 1;
-  min-width: 0;
+.card-main:hover {
+  background: color-mix(in srgb, var(--desk-text) 3%, transparent);
 }
 
-.progress-text {
+.card-main:focus-visible {
+  outline: none;
+  box-shadow: var(--desk-focus-ring) inset;
+}
+
+.status-orb {
+  display: inline-flex;
   flex-shrink: 0;
-  font-size: var(--desk-font-xs);
-  font-weight: 600;
-  color: var(--desk-text-secondary);
-  font-variant-numeric: tabular-nums;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 16px;
 }
 
-.card-empty {
-  margin-top: 12px;
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
+.status-orb.pending,
+.status-orb.running {
+  background: var(--desk-primary-soft);
+  color: var(--desk-primary);
 }
 
-.steps {
-  display: flex;
-  flex-direction: column;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding-bottom: 14px;
-}
-
-.step:last-child {
-  padding-bottom: 0;
-}
-
-/* 步骤时间线：连接相邻步骤的状态点 */
-.step:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: 18px;
-  bottom: 0;
-  left: 6px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--desk-border);
-}
-
-.step-icon {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  margin-top: 2px;
-  font-size: var(--desk-icon-md);
-  background: var(--desk-surface-panel);
-}
-
-.step-icon.success {
+.status-orb.completed {
+  background: color-mix(in srgb, var(--desk-success) 14%, transparent);
   color: var(--desk-success);
 }
 
-.step-icon.running {
-  color: var(--desk-warning);
-}
-
-.step-icon.failed {
+.status-orb.failed {
+  background: color-mix(in srgb, var(--desk-danger) 14%, transparent);
   color: var(--desk-danger);
 }
 
-.step-icon.pending {
+.status-orb.cancelled {
+  background: color-mix(in srgb, var(--desk-text-tertiary) 14%, transparent);
   color: var(--desk-text-tertiary);
 }
 
@@ -311,102 +312,434 @@ function toggleSummary(no: number): void {
   }
 }
 
-.step-main {
+.card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--desk-text);
+  font-size: var(--desk-font-base);
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-pill {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: var(--desk-radius-pill);
+  font-size: var(--desk-font-2xs);
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.status-pill.pending,
+.status-pill.running {
+  background: var(--desk-primary-soft);
+  color: var(--desk-primary);
+}
+
+.status-pill.completed {
+  background: color-mix(in srgb, var(--desk-success) 14%, transparent);
+  color: var(--desk-success);
+}
+
+.status-pill.failed {
+  background: color-mix(in srgb, var(--desk-danger) 14%, transparent);
+  color: var(--desk-danger);
+}
+
+.status-pill.cancelled {
+  background: color-mix(in srgb, var(--desk-text-tertiary) 14%, transparent);
+  color: var(--desk-text-tertiary);
+}
+
+.sub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+  white-space: nowrap;
+}
+
+.sub-dot {
+  flex-shrink: 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.sub-percent {
+  color: var(--desk-text-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.expand-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--desk-text-tertiary);
+  transition: transform var(--desk-motion-fast) ease;
+}
+
+.expand-icon.open {
+  transform: rotate(180deg);
+}
+
+.card-progress {
+  height: 4px;
+  margin: 0 14px;
+  overflow: hidden;
+  border-radius: var(--desk-radius-pill);
+  background: color-mix(in srgb, var(--desk-text) 7%, transparent);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--desk-primary);
+  transition:
+    width 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
+    background var(--desk-motion-fast) ease;
+}
+
+.task-card.completed .progress-fill {
+  background: var(--desk-success);
+}
+
+.task-card.failed .progress-fill {
+  background: var(--desk-danger);
+}
+
+.progress-shimmer {
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--desk-primary), transparent);
+  opacity: 0.55;
+  animation: task-indeterminate 1.4s ease-in-out infinite;
+}
+
+@keyframes task-indeterminate {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+.card-current {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 14px 11px;
+  color: var(--desk-text-secondary);
+  font-size: var(--desk-font-xs);
+}
+
+.current-label {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  border-radius: var(--desk-radius-xs);
+  background: color-mix(in srgb, var(--desk-text) 6%, transparent);
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-2xs);
+  line-height: 18px;
+}
+
+.current-label.completed {
+  background: color-mix(in srgb, var(--desk-success) 14%, transparent);
+  color: var(--desk-success);
+}
+
+.current-label.failed {
+  background: color-mix(in srgb, var(--desk-danger) 14%, transparent);
+  color: var(--desk-danger);
+}
+
+.current-index {
+  flex-shrink: 0;
+  color: var(--desk-text-tertiary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.current-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--desk-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.current-project {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 40%;
+  overflow: hidden;
+  color: var(--desk-text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.current-open {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--desk-radius-sm);
+  background: transparent;
+  color: var(--desk-text-tertiary);
+  cursor: pointer;
+}
+
+.current-open:hover {
+  background: var(--desk-primary-soft);
+  color: var(--desk-primary);
+}
+
+.typing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.typing-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--desk-primary);
+  animation: task-typing 1.2s infinite ease-in-out;
+}
+
+.typing-dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.typing-dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes task-typing {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.card-detail {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.24s ease;
+}
+
+.card-detail.open {
+  grid-template-rows: 1fr;
+}
+
+.detail-inner {
+  overflow: hidden;
+}
+
+.detail-body {
+  margin: 0 14px;
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--desk-border-soft);
+}
+
+.card-empty {
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-xs);
+}
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-item {
+  display: flex;
+  gap: 9px;
+}
+
+.step-rail {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  width: 16px;
+}
+
+.step-node {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  color: var(--desk-text-tertiary);
+  font-size: 14px;
+}
+
+.step-node.success {
+  color: var(--desk-success);
+}
+
+.step-node.running {
+  color: var(--desk-warning);
+}
+
+.step-node.failed {
+  color: var(--desk-danger);
+}
+
+.step-line {
+  flex: 1;
+  width: 1px;
+  min-height: 14px;
+  margin: 4px 0 -6px;
+  background: var(--desk-border);
+}
+
+.step-item:last-child .step-line {
+  display: none;
+}
+
+.step-content {
   flex: 1;
   min-width: 0;
+}
+
+.step-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .step-title {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: var(--desk-font-sm);
-  line-height: 1.6;
+  min-width: 0;
   color: var(--desk-text);
+  font-size: var(--desk-font-sm);
+  font-weight: 500;
+  line-height: 1.45;
   word-break: break-word;
 }
 
-.step-no {
+.step-num {
   flex-shrink: 0;
-  font-size: var(--desk-font-xs);
-  font-weight: 600;
   color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-2xs);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
-.step-sub {
+.step-state {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-2xs);
+  white-space: nowrap;
+}
+
+.step-item.running .step-state {
+  color: var(--desk-warning);
+}
+
+.step-item.success .step-state {
+  color: var(--desk-success);
+}
+
+.step-item.failed .step-state {
+  color: var(--desk-danger);
+}
+
+.step-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
-.step-project {
-  font-size: var(--desk-font-xs);
+.project-chip {
+  padding: 1px 6px;
+  border-radius: var(--desk-radius-xs);
+  background: color-mix(in srgb, var(--desk-text) 5%, transparent);
   color: var(--desk-text-tertiary);
+  font-size: var(--desk-font-2xs);
+  line-height: 1.5;
 }
 
-.step-side {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 6px;
-  margin-top: 1px;
-}
-
-.step-status {
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
-}
-
-.step.running .step-status {
-  color: var(--desk-warning);
-}
-
-.step.success .step-status {
-  color: var(--desk-success);
-}
-
-.step.failed .step-status {
-  color: var(--desk-danger);
-}
-
-.step-open {
-  height: 18px;
-  padding: 0;
-  color: var(--desk-text-tertiary);
-}
-
-.step-open:hover {
-  color: var(--desk-primary);
-}
-
-.summary-toggle {
+.link-btn {
   display: inline-flex;
   align-items: center;
   gap: 3px;
   padding: 0;
-  border: none;
+  border: 0;
   background: transparent;
   color: var(--desk-primary);
-  font-size: var(--desk-font-xs);
+  font-size: var(--desk-font-2xs);
   cursor: pointer;
 }
 
-.toggle-icon {
-  font-size: var(--desk-font-xs);
+.link-btn:hover {
+  color: var(--desk-primary-hover);
+}
+
+.chev {
+  font-size: var(--desk-font-2xs);
   transition: transform var(--desk-motion-fast) ease;
 }
 
-.toggle-icon.open {
+.chev.open {
   transform: rotate(180deg);
 }
 
-.summary-text {
-  max-height: 200px;
-  margin-top: 8px;
-  padding: 8px 10px;
+.step-summary {
+  max-height: 160px;
+  margin-top: 6px;
+  padding: 7px 9px;
   overflow: auto;
   border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-content);

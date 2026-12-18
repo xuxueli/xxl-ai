@@ -14,6 +14,7 @@ export {
   isTurnRunning,
   listMcpToolsByRuntime,
   onSessionRuntimeDiscard,
+  onSessionStatusChange,
   prepareRuntime,
   resolveInteraction,
   resolveUnattendedInteraction,

@@ -20,3 +20,4 @@ export {
 export { resolveUnattendedInteraction } from './runtime/interactionPolicy'
 export { abortTurn, discardSessionTurn, onSessionRuntimeDiscard, runTurn } from './loop/turn'
 export { listMcpToolsByRuntime, testMcpByRuntime } from './mcp'
+export { onSessionStatusChange } from './session/status'

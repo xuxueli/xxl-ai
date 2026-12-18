@@ -145,11 +145,6 @@ export function getBot(): BotDTO {
   return toBotDTO(ensureRow())
 }
 
-/* 按项目读取绑定 */
-export function getBinding(bot: BotDTO, projectId: number): BotProjectBinding | null {
-  return bot.projectBindings.find((item) => item.projectId === projectId) ?? null
-}
-
 /* 保存 Bot 定义 */
 export function saveBot(input: BotSaveInput): BotDTO {
   const current = getBot()

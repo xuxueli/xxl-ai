@@ -14,6 +14,7 @@ import { useChatStore } from '@modules/chat/renderer'
 import type { ProviderDTO } from '@modules/settings/provider/shared'
 import BotMessageItem from '../../components/BotMessageItem.vue'
 import BotConversationRail from '../../components/BotConversationRail.vue'
+import BotTaskDock from '../../components/BotTaskDock.vue'
 import BotComposer from '../../components/BotComposer.vue'
 import { useBotStore } from '../../store'
 
@@ -248,6 +249,8 @@ onBeforeUnmount(() => {
       </div>
       <BotConversationRail :messages="store.messages" :scroll-el="scrollRef" :active="true" />
     </div>
+
+    <BotTaskDock v-if="hasMessages" @open="openSession" />
 
     <div class="footer">
       <button

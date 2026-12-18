@@ -104,6 +104,40 @@ export function buildChatSystemPrompt(bot: BotDTO, tasks: BotTaskDTO[]): string 
   ])
 }
 
+/* 创建任务正文兜底：模型省略正文时按工作看板任务详情结构输出 */
+export function buildTaskIntro(action: Record<string, unknown>): string {
+  const title = String(action.title ?? '').trim() || '-'
+  const goal = String(action.goal ?? '').trim() || '-'
+  const acceptance = String(action.acceptance ?? '').trim()
+  const rawSteps = Array.isArray(action.steps) ? action.steps : []
+  const lines = [
+    t('bot.prompt.taskIntroTitle', [title]),
+    t('bot.prompt.taskIntroGoal', [goal]),
+    t('bot.prompt.taskIntroAcceptance', [acceptance || t('bot.prompt.emptyAcceptance')])
+  ]
+  const stepLines = rawSteps
+    .map((item, index) => {
+      const source = (item ?? {}) as Record<string, unknown>
+      const projectId = Number(source.projectId) || 0
+      const projectName = getProject(projectId)?.name ?? String(projectId || '-')
+      const stepTitle = String(source.title ?? '').trim() || '-'
+      const stepGoal = String(source.goal ?? '').trim() || '-'
+      const stepAcceptance = String(source.acceptance ?? '').trim()
+      return t('bot.prompt.taskIntroStep', [
+        index + 1,
+        stepTitle,
+        projectName,
+        stepGoal,
+        stepAcceptance || t('bot.prompt.emptyAcceptance')
+      ])
+    })
+    .filter((line) => line.length > 0)
+  if (stepLines.length > 0) {
+    lines.push(t('bot.prompt.taskIntroSteps'), ...stepLines)
+  }
+  return lines.join('\n')
+}
+
 /* 按会话 ID 查看正文的上下文回填文案 */
 export function buildSessionReadPrompt(sessionId: number, transcript: string): string {
   return t('bot.prompt.sessionReadContext', [

@@ -102,7 +102,7 @@ export function resolveTaskSession(
   task: BotTaskDTO,
   step: BotTaskPlanStep,
   state: BotTaskStepProgress
-): { session: SessionDTO; projectName: string; reused: boolean } {
+): { session: SessionDTO } {
   const { binding, projectName } = requireBinding(bot, step.projectId)
   const target = resolveBotTarget(bot, binding)
   if ('error' in target) {
@@ -110,13 +110,11 @@ export function resolveTaskSession(
   }
   const reusable = reusableTaskSession(task, state, binding)
   if (reusable) {
-    return { session: reusable, projectName, reused: true }
+    return { session: reusable }
   }
   const title = t('bot.session.stepTitle', [task.title, step.no, projectName])
   return {
-    session: createBoundSessionRecord(binding, target, title),
-    projectName,
-    reused: false
+    session: createBoundSessionRecord(binding, target, title)
   }
 }
 

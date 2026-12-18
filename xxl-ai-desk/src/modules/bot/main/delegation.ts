@@ -4,7 +4,6 @@
  */
 
 import log from 'electron-log/main'
-import { t } from '@modules/common/main/i18n'
 import { runTurn } from '@modules/harness'
 import type {
   BotDTO,
@@ -12,9 +11,7 @@ import type {
   BotTaskPlanStep,
   BotTaskStepProgress
 } from '../shared/contracts'
-import { BOT_EVENT } from '../shared/contracts'
 import { botHooks } from './hooks'
-import { appendOperation } from './messageService'
 import { failTask, startAttempt } from './taskService'
 import { buildDelegationPrompt } from './prompt'
 import { resolveTaskSession } from './projectSession'
@@ -35,25 +32,10 @@ export function delegateStep(
     botHooks().notifyChanged({ type: 'task', taskId: task.id })
     return
   }
-  const { session, projectName, reused } = resolved
+  const { session } = resolved
   startAttempt(task.id, plan.no, session.id)
   botHooks().notifySessionChanged(session.id)
   botHooks().notifyChanged({ type: 'task', taskId: task.id })
-  /* 首次委派或新建会话时发分配卡；重试 / 跨步骤复用会话不发重复分配卡 */
-  if (state.attempts === 0 || !reused) {
-    const message = appendOperation(
-      BOT_EVENT.taskDispatch,
-      {
-        taskId: task.id,
-        stepNo: plan.no,
-        projectId: plan.projectId,
-        agentId: session.agentId,
-        sessionId: session.id
-      },
-      t('bot.operation.taskDispatch', [plan.no, projectName])
-    )
-    botHooks().notifyChanged({ type: 'message', message })
-  }
   const prompt = buildDelegationPrompt(task, plan, session, state.progress)
   void runTurn({ sessionId: session.id, text: prompt })
     .catch((error) => {

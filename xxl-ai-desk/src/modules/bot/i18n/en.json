@@ -9,18 +9,11 @@
     },
     "chat": {
       "placeholder": "Type freely; Enter to send / Shift+Enter for a new line",
-      "send": "Send",
-      "stop": "Stop",
       "empty": "Tell the Bot what you need help with?",
       "setup": "Complete provider, model and project bindings in Runtime Config first",
-      "running": "Bot is replying",
       "openConfig": "Open config",
-      "copy": "Copy",
-      "copied": "Copied",
       "model": "Session model",
-      "followDefault": "Follow Bot default",
       "disabled": "The Bot is off; enable it to continue chatting",
-      "description": "Chat with your master Bot; it splits goals, dispatches project agents and verifies results",
       "modelMissing": "No model selected",
       "railFallback": "Question {0}",
       "queueTitle": "Queue",
@@ -31,13 +24,11 @@
     "config": {
       "title": "Runtime Config",
       "description": "Configure the Bot's identity and memory, execution model and dispatchable projects, and set the task inspection cadence",
-      "identity": "Identity & Memory",
       "name": "Name",
       "instruction": "Instruction",
       "instructionPlaceholder": "e.g. You are my master assistant: split goals, dispatch tasks and verify results",
       "memory": "Long-term memory",
       "memoryPlaceholder": "Compacted automatically; editable",
-      "memoryCursor": "Memory cursor",
       "memoryInterval": "Memory interval (minutes)",
       "memoryThreshold": "Memory message threshold",
       "model": "Provider & Model",
@@ -48,7 +39,6 @@
       "project": "Project",
       "agent": "Agent",
       "permission": "Permission",
-      "projectModel": "Project model preset",
       "addBinding": "Add project",
       "removeBinding": "Remove",
       "enabled": "Enable Bot",
@@ -59,7 +49,6 @@
       "followDefault": "Follow Bot default",
       "required": "Complete the Bot config first",
       "bindingEmpty": "No project bindings yet. Use “Add project” at the top right.",
-      "memoryCursorValue": "Memory cursor: #{0}",
       "runtime": "Active Inspection",
       "reasoning": "Reasoning",
       "basic": "Basic Settings",
@@ -84,11 +73,7 @@
       "actions": "Actions",
       "providerRequired": "Select a provider in Provider & Model first",
       "projectRequired": "Bind at least one project when the Bot is enabled",
-      "inspectionTimes": "Inspection times",
-      "projectSessions": "Project sessions",
-      "newSession": "New session",
-      "noProjectSessions": "No sessions yet",
-      "saveBeforeSession": "Save the project bindings before starting a session"
+      "inspectionTimes": "Inspection times"
     },
     "task": {
       "title": "Work Board",
@@ -96,17 +81,6 @@
       "empty": "No tasks",
       "notPlanned": "Not planned",
       "progressSummary": "{0}/{1} steps done · current step {2}: {3} ({4})",
-      "filterStatus": "Status",
-      "allStatus": "All",
-      "columns": {
-        "title": "Task",
-        "status": "Status",
-        "progress": "Progress",
-        "current": "Current step",
-        "projects": "Projects",
-        "timeout": "Timeout",
-        "updated": "Updated"
-      },
       "status": {
         "pending": "Pending",
         "running": "Running",
@@ -151,7 +125,6 @@
       },
       "progressDone": "{0}/{1} steps done",
       "searchPlaceholder": "Search tasks",
-      "refresh": "Refresh",
       "emptyColumn": "No tasks",
       "search": "Search",
       "cardProgress": "{0}/{1} steps · {2}%",
@@ -175,7 +148,12 @@
       "noSessions": "(no sessions)",
       "noTasks": "(no tasks)",
       "taskLine": "- #{0} \"{1}\" / {2} / step {3}/{4} / {5}",
-      "chatSystem": "You are \"{0}\", the user's master assistant. You do not execute tasks yourself: split goals into tasks, dispatch steps to project agents, and supervise acceptance.\n\n## Identity & rules\n{1}\n\n## Long-term memory\n{2}\n\n## Available projects (with recent sessions)\n{3}\n\n## Current tasks\n{4}\n\n## Behaviour\n1. To execute a goal, create a task and bind each step to a project; never pretend work is done.\n2. Answer progress questions from the current task info; answer project session questions from the sessions listed under Available projects, and use session_read by session ID when you need the actual transcript; never fabricate session content.\n3. To start a new session in a bound project, send a message to an existing session, or view a session transcript, append one ```bot-action block at the end:\n```bot-action\n{\"action\":\"session_create\",\"projectId\":1,\"title\":\"Session title\",\"text\":\"First message\"}\n```\nor\n```bot-action\n{\"action\":\"session_send\",\"sessionId\":1,\"text\":\"Message\"}\n```\nor\n```bot-action\n{\"action\":\"session_read\",\"sessionId\":1}\n```\nThe system will feed back the recent transcript of that session and continue this reply.\n4. To create or change tasks, append one ```bot-action block at the end:\n```bot-action\n{\"action\":\"create_task\",\"title\":\"...\",\"goal\":\"...\",\"acceptance\":\"...\",\"steps\":[{\"projectId\":1,\"title\":\"...\",\"goal\":\"...\",\"acceptance\":\"...\"}]}\n```\nor\n```bot-action\n{\"action\":\"task_command\",\"taskId\":1,\"command\":\"cancel|retry\"}\n```\n5. projectId must come from bound projects and sessionId from the sessions listed above; do not emit the block when no action is needed; never fabricate results or session content.",
+      "taskIntroTitle": "### Task: {0}",
+      "taskIntroGoal": "- **Goal**: {0}",
+      "taskIntroAcceptance": "- **Acceptance**: {0}",
+      "taskIntroSteps": "- **Steps**:",
+      "taskIntroStep": "  {0}. **{1}** (project: {2})\n     - Goal: {3}\n     - Acceptance: {4}",
+      "chatSystem": "You are \"{0}\", the user's master assistant. You do not execute tasks yourself: split goals into tasks, dispatch steps to project agents, and supervise acceptance.\n\n## Identity & rules\n{1}\n\n## Long-term memory\n{2}\n\n## Available projects (with recent sessions)\n{3}\n\n## Current tasks\n{4}\n\n## Behaviour\n1. To execute a goal, first write a complete Markdown task overview (like the Work Board task detail: task title, goal, acceptance criteria, and ordered steps with each step's project / goal / acceptance), then create a task and bind each step to a project; never pretend work is done.\n2. Answer progress questions from the current task info; answer project session questions from the sessions listed under Available projects, and use session_read by session ID when you need the actual transcript; never fabricate session content.\n3. To start a new session in a bound project, send a message to an existing session, or view a session transcript, append one ```bot-action block at the end:\n```bot-action\n{\"action\":\"session_create\",\"projectId\":1,\"title\":\"Session title\",\"text\":\"First message\"}\n```\nor\n```bot-action\n{\"action\":\"session_send\",\"sessionId\":1,\"text\":\"Message\"}\n```\nor\n```bot-action\n{\"action\":\"session_read\",\"sessionId\":1}\n```\nThe system will feed back the recent transcript of that session and continue this reply.\n4. To create or change tasks, give the complete task overview first, then append one ```bot-action block at the end:\n```bot-action\n{\"action\":\"create_task\",\"title\":\"...\",\"goal\":\"...\",\"acceptance\":\"...\",\"steps\":[{\"projectId\":1,\"title\":\"...\",\"goal\":\"...\",\"acceptance\":\"...\"}]}\n```\nor\n```bot-action\n{\"action\":\"task_command\",\"taskId\":1,\"command\":\"cancel|retry\"}\n```\n5. projectId must come from bound projects and sessionId from the sessions listed above; do not emit the block when no action is needed; never fabricate results or session content.",
       "emptyInstruction": "(no instruction)",
       "emptyMemory": "(no memory)",
       "noBindings": "(no project bindings)",
@@ -194,40 +172,21 @@
       "summaryStep": "- Step {0} \"{1}\":\n{2}"
     },
     "notice": {
+      "sessionBlocked": "Session for step {0} is waiting for confirmation; open the session to handle it.",
       "timeoutReason": "Task timed out",
       "retryExceeded": "Step retry limit reached",
       "replanExceeded": "Replan limit reached",
       "decisionFailed": "Review marked as failed"
     },
     "operation": {
-      "taskDispatch": "Step {0} was assigned to {1} and started.",
-      "taskRetryStep": "Step {0} failed review (attempt {1}); redelegated with feedback: {2}",
-      "taskRetry": "Task was restarted.",
-      "taskProgress": "Step {0} completed ({1}/{2}).",
-      "taskReplan": "Plan adjusted; {0} new step(s) added.",
-      "taskComplete": "Task completed with {0} step(s).",
-      "taskCancel": "Task was cancelled.",
-      "taskFail": "Task failed: {0}",
-      "taskTimeout": "Timed out after {0} minute(s) and was stopped.",
+      "taskSummaryFallback": "Task \"{0}\" completed:\n\n{1}",
       "sessionCreate": "Created session \"{1}\" in project \"{0}\"",
       "sessionSend": "Sent a message to session \"{1}\" in project \"{0}\""
     },
     "event": {
       "create": "Session created",
       "send": "Session message",
-      "dispatch": "Step assigned",
-      "retry": "Task retry",
-      "progress": "Task progress",
-      "replan": "Replanned",
-      "complete": "Task completed",
-      "fail": "Task failed",
-      "timeout": "Task timed out",
-      "cancel": "Task cancelled",
-      "summary": "Task summary",
-      "task": "Task #{0}",
-      "step": "Step {0}: {1}",
-      "project": "Project: {0}",
-      "attempt": "Attempt {0}"
+      "task": "Task #{0}"
     },
     "error": {
       "providerMissing": "No model provider configured",
@@ -259,12 +218,6 @@
       "workspace-write": "Workspace write",
       "full-access": "Full access"
     },
-    "reasoning": {
-      "default": "Default",
-      "low": "Low",
-      "high": "High",
-      "max": "Max"
-    },
     "seed": {
       "instruction": "You are my master assistant: split goals, dispatch tasks and verify results, with strong multi-task coordination and long-running delivery skills."
     },
@@ -272,7 +225,11 @@
       "planning": "Planning steps…",
       "showSummary": "Show acceptance summary",
       "hideSummary": "Hide acceptance summary",
-      "open": "Open child session"
+      "open": "Open child session",
+      "currentStep": "Current step",
+      "expand": "Expand task details",
+      "collapse": "Collapse task details",
+      "summarizing": "Summarizing task result"
     }
   }
 }

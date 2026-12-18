@@ -38,6 +38,7 @@ import {
 import {
   buildChatSystemPrompt,
   buildSessionReadPrompt,
+  buildTaskIntro,
   toChatMessages
 } from './prompt'
 import { abortBotRequest, runBotChat } from './runtime'
@@ -172,12 +173,6 @@ function applyTaskCommand(action: Record<string, unknown>): BotEvent[] {
     if (command === 'retry') {
       runBotTaskNow(taskId)
     }
-    const message = appendOperation(
-      command === 'cancel' ? BOT_EVENT.taskCancel : BOT_EVENT.taskRetry,
-      { taskId, scope: 'task', stepNo: 0 },
-      t(command === 'cancel' ? 'bot.operation.taskCancel' : 'bot.operation.taskRetry')
-    )
-    botHooks().notifyChanged({ type: 'message', message })
     return []
   } catch (error) {
     notifyNotice((error as Error).message)
@@ -395,7 +390,15 @@ export async function sendBotMessage(text: string): Promise<void> {
       /* 对话事件常驻；动作事件随最终消息一次写库 */
       const events: BotEvent[] = [buildEvent(1, BOT_EVENT.chatReply, JSON.stringify({}))]
       if (finalAction) {
-        events.push(...applyAction(finalAction, bot, events.length + 1))
+        const actionEvents = applyAction(finalAction, bot, events.length + 1)
+        events.push(...actionEvents)
+        /* 创建任务必须附带一条完整正文回复：模型省略正文时按任务详情结构兜底 */
+        if (
+          !finalText.trim() &&
+          actionEvents.some((event) => event.eventType === BOT_EVENT.taskCreate)
+        ) {
+          finalText = buildTaskIntro(finalAction ?? {})
+        }
       }
       updateMessage(placeholder.id, { content: finalText, status: 'success', events })
     }

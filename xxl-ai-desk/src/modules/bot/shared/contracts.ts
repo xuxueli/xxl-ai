@@ -37,7 +37,7 @@ export const BOT_MAX_STEP_ATTEMPTS = 3
 export const BOT_MAX_PROGRESS_FAILURES = 20
 export const BOT_MAX_REPLANS = 20
 export const BOT_MAX_STEPS = 20
-export const BOT_MAX_CONCURRENT_TASKS = 2
+export const BOT_MAX_CONCURRENT_TASKS = 5
 
 /* 对话历史窗口（条） */
 export const BOT_HISTORY_LIMIT = 40
@@ -105,21 +105,15 @@ export type BotMessageRole = 'user' | 'bot' | 'notice'
 export type BotMessageStatus = 'running' | 'success' | 'error' | 'aborted'
 
 /*
- * Bot 操作事件枚举：记录消息对应的关键操作。
- *   - chat.reply / task.create 属于对话消息；
- *   - 其余为任务同步事件，由固定卡片呈现，event_value 为定位与判断所需的关键信息。
+ * Bot 操作事件枚举：只记录对话 / 任务生命周期关键动作。
+ *   - chat.reply / task.create / task.complete / task.summary 属于对话消息；
+ *   - 任务进度变化只更新固定任务卡，不再生成独立同步事件卡；
+ *   - session.create / session.send 为项目会话操作消息。
  */
 export const BOT_EVENT = {
   chatReply: 'chat.reply',
   taskCreate: 'task.create',
-  taskDispatch: 'task.dispatch',
-  taskRetry: 'task.retry',
-  taskProgress: 'task.progress',
-  taskReplan: 'task.replan',
   taskComplete: 'task.complete',
-  taskFail: 'task.fail',
-  taskTimeout: 'task.timeout',
-  taskCancel: 'task.cancel',
   taskSummary: 'task.summary',
   sessionCreate: 'session.create',
   sessionSend: 'session.send'
@@ -238,11 +232,6 @@ export interface BotTaskDTO {
 
 /* 任务命令：仅由 Bot 对话触发 */
 export type BotTaskCommand = 'cancel' | 'retry'
-
-/* 新建项目会话结果：仅暴露会话主键，会话数据由 chat 域读取 */
-export interface BotSessionCreateResult {
-  sessionId: number
-}
 
 /* Bot 变化事件 */
 export type BotChangedEvent =

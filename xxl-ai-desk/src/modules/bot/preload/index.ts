@@ -16,10 +16,8 @@ export const botApi: BotApi = {
   removeMessage: (id: number) => ipcRenderer.invoke(BOT_IPC.messageRemove, id),
   clearMessages: () => ipcRenderer.invoke(BOT_IPC.messageClear),
   listTasks: () => ipcRenderer.invoke(BOT_IPC.taskList),
-  getTask: (id: number) => ipcRenderer.invoke(BOT_IPC.taskGet, id),
   deleteTask: (id: number) => ipcRenderer.invoke(BOT_IPC.taskDelete, id),
   inspectionStatus: () => ipcRenderer.invoke(BOT_IPC.inspection),
-  createSession: (projectId: number) => ipcRenderer.invoke(BOT_IPC.sessionCreate, projectId),
   onChanged: (callback) => {
     const listener = (_event: unknown, payload: Parameters<typeof callback>[0]): void =>
       callback(payload)

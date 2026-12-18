@@ -4,10 +4,5 @@
  */
 
 export { disposeBotRuntime } from './runtime'
-export {
-  disposeBotSupervisor,
-  runBotTaskNow,
-  startBotSupervisor
-} from './supervisor'
-export { getBot } from './botService'
+export { disposeBotSupervisor, startBotSupervisor } from './supervisor'
 export { ensureDefaultBot } from './seed'

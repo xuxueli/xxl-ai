@@ -23,11 +23,6 @@ import { botTaskTable } from './schema'
 
 type BotTaskRow = typeof botTaskTable.$inferSelect
 
-/* 空进度 */
-export function emptyProgress(): BotTaskStepProgress[] {
-  return []
-}
-
 /* JSON 解析：失败回退 */
 function parseJson<T>(raw: string, fallback: T): T {
   try {

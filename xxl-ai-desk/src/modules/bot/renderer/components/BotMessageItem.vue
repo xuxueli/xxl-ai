@@ -6,10 +6,9 @@
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import { MarkdownBlock } from '@modules/common/renderer/components'
-import { BOT_EVENT, parseBotEventValue, type BotMessageDTO } from '../../shared'
+import { BOT_EVENT, type BotMessageDTO } from '../../shared'
 import { formatTime } from '../utils/format'
 import BotEventCard from './BotEventCard.vue'
-import BotTaskCard from './BotTaskCard.vue'
 
 const props = defineProps<{ message: BotMessageDTO }>()
 
@@ -18,14 +17,6 @@ const emit = defineEmits<{
   remove: []
   openSession: [sessionId: number]
 }>()
-
-/* 本回合创建的任务：创建事件记录任务 id，步骤进度由任务表实时驱动 */
-const taskIds = computed(() =>
-  props.message.events
-    .filter((event) => event.eventType === BOT_EVENT.taskCreate)
-    .map((event) => Number(parseBotEventValue(event).taskId) || 0)
-    .filter((taskId) => taskId > 0)
-)
 
 /* 对话回复：带 chat.reply 或历史消息没有事件时按正文渲染 */
 const isChatReply = computed(
@@ -37,7 +28,11 @@ const isChatReply = computed(
 /* 任务同步事件：交给固定卡片呈现，正文不再重复渲染 */
 const eventCards = computed(() =>
   props.message.events.filter(
-    (event) => event.eventType !== BOT_EVENT.chatReply && event.eventType !== BOT_EVENT.taskCreate
+    (event) =>
+      event.eventType !== BOT_EVENT.chatReply &&
+      event.eventType !== BOT_EVENT.taskCreate &&
+      event.eventType !== BOT_EVENT.taskSummary &&
+      event.eventType !== BOT_EVENT.taskComplete
   )
 )
 
@@ -80,14 +75,6 @@ function removeMessage(): void {
       </template>
       <template v-else>
         <MarkdownBlock v-if="message.content && isChatReply" :content="message.content" />
-        <div v-if="taskIds.length" class="task-cards">
-          <BotTaskCard
-            v-for="taskId in taskIds"
-            :key="taskId"
-            :task-id="taskId"
-            @open="emit('openSession', $event)"
-          />
-        </div>
         <div v-if="eventCards.length" class="event-cards">
           <BotEventCard
             v-for="event in eventCards"
@@ -171,13 +158,6 @@ function removeMessage(): void {
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);
   text-align: center;
-}
-
-.task-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 10px;
 }
 
 .event-cards {
