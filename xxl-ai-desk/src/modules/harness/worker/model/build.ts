@@ -5,7 +5,7 @@
 
 import type { Model, MutableModels, ProviderStreams } from '@earendil-works/pi-ai'
 import { normalizeBaseUrl, USER_AGENT } from '@modules/common/shared/providerUrl'
-import { CONTEXT_WINDOW_DEFAULT, isReasoningModel } from '@modules/common/shared/model'
+import { CONTEXT_WINDOW_DEFAULT, isMultimodalModel, isReasoningModel } from '@modules/common/shared/model'
 import type { ProviderModelConfig } from '../../shared/protocol'
 
 /* 构建 Pi Models 所需的供应商配置：统一取自运行时协议定义 */
@@ -108,6 +108,7 @@ export async function buildModels(configs: ProviderModelConfig[]): Promise<Mutab
     const list: Model<'openai-completions'>[] = config.models.map((model) => {
       /* 仅选中推理标签的模型开启推理，其余模型不发送推理参数 */
       const reasoning = isReasoningModel(model)
+      const multimodal = isMultimodalModel(model)
       return {
         id: model.id,
         name: model.id,
@@ -117,7 +118,7 @@ export async function buildModels(configs: ProviderModelConfig[]): Promise<Mutab
         reasoning,
         /* Default 不显式发送关闭参数，交由供应商按默认行为处理 */
         ...(reasoning ? { thinkingLevelMap: { off: null } } : {}),
-        input: ['text'],
+        input: multimodal ? ['text', 'image'] : ['text'],
         cost: { ...DEFAULT_COST },
         contextWindow: model.contextWindow || CONTEXT_WINDOW_DEFAULT,
         /* Pi 类型必填；0 表示不发送 max_tokens，由供应商使用默认值 */

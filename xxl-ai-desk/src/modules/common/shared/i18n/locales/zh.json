@@ -32,7 +32,8 @@
     "noWrap": "不换行",
     "plainText": "纯文本",
     "imageLoadFailed": "图片加载失败",
-    "unknownError": "未知错误"
+    "unknownError": "未知错误",
+    "attachBlock": "已上传文件（位于工作区，可按需读取）：\n{0}"
   },
   "layout": {
     "resetPanelWidth": "双击恢复默认宽度",

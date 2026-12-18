@@ -228,8 +228,14 @@ export async function fetchRemoteModels(input: ProviderModelQuery): Promise<stri
 }
 
 /* 预设模型：统一使用默认上下文窗口，并按给定类型标注 */
-function seedModels(models: Array<{ id: string; type: ModelType }>): ProviderModelDTO[] {
-  return models.map((model) => ({ ...model, contextWindow: CONTEXT_WINDOW_DEFAULT, tags: [] }))
+function seedModels(
+  models: Array<{ id: string; type: ModelType; tags?: ProviderModelDTO['tags'] }>
+): ProviderModelDTO[] {
+  return models.map((model) => ({
+    ...model,
+    contextWindow: CONTEXT_WINDOW_DEFAULT,
+    tags: normalizeModelTags(model.tags, model.type)
+  }))
 }
 
 /*
@@ -279,8 +285,8 @@ export function ensureSeedProviders(): void {
       apiKey: '',
       headers: { 'x-opencode-session': '{session}' },
       models: seedModels([
-        { id: 'deepseek-v4.1-flash', type: 'session' },
-        { id: 'glm-5.3-flash', type: 'session' }
+        { id: 'deepseek-v4.1-flash', type: 'chat', tags: ['reasoning', 'multimodal'] },
+        { id: 'glm-5.3-flash', type: 'chat' }
       ]),
       enabled: true,
       sort: 2
@@ -291,8 +297,8 @@ export function ensureSeedProviders(): void {
       apiKey: '',
       headers: {},
       models: seedModels([
-        { id: 'qwen3.5:0.8b', type: 'session' },
-        { id: 'qwen3.5:4b', type: 'session' },
+        { id: 'qwen3.5:0.8b', type: 'chat' },
+        { id: 'qwen3.5:4b', type: 'chat' },
         { id: 'qwen3-embedding:0.6b', type: 'embedding' }
       ]),
       enabled: true,

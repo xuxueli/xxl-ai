@@ -7,7 +7,7 @@
  */
 
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
-import type { ReasoningLevel } from '@modules/common/shared/model'
+import type { ModelImageContent, ReasoningLevel } from '@modules/common/shared/model'
 import type { McpRuntimeConfig, McpTestResult, McpToolMeta } from '@modules/plugin/mcp/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
@@ -74,8 +74,10 @@ export interface RunAgentInput {
   skillsDir: string
   /* 内置工具分类开关（关闭的分类不装配） */
   tools: AgentToolSwitches
-  /* 本轮用户输入 */
+  /* 本轮用户输入（已附加文件路径块） */
   text: string
+  /* 本轮用户输入的图片内容（仅多模态模型下发） */
+  images?: ModelImageContent[]
   /* 本轮知识库检索上下文（命中片段，已格式化；无命中时为空） */
   knowledgeContext?: string
 }

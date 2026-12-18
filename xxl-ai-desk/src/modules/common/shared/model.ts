@@ -7,11 +7,11 @@
 export const CONTEXT_WINDOW_DEFAULT = 1_000_000
 
 /* 模型类型：会话 / 嵌入 / 文生图 */
-export const MODEL_TYPES = ['session', 'embedding', 'text_to_image'] as const
+export const MODEL_TYPES = ['chat', 'embedding', 'text_to_image'] as const
 export type ModelType = (typeof MODEL_TYPES)[number]
 
 /* 未填写类型时的默认值 */
-export const DEFAULT_MODEL_TYPE: ModelType = 'session'
+export const DEFAULT_MODEL_TYPE: ModelType = 'chat'
 
 /* 模型标签：推理 / 多模态 */
 export const MODEL_TAGS = ['reasoning', 'multimodal'] as const
@@ -19,8 +19,8 @@ export type ModelTag = (typeof MODEL_TAGS)[number]
 
 /* 各标签适用的模型类型 */
 export const MODEL_TAG_TYPES: Readonly<Record<ModelTag, readonly ModelType[]>> = {
-  reasoning: ['session'],
-  multimodal: ['session', 'embedding', 'text_to_image']
+  reasoning: ['chat'],
+  multimodal: ['chat', 'embedding', 'text_to_image']
 }
 
 /* 推理等级：固定四档，文案不翻译 */
@@ -30,13 +30,23 @@ export type ReasoningLevel = (typeof REASONING_LEVELS)[number]
 /* 默认推理等级：由供应商决定 */
 export const DEFAULT_REASONING_LEVEL: ReasoningLevel = 'default'
 
+/* 模型输入图片内容块（仅多模态模型下发） */
+export interface ModelImageContent {
+  /* 内容类型固定为 image */
+  type: 'image'
+  /* Base64 编码的图片数据 */
+  data: string
+  /* 图片 MIME 类型 */
+  mimeType: string
+}
+
 /* 模型最小描述：ID + 上下文窗口 + 类型 + 标签（供应商配置与运行时协议共用） */
 export interface ModelDescriptor {
   /* 模型 ID */
   id: string
   /* 上下文窗口（token） */
   contextWindow: number
-  /* 模型类型，可选；缺省按 session 处理 */
+  /* 模型类型，可选；缺省按 chat 处理 */
   type?: ModelType
   /* 模型标签，可选；缺省为空 */
   tags?: ModelTag[]
@@ -71,12 +81,17 @@ export function modelTagsOf(model: Pick<ModelDescriptor, 'type' | 'tags'>): Mode
 
 /* 是否可被会话选择（仅会话模型） */
 export function isSessionModel(model: Pick<ModelDescriptor, 'type'>): boolean {
-  return modelTypeOf(model) === 'session'
+  return modelTypeOf(model) === 'chat'
 }
 
 /* 是否展示推理等级（选中推理标签） */
 export function isReasoningModel(model: Pick<ModelDescriptor, 'type' | 'tags'>): boolean {
   return modelTagsOf(model).includes('reasoning')
+}
+
+/* 是否支持多模态（选中多模态标签） */
+export function isMultimodalModel(model: Pick<ModelDescriptor, 'type' | 'tags'>): boolean {
+  return modelTagsOf(model).includes('multimodal')
 }
 
 /* 推理等级归一：非法值回退默认 */

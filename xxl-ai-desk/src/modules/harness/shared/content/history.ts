@@ -107,6 +107,16 @@ function stripUnpairedToolCalls(input: HistoryEntry[]): HistoryEntry[] {
   })
 }
 
+/* 历史体积估算：忽略 image 内容块的 base64 数据，避免单张图片挤掉全部历史 */
+function historySize(entries: HistoryEntry[]): number {
+  return JSON.stringify(
+    entries.map((entry) => entry.message),
+    function (this: { type?: string }, key: string, value: unknown) {
+      return key === 'data' && this?.type === 'image' ? '' : value
+    }
+  ).length
+}
+
 /* 按消息条数与字符上限裁剪历史；keepAll=true 时跳过窗口限制（摘要后的全部增量） */
 export function trimHistory(input: HistoryEntry[], language: string, keepAll: boolean): unknown[] {
   const cleaned = stripUnpairedToolCalls(input)
@@ -125,10 +135,7 @@ export function trimHistory(input: HistoryEntry[], language: string, keepAll: bo
 
   /* 字符超限：继续从最旧轮次丢弃；有摘要时增量必须全部保留，不做字符裁剪 */
   if (!keepAll) {
-    while (
-      result.length > 1 &&
-      JSON.stringify(result.map((entry) => entry.message)).length > HISTORY_MAX_CHARS
-    ) {
+    while (result.length > 1 && historySize(result) > HISTORY_MAX_CHARS) {
       const nextTurn = result.findIndex((entry, index) => index > 0 && isTurnStart(entry))
       result = result.slice(nextTurn > 0 ? nextTurn : 1)
     }

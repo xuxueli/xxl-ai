@@ -56,7 +56,7 @@ function createModelRow(id = ''): ModelFormRow {
 /* 模型类型文案 */
 function modelTypeLabel(type: ModelType): string {
   const keys: Record<ModelType, string> = {
-    session: 'settings.modelTypeSession',
+    chat: 'settings.modelTypeChat',
     embedding: 'settings.modelTypeEmbedding',
     text_to_image: 'settings.modelTypeTextToImage'
   }

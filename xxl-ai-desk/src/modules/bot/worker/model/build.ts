@@ -5,7 +5,7 @@
 
 import type { Model, MutableModels, ProviderStreams } from '@earendil-works/pi-ai'
 import { normalizeBaseUrl, USER_AGENT } from '@modules/common/shared/providerUrl'
-import { CONTEXT_WINDOW_DEFAULT, isReasoningModel } from '@modules/common/shared/model'
+import { CONTEXT_WINDOW_DEFAULT, isMultimodalModel, isReasoningModel } from '@modules/common/shared/model'
 import type { BotProviderConfig } from '../../shared/provider'
 
 /* 默认计费占位 */
@@ -71,6 +71,7 @@ export async function buildModels(configs: BotProviderConfig[]): Promise<Mutable
     const apiKey = config.apiKey || (isLocalBaseUrl(baseUrl) ? 'not-required' : '')
     const list: Model<'openai-completions'>[] = config.models.map((model) => {
       const reasoning = isReasoningModel(model)
+      const multimodal = isMultimodalModel(model)
       return {
         id: model.id,
         name: model.id,
@@ -79,7 +80,7 @@ export async function buildModels(configs: BotProviderConfig[]): Promise<Mutable
         baseUrl,
         reasoning,
         ...(reasoning ? { thinkingLevelMap: { off: null } } : {}),
-        input: ['text'],
+        input: multimodal ? ['text', 'image'] : ['text'],
         cost: { ...DEFAULT_COST },
         contextWindow: model.contextWindow || CONTEXT_WINDOW_DEFAULT,
         maxTokens: 0,

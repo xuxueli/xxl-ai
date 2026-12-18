@@ -13,6 +13,7 @@ import { getDb, reclaimDatabaseSpaceIfNeeded } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
 import { assertInside } from '@modules/common/main/utils/pathGuard'
 import { fileKindOf } from '@modules/common/shared/fileTypes'
+import { buildAttachmentPrompt } from '@modules/common/main/utils/attachmentContent'
 import { messageEventTable, messageTable, sessionTable } from '@modules/chat/main/schema'
 import { disposeTerminalsBySession } from '@modules/toolPanel/terminal/main'
 import { getProject } from '@modules/plugin/project/main'
@@ -465,21 +466,12 @@ function historyOfEvent(event: HistoryEventRow, messageId: number): HistoryMessa
   return null
 }
 
-/* 用户消息附件 → 模型可读的路径块（相对项目根目录，不写回消息正文） */
-function withAttachmentPaths(content: string, attachments: WorkspaceFile[], root: string): string {
-  if (attachments.length === 0) {
-    return content
-  }
-  const lines = attachments.map((item) => {
-    const path = root ? relative(root, item.path) : item.path
-    return `- \`${path.replace(/\\/g, '/')}\``
-  })
-  const block = t('chat.attachBlock', [lines.join('\n')])
-  return content ? `${content}\n\n${block}` : block
-}
-
 /* 构建运行时历史（不含助手最终输出回退） */
-function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage[] {
+function buildHistory(
+  sessionId: number,
+  afterMessageId: number,
+  multimodal = false
+): HistoryMessage[] {
   if (!sessionId) {
     return []
   }
@@ -499,10 +491,11 @@ function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage
   const result: HistoryMessage[] = []
   for (const message of messages) {
     if (message.role === 'user') {
-      const content = withAttachmentPaths(
+      const prompt = buildAttachmentPrompt(
         message.content,
         parseAttachments(message.attachmentsJson),
-        projectRoot
+        projectRoot,
+        multimodal
       )
       result.push({
         id: message.id,
@@ -510,10 +503,10 @@ function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage
         messageId: message.id,
         role: 'user',
         source: message.source,
-        content,
+        content: prompt.text,
         data: JSON.stringify({
           role: 'user',
-          content: [{ type: 'text', text: content }],
+          content: [{ type: 'text', text: prompt.text }, ...prompt.images],
           source: message.source ?? undefined
         }),
         addTime: message.addTime
@@ -553,9 +546,13 @@ export function listHistoryMessages(sessionId: number): HistoryMessage[] {
   return buildHistory(sessionId, 0)
 }
 
-/* 摘要之后的历史 */
-export function listHistoryMessagesAfter(sessionId: number, afterId: number): HistoryMessage[] {
-  return buildHistory(sessionId, afterId)
+/* 摘要之后的历史：multimodal=true 时将图片附件转为 image 内容块 */
+export function listHistoryMessagesAfter(
+  sessionId: number,
+  afterId: number,
+  multimodal = false
+): HistoryMessage[] {
+  return buildHistory(sessionId, afterId, multimodal)
 }
 
 /* 会话摘要状态 */

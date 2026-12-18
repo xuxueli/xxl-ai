@@ -71,7 +71,7 @@
     "modelPlaceholder": "选择或输入模型 ID",
     "contextWindowPlaceholder": "上下文窗口",
     "contextWindowHint": "上下文窗口默认 {0} tokens，可按模型修改",
-    "modelTypeSession": "会话模型",
+    "modelTypeChat": "会话模型",
     "modelTypeEmbedding": "嵌入模型",
     "modelTypeTextToImage": "文生图模型",
     "modelTags": "模型标签",

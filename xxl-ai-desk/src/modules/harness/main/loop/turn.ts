@@ -10,8 +10,9 @@
 import { createHash } from 'crypto'
 import log from 'electron-log/main'
 import { translate } from '@modules/common/shared/i18n'
-import type { ContextBreakdown } from '@modules/common/shared/model'
+import { isMultimodalModel, type ContextBreakdown } from '@modules/common/shared/model'
 import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
+import { buildAttachmentPrompt } from '@modules/common/main/utils/attachmentContent'
 import { KNOWLEDGE_HIT_TEXT_MAX } from '@modules/plugin/knowledge/shared'
 import type { KnowledgeDegrade, KnowledgeHit } from '@modules/plugin/knowledge/shared'
 import type { SessionStatus } from '../../shared/session'
@@ -435,6 +436,9 @@ export async function runTurn(
     providerName = target.provider.name
     modelId = target.modelId
     contextReady = true
+    /* 模型支持多模态时图片直接内联给 LLM，否则仅传附件路径 */
+    const targetModel = target.provider.models.find((item) => item.id === target.modelId)
+    const multimodal = Boolean(targetModel && isMultimodalModel(targetModel))
 
     /* 资源权限与文件沙箱边界：会话必须绑定有效项目，禁止回退主目录造成沙箱扩大 */
     const project = session.projectId ? data.getProject(session.projectId) : null
@@ -443,6 +447,8 @@ export async function runTurn(
       return
     }
     const rootDir = project.path
+    /* 本轮附件输入：多模态图片直接内联，其余仅附工作区路径 */
+    const attachmentPrompt = buildAttachmentPrompt(text, attachments, rootDir, multimodal)
 
     /* 会话绑定的 Agent：创建会话时已校验存在，缺失即视为数据异常 */
     const agent = data.getAgent(session.agentId)
@@ -478,7 +484,7 @@ export async function runTurn(
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
     /* 模型上下文与完整历史分离：历史只取本轮开始前的消息，当前提问由 prompt 单独下发，避免重复 */
     const historyAfterId = Math.max(summary.lastMessageId, turnId)
-    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId)
+    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId, multimodal)
     const history = buildHistory(historyRows, language, Boolean(summary.summary))
 
     /*
@@ -528,7 +534,8 @@ export async function runTurn(
       tools: agent.tools,
       /* 知识库检索上下文：运行时拼到本轮提问前，不进入系统提示词 */
       knowledgeContext,
-      text
+      text: attachmentPrompt.text,
+      images: attachmentPrompt.images
     }
     /*
      * 运行时冷启动期间会话可能已被删除：先等进程就绪，再复核一次，

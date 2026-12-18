@@ -164,10 +164,10 @@ async function handleRun(input: RunAgentInput): Promise<void> {
       })
       return
     }
-    const newMessages = await runPrompt(
+    const newMessages = await runPrompt({
       agent,
-      input.text,
-      (event) => {
+      text: input.text,
+      sink: (event) => {
         /* 用户已终止：错误事件按正常结束下发，避免 UI 误报失败 */
         const normalized =
           event.type === 'error' && isSessionAborted(input.sessionId)
@@ -175,10 +175,11 @@ async function handleRun(input: RunAgentInput): Promise<void> {
             : event
         emitEvent(input.sessionId, normalized)
       },
-      input.sessionId,
-      input.language,
-      input.knowledgeContext ?? ''
-    )
+      sessionId: input.sessionId,
+      language: input.language,
+      knowledgeContext: input.knowledgeContext ?? '',
+      images: input.images ?? []
+    })
     /* 结束前冲刷残余增量，保证文本完整落库/展示 */
     flushDelta(input.sessionId)
     post({

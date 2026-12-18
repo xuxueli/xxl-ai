@@ -32,7 +32,8 @@
     "noWrap": "No wrap",
     "plainText": "Plain text",
     "imageLoadFailed": "Image failed to load",
-    "unknownError": "Unknown error"
+    "unknownError": "Unknown error",
+    "attachBlock": "Uploaded files (inside the workspace, read as needed):\n{0}"
   },
   "layout": {
     "resetPanelWidth": "Double-click to reset width",

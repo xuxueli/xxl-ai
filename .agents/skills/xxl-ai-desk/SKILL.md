@@ -208,7 +208,8 @@ modules/{module}/
 | 知识库运行时注入 | `harness/main/loop/turn.ts`（`HarnessDataSource.retrieveKnowledge` + `rag` 工具事件） |
 | 会话指标 / 上下文 | `chat/main/{metricsService,eventService}.ts` |
 | 会话文件上传 | `toolPanel/file/{shared/upload,main/fsService}.ts`（复制到 `<project>/tmp`） |
-| 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` + `chat`（`attachments_json` / `UiMessage.attachments` / `MessageItem`） + `chat/renderer/components/FileCard.vue` |
+| 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` + `common/main/utils/attachmentContent.ts` + `chat`（`attachments_json` / `UiMessage.attachments` / `MessageItem`） + `chat/renderer/components/FileCard.vue` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider`（`ProviderEditDrawer` / `providerService`）+ `harness|bot/worker/model/build.ts` + `harness/main/loop/turn.ts` |
 | 工作区文件下载 | `platform/main/saveFileService.ts` + `api.shell.saveFile` |
 | 会话消息 / 跟踪 | `chat/shared/step.ts` + `chat/renderer/utils/turnSteps.ts` + `chat/renderer/config/stepView.ts` |
 | 会话观测 | `toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue` |
@@ -294,18 +295,27 @@ modules/{module}/
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
 - `HistoryMessage / ProjectMessageGroup / ProjectMessages` 由 `harness/shared/ports.ts` 单一定义，`chat/shared/session.ts` 只 re-export。
 
+### 2.2.0 模型类型与标签（硬）
+
+- 单一来源 `common/shared/model.ts`：模型类型 `MODEL_TYPES = ['chat', 'embedding', 'text_to_image']`（`chat` 即「会话模型」，默认 `chat`）；模型标签 `MODEL_TAGS = ['reasoning', 'multimodal']`。
+- 标签适用类型：`reasoning` 仅 `chat`；`multimodal` 三类模型均适用。下拉只展示当前类型适用标签，切换类型时移除不适用标签；读写边界统一经 `normalizeModelTags` / `modelTypeOf` 归一，非法或缺失类型回退 `chat`。
+- 仅 `chat` 模型进入会话 / 定时任务 / Bot 可选范围；仅选中 `reasoning` 标签展示推理等级并向 Pi 开启 `reasoning`；仅选中 `multimodal` 标签在 Pi 模型构建时声明 `input: ['text', 'image']`，否则固定 `['text']`（否则 Pi 会将图片替换为不支持占位文案）。
+- 供应商模型 JSON 字段为 `{ id, contextWindow, type, tags }`，由 `settings/provider/main/providerService.ts` 归一；预设 OpenCodeGo `deepseek-v4.1-flash` 为 `chat` + `reasoning` + `multimodal`，其余预设模型类型默认 `chat`。
+
 ### 2.2.1 会话文件与附件（硬）
 
 - 上传只走主进程系统对话框：`api.fs.upload(projectId)` → 复制到 `<project>/tmp`；同名生成 `name (1).ext`，不覆盖已有文件；上传源路径不得由渲染层传入。
 - 允许类型由 `common/shared/fileTypes.ts#FILE_KIND_EXTENSIONS` 单一来源派生（图片 / 音频 / 视频 / 文本 · Markdown / PDF / Office，与云版一致）；文件域只选择允许的分类子集，不另维护扩展名清单。
 - `WorkspaceFile { name, path, size, kind }` 由 `common/shared/fileTypes.ts` 单一定义；Harness / chat / file 只引用，不另建附件 DTO。
-- 用户消息附件存 `desk_message.attachments_json`；消息正文保持用户原始输入，模型历史所需的工作区相对路径块只在 `chat/main/sessionService.ts#buildHistory` 单点生成。
+- 用户消息附件存 `desk_message.attachments_json`；消息正文保持用户原始输入，模型输入（路径块 / 图片内容块）只在 `common/main/utils/attachmentContent.ts#buildAttachmentPrompt` 单点生成，不写回消息正文。
+- 多模态会话模型（模型标签含 `multimodal`）：工作区内真实图片且 ≤10MB 时读取为 base64 `image` 内容块直接交给 LLM；非图片附件、非多模态模型、图片超限 / 读取失败 / 越界一律回退为工作区相对路径块，由 LLM 用工具读取。多模态图片不再重复附带路径块。
+- 当前轮由 `harness/main/loop/turn.ts` 调 `buildAttachmentPrompt` 组装 `RunAgentInput.text/images`；历史由 `chat/main/sessionService.ts#buildHistory` 按当前模型 `multimodal` 参数还原（`listHistoryMessagesAfter(sessionId, afterId, multimodal)`）；摘要 / 记忆历史默认不内联图片。
 - 附件发送前由 `chat/main/sessionService.ts#validateSessionAttachments` 校验：位于会话项目根目录内、真实文件；`kind` 在主进程按扩展名重算，不信任渲染层。
 - IPC 传附件前必须转普通对象，禁止 Vue 响应式代理（否则报 `An object could not be cloned`）；`dispatchRound / dispatchBackground` 统一转换。
 - 输入框移除附件时同步回收刚上传到 tmp 的副本；重复选择同名且同体积文件时提示并回收新副本。
 - 待发送附件与输入草稿都属于会话级 UI 状态（`chat/renderer/store/ui.ts`），切换会话后保留，发送成功后清空。
 - 文件卡片统一 `FileCard`（输入框 / 用户消息）；助手正文中的本地文件链接由 Markdown 渲染为同款卡片，下载统一走 `api.shell.saveFile`。
-- 不做拖拽上传、Office 在线预览与图片多模态内联；图片仅作为工作区文件路径交给 Agent。
+- 不做拖拽上传、Office 在线预览；图片多模态仅作为模型内容块直传，不在界面内联展示。
 
 ### 2.2.2 会话数据按需加载（硬）
 
@@ -443,7 +453,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 #### 3.1.1 重试与终止判定
 
-- 重试循环在 `worker/loop/index.ts#runPrompt`：`agent.prompt` 抛异常或 `stopReason=error` 才计失败；连续失败上限 5（首次 + 最多 4 次重试），间隔 3s（`loop/retry.ts`）。重试以「继续」提示续写同一 Agent 上下文，已完成的工具结果不重放。
+- 重试循环在 `worker/loop/index.ts#runPrompt`：`agent.prompt` 抛异常或 `stopReason=error` 才计失败；连续失败上限 5（首次 + 最多 4 次重试），间隔 3s（`loop/retry.ts`）。重试以「继续」提示续写同一 Agent 上下文，已完成的工具结果不重放；本轮多模态图片仅随首次 / 原始提问重发，续写提示不重复附带。
 - `failures` 是连续计数：模型正常返回（非 `error`，如 `length`）时清零；`length` 属正常截断续写，保持 `truncated`、不计失败。
 - 每次失败写 `retry` 事件（`sink({type:'retry'})` → 主进程 `appendTurnNotice`），只作过程片段；达到上限写 `error` 事件与可读原因，`stopReason=error`、会话 `failed`。
 - 成功 `stop` 直接 `done`；用户终止 `aborted` 追加终止备注；其余未知状态按 error 处理，不做「可重试 / 不可重试」分类。
@@ -611,7 +621,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 输入框卡片可移除，移除即回收 tmp 副本；重复选择同名且同体积文件时提示并回收新副本。
 - 助手交付文件约定项目相对路径的 `[文件名](相对路径)` 或 `![描述](相对路径)`；提示词段落 `harness.prompt.fileDelivery` 仅在存在工具（内置 / 技能 / MCP）时下发，渲染层不解析裸文本路径。图片 / 音视频 / 独立媒体链接与 raw HTML（`img` 的 `src`、`video/audio/source/track`、`a[href]`）都按项目根解析为 `desk-file://`，本地链接点击走系统默认应用打开。
 - 卡片本身不可点击、无手型；预览文字入口走系统默认应用打开，下载文字入口走系统「另存为」，主进程校验源路径属于已登记本地根目录；取消返回空串，不提示错误。
-- 不做拖拽上传、Office 在线预览与图片多模态内联。
+- 不做拖拽上传、Office 在线预览与界面内联多模态图片；图片多模态只在模型输入侧按标签直传。
 
 ### 4.6 知识库页面
 
@@ -693,7 +703,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 会话面板 / LRU | `chat/renderer/pages/index.vue` + `chat/renderer/composables/useRecentSessions.ts` + `chat/renderer/store/{index,ui}.ts` + `toolPanel/toolPanel/renderer` |
 | 目录 / Git 监听 | `common/main/utils/directoryWatcher.ts` + `toolPanel/git/main/gitService.ts`（多面板共享时引用计数） |
 | 本地存储键 | `common/renderer/config/storageKeys.ts` + 各 store 的 `createSessionScopedStorage` 前缀 |
-| 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `chat/main/sessionService` → `chat/renderer` |
+| 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `common/main/utils/attachmentContent.ts` → `chat/main/sessionService` / `harness/main/loop/turn.ts` → `chat/renderer` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider`（编辑抽屉 / 归一 / 种子）→ `harness\|bot/worker/model/build.ts` → `harness/shared/protocol.ts` → `harness/worker/loop` |
 | 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
 | 知识库 / RAG | `plugin/knowledge/{shared,main,preload,renderer}` + `main/db.ts`（DDL）+ `harness/shared/ports.ts`（retrieveKnowledge）+ `harness/main/loop/turn.ts` + `plugin/agent`（kb_ids）+ 步骤模型（`ragSearch` / `toolSource=rag`） |
@@ -745,7 +756,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 目录监听 / 文件：复用 `DirectoryWatcher`；页面 `bindWatcher/unbindWatcher`；本地文件走 `toLocalFileUrl`，新增类型同步 CSP。
 - [ ] 本地存储：键统一取 `common/renderer/config/storageKeys.ts`，格式 `desk:{domain}:{key}`；会话级前缀后接 key；结构版本仅不兼容时升级。
 - [ ] 会话文件：上传只走主进程对话框并落 `<project>/tmp`；同名不覆盖；允许类型由 `FILE_KIND_EXTENSIONS` 派生；`WorkspaceFile` 单一定义。
-- [ ] 会话附件：`attachments_json` 只存元数据；模型历史路径由 `buildHistory` 生成；`kind` 主进程重算；IPC 前转纯对象。
+- [ ] 会话附件：`attachments_json` 只存元数据；模型输入由 `buildAttachmentPrompt` 单点生成，多模态模型图片直传 `image` 内容块、其余仅传工作区路径；历史按当前模型能力还原；路径 / 图片不写回消息正文；`kind` 主进程重算；IPC 前转纯对象。
+- [ ] 模型元数据：类型只用 `chat / embedding / text_to_image`（默认 `chat`）；标签 `reasoning` 仅 `chat`、`multimodal` 三类均可用并按类型过滤；仅 `reasoning` 显示推理等级，仅 `multimodal` 将 Pi 模型 `input` 设为 `['text', 'image']`。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
 - [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash`）；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
 - [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。
@@ -753,6 +765,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 ## 8. 参考实现
 
 - Harness：`harness/main/loop/turn.ts`、`harness/worker/loop/index.ts`、`harness/shared/{event,protocol}.ts`
+- 模型与附件：`common/shared/model.ts`、`common/main/utils/attachmentContent.ts`、`settings/provider/{main/providerService.ts,renderer/components/ProviderEditDrawer.vue}`、`harness/worker/model/build.ts`
 - 会话模型：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/shared/{session,metrics,step}.ts`、`chat/renderer/store/messageMapping.ts`
 - 步骤 / 观测：`chat/renderer/utils/turnSteps.ts`、`chat/renderer/config/stepView.ts`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
 - 存储优化：`common/main/db/index.ts#reclaimDatabaseSpaceIfNeeded`、`chat/main/eventService.ts#clearAllEventRequests`

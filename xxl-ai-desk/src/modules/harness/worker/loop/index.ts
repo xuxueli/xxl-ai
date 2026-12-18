@@ -15,7 +15,7 @@ import { assembleBuiltinTools } from '../tool/assemble'
 import { assembleMcpTools } from '../mcp/runtime'
 import type { HostEvent, ModelRequestTrace, ProviderModelConfig, ToolSource } from '../../shared/protocol'
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
-import type { ReasoningLevel } from '@modules/common/shared/model'
+import type { ModelImageContent, ReasoningLevel } from '@modules/common/shared/model'
 import { translate, type AppLanguage } from '@modules/common/shared/i18n'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
@@ -174,14 +174,33 @@ export function getAgent(options: AgentRuntimeOptions): Promise<Agent> {
 }
 
 /* 执行一轮对话：请求失败重试、长度截断/未知状态统一按 error 处理 */
-export async function runPrompt(
-  agent: Agent,
-  text: string,
-  sink: (event: HostEvent) => void,
-  sessionId = 0,
-  language: AppLanguage = 'zh',
-  knowledgeContext = ''
-): Promise<RuntimeMessage[]> {
+export interface RunPromptInput {
+  /* 会话 Agent */
+  agent: Agent
+  /* 本轮文本（已附加附件路径块） */
+  text: string
+  /* 流式事件出口 */
+  sink: (event: HostEvent) => void
+  /* 会话主键（0 表示不登记运行态） */
+  sessionId?: number
+  /* 应用语言 */
+  language?: AppLanguage
+  /* 知识库检索上下文（拼到本轮提问前） */
+  knowledgeContext?: string
+  /* 本轮用户图片内容（仅多模态模型下发） */
+  images?: ModelImageContent[]
+}
+
+export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]> {
+  const {
+    agent,
+    text,
+    sink,
+    sessionId = 0,
+    language = 'zh',
+    knowledgeContext = '',
+    images = []
+  } = input
   const tr = (key: string, params?: Array<string | number>): string =>
     translate(language, key, params)
   /* 登记当前运行：终止请求不再依赖运行时缓存，多步执行中也能立即命中 */
@@ -284,10 +303,11 @@ export async function runPrompt(
           ? `${knowledgeContext}\n\n${text}`
           : text
         : tr('runtime.continuePrompt')
+      const promptImages = first ? images : []
       const beforeCount = (agent.state.messages as RuntimeMessage[]).length
       first = false
       try {
-        await agent.prompt(promptText)
+        await agent.prompt(promptText, promptImages.length > 0 ? promptImages : undefined)
       } catch (error) {
         thrown = error
       } finally {
