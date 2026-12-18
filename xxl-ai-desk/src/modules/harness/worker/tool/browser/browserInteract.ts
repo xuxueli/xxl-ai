@@ -28,8 +28,8 @@ export function createPressBrowserTool(
     name: 'press_browser',
     label: '页面按键',
     description: describe(
-      '发送按键到当前焦点元素或指定元素，如 Enter、Tab、Escape、ArrowDown；可先用 click_browser 聚焦输入框',
-      'Send a key to the focused element or a specified element, such as Enter, Tab, Escape, or ArrowDown. Focus an input with click_browser first when needed.'
+      '向当前焦点或指定元素发送按键，如 Enter / Tab / Escape / ArrowDown；可先用 click_browser 聚焦',
+      'Send a key such as Enter, Tab, Escape or ArrowDown to the focused or specified element; focus an input with click_browser first when needed.'
     ),
     parameters: Schema.obj({
       key: Schema.str({ description: '按键名，如 Enter / Tab / Escape / ArrowDown' }),
@@ -68,8 +68,8 @@ export function createTypeBrowserTool(
     name: 'type_browser',
     label: '页面输入文本',
     description: describe(
-      '向当前焦点元素或指定元素逐字符输入文本，事件与真实键盘一致（keydown / char / keyup），适合输入框、聊天框与富文本编辑器；可先用 click_browser 聚焦输入框后省略 ref。clear=true 先清空原内容，delay_ms 控制字符间隔（默认 20ms），text 中的 \\n 表示回车',
-      'Type text character by character into the focused element or a specified element with real keydown / char / keyup events. Works for inputs, chat boxes and rich text editors. Focus with click_browser first to omit ref. clear=true clears existing content; delay_ms sets the per-character delay (default 20ms); \\n inserts Enter.'
+      '向当前焦点或指定元素逐字符输入文本，触发真实键盘事件（keydown / char / keyup），适合输入框、聊天框与富文本；可先用 click_browser 聚焦后省略 ref；text 中的 \\n 表示回车，clear=true 先清空原内容',
+      'Type text character by character into the focused or specified element with real keydown / char / keyup events; works for inputs, chat boxes and rich text editors. Focus with click_browser first to omit ref; \\n inserts Enter and clear=true clears existing content.'
     ),
     parameters: Schema.obj({
       text: Schema.str({ description: '要输入的文本，\\n 表示换行' }),
@@ -122,8 +122,8 @@ export function createMoveBrowserTool(
     name: 'move_browser',
     label: '移动鼠标',
     description: describe(
-      '把鼠标移到页面坐标并停住，不点击；用于触发只有悬停才出现的二级菜单、提示框与悬浮操作按钮。坐标为像素（相对内容区左上角），可先截图定位',
-      'Move the mouse pointer to a page coordinate without clicking. Use it for hover-only submenus, tooltips and floating action buttons. Coordinates are pixels relative to the content area; take a screenshot to locate them.'
+      '将鼠标移到视口坐标并停住（不点击），用于触发悬停才出现的二级菜单、提示框与悬浮按钮；坐标相对内容区左上角，可先截图定位',
+      'Move the pointer to a viewport coordinate without clicking to trigger hover-only submenus, tooltips and floating buttons. Coordinates are pixels relative to the content area; take a screenshot to locate them.'
     ),
     parameters: Schema.obj({
       x: Schema.num({ description: '视口横坐标（像素，相对内容区左上角）' }),
@@ -160,8 +160,8 @@ export function createScrollBrowserTool(
     name: 'scroll_browser',
     label: '滚动页面',
     description: describe(
-      '滚动当前页面：direction 为 up / down / top / bottom，amount 为滚动像素（默认一屏）',
-      'Scroll the current page: direction is up / down / top / bottom; amount is the pixel distance (defaults to one screen).'
+      '滚动当前页面：direction 为 up / down / top / bottom，amount 为像素距离（默认一屏）',
+      'Scroll the current page: direction is up / down / top / bottom; amount is the pixel distance (default one screen).'
     ),
     parameters: Schema.obj({
       direction: Schema.oneOf(['up', 'down', 'top', 'bottom'], { description: '滚动方向' }),

@@ -60,19 +60,19 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
 
         <div v-if="isExpanded(group.key)" class="group-detail">
           <el-table :data="group.tools" style="width: 100%" row-key="name">
-            <!-- 列宽按 5:2.5:2.5 分配：el-table 会按 min-width 比例摊满剩余宽度 -->
+            <!-- 说明列自适应撑满，标识 / 权限列按内容定宽 -->
             <el-table-column :label="t('plugin.builtinTool.tool')" min-width="300">
               <template #default="{ row }">
                 <div class="tool-name">{{ t(row.titleKey) }}</div>
                 <div class="tool-desc">{{ t(row.descriptionKey) }}</div>
               </template>
             </el-table-column>
-            <el-table-column :label="t('plugin.builtinTool.identifier')" min-width="150">
+            <el-table-column :label="t('plugin.builtinTool.identifier')" width="170">
               <template #default="{ row }">
                 <span class="tool-id">{{ row.name }}</span>
               </template>
             </el-table-column>
-            <el-table-column :label="t('plugin.builtinTool.permission')" min-width="150" align="center">
+            <el-table-column :label="t('plugin.builtinTool.permission')" width="100" align="center">
               <template #default="{ row }">
                 <el-tag size="small" :type="row.readOnly ? 'info' : 'warning'">
                   {{ row.readOnly ? t('plugin.builtinTool.readOnly') : t('plugin.builtinTool.writable') }}

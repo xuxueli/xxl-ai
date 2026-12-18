@@ -72,8 +72,7 @@ function normalizeTools(
   fallback: AgentToolSwitches
 ): AgentToolSwitches {
   return {
-    fs: value?.fs ?? fallback.fs,
-    shell: value?.shell ?? fallback.shell,
+    fileTerminal: value?.fileTerminal ?? fallback.fileTerminal,
     browser: value?.browser ?? fallback.browser,
     interaction: value?.interaction ?? fallback.interaction
   }
@@ -91,8 +90,7 @@ export function toAgentDTO(row: AgentRow): AgentDTO {
     mcpIds: parseNumberIds(row.mcpIds),
     kbIds: parseNumberIds(row.kbIds),
     tools: {
-      fs: row.toolFs === 1,
-      shell: row.toolShell === 1,
+      fileTerminal: row.toolFileTerminal === 1,
       browser: row.toolBrowser === 1,
       interaction: row.toolInteraction === 1
     },
@@ -159,8 +157,7 @@ export function saveAgent(input: AgentSaveInput): AgentDTO {
     skillIds: JSON.stringify(normalizeIds(input.skillIds, existing ? parseIds(existing.skillIds) : [])),
     mcpIds: JSON.stringify(normalizeNumberIds(input.mcpIds, existing ? parseNumberIds(existing.mcpIds) : [])),
     kbIds: JSON.stringify(kbIds),
-    toolFs: tools.fs ? 1 : 0,
-    toolShell: tools.shell ? 1 : 0,
+    toolFileTerminal: tools.fileTerminal ? 1 : 0,
     toolBrowser: tools.browser ? 1 : 0,
     toolInteraction: tools.interaction ? 1 : 0,
     builtin: existing?.builtin ?? 0,

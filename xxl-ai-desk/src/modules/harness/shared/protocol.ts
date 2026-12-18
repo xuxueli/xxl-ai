@@ -62,7 +62,7 @@ export interface RunAgentInput {
   rootDir: string
   /* 运行时装配指纹：配置变化时由运行时按指纹重建会话 Agent */
   runtimeFingerprint: string
-  /* 运行时 PATH（含设置的 Node / Python 环境，供 run_command 使用） */
+  /* 运行时 PATH（含设置的 Node / Python 环境，供 bash 使用） */
   runtimePath: string
   /* MCP stdio 专用 PATH：优先系统 Node，避免 Electron-as-Node 子进程产生 Dock 图标 */
   mcpRuntimePath: string

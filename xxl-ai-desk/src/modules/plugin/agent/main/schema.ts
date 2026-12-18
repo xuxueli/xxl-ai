@@ -15,8 +15,7 @@ export const agentTable = sqliteTable('desk_agent', {
   skillIds: text('skill_ids').notNull().default('[]'), /* 选用的技能 id（JSON 数组） */
   mcpIds: text('mcp_ids').notNull().default('[]'), /* 选用的 MCP id（JSON 数组） */
   kbIds: text('kb_ids').notNull().default('[]'), /* 关联的知识库 id（JSON 数组） */
-  toolFs: integer('tool_fs').notNull().default(1), /* 文件类工具开关 */
-  toolShell: integer('tool_shell').notNull().default(1), /* 终端类工具开关 */
+  toolFileTerminal: integer('tool_file_terminal').notNull().default(1), /* 文件与终端类工具开关 */
   toolBrowser: integer('tool_browser').notNull().default(1), /* 浏览器类工具开关 */
   toolInteraction: integer('tool_interaction').notNull().default(0), /* 人机交互工具开关 */
   builtin: integer('builtin').notNull().default(0), /* 1=默认内置 Agent（禁止删除） */

@@ -121,7 +121,7 @@ async function handleRun(input: RunAgentInput): Promise<void> {
   try {
     /* 新一轮开始：清除上一次的终止标记 */
     clearSessionAbort(input.sessionId)
-    /* 应用本轮运行时 PATH（设置中的 Node / Python 环境），供 run_command 使用 */
+    /* 应用本轮运行时 PATH（设置中的 Node / Python 环境），供 bash 使用 */
     setRuntimePath(input.runtimePath)
     /* MCP stdio 使用独立 PATH：优先系统 Node，避免产生额外 Dock 图标 */
     setMcpRuntimePath(input.mcpRuntimePath)

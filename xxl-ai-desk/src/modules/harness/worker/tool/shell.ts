@@ -39,15 +39,15 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
   const trustedRoots = skillTrustedRoots(context)
 
   /* 执行命令：项目目录内执行 shell 并汇总 stdout/stderr，仅写入权限可用 */
-  const runCommand: AgentTool = {
-    name: 'run_command',
+  const bashTool: AgentTool = {
+    name: 'bash',
     label: '执行命令',
     description: describe(
-      '在项目目录内执行 shell 命令并返回输出（仅工作区内修改及以上权限可用）。危险命令（删除根目录、提权、管道执行远端脚本等）会被拦截；命令写入项目目录之外的路径会按当前权限处理',
-      'Run a shell command inside the project directory and return its output (workspace-write or full-access only). Destructive commands (root deletion, privilege escalation, piping remote scripts to a shell) are blocked; writes to paths outside the project directory follow the current permission mode.'
+      '在项目目录内执行 shell 命令，返回 stdout / stderr；危险命令会被拦截，写入项目目录外需审批',
+      'Run a shell command in the project directory and return stdout / stderr; dangerous commands are blocked and writes outside the project directory require approval.'
     ),
     parameters: obj({
-      command: str({ description: '要执行的命令' }),
+      command: str({ description: '要执行的 shell 命令' }),
       timeout: opt(num({ description: '超时毫秒数，默认 60000' }))
     }),
     /* 与其他工具串行，避免命令与文件写入交错造成不确定结果 */
@@ -74,7 +74,7 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
         rootDir,
         targets: findOutsideWriteTargets(command, rootDir),
         action: 'command',
-        tool: 'run_command',
+        tool: 'bash',
         language: context.language,
         resourcePermission: context.resourcePermission,
         command,
@@ -130,13 +130,13 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
   return [
     {
       meta: {
-        group: 'shell',
+        group: 'fileTerminal',
         readOnly: false,
         resourcePermissions: WRITE_RESOURCE_PERMISSIONS,
         requiresApproval: true,
         maxOutput: MAX_OUTPUT
       },
-      tool: runCommand
+      tool: bashTool
     }
   ]
 }

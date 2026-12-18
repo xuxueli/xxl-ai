@@ -8,8 +8,7 @@
 import { translate, type AppLanguage } from '@modules/common/shared/i18n'
 import { clipToolResult, MAX_OUTPUT, type ToolContext, type ToolEntry, type ToolGroup } from './toolkit'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
-import { createFsTools } from './fs'
-import { createShellTools } from './shell'
+import { createFileTerminalTools } from './fileTerminal'
 import { createBrowserTools } from './browser/tools'
 import { createSkillTools } from '../skill/tool'
 import { createInteractionTools } from './interaction'
@@ -22,8 +21,7 @@ interface ToolFactory {
 
 /* 按域聚合的工具工厂；顺序即装配顺序 */
 const FACTORIES: ToolFactory[] = [
-  { group: 'fs', create: createFsTools },
-  { group: 'shell', create: createShellTools },
+  { group: 'fileTerminal', create: createFileTerminalTools },
   { group: 'browser', create: createBrowserTools },
   { group: 'skill', create: createSkillTools },
   { group: 'interaction', create: createInteractionTools }

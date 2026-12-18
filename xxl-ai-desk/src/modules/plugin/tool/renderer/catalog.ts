@@ -6,8 +6,8 @@
  * @author xuxueli 2026-10-25
  */
 
-/* 内置工具分类：fs 文件 / shell 终端 / browser 浏览器（可开关）/ interaction 人机交互（可开关） */
-export type BuiltinToolCategoryKey = 'fs' | 'shell' | 'browser' | 'interaction'
+/* 内置工具分类：fileTerminal 文件与终端 / browser 浏览器（可开关）/ interaction 人机交互（可开关） */
+export type BuiltinToolCategoryKey = 'fileTerminal' | 'browser' | 'interaction'
 
 /* 工具目录项 */
 export interface BuiltinToolCatalogItem {
@@ -36,14 +36,9 @@ export interface BuiltinToolCategory {
 /* 内置工具分类列表（展示顺序即渲染顺序） */
 export const BUILTIN_TOOL_CATEGORIES: BuiltinToolCategory[] = [
   {
-    key: 'fs',
-    titleKey: 'plugin.builtinTool.category.fs',
-    descriptionKey: 'plugin.builtinTool.categoryDesc.fs'
-  },
-  {
-    key: 'shell',
-    titleKey: 'plugin.builtinTool.category.shell',
-    descriptionKey: 'plugin.builtinTool.categoryDesc.shell'
+    key: 'fileTerminal',
+    titleKey: 'plugin.builtinTool.category.fileTerminal',
+    descriptionKey: 'plugin.builtinTool.categoryDesc.fileTerminal'
   },
   {
     key: 'browser',
@@ -60,64 +55,29 @@ export const BUILTIN_TOOL_CATEGORIES: BuiltinToolCategory[] = [
 /* 内置工具目录（顺序即页面展示顺序） */
 export const BUILTIN_TOOL_CATALOG: BuiltinToolCatalogItem[] = [
   {
-    name: 'read_file',
-    category: 'fs',
+    name: 'read',
+    category: 'fileTerminal',
     titleKey: 'chat.tool.readFile',
     descriptionKey: 'plugin.builtinTool.desc.readFile',
     readOnly: true
   },
   {
-    name: 'list_directory',
-    category: 'fs',
-    titleKey: 'chat.tool.listDir',
-    descriptionKey: 'plugin.builtinTool.desc.listDir',
-    readOnly: true
-  },
-  {
-    name: 'glob_files',
-    category: 'fs',
-    titleKey: 'chat.tool.glob',
-    descriptionKey: 'plugin.builtinTool.desc.glob',
-    readOnly: true
-  },
-  {
-    name: 'search_files',
-    category: 'fs',
-    titleKey: 'chat.tool.search',
-    descriptionKey: 'plugin.builtinTool.desc.search',
-    readOnly: true
-  },
-  {
-    name: 'write_file',
-    category: 'fs',
+    name: 'write',
+    category: 'fileTerminal',
     titleKey: 'chat.tool.writeFile',
     descriptionKey: 'plugin.builtinTool.desc.writeFile',
     readOnly: false
   },
   {
-    name: 'edit_file',
-    category: 'fs',
+    name: 'edit',
+    category: 'fileTerminal',
     titleKey: 'chat.tool.editFile',
     descriptionKey: 'plugin.builtinTool.desc.editFile',
     readOnly: false
   },
   {
-    name: 'delete_file',
-    category: 'fs',
-    titleKey: 'chat.tool.deleteFile',
-    descriptionKey: 'plugin.builtinTool.desc.deleteFile',
-    readOnly: false
-  },
-  {
-    name: 'move_file',
-    category: 'fs',
-    titleKey: 'chat.tool.moveFile',
-    descriptionKey: 'plugin.builtinTool.desc.moveFile',
-    readOnly: false
-  },
-  {
-    name: 'run_command',
-    category: 'shell',
+    name: 'bash',
+    category: 'fileTerminal',
     titleKey: 'chat.tool.command',
     descriptionKey: 'plugin.builtinTool.desc.command',
     readOnly: false

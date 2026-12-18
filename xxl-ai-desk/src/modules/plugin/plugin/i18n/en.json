@@ -154,41 +154,34 @@
       "writable": "Writable",
       "count": "{0} tools",
       "category": {
-        "fs": "File Operations",
-        "shell": "Terminal",
+        "fileTerminal": "Files & Terminal",
         "browser": "Browser",
         "interaction": "Human interaction"
       },
       "categoryDesc": {
-        "fs": "Read, search, edit, delete and move files inside the project; writes require Workspace write or Full access, and out-of-root access requires approval.",
-        "shell": "Run shell commands inside the project; dangerous commands are blocked; requires Workspace write or Full access.",
-        "browser": "Open pages, read content and structure, click and fill forms, take screenshots and inspect errors.",
-        "interaction": "Let the user decide between candidate options during a task."
+        "fileTerminal": "Read, create and edit project files and run shell commands; reads are always allowed, while writes and commands require Workspace write or Full access, and out-of-root writes require approval.",
+        "browser": "Navigate, read and operate browser tabs: content and page structure, click and fill, scroll, wait, screenshot and diagnose.",
+        "interaction": "Let the user decide between candidate options."
       },
       "desc": {
-        "readFile": "Read a text file by line range inside the project directory",
-        "listDir": "List files and subdirectories of a directory",
-        "glob": "Find file paths matching a glob pattern",
-        "search": "Search file contents by regex and return line numbers",
-        "writeFile": "Create or overwrite a file, creating parent directories",
-        "editFile": "Replace specified text in a file with new text",
-        "deleteFile": "Permanently delete a file; directories require explicit recursion and cannot be undone",
-        "moveFile": "Move or rename a file or directory; parent directories are created automatically",
-        "command": "Run a shell command inside the project directory and return output (Workspace write or Full access)",
-        "openBrowser": "Open a page or search keywords in the Browser panel",
-        "readBrowser": "Read the title, URL and content of the current browser tab",
-        "snapshotBrowser": "List interactive elements with stable refs for click and fill",
+        "readFile": "Read a text file by line range inside the project directory; images return image content",
+        "writeFile": "Create or overwrite a file, creating parent directories automatically",
+        "editFile": "Replace exact text in a file with new text, optionally replacing every occurrence",
+        "command": "Run a shell command inside the project directory and return output; dangerous commands are blocked and out-of-root writes require approval",
+        "openBrowser": "Open a page or search keywords in the right-side Browser panel; supports reload, back and forward",
+        "readBrowser": "Read the title, URL and content of the current tab",
+        "snapshotBrowser": "List interactive elements with stable refs plus a text summary",
         "moveBrowser": "Move the mouse to a page coordinate and hold it there to trigger hover-only submenus and tooltips",
-        "clickBrowser": "Click a page element, including right-click and repeated clicks (Workspace write or Full access)",
-        "fillBrowser": "Fill inputs, selects and checkboxes, optionally submitting the form (Workspace write or Full access)",
-        "typeBrowser": "Type text character by character with real keyboard events, for inputs, chat boxes and rich text (Workspace write or Full access)",
+        "clickBrowser": "Click a page element or viewport coordinate, including right-click and repeated clicks",
+        "fillBrowser": "Fill inputs, selects and checkboxes, optionally submitting the form",
+        "typeBrowser": "Type text character by character with real keyboard events, for inputs, chat boxes and rich text",
         "pressBrowser": "Send a key to the focused or specified element, such as Enter, Tab or Escape",
         "scrollBrowser": "Scroll the page: up / down / top / bottom",
         "waitBrowser": "Wait for a selector, page text or URL condition",
         "screenshotBrowser": "Capture the visible page for layout and visual verification",
-        "inspectBrowser": "Read console warnings/errors and failed page loads",
+        "inspectBrowser": "Read console warnings / errors and failed page loads",
         "browserTabs": "List, switch or close browser tabs",
-        "askUser": "Let the user pick among 2-20 candidate options, with single or multiple selection and an \"Other\" free-form entry"
+        "askUser": "Let the user decide among candidate options, with single or multiple selection and an \"Other\" free-form entry"
       }
     },
     "agent": "Agent"

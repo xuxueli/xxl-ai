@@ -32,11 +32,6 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   fileRead: { titleKey: 'chat.tool.readFile', icon: 'Document', chatVisible: true },
   fileWrite: { titleKey: 'chat.tool.writeFile', icon: 'DocumentAdd', chatVisible: true },
   fileEdit: { titleKey: 'chat.tool.editFile', icon: 'EditPen', chatVisible: true },
-  fileDelete: { titleKey: 'chat.tool.deleteFile', icon: 'Delete', chatVisible: true },
-  fileMove: { titleKey: 'chat.tool.moveFile', icon: 'FolderOpened', chatVisible: true },
-  fileList: { titleKey: 'chat.tool.listDir', icon: 'Folder', chatVisible: true },
-  fileGlob: { titleKey: 'chat.tool.glob', icon: 'Search', chatVisible: true },
-  fileSearch: { titleKey: 'chat.tool.search', icon: 'Search', chatVisible: true },
   browserOpen: { titleKey: 'chat.tool.openBrowser', icon: 'Link', chatVisible: true },
   browserRead: { titleKey: 'chat.tool.readBrowser', icon: 'View', chatVisible: true },
   browserSnapshot: { titleKey: 'chat.tool.snapshotBrowser', icon: 'Document', chatVisible: true },
@@ -131,22 +126,10 @@ export function stepDetail(
       )
     case 'runCommand':
       return clip(pick(args, 'command'))
-    case 'fileMove':
-      return clip(pick(args, 'from') ? `${pick(args, 'from')} → ${pick(args, 'to')}` : pick(args, 'from'))
     case 'fileRead':
     case 'fileWrite':
     case 'fileEdit':
-    case 'fileDelete':
-    case 'fileList':
       return clip(pick(args, 'path'))
-    case 'fileGlob':
-      return clip(pick(args, 'pattern'))
-    case 'fileSearch':
-      return clip(
-        pick(args, 'include')
-          ? `${pick(args, 'pattern')}  (${pick(args, 'include')})`
-          : pick(args, 'pattern')
-      )
     case 'browserOpen':
       return clip(pick(args, 'url') || pick(args, 'action'))
     case 'browserRead':

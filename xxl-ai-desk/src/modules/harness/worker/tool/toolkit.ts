@@ -5,9 +5,7 @@
  */
 
 import type { AgentTool, AgentToolResult } from '@earendil-works/pi-agent-core'
-import { promises as fs } from 'fs'
-import type { Dirent } from 'fs'
-import { basename, relative, resolve, sep } from 'path'
+import { basename, relative, sep } from 'path'
 import type { ResourcePermission } from '@modules/common/shared/resourcePermission'
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
@@ -31,7 +29,7 @@ export interface ToolContext {
 }
 
 /* 工具分组：便于按域拆分文件与后续扩展 */
-export type ToolGroup = 'fs' | 'shell' | 'browser' | 'skill' | 'interaction'
+export type ToolGroup = 'fileTerminal' | 'browser' | 'skill' | 'interaction'
 
 /* 工具元信息：能力声明与装配策略（模式过滤由 registry 统一执行） */
 export interface ToolMeta {
@@ -147,54 +145,6 @@ export function createGuard(context: ToolContext) {
     }
     return { ok: true, abs: outcome.abs }
   }
-}
-
-/* glob 模式 → 正则：支持 * ? 与 ** */
-export function globToRegExp(pattern: string): RegExp {
-  const escaped = pattern
-    .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-    .replace(/\*\*\//g, '\u0000')
-    .replace(/\*\*/g, '\u0001')
-    .replace(/\*/g, '[^/]*')
-    .replace(/\?/g, '[^/]')
-    .replace(/\u0000/g, '(?:.*/)?')
-    .replace(/\u0001/g, '.*')
-  return new RegExp(`^${escaped}$`)
-}
-
-/* 遍历时跳过的目录（避免扫描依赖与版本库） */
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.svn', '.hg'])
-
-/* 递归收集根目录下的文件（绝对路径），达到上限即停止 */
-export async function walkFiles(dir: string, max = 5000): Promise<string[]> {
-  const results: string[] = []
-  async function walk(current: string): Promise<void> {
-    if (results.length >= max) {
-      return
-    }
-    let entries: Dirent[]
-    try {
-      entries = await fs.readdir(current, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      if (results.length >= max) {
-        return
-      }
-      const full = resolve(current, entry.name)
-      if (entry.isDirectory()) {
-        if (SKIP_DIRS.has(entry.name)) {
-          continue
-        }
-        await walk(full)
-      } else if (entry.isFile()) {
-        results.push(full)
-      }
-    }
-  }
-  await walk(dir)
-  return results
 }
 
 /* 绝对路径 → 相对根目录的 POSIX 展示路径 */

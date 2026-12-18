@@ -155,7 +155,7 @@ modules/{module}/
 模块特例：
 
 - `chat`：`main` 增加 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 增加 `metrics.ts`、`step.ts`；`renderer` 增加 `config/stepView.ts`、`utils/turnSteps.ts`。
-- `harness`：固定 9 组件；`worker/tool` 按 `fs / shell / browser / skill / interaction` 分组（skill 组实现在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
+- `harness`：固定 9 组件；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合文件读写 `fsRead.ts` / `fsWrite.ts` 与终端 `shell.ts`，skill 组实现在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts` / `registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
 - `plugin/knowledge`：知识库 / 文档 / 分块与解析、向量化、检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
 - `toolPanel/observation`：不建 trace 表；会话轨迹读 `desk_message` + `desk_message_event`，只保留摘要 IPC。
@@ -460,7 +460,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 摘要 / 记忆补全 | 2min（worker）；主进程 IPC 3min | `worker/session/summary.ts`、`worker/memory/generate.ts`、`host.GENERATE_REQUEST_TIMEOUT` | 失败只记日志 / 保留旧摘要，不阻断对话 |
 | MCP 请求 | 6min | `host.MCP_REQUEST_TIMEOUT` | 覆盖 stdio 首次下载依赖 |
 | 嵌入请求 | 60s | `plugin/knowledge/main/embedding.ts#EMBED_TIMEOUT_MS` | 单批嵌入超时按失败处理，文档状态置失败 |
-| Shell / Browser 工具 | 60s / 8s（≤30s） | `worker/tool/shell.ts`、`browser/tools.ts` | 工具自身超时，不进入对话重试 |
+| 终端 / Browser 工具 | 60s / 8s（≤30s） | `worker/tool/shell.ts`、`browser/tools.ts` | 工具自身超时，不进入对话重试 |
 | 流式草稿落库 | 3s | `loop/turn.ts#DRAFT_PERSIST_INTERVAL` | 长回复中途异常仍可恢复已输出内容 |
 | 应用退出 | 6s 进程退出等待 | `host.disposeRuntime` | 未完成运行按 interrupted 结算 |
 
@@ -482,14 +482,14 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 3.3 工具与沙箱（硬）
 
-- 工具域固定：`fs / shell / browser / skill / interaction`；前四类按 Agent 开关，`skill` 恒启用。
+- 工具域固定：`fileTerminal / browser / skill / interaction`；除 `skill` 恒启用外，其余三类按 Agent 开关。
 - 工具元信息：`group / readOnly / resourcePermissions / requiresApproval / maxOutput`；结果文本统一由注册表按 `maxOutput` 截断。
 - 路径校验唯一闸门：`guardPath / guardPaths` → `hitl` → 主进程 → 渲染层；禁止自写路径判断。
 - 权限档位：`read-only` 全局可读、禁止写 / 命令；`workspace-write` 仅项目目录与系统临时目录直接写；`full-access` 全局读写。
 - 信任域：项目目录与技能库 `{dataDir}/skills` 完全信任；敏感路径即使 `full-access` 也禁写，由 `protectedPathOf` 兜底。
 - 一次工具调用一次审批；多个越界目标合并一张卡片。
 - 技能库整库可读、不弹审批；启用只决定提示词注入与 `read_skill` 可用。
-- `run_command` 只对「写入用途」路径审批：重定向目标、`cd / pushd` 作用域、写类命令（删除 / 创建 / 复制 / 就地改写 / 输出参数）的操作数；读取操作数全局放行。路径识别只防误操作，不是安全边界；禁止叠加脆弱的只读命令白名单。
+- `bash` 只对「写入用途」路径审批：重定向目标、`cd / pushd` 作用域、写类命令（删除 / 创建 / 复制 / 就地改写 / 输出参数）的操作数；读取操作数全局放行。路径识别只防误操作，不是安全边界；禁止叠加脆弱的只读命令白名单。
 - 生命周期支持超时 / `AbortSignal`；`close` 幂等；官方方案优先：`pi-mcp` / `pi-ai` / `pi-agent-core`。
 
 ### 3.4 人机交互（硬）
@@ -504,14 +504,14 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 3.5 Agent / 记忆 / 内置工具目录
 
-- `desk_agent` 持有指令、`skill_ids / mcp_ids / kb_ids`、四类工具开关：`fs / shell / browser / interaction`；MCP / SKILL / 知识库保留数据域，执行在 Harness。
+- `desk_agent` 持有指令、`skill_ids / mcp_ids / kb_ids`、三类工具开关：`fileTerminal / browser / interaction`（落库列 `tool_file_terminal / tool_browser / tool_interaction`）；MCP / SKILL / 知识库保留数据域，执行在 Harness。
 - 新建会话必须选项目与 Agent；`agent_id` 创建后不可改；运行时能力只从绑定 Agent 读取。
 - 权限来源唯一：`chat/main/sessionService.ts` 只从 Agent 取能力，禁止读全局工具开关或复制到会话；Agent 缺失报 `runtime.agentMissing`。
 - Agent 保存 / 记忆变更后清理绑定会话运行时，下一轮按装配指纹重新装配。
 - 默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
 - 长期记忆入口在「扩展中心 → 长期记忆」，按项目展示已有记录；不在 Agent 页另建。
-- 「扩展中心 → 内置工具」是产品能力目录，不是注册表镜像；只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 重复的能力；分类固定 `fs / shell / browser / interaction`。
-- 内置工具展示名跨端统一：`Glob / glob_files` → 查找文件，`Grep / search_files` → 检索文件内容；运行时名不改。
+- 「扩展中心 → 内置工具」是产品能力目录，不是注册表镜像；只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 重复的能力；分类固定 `fileTerminal / browser / interaction`。
+- 内置工具命名与 Pi 对齐：文件与终端分组固定 4 个工具 `read / write / edit / bash`，工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
 
 ### 3.6 SKILL 导入（硬）
 
@@ -747,7 +747,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 会话文件：上传只走主进程对话框并落 `<project>/tmp`；同名不覆盖；允许类型由 `FILE_KIND_EXTENSIONS` 派生；`WorkspaceFile` 单一定义。
 - [ ] 会话附件：`attachments_json` 只存元数据；模型历史路径由 `buildHistory` 生成；`kind` 主进程重算；IPC 前转纯对象。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
-- [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；技能库读写不触发审批；`read_skill` 只认已启用技能。
+- [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash`）；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
 - [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。
 
 ## 8. 参考实现

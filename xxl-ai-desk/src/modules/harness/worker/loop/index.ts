@@ -48,7 +48,7 @@ export interface AgentRuntimeOptions {
   runtimeFingerprint: string
   /* 应用语言：工具错误与摘要文案使用对应语言 */
   language: AppLanguage
-  /* 运行时 PATH（MCP stdio 与 run_command 共用） */
+  /* 运行时 PATH（MCP stdio 与 bash 共用） */
   runtimePath: string
   /* 已生效的 MCP 服务配置 */
   mcpServers: McpRuntimeConfig[]

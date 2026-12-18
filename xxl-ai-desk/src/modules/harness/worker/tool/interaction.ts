@@ -207,8 +207,8 @@ async function buildAskUserTool(context: ToolContext): Promise<AgentTool> {
     name: 'ask_user',
     label: '询问用户',
     description: describe(
-      '在多个候选方案中让用户拍板：用 questions 按顺序列出 1~10 个问题，每个问题提供 2~20 个选项，支持单选/多选，并默认允许用户填写「其他」。界面会显示 1/N 并在作答后进入下一题。仅在需要用户从多个方案中选择时使用；需要确认操作或补充自由文本时，直接在回复里提问，不要调用本工具。',
-      'Let the user decide among several candidate options: list 1-10 questions in order via questions, each with 2-20 choices, optional multi-select, and an "Other" free-form entry (enabled by default). The UI shows 1/N and advances after each answer. Use only when the user must pick among options; ask for confirmation or free-form input directly in your reply instead.'
+      '让用户在多个候选方案中拍板：questions 按顺序列出 1~10 个问题，每题 2~20 个选项，支持单选 / 多选，默认允许填写「其他」；界面按 1/N 逐题展示，作答后进入下一题。仅在需要用户从多个方案中选择时使用；确认操作、补充信息或自由文本请直接在回复中提问。',
+      'Let the user decide among candidate options: questions lists 1-10 questions in order, each with 2-20 options, optional multi-select and an "Other" free-form entry enabled by default. The UI shows 1/N and advances after each answer. Use only when the user must pick among options; ask for confirmation or free-form input directly in your reply.'
     ),
     parameters: obj({
       questions: arr(obj(questionFields()), {

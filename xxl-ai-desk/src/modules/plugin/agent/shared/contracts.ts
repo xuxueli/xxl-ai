@@ -13,28 +13,24 @@ export const AGENT_DESCRIPTION_MAX_CHARS = 200
 /* 新建 Agent 默认标识预设 id（自定义） */
 export const DEFAULT_AGENT_AVATAR = 'custom'
 
-/* 新 Agent 默认内置工具开关：文件 / 终端 / 浏览器 / 人机交互开启 */
+/* 新 Agent 默认内置工具开关：文件与终端 / 浏览器 / 人机交互开启 */
 export const DEFAULT_AGENT_TOOLS: AgentToolSwitches = {
-  fs: true,
-  shell: true,
+  fileTerminal: true,
   browser: true,
   interaction: true
 }
 
 /* 内置工具全未选中：新建 Agent 与切换预设时重置为该状态 */
 export const EMPTY_AGENT_TOOLS: AgentToolSwitches = {
-  fs: false,
-  shell: false,
+  fileTerminal: false,
   browser: false,
   interaction: false
 }
 
 /* Agent 内置工具分类开关 */
 export interface AgentToolSwitches {
-  /* 文件类工具 */
-  fs: boolean
-  /* 终端类工具 */
-  shell: boolean
+  /* 文件与终端类工具 */
+  fileTerminal: boolean
   /* 浏览器类工具 */
   browser: boolean
   /* 人机交互工具 */

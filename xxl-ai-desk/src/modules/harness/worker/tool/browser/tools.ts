@@ -40,8 +40,8 @@ function createOpenBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'open_browser',
     label: '打开浏览器',
     description: describe(
-      '在右侧浏览器面板打开网页，或刷新 / 后退 / 前进。默认复用当前标签页，new_tab=true 时新开；url 支持完整地址、域名或搜索关键词。打开后会等待页面加载并返回最终地址。',
-      'Open a page in the Browser panel, or reload / go back / go forward. Reuses the current tab by default; new_tab=true opens a new tab. Waits for the page to load and returns the final URL.'
+      '在右侧浏览器面板打开网页，或刷新 / 后退 / 前进；仅支持 http / https。默认复用当前标签页，new_tab=true 新建；打开后等待加载并返回最终地址。',
+      'Open a page in the right-side Browser panel, or reload / go back / go forward; http / https only. Reuses the current tab by default (new_tab=true opens a new tab) and returns the final URL after loading.'
     ),
     parameters: Schema.obj({
       action: Schema.opt(
@@ -51,7 +51,7 @@ function createOpenBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
       ),
       url: Schema.opt(Schema.str({ description: '网址、域名或搜索关键词' })),
       new_tab: Schema.opt(
-        Schema.bool({ description: '是否新开标签页，默认 false（复用当前页）' })
+        Schema.bool({ description: 'true 新建标签页，默认复用当前页' })
       )
     }),
     /* 与其它浏览器动作串行：避免打开与读取同批并行导致读到空白页 */
@@ -101,8 +101,8 @@ function createReadBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'read_browser',
     label: '读取网页',
     description: describe(
-      `读取右侧「浏览器」当前标签页的标题、地址与正文文本。可选 selector 指定 CSS 选择器，max_chars 限制返回字符数（默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）。页面 loading 时会等待加载完成`,
-      `Read the title, URL, and visible text of the current tab in the right-side Browser panel. Optional selector picks a CSS subtree; max_chars limits returned characters (default ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}). Waits for loading to finish.`
+      `读取当前标签页的标题、地址与正文；selector 限定 CSS 子树，max_chars 限制字符数（默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；页面加载中会等待完成`,
+      `Read the title, URL and visible text of the current tab; selector picks a CSS subtree and max_chars limits returned characters (default ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}). Waits for loading to finish.`
     ),
     parameters: Schema.obj({
       selector: Schema.opt(Schema.str({ description: 'CSS 选择器，缺省读取整个页面正文' })),
@@ -146,8 +146,8 @@ function createSnapshotBrowserTool(Schema: SchemaBuilder, context: ToolContext):
     name: 'snapshot_browser',
     label: '读取页面结构',
     description: describe(
-      '获取当前页面的可交互元素清单（按钮 / 链接 / 输入框等，带 ref）与文本摘要。操作页面前先调用它，再用 ref 点击或填写',
-      'List interactive elements (buttons, links, inputs, etc.) with stable refs plus a text summary. Use it before clicking or filling, then pass the ref.'
+      '列出当前页面的可交互元素（按钮、链接、输入框等）及稳定 ref，并返回文本摘要；点击或填写前先调用，再用 ref 定位',
+      'List interactive elements (buttons, links, inputs, etc.) with stable refs plus a text summary. Call before clicking or filling, then pass the ref.'
     ),
     parameters: Schema.obj({
       max_nodes: Schema.opt(Schema.num({ description: '返回元素上限，默认 120，最多 300' }))
@@ -177,8 +177,8 @@ function createClickBrowserTool(Schema: SchemaBuilder, context: ToolContext): Ag
     name: 'click_browser',
     label: '点击页面元素',
     description: describe(
-      '点击当前页面元素或视口坐标。优先使用 snapshot_browser 返回的 ref，也可传 CSS selector；canvas / 地图等无 DOM 元素时传 x / y（相对内容区左上角像素）。右键与多次点击可通过 button / click_count 指定',
-      'Click an element or a viewport coordinate. Prefer the ref from snapshot_browser; a CSS selector also works. For canvas or map pages without DOM targets, pass x / y in pixels relative to the content area. Use button / click_count for right-click or repeated clicks.'
+      '点击页面元素或视口坐标；优先用 snapshot_browser 的 ref，其次 CSS selector，无 DOM 目标（canvas / 地图等）时传 x / y 像素（相对内容区左上角）；button / click_count 支持右键与多次点击',
+      'Click an element or viewport coordinate. Prefer the ref from snapshot_browser, then a CSS selector; for canvas or map pages without DOM targets pass x / y in pixels relative to the content area. Use button / click_count for right-click or repeated clicks.'
     ),
     parameters: Schema.obj({
       ref: Schema.opt(Schema.str({ description: 'snapshot_browser 返回的元素 ref，如 e12' })),
@@ -233,8 +233,8 @@ function createFillBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'fill_browser',
     label: '填写页面表单',
     description: describe(
-      '批量填写当前页面表单字段（输入框 / 下拉框 / 复选框 / contenteditable）。下拉框按 option 的 value 或可见文本匹配；字段使用 snapshot_browser 的 ref 或 CSS selector；submit=true 时提交所属表单',
-      'Fill multiple form fields in the current page (inputs, selects, checkboxes, contenteditable). For selects, value matches the option value or visible text. Use refs from snapshot_browser or CSS selectors. Set submit=true to submit the containing form.'
+      '批量填写表单字段（输入框 / 下拉框 / 复选框 / contenteditable），字段用 snapshot_browser 的 ref 或 CSS selector 定位；下拉框按选项 value 或可见文本匹配；submit=true 提交所属表单',
+      'Fill multiple form fields (inputs, selects, checkboxes, contenteditable) using refs from snapshot_browser or CSS selectors. For selects, value matches the option value or visible text. submit=true submits the containing form.'
     ),
     parameters: Schema.obj({
       fields: Schema.arr(
@@ -246,7 +246,7 @@ function createFillBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
         }),
         { description: '待填写字段列表' }
       ),
-      submit: Schema.opt(Schema.bool({ description: '填写后是否提交表单，默认 false' }))
+      submit: Schema.opt(Schema.bool({ description: 'true 填写后提交所属表单，默认 false' }))
     }),
     executionMode: 'sequential',
     execute: async (_toolCallId, params) => {
@@ -284,8 +284,8 @@ function createWaitBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'wait_browser',
     label: '等待页面状态',
     description: describe(
-      '等待页面满足条件：出现 selector、包含 text 或地址包含 url，任一命中即返回；用于等待异步加载与跳转',
-      'Wait until the page matches a selector, contains text, or the URL contains a string. Returns when any condition matches; useful for async loading and navigation.'
+      '等待页面满足任一条件：出现 selector、包含 text 或地址包含 url；用于异步加载与跳转',
+      'Wait until any condition matches: selector appears, text is present, or the URL contains url. Useful for async loading and navigation.'
     ),
     parameters: Schema.obj({
       selector: Schema.opt(Schema.str({ description: '等待出现的 CSS 选择器' })),
@@ -330,8 +330,8 @@ function createScreenshotBrowserTool(Schema: SchemaBuilder, context: ToolContext
     name: 'screenshot_browser',
     label: '页面截图',
     description: describe(
-      '截取右侧「浏览器」当前可见页面并返回截图，用于核对布局、样式与视觉结果。文本模型可能无法查看图片',
-      'Capture the visible page in the right-side Browser panel for layout and visual verification. Text-only models may not be able to view the image.'
+      '截取当前可见页面并返回截图，用于核对布局与样式；仅视觉模型能查看图片',
+      'Capture the visible page for layout and visual verification. Text-only models cannot view the image.'
     ),
     parameters: Schema.obj({}),
     execute: async () => {
@@ -372,8 +372,8 @@ function createInspectBrowserTool(Schema: SchemaBuilder, context: ToolContext): 
     name: 'inspect_browser',
     label: '页面诊断',
     description: describe(
-      '读取当前页面的控制台 warning / error 与加载失败记录，用于排查前端报错、接口失败与白屏问题',
-      'Read console warnings / errors and failed load records for the current page, useful for debugging frontend errors and blank pages.'
+      '读取当前页面的控制台 warning / error 与加载失败记录，用于排查前端报错、接口失败与白屏',
+      'Read console warnings / errors and failed loads for the current page to debug frontend errors, failed requests and blank pages.'
     ),
     parameters: Schema.obj({}),
     execute: async () => {
@@ -405,14 +405,14 @@ function createTabsBrowserTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'browser_tabs',
     label: '管理浏览器标签页',
     description: describe(
-      '管理右侧浏览器标签页：list 列出、select 切换、close 关闭。select / close 需要 tab_id（来自 list）',
-      'Manage right-side browser tabs: list, select, or close. select / close require a tab_id from list.'
+      '管理浏览器标签页：list 列出、select 切换、close 关闭；select / close 需要 tab_id（来自 list）',
+      'Manage browser tabs: list, select or close; select / close require a tab_id from list.'
     ),
     parameters: Schema.obj({
       operation: Schema.oneOf(['list', 'select', 'close'], {
-        description: '操作类型'
+        description: '操作类型：list / select / close'
       }),
-      tab_id: Schema.opt(Schema.str({ description: '标签页 ID（select / close 必填）' }))
+      tab_id: Schema.opt(Schema.str({ description: '标签页 ID，select / close 必填' }))
     }),
     execute: async (_toolCallId, params) => {
       const { operation, tab_id } = params as {
