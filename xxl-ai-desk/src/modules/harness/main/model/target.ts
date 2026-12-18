@@ -1,6 +1,6 @@
 /*
  * 模型目标解析：会话绑定的供应商 / 模型 → 运行时供应商配置。
- *   - 严格模式给用户明确提示（供应商 / 模型缺失、停用、非对话模型）；
+ *   - 严格模式给用户明确提示（供应商 / 模型缺失、停用、非会话模型）；
  *   - 宽松模式用于摘要 / 记忆等后台任务，找不到时返回 null 跳过本次生成。
  *
  * @author xuxueli 2026-11-29
@@ -36,7 +36,7 @@ export function resolveRuntimeTarget(
   if (!bound) {
     return { error: translate(language, 'runtime.modelMissing', [session.modelId]) }
   }
-  /* 嵌入 / 文生图模型不能用于对话，提示重新选择 */
+  /* 嵌入 / 文生图模型不能用于会话，提示重新选择 */
   if (!isSessionModel(bound)) {
     return { error: translate(language, 'runtime.modelNotChat', [session.modelId]) }
   }
@@ -56,7 +56,7 @@ export function resolveFallbackTarget(
   return modelId ? { provider, modelId } : null
 }
 
-/* 选择可对话模型：优先期望值，其次供应商首个可用模型 */
+/* 选择会话模型：优先期望值，其次供应商首个可用模型 */
 function pickModel(models: ModelDescriptor[], preferred: string): string {
   const sessionModels = models.filter((item) => isSessionModel(item))
   if (preferred && sessionModels.some((item) => item.id === preferred)) {

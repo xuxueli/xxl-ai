@@ -165,7 +165,7 @@ const title = computed(() =>
 const reasoningOptions = reasoningLevelOptions()
 const resourcePermissionOptionList = resourcePermissionOptions()
 
-/* 可对话的供应商与模型（供应商域统一过滤） */
+/* 可会话的供应商与模型（供应商域统一过滤） */
 const sessionModels = computed(
   () =>
     provider.sessionProviders.find((item) => item.id === form.value.handleProviderId)?.models ?? []
@@ -206,7 +206,7 @@ function resetForm(): void {
   }
 }
 
-/* 切换供应商：同步首个可对话模型 */
+/* 切换供应商：同步首个会话模型 */
 function onProviderChange(): void {
   const target = provider.sessionProviders.find((item) => item.id === form.value.handleProviderId)
   form.value.handleModelId = target?.models[0]?.id ?? ''

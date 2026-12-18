@@ -31,7 +31,7 @@
     "reasoningLow": "Low",
     "reasoningHigh": "High",
     "reasoningMax": "Max",
-    "reasoningTip": "仅对话模型支持推理等级；Default 由供应商决定，Max 会使用模型支持的最高档",
+    "reasoningTip": "仅选中推理标签的模型支持推理等级；Default 由供应商决定，Max 会使用模型支持的最高档",
     "thinkingActive": "正在思考",
     "thinkingDone": "已完成思考",
     "contextUsage": {

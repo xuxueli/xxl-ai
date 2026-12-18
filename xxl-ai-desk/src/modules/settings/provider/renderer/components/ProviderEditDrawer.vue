@@ -7,7 +7,16 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useProviderStore } from '@modules/settings/provider/renderer'
 import { t } from '@modules/common/renderer/i18n'
-import { CONTEXT_WINDOW_DEFAULT, DEFAULT_MODEL_TYPE, type ModelType } from '@modules/common/shared/model'
+import {
+  CONTEXT_WINDOW_DEFAULT,
+  DEFAULT_MODEL_TYPE,
+  MODEL_TAGS,
+  MODEL_TYPES,
+  isModelTagApplicable,
+  normalizeModelTags,
+  type ModelTag,
+  type ModelType
+} from '@modules/common/shared/model'
 import type { ProviderDTO } from '@modules/settings/provider/shared'
 
 const props = defineProps<{
@@ -31,15 +40,47 @@ interface ModelFormRow {
   id: string
   /* 上下文窗口（空表示使用默认值） */
   contextWindow?: number | null
-  /* 模型类型（通用 / 对话 / 嵌入 / 文生图） */
+  /* 模型类型（会话 / 嵌入 / 文生图） */
   type: ModelType
+  /* 模型标签（推理 / 多模态，按模型类型过滤可用项） */
+  tags: ModelTag[]
 }
 
 const modelRows = ref<ModelFormRow[]>([])
 
-/* 新建一行模型：上下文窗口留空，类型默认通用，保存时回退默认值 */
+/* 新建一行模型：上下文窗口留空，类型默认会话，保存时回退默认值 */
 function createModelRow(id = ''): ModelFormRow {
-  return { id, type: DEFAULT_MODEL_TYPE }
+  return { id, type: DEFAULT_MODEL_TYPE, tags: [] }
+}
+
+/* 模型类型文案 */
+function modelTypeLabel(type: ModelType): string {
+  const keys: Record<ModelType, string> = {
+    session: 'settings.modelTypeSession',
+    embedding: 'settings.modelTypeEmbedding',
+    text_to_image: 'settings.modelTypeTextToImage'
+  }
+  return t(keys[type])
+}
+
+/* 模型标签文案 */
+function modelTagLabel(tag: ModelTag): string {
+  const keys: Record<ModelTag, string> = {
+    reasoning: 'settings.modelTagReasoning',
+    multimodal: 'settings.modelTagMultimodal'
+  }
+  return t(keys[tag])
+}
+
+/* 当前模型类型下可选的标签 */
+function modelTagOptions(type: ModelType): ModelTag[] {
+  return MODEL_TAGS.filter((tag) => isModelTagApplicable(tag, type))
+}
+
+/* 切换模型类型：移除不再适用的标签 */
+function onModelTypeChange(index: number): void {
+  const row = modelRows.value[index]
+  row.tags = normalizeModelTags(row.tags, row.type)
 }
 
 /* 上下文窗口输入展示：千分位分隔 */
@@ -85,7 +126,8 @@ function resetForm(): void {
   modelRows.value = row ? row.models.map((model) => ({
     id: model.id,
     contextWindow: model.contextWindow,
-    type: model.type ?? DEFAULT_MODEL_TYPE
+    type: model.type ?? DEFAULT_MODEL_TYPE,
+    tags: [...(model.tags ?? [])]
   })) : [createModelRow()]
   remoteModels.value = []
   headersText.value = JSON.stringify(row?.headers ?? {}, null, 2)
@@ -182,7 +224,8 @@ async function submit(): Promise<void> {
             Number(item.contextWindow) > 0
               ? Math.round(Number(item.contextWindow))
               : CONTEXT_WINDOW_DEFAULT,
-          type: item.type
+          type: item.type,
+          tags: normalizeModelTags(item.tags, item.type)
         }))
         .filter((item) => item.id)
         .map((item) => [item.id, item])
@@ -264,11 +307,32 @@ async function submit(): Promise<void> {
               :parser="parseContextWindow"
               :placeholder="t('settings.contextWindowPlaceholder')"
             />
-            <el-select v-model="modelRows[index].type" class="model-type">
-              <el-option :label="t('settings.modelTypeGeneral')" value="general" />
-              <el-option :label="t('settings.modelTypeChat')" value="chat" />
-              <el-option :label="t('settings.modelTypeEmbedding')" value="embedding" />
-              <el-option :label="t('settings.modelTypeTextToImage')" value="text_to_image" />
+            <el-select
+              v-model="modelRows[index].type"
+              class="model-type"
+              @change="onModelTypeChange(index)"
+            >
+              <el-option
+                v-for="type in MODEL_TYPES"
+                :key="type"
+                :label="modelTypeLabel(type)"
+                :value="type"
+              />
+            </el-select>
+            <el-select
+              v-model="modelRows[index].tags"
+              class="model-tags"
+              multiple
+              collapse-tags
+              collapse-tags-tooltip
+              :placeholder="t('settings.modelTagsPlaceholder')"
+            >
+              <el-option
+                v-for="tag in modelTagOptions(modelRows[index].type)"
+                :key="tag"
+                :label="modelTagLabel(tag)"
+                :value="tag"
+              />
             </el-select>
             <el-button text class="model-remove" @click="removeModelRow(index)">
               <el-icon><Delete /></el-icon>
@@ -329,20 +393,28 @@ async function submit(): Promise<void> {
 
 .model-editor .model-input {
   flex: 1;
+  min-width: 0;
 }
 
 .model-editor .model-window {
   flex-shrink: 0;
-  width: 130px;
+  width: 120px;
 }
 
 .model-editor .model-type {
   flex-shrink: 0;
-  width: 120px;
+  width: 116px;
+}
+
+.model-editor .model-tags {
+  flex-shrink: 0;
+  width: 146px;
 }
 
 .model-editor .model-remove {
   flex-shrink: 0;
+  width: 28px;
+  padding: 0;
   color: var(--desk-text-tertiary);
 }
 

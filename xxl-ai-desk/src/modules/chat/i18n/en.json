@@ -31,7 +31,7 @@
     "reasoningLow": "Low",
     "reasoningHigh": "High",
     "reasoningMax": "Max",
-    "reasoningTip": "Reasoning is available for chat models only; Default follows the provider, and Max uses the highest level the model supports",
+    "reasoningTip": "Reasoning is available only for models tagged Reasoning; Default follows the provider, and Max uses the highest level the model supports",
     "thinkingActive": "Thinking",
     "thinkingDone": "Thought",
     "contextUsage": {

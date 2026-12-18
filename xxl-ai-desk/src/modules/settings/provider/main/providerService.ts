@@ -22,6 +22,7 @@ import {
   DEFAULT_MODEL_TYPE,
   MODEL_TYPES,
   isSessionModel,
+  normalizeModelTags,
   type ModelType
 } from '@modules/common/shared/model'
 
@@ -49,14 +50,14 @@ function normalizeModel(item: unknown): ProviderModelDTO | null {
   if (!item || typeof item !== 'object') {
     return null
   }
-  const record = item as { id?: unknown; contextWindow?: unknown; type?: unknown }
+  const record = item as { id?: unknown; contextWindow?: unknown; type?: unknown; tags?: unknown }
   const id = typeof record.id === 'string' ? record.id.trim() : ''
   if (!id) {
     return null
   }
   const window = Number(record.contextWindow)
   const valid = Number.isFinite(window) && window > 0
-  /* 类型缺失或非法统一回退通用模型 */
+  /* 类型缺失或非法统一回退会话模型；标签按模型类型过滤 */
   const type: ModelType =
     typeof record.type === 'string' && (MODEL_TYPES as readonly string[]).includes(record.type)
       ? (record.type as ModelType)
@@ -64,7 +65,8 @@ function normalizeModel(item: unknown): ProviderModelDTO | null {
   return {
     id,
     contextWindow: valid ? Math.round(window) : CONTEXT_WINDOW_DEFAULT,
-    type
+    type,
+    tags: normalizeModelTags(record.tags, type)
   }
 }
 
@@ -227,7 +229,7 @@ export async function fetchRemoteModels(input: ProviderModelQuery): Promise<stri
 
 /* 预设模型：统一使用默认上下文窗口，并按给定类型标注 */
 function seedModels(models: Array<{ id: string; type: ModelType }>): ProviderModelDTO[] {
-  return models.map((model) => ({ ...model, contextWindow: CONTEXT_WINDOW_DEFAULT }))
+  return models.map((model) => ({ ...model, contextWindow: CONTEXT_WINDOW_DEFAULT, tags: [] }))
 }
 
 /*
@@ -277,8 +279,8 @@ export function ensureSeedProviders(): void {
       apiKey: '',
       headers: { 'x-opencode-session': '{session}' },
       models: seedModels([
-        { id: 'deepseek-v4.1-flash', type: 'chat' },
-        { id: 'glm-5.3-flash', type: 'general' }
+        { id: 'deepseek-v4.1-flash', type: 'session' },
+        { id: 'glm-5.3-flash', type: 'session' }
       ]),
       enabled: true,
       sort: 2
@@ -289,8 +291,8 @@ export function ensureSeedProviders(): void {
       apiKey: '',
       headers: {},
       models: seedModels([
-        { id: 'qwen3.5:0.8b', type: 'general' },
-        { id: 'qwen3.5:4b', type: 'general' },
+        { id: 'qwen3.5:0.8b', type: 'session' },
+        { id: 'qwen3.5:4b', type: 'session' },
         { id: 'qwen3-embedding:0.6b', type: 'embedding' }
       ]),
       enabled: true,

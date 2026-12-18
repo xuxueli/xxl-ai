@@ -217,7 +217,7 @@
       "providerMissing": "No model provider configured",
       "providerDisabled": "Provider \"{0}\" is disabled",
       "modelMissing": "Model missing or not selected",
-      "modelNotChat": "Model \"{0}\" is not a chat model",
+      "modelNotChat": "Model \"{0}\" is not a session model",
       "instructionTooLong": "Instruction too long (max {0} chars)",
       "memoryTooLong": "Memory too long (max {0} chars)",
       "memoryIntervalRange": "Memory interval must be {0}~{1} minutes",

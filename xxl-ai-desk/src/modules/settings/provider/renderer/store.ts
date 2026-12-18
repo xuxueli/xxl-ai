@@ -18,7 +18,7 @@ export const useProviderStore = defineStore('provider', () => {
   /* 已启用的供应商 */
   const enabledProviders = computed(() => providers.value.filter((item) => item.enabled))
 
-  /* 会话可选供应商：启用的供应商 + 通用 / 对话模型（新建对话与定时任务共用） */
+  /* 会话可选供应商：启用的供应商 + 会话模型（新建对话与定时任务共用） */
   const sessionProviders = computed(() =>
     enabledProviders.value
       .map((item) => ({ ...item, models: item.models.filter((model) => isSessionModel(model)) }))
@@ -81,7 +81,7 @@ export const useProviderStore = defineStore('provider', () => {
   /* 切换当前供应商（同步默认模型） */
   async function selectProvider(providerId: number): Promise<void> {
     const provider = providers.value.find((item) => item.id === providerId)
-    /* 默认模型必须是可对话模型，嵌入 / 文生图模型不进入会话 */
+    /* 默认模型必须是会话模型，嵌入 / 文生图模型不进入会话 */
     await settings.selectProvider(
       providerId,
       provider?.models.find((model) => isSessionModel(model))?.id ?? ''

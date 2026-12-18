@@ -217,7 +217,7 @@
       "providerMissing": "未配置模型供应商",
       "providerDisabled": "供应商「{0}」已停用",
       "modelMissing": "模型不存在或未选择",
-      "modelNotChat": "模型「{0}」不是对话模型",
+      "modelNotChat": "模型「{0}」不是会话模型",
       "instructionTooLong": "指令过长（最多 {0} 字）",
       "memoryTooLong": "记忆过长（最多 {0} 字）",
       "memoryIntervalRange": "记忆间隔需在 {0}~{1} 分钟",

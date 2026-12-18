@@ -106,7 +106,7 @@ export async function buildModels(configs: ProviderModelConfig[]): Promise<Mutab
     const apiKey = config.apiKey || (isLocalBaseUrl(baseUrl) ? 'not-required' : '')
 
     const list: Model<'openai-completions'>[] = config.models.map((model) => {
-      /* 仅对话模型开启推理，通用 / 嵌入 / 文生图模型不发送推理参数 */
+      /* 仅选中推理标签的模型开启推理，其余模型不发送推理参数 */
       const reasoning = isReasoningModel(model)
       return {
         id: model.id,

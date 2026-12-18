@@ -38,7 +38,7 @@ export interface AgentRuntimeOptions {
   sessionId: number
   provider: ProviderModelConfig
   modelId: string
-  /* 推理等级：仅对话模型生效 */
+  /* 推理等级：仅选中推理标签的模型生效 */
   reasoningLevel: ReasoningLevel
   systemPrompt: string
   /* 资源权限（决定工具装配与全局读写范围）与项目根目录（工作区边界） */

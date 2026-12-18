@@ -142,7 +142,7 @@ const currentModel = computed(() => {
   return providerItem?.models.find((item) => item.id === currentModelId.value) ?? null
 })
 
-/* 推理等级只对对话模型展示 */
+/* 推理等级仅在选中推理标签时展示 */
 const showReasoning = computed(() =>
   Boolean(currentModel.value && isReasoningModel(currentModel.value))
 )
@@ -437,7 +437,7 @@ function onKeydown(event: KeyboardEvent): void {
             </template>
           </el-dropdown>
 
-          <!-- 推理等级：仅对话模型展示，文案固定为 Default / Low / High / Max -->
+          <!-- 推理等级：仅选中推理标签时展示，文案固定为 Default / Low / High / Max -->
           <el-dropdown
             v-if="showReasoning"
             trigger="click"
