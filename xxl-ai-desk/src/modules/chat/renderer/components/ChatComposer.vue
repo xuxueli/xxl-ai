@@ -512,26 +512,16 @@ function onKeydown(event: KeyboardEvent): void {
   padding: 8px 8px 10px 14px;
   background: var(--desk-surface-elevated);
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius);
+  border-radius: var(--desk-radius-xl);
   box-shadow: var(--desk-shadow-soft);
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease;
 }
 
 /* 悬浮：轻微加深，提示可输入，不叠加位移或发光 */
 .composer-box:hover {
   border-color: var(--desk-input-border-hover);
-}
-
-/*
- * 聚焦态：只做极轻的边框提亮 + 若有若无的光晕。
- * 黑白主题的品牌色接近纯黑，高比例混色会让边框发黑、发脏；
- * 焦点主要交给输入光标与文字本身表达。
- */
-.composer-box:focus-within {
-  border-color: var(--desk-input-border-focus);
-  box-shadow: var(--desk-shadow-soft), 0 0 0 3px color-mix(in srgb, var(--desk-primary) 6%, transparent);
 }
 
 .composer-box :deep(.el-textarea__inner) {
@@ -544,6 +534,15 @@ function onKeydown(event: KeyboardEvent): void {
   color: var(--desk-text);
   /* 聊天输入框不需要常驻滚动条：8 行内自动撑高，超出后仍可滚轮 / 键盘滚动 */
   scrollbar-width: none;
+}
+
+.composer-box :deep(.el-textarea__inner),
+.composer-box :deep(.el-textarea__inner:hover),
+.composer-box :deep(.el-textarea__inner:focus),
+.composer-box :deep(.el-textarea__inner.is-focus) {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .composer-box :deep(.el-textarea__inner)::-webkit-scrollbar {
@@ -574,7 +573,7 @@ function onKeydown(event: KeyboardEvent): void {
   gap: 6px;
   padding: 3px 6px;
   border: 1px solid var(--desk-border);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-segment-bg);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
@@ -624,18 +623,18 @@ function onKeydown(event: KeyboardEvent): void {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: var(--desk-control-sm);
+  height: var(--desk-control-sm);
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .attach-trigger:hover:not(:disabled) {
@@ -645,7 +644,7 @@ function onKeydown(event: KeyboardEvent): void {
 
 .attach-trigger:disabled {
   cursor: not-allowed;
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
 /* 待发送文件区：输入框与底部操作行之间自动换行 */
@@ -665,14 +664,14 @@ function onKeydown(event: KeyboardEvent): void {
   height: 16px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: transparent;
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .composer-queue-remove:hover {
@@ -688,18 +687,18 @@ function onKeydown(event: KeyboardEvent): void {
   max-width: 220px;
   /* 允许收缩到内容宽度以下，配合 picker-name 省略号 */
   min-width: 0;
-  min-height: 28px;
+  min-height: var(--desk-control-sm);
   box-sizing: border-box;
   padding: 4px 8px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   cursor: pointer;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
   line-height: 20px;
   outline: none;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .picker-trigger:hover {
@@ -744,10 +743,6 @@ function onKeydown(event: KeyboardEvent): void {
 
 :deep(.el-dropdown-menu__item.picker-active .el-icon) {
   color: var(--desk-primary);
-}
-
-:deep(.el-dropdown-menu__item .el-icon) {
-  margin-right: 6px;
 }
 
 .composer-actions {

@@ -97,14 +97,14 @@ const { tabs, activeId, setContainer, activate, openTerminal, disposeTab } = use
   height: 24px;
   padding: 0 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   font-size: var(--desk-font-sm);
   color: var(--desk-text-secondary);
   cursor: pointer;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) ease,
+    color var(--desk-motion-fast) ease;
 }
 
 .terminal-tab:hover {

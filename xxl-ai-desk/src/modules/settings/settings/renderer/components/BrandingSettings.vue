@@ -200,7 +200,7 @@ function formatOpacity(value: number): string {
   justify-content: center;
   overflow: hidden;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
 }
 

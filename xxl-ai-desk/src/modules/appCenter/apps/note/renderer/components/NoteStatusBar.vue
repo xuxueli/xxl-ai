@@ -147,7 +147,7 @@ function onStatusClick(): void {
   margin-left: -6px;
   padding: 0 6px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -225,7 +225,7 @@ function onStatusClick(): void {
 
 .meta-item {
   white-space: nowrap;
-  transition: color 0.15s ease;
+  transition: color var(--desk-motion-fast) ease;
 }
 
 /* 选中长度：主题色胶囊，与常规信息区分 */
@@ -234,7 +234,7 @@ function onStatusClick(): void {
   padding: 0 8px;
   display: inline-flex;
   align-items: center;
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: var(--desk-primary-soft);
   color: var(--desk-primary);
   font-weight: 500;

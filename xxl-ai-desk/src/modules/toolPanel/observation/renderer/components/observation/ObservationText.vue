@@ -75,10 +75,10 @@ onBeforeUnmount(() => {
 .text-input :deep(.el-textarea__inner) {
   padding: 10px;
   border: 1px solid var(--desk-border-soft);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background-color: var(--desk-code-bg);
   color: var(--desk-text);
-  font-family: var(--desk-font-mono, monospace);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   line-height: 1.5;
   box-shadow: none;
@@ -95,7 +95,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 2px 6px;
   border: 1px solid var(--desk-border-soft);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);

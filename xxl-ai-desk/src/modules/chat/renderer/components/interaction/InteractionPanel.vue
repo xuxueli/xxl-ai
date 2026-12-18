@@ -100,7 +100,7 @@ function respond(result: InteractionResult): void {
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--desk-border);
-  border-radius: 12px;
+  border-radius: var(--desk-radius-lg);
   background: var(--desk-surface-elevated);
   box-shadow: var(--desk-shadow-soft);
 }
@@ -172,7 +172,7 @@ function respond(result: InteractionResult): void {
 .interaction-queue {
   flex-shrink: 0;
   padding: 1px 8px;
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: var(--desk-primary-soft);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);

@@ -207,7 +207,7 @@ onBeforeUnmount(stopClock)
 .timestamp-current,
 .timestamp-card {
   border: 1px solid var(--desk-border);
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-elevated);
 }
 
@@ -233,8 +233,8 @@ onBeforeUnmount(stopClock)
 .timestamp-current-value {
   margin-top: 4px;
   color: var(--desk-text);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
-  font-size: 22px;
+  font-family: var(--desk-font-mono);
+  font-size: var(--desk-font-xl);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -280,7 +280,7 @@ onBeforeUnmount(stopClock)
 }
 
 .timestamp-inline-label {
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
 }
 
 /* 日期时间选择：输入框与工具内其它输入框保持一致 */
@@ -289,17 +289,11 @@ onBeforeUnmount(stopClock)
 }
 
 .timestamp-picker :deep(.el-input__wrapper) {
-  height: 28px;
+  height: var(--desk-control-sm);
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   box-shadow: 0 0 0 1px var(--desk-border) inset;
-}
-
-.timestamp-picker :deep(.el-input__wrapper.is-focus) {
-  box-shadow:
-    0 0 0 1px var(--desk-input-border-focus) inset,
-    var(--desk-focus-ring);
 }
 
 .timestamp-picker :deep(.el-input__inner) {
@@ -308,13 +302,13 @@ onBeforeUnmount(stopClock)
 
 /* 日期面板：teleport 到 body，按 popper-class 限定作用域；只影响本工具的选择面板 */
 :global(.timestamp-picker-popper.el-popper) {
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   border-color: var(--desk-border);
   box-shadow: var(--desk-shadow);
 }
 
 :global(.timestamp-picker-popper .el-picker-panel) {
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-elevated);
   color: var(--desk-text);
   font-size: var(--desk-font-xs);

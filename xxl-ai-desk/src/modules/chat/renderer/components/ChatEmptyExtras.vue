@@ -135,7 +135,7 @@ const examples = [
   min-height: 34px;
   padding: 0 10px;
   background: var(--desk-segment-bg);
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--desk-radius-lg) var(--desk-radius-lg);
 }
 
 /* 项目选择：可点击下拉触发器，固定宽度不随项目名长短变化 */
@@ -146,14 +146,14 @@ const examples = [
   width: 150px;
   box-sizing: border-box;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-base);
   cursor: pointer;
   outline: none;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .project-trigger:hover {
@@ -213,7 +213,7 @@ const examples = [
 .example-link {
   color: var(--desk-text-secondary);
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--desk-motion-fast) ease;
 }
 
 .example-link:hover {

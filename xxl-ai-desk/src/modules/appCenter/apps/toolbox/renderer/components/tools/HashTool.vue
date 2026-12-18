@@ -130,7 +130,7 @@ onBeforeUnmount(() => window.clearTimeout(hashTimer))
   padding: 10px 12px 0;
   background: var(--desk-code-bg);
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
 }

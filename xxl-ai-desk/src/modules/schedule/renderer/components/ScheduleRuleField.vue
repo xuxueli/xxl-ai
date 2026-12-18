@@ -198,7 +198,7 @@ function onToChange(value: number | undefined): void {
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: transparent;
   font-family: inherit;
   font-size: var(--desk-font-sm);
@@ -240,7 +240,7 @@ function onToChange(value: number | undefined): void {
   flex-shrink: 0;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .rule-field.is-open .rule-row-icon {
@@ -264,7 +264,7 @@ function onToChange(value: number | undefined): void {
   min-width: 32px;
   padding: 2px 9px;
   border: 1px solid var(--desk-border);
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: transparent;
   font-family: inherit;
   font-size: var(--desk-font-xs);

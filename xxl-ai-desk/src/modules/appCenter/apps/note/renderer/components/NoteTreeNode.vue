@@ -142,7 +142,7 @@ function onActionMenu(event: MouseEvent): void {
   height: 30px;
   padding-right: 34px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   font: inherit;
@@ -193,7 +193,7 @@ function onActionMenu(event: MouseEvent): void {
   height: 22px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-tertiary);
   display: flex;
@@ -213,7 +213,7 @@ function onActionMenu(event: MouseEvent): void {
   width: 12px;
   font-size: var(--desk-icon-xs);
   color: var(--desk-text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .tree-caret.open {

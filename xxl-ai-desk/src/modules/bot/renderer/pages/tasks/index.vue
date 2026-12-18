@@ -485,7 +485,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
 }
 
@@ -530,12 +530,12 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--desk-motion-fast) ease, box-shadow var(--desk-motion-fast) ease;
 }
 
 .task-card:hover {
@@ -569,7 +569,7 @@ onBeforeUnmount(() => {
   max-width: 100%;
   overflow: hidden;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: var(--desk-surface-panel);
   font-size: var(--desk-font-xs);
   color: var(--desk-text-secondary);
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
 .column-empty {
   padding: 18px 8px;
   border: 1px dashed var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   text-align: center;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
@@ -612,7 +612,7 @@ onBeforeUnmount(() => {
 .detail-box {
   padding: 14px 16px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
 }
 
@@ -699,7 +699,7 @@ onBeforeUnmount(() => {
   margin-top: 10px;
   padding: 12px 14px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
 }
 

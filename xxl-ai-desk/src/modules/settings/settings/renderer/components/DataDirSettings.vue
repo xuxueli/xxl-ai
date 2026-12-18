@@ -133,7 +133,7 @@ function onRelaunch(): void {
   margin-top: 6px;
   font-size: var(--desk-font-sm);
   color: var(--desk-text-tertiary);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   word-break: break-all;
 }
 </style>

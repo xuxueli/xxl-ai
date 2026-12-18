@@ -333,7 +333,7 @@ onBeforeUnmount(() => {
   width: 51px;
   height: 51px;
   margin-bottom: 20px;
-  border-radius: 14px;
+  border-radius: var(--desk-radius-lg);
   object-fit: contain;
   box-shadow: var(--desk-shadow);
 }
@@ -346,7 +346,7 @@ onBeforeUnmount(() => {
   margin: 0 auto 16px;
   padding: 8px 12px;
   border: 1px solid color-mix(in srgb, var(--desk-danger) 32%, transparent);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);

@@ -86,7 +86,7 @@ watch(visible, async (value) => {
   font-size: var(--desk-font-base);
   font-weight: 600;
   color: var(--desk-text);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
 }
 
 .tool-desc {

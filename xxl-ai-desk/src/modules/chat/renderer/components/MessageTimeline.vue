@@ -379,7 +379,7 @@ function toolDetailsText(tool: ToolCallState): string {
   top: 4px;
   bottom: 4px;
   width: 2px;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-border);
 }
 
@@ -430,7 +430,7 @@ function toolDetailsText(tool: ToolCallState): string {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--desk-text-tertiary);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
 }
 
@@ -506,8 +506,8 @@ function toolDetailsText(tool: ToolCallState): string {
   overflow: auto;
   background: var(--desk-code-bg);
   border: 1px solid var(--desk-code-border);
-  border-radius: 8px;
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  border-radius: var(--desk-radius-md);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-sm);
   line-height: 1.65;
   color: var(--desk-code-text);

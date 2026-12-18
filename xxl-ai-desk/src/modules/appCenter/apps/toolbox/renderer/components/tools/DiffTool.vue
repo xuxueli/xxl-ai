@@ -185,7 +185,7 @@ onBeforeUnmount(() => window.clearTimeout(diffTimer))
 
 .diff-stat {
   padding: 0 2px;
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -203,8 +203,7 @@ onBeforeUnmount(() => window.clearTimeout(diffTimer))
   min-height: 0;
   overflow: auto;
   background: var(--desk-code-bg);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Cascadia Code',
-    'Liberation Mono', monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   line-height: 20px;
 }

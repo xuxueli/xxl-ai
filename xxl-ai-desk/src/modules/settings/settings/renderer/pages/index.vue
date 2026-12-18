@@ -90,13 +90,11 @@ if (typeof route.query.tab === 'string' && route.query.tab) {
   height: 100%;
   /* 字号与左侧菜单保持一致（14px），统一按钮与主要文案 */
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 /* 供应商编辑抽屉（可能被 teleport 到 body，用 :global 命中），字号与左侧菜单一致 */
 :global(.settings-drawer) {
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 .settings-body {

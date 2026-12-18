@@ -472,14 +472,14 @@ onBeforeUnmount(() => {
   overflow: hidden;
   height: 24px;
   padding: 0 4px 0 8px;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
   cursor: pointer;
   user-select: none;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) ease,
+    color var(--desk-motion-fast) ease;
 }
 
 .tab:hover {
@@ -512,7 +512,7 @@ onBeforeUnmount(() => {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-tertiary);
   font-size: var(--desk-icon-sm);
@@ -538,7 +538,7 @@ onBeforeUnmount(() => {
   width: 24px;
   height: 24px;
   font-size: var(--desk-icon-sm);
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
 }
 
 /* 地址栏：与工具条按钮同高，圆角收敛到 7px */
@@ -551,7 +551,7 @@ onBeforeUnmount(() => {
   height: 24px;
   margin: 0 4px;
   padding: 0 4px 0 10px;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg);
   border: 1px solid var(--desk-border);
 }
@@ -586,7 +586,7 @@ onBeforeUnmount(() => {
   gap: 2px;
   padding: 4px 6px 4px 10px;
   border: 1px solid var(--desk-border);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
   box-shadow: var(--desk-shadow-soft);
 }
@@ -622,7 +622,7 @@ onBeforeUnmount(() => {
   height: 24px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-icon-sm);
@@ -667,7 +667,7 @@ onBeforeUnmount(() => {
   height: 18px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-icon-sm);
@@ -683,7 +683,7 @@ onBeforeUnmount(() => {
   min-width: 34px;
   padding: 0 2px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: transparent;
   color: var(--desk-text);
   font-size: var(--desk-font-xs);
@@ -731,7 +731,7 @@ onBeforeUnmount(() => {
   left: 0;
   width: 40%;
   height: 100%;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-primary);
   animation: load-slide 1.1s ease-in-out infinite;
 }

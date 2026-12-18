@@ -171,7 +171,7 @@ function toggleSummary(no: number): void {
   padding: 14px 16px;
   border: 1px solid var(--desk-border);
   border-left: 3px solid var(--desk-primary);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
 }
 
@@ -396,7 +396,7 @@ function toggleSummary(no: number): void {
 
 .toggle-icon {
   font-size: var(--desk-font-xs);
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .toggle-icon.open {
@@ -408,7 +408,7 @@ function toggleSummary(no: number): void {
   margin-top: 8px;
   padding: 8px 10px;
   overflow: auto;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-content);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);

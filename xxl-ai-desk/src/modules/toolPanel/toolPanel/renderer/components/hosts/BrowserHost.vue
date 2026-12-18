@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
   left: 0;
   width: 40%;
   height: 100%;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-primary);
   animation: host-load-slide 1.1s ease-in-out infinite;
 }

@@ -308,15 +308,15 @@ onUnmounted(() => {
   gap: 5px;
   padding: 5px 12px;
   border: 1px solid var(--desk-border);
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    border-color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .category-chip:hover {
@@ -359,11 +359,11 @@ onUnmounted(() => {
   gap: 8px;
   padding: 14px 16px;
   border: 1px solid var(--desk-border);
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg);
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease;
 }
 
 .discover-card:hover {

@@ -200,7 +200,7 @@ const boundAgent = computed(() => {
   max-width: 200px;
   margin-right: 10px;
   padding: 2px 8px 2px 4px;
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: var(--desk-chip-bg);
 }
 

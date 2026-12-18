@@ -103,7 +103,7 @@ function deny(): void {
 .detail-card {
   overflow: hidden;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
 }
 
@@ -130,7 +130,7 @@ function deny(): void {
   flex: 1;
   min-width: 0;
   color: var(--desk-text-secondary);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   word-break: break-all;
 }
 

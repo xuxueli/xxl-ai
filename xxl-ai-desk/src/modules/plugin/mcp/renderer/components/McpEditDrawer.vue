@@ -453,7 +453,7 @@ watch(visible, (value) => {
 .test-result {
   margin-top: 4px;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-primary-soft);
   font-size: var(--desk-font-sm);
   color: var(--desk-text);
@@ -508,7 +508,7 @@ watch(visible, (value) => {
 
 .test-tool-name {
   flex-shrink: 0;
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   color: var(--desk-text);
 }
 

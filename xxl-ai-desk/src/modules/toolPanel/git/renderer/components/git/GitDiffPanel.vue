@@ -120,7 +120,7 @@ const lines = computed(() => (props.diff ? parseDiff(props.diff) : []))
   display: flex;
   align-items: center;
   border-bottom: 1px solid var(--desk-border);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   color: var(--desk-text-secondary);
   overflow: hidden;
@@ -147,7 +147,7 @@ const lines = computed(() => (props.diff ? parseDiff(props.diff) : []))
   padding: 6px 0;
   background: var(--desk-code-bg);
   color: var(--desk-code-text);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-sm);
   line-height: 1.6;
 }

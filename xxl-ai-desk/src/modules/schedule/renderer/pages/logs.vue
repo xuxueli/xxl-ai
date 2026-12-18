@@ -350,12 +350,6 @@ onBeforeUnmount(() => {
   padding: 16px 28px 40px;
 }
 
-/* 去掉表格底部自带的 1px 间隔线，避免正文末尾出现多余分隔 */
-.table-block :deep(.el-table__inner-wrapper::before),
-.table-block :deep(.el-table::before) {
-  display: none;
-}
-
 .log-toolbar {
   display: flex;
   align-items: center;

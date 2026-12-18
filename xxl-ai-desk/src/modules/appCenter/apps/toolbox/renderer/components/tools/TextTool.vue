@@ -133,7 +133,7 @@ function clear(): void {
   padding: 5px 10px;
   border-top: 1px solid var(--desk-border);
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

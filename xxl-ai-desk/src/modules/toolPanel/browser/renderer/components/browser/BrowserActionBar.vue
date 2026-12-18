@@ -121,7 +121,7 @@ function metaOf(record: BrowserActionRecord): string {
   z-index: 7;
   max-width: calc(100% - 16px);
   border: 1px solid var(--desk-border);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: color-mix(in srgb, var(--desk-bg-elevated) 92%, transparent);
   box-shadow: var(--desk-shadow-soft);
   backdrop-filter: blur(6px);

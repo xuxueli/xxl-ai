@@ -219,21 +219,16 @@ onMounted(() => {
   margin: 0 auto;
   padding: 8px 8px 10px 14px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius);
+  border-radius: var(--desk-radius-xl);
   background: var(--desk-surface-elevated);
   box-shadow: var(--desk-shadow-soft);
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease;
 }
 
 .composer-box:hover {
   border-color: var(--desk-input-border-hover);
-}
-
-.composer-box:focus-within {
-  border-color: var(--desk-input-border-focus);
-  box-shadow: var(--desk-shadow-soft), 0 0 0 3px color-mix(in srgb, var(--desk-primary) 6%, transparent);
 }
 
 .composer-box :deep(.el-textarea__inner) {
@@ -242,6 +237,15 @@ onMounted(() => {
   box-shadow: none;
   font-size: var(--desk-font-base);
   line-height: 1.6;
+}
+
+.composer-box :deep(.el-textarea__inner),
+.composer-box :deep(.el-textarea__inner:hover),
+.composer-box :deep(.el-textarea__inner:focus),
+.composer-box :deep(.el-textarea__inner.is-focus) {
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .composer-queue {
@@ -264,7 +268,7 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   padding: 3px 6px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-panel);
   font-size: var(--desk-font-xs);
 }
@@ -294,7 +298,7 @@ onMounted(() => {
   height: 16px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: transparent;
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);
@@ -329,15 +333,15 @@ onMounted(() => {
   align-items: center;
   gap: 6px;
   max-width: 260px;
-  min-height: 28px;
+  min-height: var(--desk-control-sm);
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .picker-trigger:hover {

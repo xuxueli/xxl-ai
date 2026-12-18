@@ -247,7 +247,7 @@ watch(visible, (open) => {
 }
 
 .github-path {
-  font-family: var(--el-font-family-mono, monospace);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   color: var(--desk-text-secondary);
 }

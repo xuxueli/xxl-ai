@@ -133,7 +133,7 @@ function onEditMemory(row: MemoryDTO): void {
 </script>
 
 <template>
-  <div class="memory-settings">
+  <div>
     <div class="memory-toolbar">
       <div class="memory-search-group">
         <el-input
@@ -187,7 +187,8 @@ function onEditMemory(row: MemoryDTO): void {
         <template #default="{ row }">
           <el-tooltip
             placement="bottom-start"
-            popper-class="memory-content-tooltip"
+            effect="light"
+            popper-class="desk-text-popper"
             :popper-style="tooltipStyle"
             :boundaries-padding="12"
             :show-after="200"
@@ -197,7 +198,7 @@ function onEditMemory(row: MemoryDTO): void {
               {{ previewContent(row.content) }}
             </span>
             <template #content>
-              <div class="memory-tooltip-content">{{ row.content }}</div>
+              <div class="desk-text-content">{{ row.content }}</div>
             </template>
           </el-tooltip>
         </template>
@@ -209,11 +210,11 @@ function onEditMemory(row: MemoryDTO): void {
       </el-table-column>
       <el-table-column :label="t('common.actions')" width="150" align="center">
         <template #default="{ row }">
-          <div class="row-actions">
-            <el-button text type="primary" class="action-trigger" @click="onViewMemory(row)">
+          <div class="desk-row-actions">
+            <el-button text type="primary" @click="onViewMemory(row)">
               {{ t('memory.view') }}
             </el-button>
-            <el-button text type="primary" class="action-trigger" @click="onEditMemory(row)">
+            <el-button text type="primary" @click="onEditMemory(row)">
               {{ t('memory.edit') }}
             </el-button>
           </div>
@@ -249,10 +250,6 @@ function onEditMemory(row: MemoryDTO): void {
 </template>
 
 <style scoped lang="scss">
-.memory-settings {
-  --el-font-size-base: var(--desk-font-base);
-}
-
 .memory-toolbar {
   display: flex;
   align-items: center;
@@ -303,16 +300,6 @@ function onEditMemory(row: MemoryDTO): void {
   cursor: default;
 }
 
-/* 记忆内容悬浮框：限定 teleport 浮层宽度与高度，超长内容内部滚动 */
-:global(.memory-content-tooltip .memory-tooltip-content) {
-  max-height: 200px;
-  overflow: auto;
-  font-size: var(--desk-font-sm);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
 /* 分页：总数在左，页码在右 */
 .memory-pagination {
   display: flex;
@@ -326,20 +313,5 @@ function onEditMemory(row: MemoryDTO): void {
 .memory-total {
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-sm);
-}
-
-/* 操作区：查看 + 修改，单行不换行 */
-.row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  white-space: nowrap;
-}
-
-/* 操作按钮：压缩内边距，避免窄列截断 */
-.action-trigger {
-  margin-left: 0;
-  padding: 4px 6px;
 }
 </style>

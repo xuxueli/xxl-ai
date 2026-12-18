@@ -61,6 +61,5 @@ function backToList(): void {
 .knowledge-body {
   padding: 0 28px 32px;
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 </style>

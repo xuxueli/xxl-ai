@@ -384,7 +384,7 @@ onBeforeUnmount(() => {
 
 .rail-track:focus-visible {
   box-shadow: var(--desk-focus-ring);
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
 }
 
 /* 刻度组：整体垂直居中，等距排列，不随内容高度分散 */
@@ -406,13 +406,13 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
   width: 14px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-text-tertiary);
   opacity: 0.35;
   transition:
-    width 0.15s ease,
-    opacity 0.15s ease,
-    background 0.15s ease;
+    width var(--desk-motion-fast) ease,
+    opacity var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .rail-tick.hovered {
@@ -433,7 +433,7 @@ onBeforeUnmount(() => {
   width: 240px;
   padding: 10px 12px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
   box-shadow: var(--desk-shadow-soft);
   transform: translateY(-50%);

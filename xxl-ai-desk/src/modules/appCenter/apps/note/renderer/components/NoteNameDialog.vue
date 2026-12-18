@@ -262,7 +262,7 @@ async function confirm(): Promise<void> {
 :global(.note-dir-select-popper .el-tree-node__content) {
   height: 30px;
   padding-right: 8px;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
 }
 
 :global(.note-dir-select-popper .el-tree-node__content:hover) {

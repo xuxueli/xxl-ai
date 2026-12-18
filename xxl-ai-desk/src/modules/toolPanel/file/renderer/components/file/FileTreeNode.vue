@@ -121,7 +121,7 @@ function forwardContextMenu(entry: FsEntry, position: { x: number; y: number }):
   font-size: var(--desk-font-sm);
   text-align: left;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   transition:
     background 0.12s ease,
     color 0.12s ease;
@@ -142,7 +142,7 @@ function forwardContextMenu(entry: FsEntry, position: { x: number; y: number }):
   width: 12px;
   font-size: var(--desk-icon-xs);
   color: var(--desk-text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .tree-caret.open {

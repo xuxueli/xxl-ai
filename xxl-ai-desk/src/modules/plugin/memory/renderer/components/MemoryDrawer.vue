@@ -130,7 +130,6 @@ async function onSave(): Promise<void> {
 }
 
 :global(.memory-drawer) {
-  --el-font-size-base: var(--desk-font-base);
   max-width: calc(100vw - 44px);
 }
 </style>

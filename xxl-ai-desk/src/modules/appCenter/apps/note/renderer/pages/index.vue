@@ -335,7 +335,7 @@ onBeforeUnmount(() => {
   height: 24px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-tertiary);
   display: flex;

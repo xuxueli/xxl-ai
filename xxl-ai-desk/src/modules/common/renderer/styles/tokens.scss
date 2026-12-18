@@ -119,7 +119,7 @@
   /* 输入控件悬浮边框：Element 默认取 text-color-disabled（偏深），统一换成柔和混色 */
   --el-border-color-hover: var(--desk-input-border-hover);
   --el-input-hover-border-color: var(--desk-input-border-hover);
-  --el-input-focus-border-color: var(--desk-input-border-focus);
+  --el-input-focus-border-color: var(--desk-border);
   --el-fill-color-light: var(--desk-primary-soft);
   --el-fill-color-lighter: var(--desk-surface-elevated);
   --el-fill-color-blank: var(--desk-surface-content);
@@ -201,9 +201,17 @@
   --desk-chat-width: 880px;
   --desk-chat-gutter: 32px;
   --desk-chat-content-gutter: calc(var(--desk-chat-gutter) + var(--desk-scrollbar-size));
-  --desk-radius-sm: 10px;
-  --desk-radius: 16px;
-  --desk-radius-lg: 22px;
+  /* 圆角阶梯：控件 / 卡片 / 弹层 / 胶囊 */
+  --desk-radius-xs: 4px;
+  --desk-radius-sm: 6px;
+  --desk-radius-md: 8px;
+  --desk-radius-lg: 12px;
+  --desk-radius-xl: 16px;
+  --desk-radius-pill: 999px;
+  /* 控件高度阶梯：紧凑工具条 / 面板控件 / 表单控件 */
+  --desk-control-xs: 24px;
+  --desk-control-sm: 28px;
+  --desk-control-md: 32px;
   --desk-font-2xs: 11px;
   --desk-font-xs: 12px;
   --desk-font-sm: 13px;
@@ -211,6 +219,10 @@
   --desk-font-md: 15px;
   --desk-font-lg: 18px;
   --desk-font-xl: 22px;
+  /* 等宽字体栈：代码、路径、标识符等统一引用 */
+  --desk-font-mono:
+    'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Cascadia Code', 'Liberation Mono',
+    monospace;
   --desk-icon-xs: 12px;
   --desk-icon-sm: 14px;
   --desk-icon-md: 16px;
@@ -219,13 +231,16 @@
 
   /* 动效：折叠面板过渡（JS 兜底复位时长见 common/renderer/composables/useCollapseAnimation.ts） */
   --desk-motion-collapse: 200ms;
+  --desk-motion-fast: 150ms;
   --desk-motion-ease: ease;
 
-  /* Element Plus 基础尺寸 */
+  /* Element Plus 基础尺寸：控件字号与页面正文基准（14px）保持一致 */
   --el-font-size-extra-small: var(--desk-font-xs);
   --el-font-size-small: var(--desk-font-sm);
-  --el-font-size-base: var(--desk-font-md);
-  --el-border-radius-base: 10px;
+  --el-font-size-base: var(--desk-font-base);
+  --el-border-radius-base: var(--desk-radius-md);
+  --el-component-size: var(--desk-control-md);
+  --el-component-size-small: var(--desk-control-xs);
 }
 
 :root.dark {

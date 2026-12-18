@@ -154,7 +154,7 @@ function removeMessage(): void {
 
 .user-bubble {
   padding: 12px 16px;
-  border-radius: 18px 18px 4px 18px;
+  border-radius: var(--desk-radius-xl) var(--desk-radius-xl) var(--desk-radius-xs) var(--desk-radius-xl);
   background: var(--desk-bubble-user);
   color: var(--desk-bubble-user-text);
   font-size: var(--desk-font-base);
@@ -166,7 +166,7 @@ function removeMessage(): void {
 .notice {
   max-width: 80%;
   padding: 4px 10px;
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);
@@ -202,7 +202,7 @@ function removeMessage(): void {
 }
 
 .typing span:nth-child(2) {
-  animation-delay: 0.15s;
+  animation-delay: var(--desk-motion-fast);
 }
 
 .typing span:nth-child(3) {
@@ -238,7 +238,7 @@ function removeMessage(): void {
   gap: 10px;
   margin-top: 4px;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--desk-motion-fast) ease;
 }
 
 .message.user .message-actions {

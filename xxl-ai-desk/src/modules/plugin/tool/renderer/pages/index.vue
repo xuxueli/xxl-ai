@@ -91,7 +91,6 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
 .builtin-body {
   padding: 0 28px 32px;
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 .tool-group {
@@ -110,9 +109,9 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
   gap: 16px;
   margin: 0 -8px;
   padding: 10px 8px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--desk-motion-fast) ease;
 }
 
 .group-head:hover {
@@ -133,7 +132,7 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
 .group-arrow {
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .group-arrow.expanded {
@@ -180,7 +179,7 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
 }
 
 .tool-id {
-  font-family: var(--el-font-family-mono, monospace);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   color: var(--desk-text-secondary);
 }

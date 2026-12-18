@@ -249,7 +249,7 @@ onUnmounted(() => {
         </el-table-column>
         <el-table-column :label="t('common.actions')" width="180" align="center">
           <template #default="{ row }">
-            <div class="row-actions">
+            <div class="desk-row-actions">
               <el-button text type="primary" @click="openDetail(row)">
                 {{ t('plugin.skillCenter.detail') }}
               </el-button>
@@ -302,7 +302,6 @@ onUnmounted(() => {
 .discover-panel {
   padding: 0 28px 32px;
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 .panel-toolbar {
@@ -351,15 +350,15 @@ onUnmounted(() => {
 .board-tab {
   padding: 4px 12px;
   border: 1px solid var(--desk-border);
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease,
-    background 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    border-color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .board-tab:hover {
@@ -417,23 +416,12 @@ onUnmounted(() => {
 }
 
 .source-text {
-  font-family: var(--el-font-family-mono, monospace);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   color: var(--desk-text-secondary);
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
-}
 
-.row-actions :deep(.el-button) {
-  margin-left: 0;
-  padding: 4px 6px;
-}
 
 .install-disabled {
   display: inline-flex;

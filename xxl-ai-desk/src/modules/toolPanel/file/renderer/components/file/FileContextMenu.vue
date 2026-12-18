@@ -152,7 +152,7 @@ function choose(action: 'open' | 'reveal' | 'copy' | 'remove'): void {
   min-width: 176px;
   padding: 4px;
   border: 1px solid var(--desk-border);
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
   box-shadow: var(--desk-shadow);
 }
@@ -164,7 +164,7 @@ function choose(action: 'open' | 'reveal' | 'copy' | 'remove'): void {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);

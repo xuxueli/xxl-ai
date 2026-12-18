@@ -56,11 +56,11 @@ body.resizing-vertical {
 /* 外壳图标按钮：顶栏、面板头部、侧栏等位置共用 */
 .icon-button {
   flex-shrink: 0;
-  width: 30px;
-  height: 30px;
+  width: var(--desk-control-sm);
+  height: var(--desk-control-sm);
   padding: 0;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-tertiary);
   font-size: var(--desk-icon-md);
@@ -70,8 +70,8 @@ body.resizing-vertical {
   cursor: pointer;
   -webkit-app-region: no-drag;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) ease,
+    color var(--desk-motion-fast) ease;
 }
 
 .icon-button:hover {
@@ -83,7 +83,7 @@ body.resizing-vertical {
 .desk-tooltip.el-popper {
   padding: 5px 12px;
   border: 1px solid var(--desk-border);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   font-size: var(--desk-font-sm);
   line-height: 18px;
@@ -106,7 +106,7 @@ body.resizing-vertical {
  */
 .desk-metric-popper.el-popper {
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   border-color: var(--desk-border);
   background: var(--desk-surface-elevated);
   color: var(--desk-text);
@@ -183,7 +183,7 @@ body.resizing-vertical {
   display: block;
   height: 6px;
   margin: 2px 0 4px;
-  border-radius: 3px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-border-soft);
   overflow: hidden;
 }
@@ -192,7 +192,7 @@ body.resizing-vertical {
   display: flex;
   gap: 1px;
   height: 100%;
-  border-radius: 3px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-context-messages);
   overflow: hidden;
 }
@@ -200,7 +200,7 @@ body.resizing-vertical {
 .desk-metric-popper .context-bar-segment {
   min-width: 0;
   height: 100%;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
 }
 
 .desk-metric-popper .context-bar-segment.system {
@@ -228,7 +228,7 @@ body.resizing-vertical {
 .desk-metric-popper .legend-dot {
   width: 8px;
   height: 8px;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
 }
 
 .desk-metric-popper .legend-dot.system {
@@ -246,7 +246,7 @@ body.resizing-vertical {
 
 /* 不可用（如无可后退/前进历史）：弱化且不可点 */
 .icon-button:disabled {
-  opacity: 0.35;
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -293,11 +293,11 @@ body.resizing-vertical {
 }
 
 .desk-toolbar-btn {
-  width: 24px;
-  height: 24px;
+  width: var(--desk-control-xs);
+  height: var(--desk-control-xs);
   padding: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-md);
@@ -320,7 +320,7 @@ body.resizing-vertical {
 }
 
 .desk-toolbar-btn:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: default;
 }
 
@@ -336,7 +336,7 @@ body.resizing-vertical {
 
 ::-webkit-scrollbar-thumb {
   background: var(--desk-scrollbar-thumb);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -383,14 +383,14 @@ body.resizing-vertical {
 .markdown-body img {
   max-width: 100%;
   height: auto;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   vertical-align: middle;
 }
 
 /* 行内小图（段落/列表内）用较小圆角，块级图片保持卡片圆角 */
 .markdown-body p img,
 .markdown-body li img {
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
 }
 
 /* 可点击放大的正文图片 */
@@ -406,7 +406,7 @@ body.resizing-vertical {
   display: block;
   max-width: 100%;
   margin: 0.6em 0;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
 }
 
 .markdown-body video {
@@ -426,7 +426,7 @@ body.resizing-vertical {
 .el-image-viewer__img[style*='max-width'] {
   max-width: 85vw !important;
   max-height: 85vh !important;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
 }
 
 /* 图片加载失败占位 */
@@ -435,7 +435,7 @@ body.resizing-vertical {
   align-items: center;
   padding: 2px 8px;
   border: 1px dashed var(--desk-border-strong);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);
 }
@@ -449,7 +449,7 @@ body.resizing-vertical {
   margin: 0;
   padding: 3px 7px 3px 3px;
   border: 1px solid var(--desk-border);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-segment-bg);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
@@ -465,7 +465,7 @@ body.resizing-vertical {
   min-width: 22px;
   height: 22px;
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-surface-elevated);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-2xs);
@@ -639,12 +639,11 @@ body.resizing-vertical {
 }
 
 .markdown-body code {
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Cascadia Code',
-    'Liberation Mono', monospace;
+  font-family: var(--desk-font-mono);
   font-size: 0.88em;
   background: var(--desk-code-inline-bg);
   padding: 0.16em 0.42em;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
 }
 
 /* 代码块：主题化底色/边框，等宽字体，横向滚动 */
@@ -653,7 +652,7 @@ body.resizing-vertical {
   color: var(--desk-code-text);
   border: 1px solid var(--desk-code-border);
   padding: 14px 16px;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   overflow: auto;
   margin: 0.8em 0;
   line-height: 1.65;
@@ -674,7 +673,7 @@ body.resizing-vertical {
   margin: 0.8em 0;
   padding: 0.3em 1em;
   border-left: 3px solid var(--desk-quote-border, var(--desk-border-strong));
-  border-radius: 0 var(--desk-radius-sm) var(--desk-radius-sm) 0;
+  border-radius: 0 var(--desk-radius-md) var(--desk-radius-md) 0;
   background: var(--desk-panel-bg);
   color: var(--desk-quote, var(--desk-text-secondary));
 }
@@ -699,7 +698,7 @@ body.resizing-vertical {
   margin: 0.8em 0;
   overflow-x: auto;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
 }
 
 .markdown-body table {
@@ -758,15 +757,15 @@ body.resizing-vertical {
   padding: 1px 5px;
   border: 1px solid var(--desk-border-strong);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-panel-bg);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: 0.85em;
 }
 
 .markdown-body mark {
   padding: 0 2px;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
   background: color-mix(in srgb, var(--code-yellow) 30%, transparent);
   color: inherit;
 }
@@ -776,7 +775,7 @@ body.resizing-vertical {
   margin: 0.6em 0;
   padding: 0.4em 0.8em;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
 }
 
 .markdown-body summary {
@@ -901,7 +900,7 @@ body.resizing-vertical {
   padding: 10px 12px;
   overflow-x: auto;
   border: 1px solid var(--desk-border);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
   text-align: center;
 }
@@ -915,7 +914,7 @@ body.resizing-vertical {
 .markdown-body .code-block {
   margin: 0.8em 0;
   border: 1px solid var(--desk-code-border);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   overflow: hidden;
   background: var(--desk-code-bg);
 }
@@ -931,7 +930,7 @@ body.resizing-vertical {
 }
 
 .markdown-body .code-lang {
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
   text-transform: lowercase;
@@ -952,14 +951,14 @@ body.resizing-vertical {
   height: 24px;
   padding: 0 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) ease,
+    color var(--desk-motion-fast) ease;
 }
 
 .markdown-body .code-copy:hover,
@@ -995,6 +994,32 @@ body.resizing-vertical {
 .markdown-body .code-block pre code {
   font-size: var(--desk-font-sm);
   line-height: 1.65;
+}
+
+/* --- 长文本悬浮提示：统一浅色卡片、限宽、多行换行与滚动 --- */
+.el-popper.desk-text-popper {
+  max-width: 360px;
+  padding: 8px 10px;
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius-md);
+  background: var(--desk-surface-elevated);
+  color: var(--desk-text);
+  font-size: var(--desk-font-sm);
+  line-height: 1.6;
+  white-space: normal;
+  word-break: break-word;
+  box-shadow: var(--desk-shadow);
+}
+
+.desk-text-popper .desk-text-content {
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.desk-text-popper .el-popper__arrow {
+  display: none;
 }
 
 /* --- 全局消息提示：限制最大宽度并允许多行换行，避免长错误信息铺满整行 --- */
@@ -1040,15 +1065,29 @@ html.dark .el-button--primary {
 }
 
 /*
- * --- 输入类控件：hover / focus 统一柔和描边 ---
- * Element Plus 在组件内部把 focus 边框写死为 --el-color-primary，黑白主题下接近纯黑，
- * 且悬浮边框默认取 disabled 文字色（偏深）。这里在组件层覆盖变量，避免出现突兀黑框；
- * el-select 的聚焦态直接使用主色，需单独覆盖其 wrapper 阴影。
+ * --- 输入类控件：hover 柔和描边，聚焦不追加焦点框 ---
+ * 输入框已由常态描边与光标表达焦点，focus 时保持与常态一致，避免出现套娃焦点框；
+ * 悬浮边框默认取 disabled 文字色（偏深），统一换成柔和混色。
  */
 .el-input,
 .el-textarea {
   --el-input-hover-border-color: var(--desk-input-border-hover);
-  --el-input-focus-border-color: var(--desk-input-border-focus);
+  --el-input-focus-border-color: var(--desk-border);
+}
+
+.el-input__wrapper.is-focus,
+.el-input__wrapper:focus-within,
+.el-textarea__inner:focus,
+.el-textarea__inner.is-focus {
+  box-shadow: 0 0 0 1px var(--el-border-color) inset !important;
+  outline: none !important;
+}
+
+/* 原生输入控件不绘制浏览器默认焦点框 */
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none !important;
 }
 
 .el-select__wrapper.is-hovering:not(.is-focused) {
@@ -1056,7 +1095,8 @@ html.dark .el-button--primary {
 }
 
 .el-select__wrapper.is-focused {
-  box-shadow: 0 0 0 1px var(--desk-input-border-focus) inset;
+  box-shadow: 0 0 0 1px var(--el-border-color) inset !important;
+  outline: none !important;
 }
 
 /* --- 表格：表面色 / 边框 / 悬浮态统一走主题令牌，避免组件默认灰与主题脱节 --- */
@@ -1068,6 +1108,32 @@ html.dark .el-button--primary {
   --el-table-text-color: var(--desk-text);
   --el-table-row-hover-bg-color: color-mix(in srgb, var(--desk-primary) 6%, transparent);
   --el-table-border-color: var(--desk-border);
+}
+
+/* --- 去掉表格底部自带的 1px 间隔线，避免正文末尾出现多余分隔 --- */
+.el-table__inner-wrapper::before {
+  display: none;
+}
+
+/* --- 表格行内操作：各列表页共用，统一间距与按钮内边距 --- */
+.desk-row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+
+.desk-row-actions .el-button {
+  margin-left: 0;
+  padding: 4px 6px;
+}
+
+/* --- 表格空状态提示文案：各列表页共用 --- */
+.desk-empty-tip {
+  margin-bottom: 12px;
+  font-size: var(--desk-font-xs);
+  color: var(--desk-text-tertiary);
 }
 
 /* --- 表格空状态：清除空文本 60px 行高与 50% 宽度约束，避免文案与按钮之间出现大段留白 --- */
@@ -1092,9 +1158,18 @@ html.dark .el-button--primary {
   --el-button-disabled-text-color: var(--desk-text-tertiary);
 }
 
-/* --- 按钮聚焦：Element Plus 默认 2px 深色焦点环（弹窗自动聚焦确认按钮时尤其显眼），统一去除 --- */
+/* --- 键盘焦点：仅键盘导航触发，统一可见焦点环；鼠标点击不出现 --- */
+button:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--theme-brand) 55%, transparent);
+  outline-offset: 1px;
+}
+
+/* 按钮组件：Element Plus 默认 2px 深色焦点环（弹窗自动聚焦确认按钮时尤其显眼），换成柔和品牌环 */
 .el-button:focus-visible {
   outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-brand) 35%, transparent);
 }
 
 /* --- 模型选择下拉：供应商为分组标题、模型缩进，体现两级层次 --- */
@@ -1167,6 +1242,11 @@ html.dark .el-button--primary {
 
 .el-dropdown-menu__item > .el-icon:first-child {
   margin-right: 8px;
+}
+
+/* 选择器下拉选项字号与下拉菜单保持一致 */
+.el-select-dropdown__item {
+  font-size: var(--desk-font-sm);
 }
 
 

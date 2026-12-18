@@ -520,7 +520,7 @@ onBeforeUnmount(() => {
   height: 26px;
   padding: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   /* 与项目名左侧图标同尺寸：button 默认不继承字号，需显式指定 */
@@ -586,7 +586,7 @@ onBeforeUnmount(() => {
   min-width: 176px;
   padding: 4px;
   border: 1px solid var(--desk-border);
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
   box-shadow: var(--desk-shadow);
 }
@@ -598,7 +598,7 @@ onBeforeUnmount(() => {
   width: 100%;
   padding: 7px 10px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);

@@ -182,7 +182,7 @@ async function onReveal(): Promise<void> {
 
 .meta-card {
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-panel-bg);
 }
 
@@ -217,7 +217,7 @@ async function onReveal(): Promise<void> {
 }
 
 .mono {
-  font-family: var(--el-font-family-mono, monospace);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
 }
 

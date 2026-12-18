@@ -275,7 +275,7 @@ function statusLabel(status: number): string {
 </script>
 
 <template>
-  <div class="knowledge-doc-panel">
+  <div>
     <div class="doc-toolbar">
       <div class="doc-toolbar-left">
         <el-button @click="emit('back')">
@@ -342,23 +342,23 @@ function statusLabel(status: number): string {
       </el-table-column>
       <el-table-column :label="t('common.actions')" width="260">
         <template #default="{ row }">
-          <div class="row-actions">
+          <div class="desk-row-actions">
             <el-button
               text
               type="primary"
-              class="action-trigger"
+             
               :loading="vectorizingId === row.id"
               @click="onVectorize(row)"
             >
               {{ t('knowledge.vectorize') }}
             </el-button>
-            <el-button text type="primary" class="action-trigger" @click="onDownload(row)">
+            <el-button text type="primary" @click="onDownload(row)">
               {{ t('knowledge.download') }}
             </el-button>
-            <el-button text type="primary" class="action-trigger" @click="onEdit(row)">
+            <el-button text type="primary" @click="onEdit(row)">
               {{ t('knowledge.editDoc') }}
             </el-button>
-            <el-button text type="danger" class="action-trigger" @click="onDelete(row)">
+            <el-button text type="danger" @click="onDelete(row)">
               {{ t('common.delete') }}
             </el-button>
           </div>
@@ -407,14 +407,15 @@ function statusLabel(status: number): string {
           <template #default="{ row }">
             <el-tooltip
               placement="top-start"
-              popper-class="knowledge-hit-tooltip"
+              effect="light"
+              popper-class="desk-text-popper"
               :popper-style="hitTipStyle"
               :show-after="200"
               :enterable="true"
             >
               <span class="hit-text" @mouseenter="syncHitTipWidth($event)">{{ row.text }}</span>
               <template #content>
-                <div class="hit-tooltip-content">{{ row.text }}</div>
+                <div class="desk-text-content">{{ row.text }}</div>
               </template>
             </el-tooltip>
           </template>
@@ -463,10 +464,6 @@ function statusLabel(status: number): string {
 </template>
 
 <style scoped lang="scss">
-.knowledge-doc-panel {
-  --el-font-size-base: var(--desk-font-base);
-}
-
 .doc-toolbar {
   display: flex;
   align-items: center;
@@ -494,18 +491,7 @@ function statusLabel(status: number): string {
   color: var(--desk-text);
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 2px;
-  white-space: nowrap;
-}
 
-.action-trigger {
-  margin-left: 0;
-  padding: 4px 6px;
-}
 
 /* 编辑抽屉：表单撑满主体，正文输入框占满剩余高度 */
 :global(.knowledge-doc-edit-drawer .el-drawer__body) {
@@ -591,7 +577,6 @@ function statusLabel(status: number): string {
 
 /* 向量检测弹窗：字体与文档管理表格一致（弹层挂到 body，需全局声明） */
 :global(.knowledge-search-dialog) {
-  --el-font-size-base: var(--desk-font-base);
   max-width: 92vw;
 }
 
@@ -603,18 +588,5 @@ function statusLabel(status: number): string {
   white-space: nowrap;
 }
 
-:global(.knowledge-hit-tooltip) {
-  box-sizing: border-box;
-  max-width: calc(100vw - 32px);
-  max-height: calc(100vh - 24px);
-}
 
-:global(.knowledge-hit-tooltip .hit-tooltip-content) {
-  max-height: min(240px, calc(100vh - 96px));
-  overflow: auto;
-  font-size: var(--desk-font-sm);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
 </style>

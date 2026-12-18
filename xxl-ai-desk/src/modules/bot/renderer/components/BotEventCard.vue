@@ -121,7 +121,7 @@ const statusType = computed(() => {
   padding: 12px 14px;
   border: 1px solid var(--desk-border);
   border-left: 3px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
 }
 
@@ -169,7 +169,7 @@ const statusType = computed(() => {
   gap: 5px;
   height: 20px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: var(--desk-surface-content);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
@@ -266,7 +266,7 @@ const statusType = computed(() => {
   max-width: 100%;
   padding: 2px 8px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-surface-content);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);

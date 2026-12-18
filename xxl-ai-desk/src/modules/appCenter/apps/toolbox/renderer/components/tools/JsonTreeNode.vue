@@ -121,8 +121,7 @@ watch(
 
 <style scoped lang="scss">
 .json-node {
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, 'Cascadia Code',
-    'Liberation Mono', monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-sm);
   line-height: var(--toolbox-code-line-height, 22px);
 }
@@ -157,8 +156,8 @@ watch(
 }
 
 .json-node-toggle .el-icon {
-  font-size: 10px;
-  transition: transform 0.15s ease;
+  font-size: var(--desk-font-2xs);
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .json-node-toggle .el-icon.rotated {

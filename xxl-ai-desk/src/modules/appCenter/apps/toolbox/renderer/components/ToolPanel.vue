@@ -55,7 +55,7 @@ defineProps<{
   flex-shrink: 0;
   width: 24px;
   height: 24px;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   display: flex;
   align-items: center;
   justify-content: center;

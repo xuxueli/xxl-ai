@@ -283,7 +283,7 @@ function onSave(): void {
   border-right: 1px solid var(--desk-code-border);
   text-align: right;
   color: var(--desk-text-tertiary);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   /* 与 CodeEditor 行号栏保持一致：小字号 + 紧凑间距 */
   font-size: var(--desk-font-xs);
   line-height: 22px;
@@ -301,7 +301,7 @@ function onSave(): void {
   margin: 0;
   padding: 12px 18px;
   color: var(--desk-code-text);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-sm);
   line-height: 22px;
   white-space: pre;
@@ -339,7 +339,7 @@ function onSave(): void {
 .viewer-media video {
   max-width: 100%;
   max-height: 100%;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-media-backdrop);
 }
 
@@ -363,7 +363,7 @@ function onSave(): void {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   cursor: zoom-in;
 }
 

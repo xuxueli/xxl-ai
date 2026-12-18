@@ -463,7 +463,6 @@ async function onSave(): Promise<void> {
   gap: 12px;
   padding-bottom: 12px;
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 :global(.schedule-drawer .el-drawer__body) {

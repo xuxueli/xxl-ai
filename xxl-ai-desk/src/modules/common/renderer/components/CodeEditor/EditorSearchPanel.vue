@@ -246,7 +246,7 @@ defineExpose({ refreshCount: scheduleCount })
   max-width: calc(100% - 24px);
   padding: 10px;
   border: 1px solid var(--desk-border);
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
   box-shadow: var(--desk-shadow);
   color: var(--desk-text);
@@ -286,7 +286,7 @@ defineExpose({ refreshCount: scheduleCount })
   height: 28px;
   padding: 0 10px;
   border: 1px solid var(--desk-border);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   outline: none;
   background: var(--desk-surface-content);
   color: var(--desk-text);
@@ -295,11 +295,6 @@ defineExpose({ refreshCount: scheduleCount })
 
 .editor-search-field::placeholder {
   color: var(--desk-text-tertiary);
-}
-
-.editor-search-field:focus {
-  border-color: var(--desk-input-border-focus);
-  box-shadow: var(--desk-focus-ring);
 }
 
 .editor-search-count {
@@ -316,7 +311,7 @@ defineExpose({ refreshCount: scheduleCount })
   height: 26px;
   padding: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   display: flex;
@@ -340,7 +335,7 @@ defineExpose({ refreshCount: scheduleCount })
   height: 28px;
   padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-primary-soft);
   color: var(--desk-primary);
   font-size: var(--desk-font-xs);

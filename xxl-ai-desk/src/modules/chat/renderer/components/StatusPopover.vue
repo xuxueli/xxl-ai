@@ -57,7 +57,7 @@ const open = ref(false)
   height: 22px;
   padding: 0 7px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-tertiary);
   font: inherit;

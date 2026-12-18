@@ -139,7 +139,7 @@ function formatInstalls(value: number): string {
   grid-template-columns: 88px minmax(0, 1fr);
   gap: 10px 12px;
   padding: 14px 16px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-panel-bg);
   font-size: var(--desk-font-sm);
 }
@@ -155,7 +155,7 @@ function formatInstalls(value: number): string {
 }
 
 .mono {
-  font-family: var(--el-font-family-mono, monospace);
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
 }
 

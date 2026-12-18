@@ -158,7 +158,7 @@ watch(activeKey, async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .outline-caret.open {
@@ -175,7 +175,7 @@ watch(activeKey, async () => {
   min-height: 28px;
   padding: 0 8px 0 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font: inherit;

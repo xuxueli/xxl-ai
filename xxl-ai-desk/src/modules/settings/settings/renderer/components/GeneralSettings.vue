@@ -37,7 +37,7 @@ const language = computed<AppSettings['language']>({
   <div>
     <el-form label-position="top" class="settings-form">
       <el-form-item :label="t('settings.appearance')">
-        <el-radio-group v-model="appearance" class="soft-radio">
+        <el-radio-group v-model="appearance">
           <el-radio-button value="light">{{ t('settings.appearanceLight') }}</el-radio-button>
           <el-radio-button value="dark">{{ t('settings.appearanceDark') }}</el-radio-button>
           <el-radio-button value="system">{{ t('settings.appearanceSystem') }}</el-radio-button>
@@ -69,7 +69,7 @@ const language = computed<AppSettings['language']>({
         </div>
       </el-form-item>
       <el-form-item :label="t('settings.language')">
-        <el-radio-group v-model="language" class="soft-radio">
+        <el-radio-group v-model="language">
           <el-radio-button value="zh">{{ t('settings.languageZh') }}</el-radio-button>
           <el-radio-button value="en">{{ t('settings.languageEn') }}</el-radio-button>
         </el-radio-group>
@@ -114,14 +114,14 @@ const language = computed<AppSettings['language']>({
   gap: 6px;
   padding: 6px;
   border: 1px solid var(--desk-border);
-  border-radius: 9px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
   color: var(--desk-text);
   font: inherit;
   cursor: pointer;
   transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
+    border-color var(--desk-motion-fast),
+    box-shadow var(--desk-motion-fast);
 }
 
 .theme-card:hover {
@@ -138,7 +138,7 @@ const language = computed<AppSettings['language']>({
   display: flex;
   height: 38px;
   border: 1px solid var(--theme-border);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   overflow: hidden;
 }
 

@@ -261,18 +261,12 @@ function collapseAll(): void {
 
 /* 下拉框与工具栏按钮同尺寸：28px 高、6px 圆角、12px 字号 */
 .json-indent-select :deep(.el-select__wrapper) {
-  min-height: 28px;
-  height: 28px;
+  min-height: var(--desk-control-sm);
+  height: var(--desk-control-sm);
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   box-shadow: 0 0 0 1px var(--desk-border) inset;
-}
-
-.json-indent-select :deep(.el-select__wrapper.is-focused) {
-  box-shadow:
-    0 0 0 1px var(--desk-input-border-focus) inset,
-    var(--desk-focus-ring);
 }
 
 .json-indent-select :deep(.el-select__selected-item) {
@@ -297,7 +291,7 @@ function collapseAll(): void {
 /* 缩进下拉弹层：teleport 到 body，按 popper-class 限定作用域 */
 :global(.json-indent-popper.el-popper) {
   padding: 4px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   border-color: var(--desk-border);
   box-shadow: var(--desk-shadow);
 }
@@ -309,7 +303,7 @@ function collapseAll(): void {
 :global(.json-indent-popper .el-select-dropdown__item) {
   height: 28px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
   line-height: 28px;

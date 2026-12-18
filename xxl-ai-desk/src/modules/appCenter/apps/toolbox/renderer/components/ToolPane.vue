@@ -32,7 +32,7 @@ defineProps<{
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--desk-border);
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-elevated);
 }
 

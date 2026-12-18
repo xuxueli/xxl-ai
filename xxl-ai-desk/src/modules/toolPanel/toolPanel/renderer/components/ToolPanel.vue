@@ -222,15 +222,15 @@ function toggleFocus(): void {
   height: 24px;
   padding: 0 9px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) ease,
+    color var(--desk-motion-fast) ease;
 }
 
 .tool-tab:hover {
@@ -260,7 +260,7 @@ function toggleFocus(): void {
 .tool-actions .icon-button {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
 }
 
 /* 聚焦模式下保持按钮高亮，提示当前面板已放大 */

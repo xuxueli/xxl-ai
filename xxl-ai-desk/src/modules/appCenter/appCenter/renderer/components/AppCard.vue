@@ -119,11 +119,11 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   min-height: 168px;
   padding: 16px;
   border: 1px solid var(--desk-border);
-  border-radius: 12px;
+  border-radius: var(--desk-radius-lg);
   background: var(--desk-surface-content);
   transition:
-    border-color 0.15s ease,
-    box-shadow 0.15s ease;
+    border-color var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease;
 }
 
 .app-card:hover {
@@ -148,7 +148,7 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   flex-shrink: 0;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--desk-radius-lg);
   background: var(--desk-primary-soft);
   color: var(--desk-primary);
   display: flex;
@@ -189,7 +189,7 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   flex-shrink: 0;
   padding: 1px 6px;
   border: 1px solid var(--desk-border);
-  border-radius: 5px;
+  border-radius: var(--desk-radius-sm);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-2xs);
   line-height: 16px;
@@ -239,7 +239,7 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   margin: auto -16px -16px;
   padding: 7px 14px;
   border-top: 1px solid var(--desk-border);
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--desk-radius-lg) var(--desk-radius-lg);
   background: var(--desk-surface-sidebar);
   display: flex;
   align-items: center;
@@ -249,9 +249,9 @@ const statusActive = computed(() => installed.value && props.app.enabled)
 
 /* 脚部按钮紧凑化，避免按钮高度撑高整条操作栏 */
 .app-actions :deep(.el-button) {
-  height: 26px;
+  height: var(--desk-control-xs);
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   font-size: var(--desk-font-xs);
 }
 

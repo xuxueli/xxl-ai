@@ -90,9 +90,15 @@ async function toggleProvider(row: ProviderDTO, value: boolean): Promise<void> {
       />
       <el-table-column :label="t('settings.models')" min-width="200">
         <template #default="{ row }">
-          <el-tooltip v-if="row.models.length > 0" placement="top" :show-after="150" effect="dark">
+          <el-tooltip
+            v-if="row.models.length > 0"
+            placement="top"
+            effect="light"
+            :show-after="200"
+            popper-class="desk-text-popper"
+          >
             <template #content>
-              <div class="model-tooltip">
+              <div class="desk-text-content">
                 <div v-for="model in row.models" :key="model.id">
                   {{ model.id }} · {{ model.contextWindow.toLocaleString('en-US') }}
                 </div>
@@ -117,7 +123,7 @@ async function toggleProvider(row: ProviderDTO, value: boolean): Promise<void> {
       </el-table-column>
       <el-table-column :label="t('common.actions')" width="170" align="center">
         <template #default="{ row }">
-          <div class="row-actions">
+          <div class="desk-row-actions">
             <el-button text type="primary" @click="openEdit(row)">{{ t('common.edit') }}</el-button>
             <el-button text type="danger" @click="removeProvider(row)">
               {{ t('common.delete') }}
@@ -172,19 +178,4 @@ async function toggleProvider(row: ProviderDTO, value: boolean): Promise<void> {
   --el-tag-text-color: var(--desk-text-secondary);
 }
 
-.model-tooltip {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-/* 供应商操作列：按钮不换行 */
-.row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-}
 </style>

@@ -279,7 +279,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
 .target-box {
   position: absolute;
   border: 2px solid var(--desk-agent-accent);
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: color-mix(in srgb, var(--desk-agent-accent) 14%, transparent);
   box-shadow:
     0 0 0 3px var(--desk-agent-contrast),
@@ -396,7 +396,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   max-width: 300px;
   padding: 5px 12px;
   border: 1px solid color-mix(in srgb, var(--desk-agent-contrast) 55%, transparent);
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: linear-gradient(135deg, var(--desk-agent-accent) 0%, var(--desk-agent-accent-2) 100%);
   color: var(--desk-agent-contrast);
   box-shadow:

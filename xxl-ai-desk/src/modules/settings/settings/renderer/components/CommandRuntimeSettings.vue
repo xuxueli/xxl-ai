@@ -165,7 +165,7 @@ function showDetectResult(result: RuntimeDetectResult): void {
       <div class="runtime-group-title">Node</div>
       <div class="runtime-field">
         <span class="runtime-field-label">{{ t('settings.runtimeSource') }}</span>
-        <el-radio-group v-model="nodeMode" class="soft-radio">
+        <el-radio-group v-model="nodeMode">
           <el-radio-button value="builtin">{{ t('settings.nodeBuiltin') }}</el-radio-button>
           <el-radio-button value="custom">{{ t('settings.nodeCustom') }}</el-radio-button>
         </el-radio-group>
@@ -242,7 +242,7 @@ function showDetectResult(result: RuntimeDetectResult): void {
   padding: 14px 16px;
   margin-bottom: 12px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
 }
 

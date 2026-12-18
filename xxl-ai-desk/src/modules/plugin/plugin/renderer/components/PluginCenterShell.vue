@@ -85,7 +85,7 @@ const emit = defineEmits<{ 'update:active': [key: string] }>()
   font-size: var(--desk-font-base);
   color: var(--desk-text-secondary);
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--desk-motion-fast) ease;
 }
 
 .plugin-tab-item:hover {
@@ -104,7 +104,7 @@ const emit = defineEmits<{ 'update:active': [key: string] }>()
   right: 0;
   bottom: -1px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-primary);
 }
 

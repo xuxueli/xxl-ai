@@ -70,7 +70,7 @@ const settings = useSettingsStore()
 .about-logo {
   width: 56px;
   height: 56px;
-  border-radius: 16px;
+  border-radius: var(--desk-radius-xl);
   object-fit: contain;
   flex-shrink: 0;
   box-shadow: var(--desk-shadow);
@@ -85,7 +85,7 @@ const settings = useSettingsStore()
 
 .about-list {
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   overflow: hidden;
   background: var(--desk-bg-elevated);
 }
@@ -110,7 +110,7 @@ const settings = useSettingsStore()
 
 .about-value {
   color: var(--desk-text);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-sm);
 }
 

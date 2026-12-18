@@ -42,12 +42,12 @@ const emit = defineEmits<{ click: [] }>()
   gap: 8px;
   padding: 8px 12px;
   margin-bottom: 2px;
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   cursor: pointer;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-base);
   font-weight: 400;
-  transition: background 0.15s ease;
+  transition: background var(--desk-motion-fast) ease;
   -webkit-app-region: no-drag;
 }
 

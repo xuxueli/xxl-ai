@@ -472,8 +472,8 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
   cursor: pointer;
   box-shadow: var(--desk-shadow);
   transition:
-    color 0.15s ease,
-    border-color 0.15s ease;
+    color var(--desk-motion-fast) ease,
+    border-color var(--desk-motion-fast) ease;
 }
 
 .scroll-to-bottom:hover {

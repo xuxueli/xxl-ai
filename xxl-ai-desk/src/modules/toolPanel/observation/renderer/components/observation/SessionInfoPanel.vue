@@ -669,7 +669,7 @@ onBeforeUnmount(stopSummaryPolling)
   height: 4px;
   margin-bottom: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--desk-radius-pill);
   background: var(--desk-border-soft);
 }
 
@@ -720,7 +720,6 @@ onBeforeUnmount(stopSummaryPolling)
 }
 
 :global(.summary-drawer) {
-  --el-font-size-base: var(--desk-font-base);
   max-width: calc(100vw - 44px);
 }
 

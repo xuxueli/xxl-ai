@@ -136,7 +136,7 @@ function toolCount(tools: AgentDTO['tools']): number {
         </el-table-column>
         <el-table-column :label="t('common.actions')" width="120" align="center">
           <template #default="{ row }">
-            <div class="row-actions">
+            <div class="desk-row-actions">
               <el-button text type="primary" @click="onEdit(row)">
                 {{ t('common.edit') }}
               </el-button>
@@ -181,7 +181,6 @@ function toolCount(tools: AgentDTO['tools']): number {
 .agent-body {
   padding: 0 28px 32px;
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 .panel-toolbar {
@@ -210,16 +209,5 @@ function toolCount(tools: AgentDTO['tools']): number {
   color: var(--desk-text);
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  white-space: nowrap;
-}
 
-.row-actions :deep(.el-button) {
-  margin-left: 0;
-  padding: 4px 6px;
-}
 </style>

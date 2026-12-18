@@ -77,7 +77,7 @@ function onClick(): void {
   cursor: grab;
   padding: 3px 6px 3px 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
@@ -100,7 +100,7 @@ function onClick(): void {
   width: 12px;
   font-size: var(--desk-icon-xs);
   color: var(--desk-text-tertiary);
-  transition: transform 0.15s ease;
+  transition: transform var(--desk-motion-fast) ease;
 }
 
 .tree-caret.open {

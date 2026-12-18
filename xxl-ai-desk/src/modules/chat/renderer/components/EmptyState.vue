@@ -103,7 +103,7 @@ onBeforeUnmount(stopTyping)
 .empty-logo {
   width: 51px;
   height: 51px;
-  border-radius: 14px;
+  border-radius: var(--desk-radius-lg);
   object-fit: contain;
   margin-bottom: 24px;
   box-shadow: var(--desk-shadow);
@@ -116,7 +116,7 @@ onBeforeUnmount(stopTyping)
   min-height: 32px;
   margin: 0 0 10px;
   /* 每次进入新建对话页的轻量淡入（非首次不再逐字） */
-  animation: empty-title-fade-in 0.15s ease-out;
+  animation: empty-title-fade-in var(--desk-motion-fast) ease-out;
 }
 
 @keyframes empty-title-fade-in {

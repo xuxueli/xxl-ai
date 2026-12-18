@@ -79,7 +79,7 @@ const failed = computed(() => props.result?.failed ?? [])
   gap: 8px;
   padding: 10px 14px;
   border: 1px solid var(--desk-border-soft);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
 }
 
@@ -131,7 +131,7 @@ const failed = computed(() => props.result?.failed ?? [])
   align-items: flex-start;
   gap: 8px;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
 }
 
 .import-row.success {

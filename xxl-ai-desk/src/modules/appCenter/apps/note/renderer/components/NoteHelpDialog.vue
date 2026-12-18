@@ -138,7 +138,7 @@ const shortcutRows = computed<ShortcutRow[]>(() => [
   gap: 16px;
   min-height: 30px;
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
 }
 
 .help-row:hover {
@@ -165,10 +165,10 @@ const shortcutRows = computed<ShortcutRow[]>(() => [
 .help-code {
   min-width: 0;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-surface-content);
   color: var(--desk-text);
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
   font-size: var(--desk-font-xs);
   white-space: pre-wrap;
   word-break: break-all;
@@ -186,7 +186,7 @@ const shortcutRows = computed<ShortcutRow[]>(() => [
   min-width: 22px;
   padding: 1px 6px;
   border: 1px solid var(--desk-border);
-  border-radius: 4px;
+  border-radius: var(--desk-radius-xs);
   background: var(--desk-bg-elevated);
   color: var(--desk-text-secondary);
   font-family: inherit;

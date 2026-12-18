@@ -329,7 +329,6 @@ watch([visible, () => props.draft], ([opened]) => {
   padding-bottom: 12px;
   overflow-x: hidden;
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 /* 抽屉正文禁止横向滚动：超长内容用省略号与悬浮提示表达 */
@@ -349,14 +348,14 @@ watch([visible, () => props.draft], ([opened]) => {
   gap: 8px;
   padding: 6px 10px 6px 6px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    border-color 0.15s ease,
-    background 0.15s ease;
+    border-color var(--desk-motion-fast) ease,
+    background var(--desk-motion-fast) ease;
 }
 
 .preset-option:hover {

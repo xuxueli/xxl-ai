@@ -104,7 +104,7 @@ function removeMessage(): void {
   background: var(--desk-bubble-user);
   color: var(--desk-bubble-user-text);
   padding: 12px 16px;
-  border-radius: 18px 18px 4px 18px;
+  border-radius: var(--desk-radius-xl) var(--desk-radius-xl) var(--desk-radius-xs) var(--desk-radius-xl);
   font-size: var(--desk-font-base);
   line-height: 1.6;
   white-space: pre-wrap;
@@ -127,7 +127,7 @@ function removeMessage(): void {
   justify-content: flex-start;
   gap: 10px;
   opacity: 0;
-  transition: opacity 0.15s ease;
+  transition: opacity var(--desk-motion-fast) ease;
 }
 
 .message.user .message-actions {

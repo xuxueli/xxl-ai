@@ -124,7 +124,7 @@ function onOpenDocs(row: KnowledgeBaseDTO): void {
 </script>
 
 <template>
-  <div class="knowledge-list">
+  <div>
     <div class="knowledge-toolbar">
       <el-input
         v-model="keyword"
@@ -170,14 +170,14 @@ function onOpenDocs(row: KnowledgeBaseDTO): void {
       </el-table-column>
       <el-table-column :label="t('common.actions')" width="210" align="center">
         <template #default="{ row }">
-          <div class="row-actions">
-            <el-button text type="primary" class="action-trigger" @click="onOpenDocs(row)">
+          <div class="desk-row-actions">
+            <el-button text type="primary" @click="onOpenDocs(row)">
               {{ t('knowledge.docManage') }}
             </el-button>
-            <el-button text type="primary" class="action-trigger" @click="onEdit(row)">
+            <el-button text type="primary" @click="onEdit(row)">
               {{ t('common.edit') }}
             </el-button>
-            <el-button text type="danger" class="action-trigger" @click="onDelete(row)">
+            <el-button text type="danger" @click="onDelete(row)">
               {{ t('common.delete') }}
             </el-button>
           </div>
@@ -205,10 +205,6 @@ function onOpenDocs(row: KnowledgeBaseDTO): void {
 </template>
 
 <style scoped lang="scss">
-.knowledge-list {
-  --el-font-size-base: var(--desk-font-base);
-}
-
 .knowledge-toolbar {
   display: flex;
   align-items: center;
@@ -240,16 +236,5 @@ function onOpenDocs(row: KnowledgeBaseDTO): void {
   font-size: var(--desk-font-sm);
 }
 
-.row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  white-space: nowrap;
-}
 
-.action-trigger {
-  margin-left: 0;
-  padding: 4px 6px;
-}
 </style>

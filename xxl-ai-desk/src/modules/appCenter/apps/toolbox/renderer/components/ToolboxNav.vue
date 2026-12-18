@@ -113,7 +113,7 @@ function select(tool: ToolboxTool): void {
 .toolbox-nav-title {
   margin: 0;
   color: var(--desk-text);
-  font-size: 15px;
+  font-size: var(--desk-font-md);
   font-weight: 600;
   line-height: 1.4;
 }
@@ -121,7 +121,7 @@ function select(tool: ToolboxTool): void {
 .toolbox-nav-subtitle {
   margin: 3px 0 0;
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
   line-height: 1.5;
 }
 
@@ -131,18 +131,12 @@ function select(tool: ToolboxTool): void {
 
 /* 搜索框对齐面板密度：28px 高、6px 圆角、12px 字号 */
 .toolbox-nav-search-input :deep(.el-input__wrapper) {
-  height: 28px;
-  min-height: 28px;
+  height: var(--desk-control-sm);
+  min-height: var(--desk-control-sm);
   padding: 0 8px;
-  border-radius: 6px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   box-shadow: 0 0 0 1px var(--desk-border) inset;
-}
-
-.toolbox-nav-search-input :deep(.el-input__wrapper.is-focus) {
-  box-shadow:
-    0 0 0 1px var(--desk-input-border-focus) inset,
-    var(--desk-focus-ring);
 }
 
 .toolbox-nav-search-input :deep(.el-input__inner) {
@@ -167,7 +161,7 @@ function select(tool: ToolboxTool): void {
 .toolbox-nav-group-title {
   padding: 0 8px 5px;
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -177,7 +171,7 @@ function select(tool: ToolboxTool): void {
   height: 32px;
   padding: 0 8px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
@@ -187,8 +181,8 @@ function select(tool: ToolboxTool): void {
   cursor: pointer;
   text-align: left;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) ease,
+    color var(--desk-motion-fast) ease;
 }
 
 .toolbox-nav-item:hover {
@@ -209,7 +203,7 @@ function select(tool: ToolboxTool): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  font-size: var(--desk-font-md);
 }
 
 .toolbox-nav-label {
@@ -233,6 +227,6 @@ function select(tool: ToolboxTool): void {
   gap: 5px;
   border-top: 1px solid var(--desk-border);
   color: var(--desk-text-tertiary);
-  font-size: 11px;
+  font-size: var(--desk-font-2xs);
 }
 </style>

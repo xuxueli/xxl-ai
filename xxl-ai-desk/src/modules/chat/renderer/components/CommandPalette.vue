@@ -156,7 +156,7 @@ function onQuickAction(action: QuickAction): void {
   flex-direction: column;
   background: var(--desk-bg);
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   box-shadow: var(--desk-shadow);
   overflow: hidden;
 }
@@ -203,7 +203,7 @@ function onQuickAction(action: QuickAction): void {
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   cursor: pointer;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-base);

@@ -589,7 +589,6 @@ onBeforeUnmount(stopStatusTimer)
   overflow: hidden;
   background: var(--desk-surface-content);
   font-size: var(--desk-font-base);
-  --el-font-size-base: var(--desk-font-base);
 }
 
 .bot-body {
@@ -720,7 +719,7 @@ onBeforeUnmount(stopStatusTimer)
 .memory-empty {
   padding: 22px 12px;
   border: 1px dashed var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   text-align: center;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
@@ -730,7 +729,7 @@ onBeforeUnmount(stopStatusTimer)
   margin-top: 12px;
   padding: 10px 12px 4px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-panel);
 }
 
@@ -750,7 +749,7 @@ onBeforeUnmount(stopStatusTimer)
   margin-top: 12px;
   padding: 22px 12px;
   border: 1px dashed var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   text-align: center;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);

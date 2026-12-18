@@ -62,6 +62,6 @@ const settings = useSettingsStore()
   color: var(--desk-text-secondary);
   background: var(--desk-bg-elevated);
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
 }
 </style>

@@ -66,14 +66,14 @@ function onKeydown(event: KeyboardEvent): void {
   height: 32px;
   padding: 0 12px;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-bg-elevated);
   font-size: var(--desk-font-sm);
   color: var(--desk-text);
   cursor: pointer;
   user-select: none;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--desk-motion-fast) ease;
 }
 
 .shortcut-input:hover {
@@ -86,7 +86,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 
 .shortcut-value {
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--desk-font-mono);
 }
 
 .shortcut-placeholder {

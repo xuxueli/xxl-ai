@@ -185,11 +185,11 @@ function cancel(): void {
   padding: 10px 12px;
   align-items: flex-start;
   border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
+  border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    border-color var(--desk-motion-fast) ease,
+    background-color var(--desk-motion-fast) ease;
 }
 
 .option:hover {

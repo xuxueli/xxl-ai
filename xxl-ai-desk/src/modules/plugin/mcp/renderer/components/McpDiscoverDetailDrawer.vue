@@ -175,7 +175,7 @@ function onAdd(): void {
   position: relative;
   margin-bottom: 10px;
   border: 1px solid var(--desk-border);
-  border-radius: 8px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-panel-bg);
   overflow: hidden;
   cursor: pointer;

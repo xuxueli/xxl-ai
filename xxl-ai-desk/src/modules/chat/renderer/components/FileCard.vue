@@ -72,7 +72,7 @@ function remove(): void {
   align-items: stretch;
   max-width: 260px;
   border: 1px solid var(--desk-border);
-  border-radius: 7px;
+  border-radius: var(--desk-radius-md);
   background: var(--desk-segment-bg);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
@@ -105,7 +105,7 @@ function remove(): void {
   min-width: 22px;
   height: 22px;
   padding: 0 3px;
-  border-radius: 5px;
+  border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-2xs);

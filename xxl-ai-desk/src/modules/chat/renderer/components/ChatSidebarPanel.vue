@@ -226,7 +226,7 @@ async function onSelect(id: number): Promise<void> {
   font-size: var(--desk-icon-sm);
   color: var(--desk-text-secondary);
   cursor: pointer;
-  transition: color 0.15s ease;
+  transition: color var(--desk-motion-fast) ease;
 }
 
 .project-icon-btn:hover {

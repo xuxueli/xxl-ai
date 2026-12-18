@@ -291,7 +291,7 @@ function onDrop(group: 'staged' | 'unstaged'): void {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-tertiary);
   font-size: var(--desk-icon-xs);

@@ -484,7 +484,7 @@ onBeforeUnmount(() => {
   height: 16px;
   padding: 0;
   border: 1px solid var(--desk-border);
-  border-radius: 3px;
+  border-radius: var(--desk-radius-xs);
   background: transparent;
   cursor: pointer;
 }
