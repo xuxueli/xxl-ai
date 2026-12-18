@@ -14,6 +14,8 @@ export const sessionApi: SessionApi = {
   rename: (id: number, title: string) => ipcRenderer.invoke(SESSION_IPC.rename, id, title),
   remove: (id: number) => ipcRenderer.invoke(SESSION_IPC.remove, id),
   conversation: (sessionId: number) => ipcRenderer.invoke(SESSION_IPC.conversation, sessionId),
+  messageEvents: (sessionId: number, messageId: number) =>
+    ipcRenderer.invoke(SESSION_IPC.messageEvents, sessionId, messageId),
   conversationMessages: (query) => ipcRenderer.invoke(SESSION_IPC.conversationMessages, query),
   removeMessages: (sessionId: number, ids: number[]) =>
     ipcRenderer.invoke(SESSION_IPC.deleteMessages, sessionId, ids),

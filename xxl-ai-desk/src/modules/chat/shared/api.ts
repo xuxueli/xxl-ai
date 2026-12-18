@@ -5,7 +5,7 @@
 
 import type { ChatEvent, ChatInteractionCancel, ChatInteractionPrompt, InteractionResult } from './contracts'
 import type { SessionMetricsEvent } from './metrics'
-import type { SessionConversation, SessionDTO, SessionMessagePage, SessionMessagePageQuery, WorkspaceFile } from './session'
+import type { SessionConversation, SessionDTO, SessionMessagePage, SessionMessagePageQuery, StoredMessageEvent, WorkspaceFile } from './session'
 
 export interface SessionApi {
   list(): Promise<SessionDTO[]>
@@ -14,6 +14,8 @@ export interface SessionApi {
   rename(id: number, title: string): Promise<void>
   remove(id: number): Promise<void>
   conversation(sessionId: number): Promise<SessionConversation>
+  /* 按消息异步加载执行事件：仅展开会话过程时调用 */
+  messageEvents(sessionId: number, messageId: number): Promise<StoredMessageEvent[]>
   conversationMessages(query: SessionMessagePageQuery): Promise<SessionMessagePage>
   removeMessages(sessionId: number, ids: number[]): Promise<void>
   /* 会话新增 / 更新后的列表变更通知（定时任务后台创建会话等） */

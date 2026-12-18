@@ -10,7 +10,7 @@ import type { DatabaseInitResult } from '@modules/common/main/db'
 import { reclaimDatabaseSpaceIfNeeded } from '@modules/common/main/db'
 import { setMainLanguage } from '@modules/common/main/i18n'
 import { getBrandingAssets, getSettings } from '@modules/settings/settings/main'
-import { purgeExpiredEventPayloads } from '@modules/chat/main'
+import { clearAllEventRequests, purgeExpiredEventPayloads } from '@modules/chat/main'
 import { registerIpc } from '@main/ipc'
 import { cleanupGithubArchiveTemps } from '@modules/plugin/skill/main'
 import { ensureSeedProviders } from '@modules/settings/provider/main'
@@ -85,8 +85,11 @@ async function bootstrap(): Promise<void> {
     if (database.recovered) {
       await showDatabaseRecoveryNotice(database)
     }
-    /* 清理过期模型通讯记录 */
+    /* 清理过期模型通讯记录；开发者模式关闭时清空历史请求体 */
     purgeExpiredEventPayloads()
+    if (!getSettings().developerMode) {
+      clearAllEventRequests()
+    }
     /* 重启检测数据库容量：超过阈值时执行增量回收 */
     reclaimDatabaseSpaceIfNeeded()
     cleanupGithubArchiveTemps()

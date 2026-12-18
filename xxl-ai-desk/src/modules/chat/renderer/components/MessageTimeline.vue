@@ -11,9 +11,17 @@ import { stepTitle } from '@modules/chat/renderer/config/stepView'
 import { useNow } from '@modules/chat/renderer/composables/useNow'
 import { t } from '@modules/common/renderer/i18n'
 import { formatDuration } from '@modules/chat/renderer/utils/format'
+import { useChatStore } from '@modules/chat/renderer/store'
 import type { ToolCallState, UiMessage } from '@modules/chat/renderer/types'
 
-const props = defineProps<{ message: UiMessage; baseDir?: string; active?: boolean }>()
+const props = defineProps<{
+  message: UiMessage
+  baseDir?: string
+  active?: boolean
+  sessionId: number
+}>()
+
+const chat = useChatStore()
 
 /* 相对图片基准目录：由会话面板传入所属项目根目录 */
 const baseDir = computed(() => props.baseDir ?? '')
@@ -71,10 +79,16 @@ const turnDuration = computed(() => {
   return formatTurnDuration(endedAt - startedAt)
 })
 
-/* 是否存在执行过程片段（思考/工具）；仅正文的轮次无需折叠 */
-const hasProcess = computed(() =>
-  props.message.parts.some((part) => part.type !== 'text' || part.processOnly)
-)
+/*
+ * 是否存在执行过程片段（思考/工具）；仅正文的轮次无需折叠。
+ * 进入会话只加载正文，事件尚未加载时先提供展开入口，点击后异步补载步骤数据。
+ */
+const hasProcess = computed(() => {
+  if (props.message.processLoaded === false) {
+    return !props.message.pending
+  }
+  return props.message.parts.some((part) => part.type !== 'text' || part.processOnly)
+})
 
 /* 完成后过程明细是否展开（默认折叠，仅保留最终答复） */
 const processOpen = ref(false)
@@ -104,8 +118,18 @@ const turnSummary = computed(() => {
   return duration ? t('chat.turnDone', [duration]) : t('chat.turnDoneNoTime')
 })
 
-/* 切换过程明细的展开/收起 */
-function toggleProcess(): void {
+/* 切换过程明细的展开/收起：首次展开时异步加载该条消息的步骤事件 */
+async function toggleProcess(): Promise<void> {
+  if (props.message.processLoading) {
+    return
+  }
+  if (!processOpen.value && props.message.processLoaded === false) {
+    await chat.loadMessageEvents(props.sessionId, props.message.id)
+    /* 加载失败保持收起，避免展开空白过程区 */
+    if (props.message.processLoaded === false) {
+      return
+    }
+  }
   processOpen.value = !processOpen.value
 }
 
@@ -212,9 +236,10 @@ function toolDetailsText(tool: ToolCallState): string {
       class="turn-summary-row"
       :class="{ 'with-divider': !hasProcess || !processOpen }"
     >
-      <button v-if="hasProcess" class="turn-summary" @click="toggleProcess">
+      <button v-if="hasProcess" class="turn-summary" :disabled="message.processLoading" @click="toggleProcess">
         <span>{{ turnSummary }}</span>
-        <el-icon class="step-chevron" :class="{ open: processOpen }">
+        <el-icon v-if="message.processLoading" class="spin"><Loading /></el-icon>
+        <el-icon v-else class="step-chevron" :class="{ open: processOpen }">
           <ArrowDown />
         </el-icon>
       </button>

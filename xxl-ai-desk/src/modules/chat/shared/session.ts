@@ -146,10 +146,9 @@ export interface StoredMessageEvent {
   updateTime: string
 }
 
-/* 会话消息 + 事件：渲染层一次取回 */
+/* 会话正文：进入会话只加载消息正文，执行事件按需异步加载 */
 export interface SessionConversation {
   messages: StoredMessage[]
-  events: StoredMessageEvent[]
 }
 
 /* 会话消息分页查询：按消息分页，page 从 1 开始 */
@@ -159,10 +158,9 @@ export interface SessionMessagePageQuery {
   pageSize: number
 }
 
-/* 会话消息分页结果：消息按 ID 正序，事件随本页消息返回 */
+/* 会话消息分页结果：只返回消息正文，事件在展开消息时按需加载 */
 export interface SessionMessagePage {
   messages: StoredMessage[]
-  events: StoredMessageEvent[]
   /* 消息总数 */
   total: number
   /* 归一后的当前页 */

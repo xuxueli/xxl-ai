@@ -17,6 +17,7 @@ import { messageEventTable, messageTable, sessionTable } from '@modules/chat/mai
 import { disposeTerminalsBySession } from '@modules/toolPanel/terminal/main'
 import { getProject } from '@modules/plugin/project/main'
 import { getAgentById } from '@modules/plugin/agent/main'
+import { getSettings } from '@modules/settings/settings/main'
 import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
 import { DEFAULT_REASONING_LEVEL, normalizeReasoningLevel } from '@modules/common/shared/model'
 import type { UsageLike } from '@modules/common/shared/model'
@@ -338,33 +339,35 @@ export function listMessages(sessionId: number): StoredMessage[] {
     .map(toMessageDTO)
 }
 
-/* 会话事件（按 id 升序） */
-export function listEvents(sessionId: number): StoredMessageEvent[] {
-  if (!sessionId) {
+/* 指定消息的执行事件（按 id 升序）：展开会话过程时按需异步加载 */
+export function listMessageEvents(sessionId: number, messageId: number): StoredMessageEvent[] {
+  if (!sessionId || !messageId) {
     return []
   }
   return getDb()
     .select()
     .from(messageEventTable)
-    .where(eq(messageEventTable.sessionId, sessionId))
+    .where(
+      and(eq(messageEventTable.sessionId, sessionId), eq(messageEventTable.messageId, messageId))
+    )
     .orderBy(asc(messageEventTable.id))
     .all()
     .map(toEventDTO)
 }
 
-/* 会话消息 + 事件 */
+/* 会话正文消息：进入会话只读消息，不查询执行事件步骤 */
 export function getConversation(sessionId: number): SessionConversation {
   /* 打开会话时校验指标水位，落后则重建并推送 */
   ensureSessionMetrics(sessionId)
-  return { messages: listMessages(sessionId), events: listEvents(sessionId) }
+  return { messages: listMessages(sessionId) }
 }
 
-/* 会话消息分页：按消息 ID 正序，每页默认 20 条，事件随本页消息返回 */
+/* 会话消息分页：按消息 ID 正序，每页默认 20 条，仅返回正文不查询事件 */
 export function getConversationMessages(query: SessionMessagePageQuery): SessionMessagePage {
   const sessionId = Number(query.sessionId) || 0
   const pageSize = Math.min(Math.max(Math.trunc(Number(query.pageSize)) || 20, 1), 100)
   if (!sessionId) {
-    return { messages: [], events: [], total: 0, page: 1, pageSize }
+    return { messages: [], total: 0, page: 1, pageSize }
   }
   const db = getDb()
   const total =
@@ -384,17 +387,7 @@ export function getConversationMessages(query: SessionMessagePageQuery): Session
     .offset((page - 1) * pageSize)
     .all()
     .map(toMessageDTO)
-  const messageIds = messages.map((message) => message.id)
-  const events = messageIds.length
-    ? db
-        .select()
-        .from(messageEventTable)
-        .where(inArray(messageEventTable.messageId, messageIds))
-        .orderBy(asc(messageEventTable.id))
-        .all()
-        .map(toEventDTO)
-    : []
-  return { messages, events, total, page, pageSize }
+  return { messages, total, page, pageSize }
 }
 
 /* 解析事件 JSON */
@@ -406,8 +399,14 @@ function parseJson<T>(value: string): T | null {
   }
 }
 
+/* 历史重建所需的最小事件字段 */
+type HistoryEventRow = Pick<
+  EventRow,
+  'id' | 'sessionId' | 'eventType' | 'llmData' | 'toolData' | 'durationMs' | 'endedAt' | 'addTime'
+>
+
 /* 事件 → 模型历史消息 */
-function historyOfEvent(event: EventRow, messageId: number): HistoryMessage | null {
+function historyOfEvent(event: HistoryEventRow, messageId: number): HistoryMessage | null {
   if (event.eventType === 'model') {
     const llm = parseJson<{ response?: unknown }>(event.llmData)
     const response = typeof llm?.response === 'string' ? llm.response : ''
@@ -525,7 +524,16 @@ function buildHistory(sessionId: number, afterMessageId: number): HistoryMessage
       continue
     }
     const events = db
-      .select()
+      .select({
+        id: messageEventTable.id,
+        sessionId: messageEventTable.sessionId,
+        eventType: messageEventTable.eventType,
+        llmData: messageEventTable.llmData,
+        toolData: messageEventTable.toolData,
+        durationMs: messageEventTable.durationMs,
+        endedAt: messageEventTable.endedAt,
+        addTime: messageEventTable.addTime
+      })
       .from(messageEventTable)
       .where(eq(messageEventTable.messageId, message.id))
       .orderBy(asc(messageEventTable.id))
@@ -833,11 +841,13 @@ function upsertModelEvent(
     delete (responseRaw as Record<string, unknown>).requestTrace
   }
   const response = responseRaw ? JSON.stringify(responseRaw) : message.data
+  /* 观测属性 request 体积大：仅开发者模式开启时存储，关闭时置空 */
+  const developerMode = getSettings().developerMode
   const llmData = JSON.stringify({
     providerId: Number(trace?.providerId) || 0,
     modelId: typeof trace?.modelId === 'string' ? trace.modelId : '',
     httpStatus: Number(trace?.httpStatus) || 0,
-    request: typeof trace?.request === 'string' ? trace.request : '',
+    request: developerMode && typeof trace?.request === 'string' ? trace.request : '',
     response,
     contextWindow: Number(trace?.contextWindow) || 0,
     contextBreakdown: trace?.contextBreakdown ?? null

@@ -44,8 +44,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const updateInfo = ref<UpdateInfo | null>(null)
   const updateChecking = ref(false)
 
-  /* 系统设置子菜单当前分类（UI 选中态，供左侧子菜单与设置页共享），默认模型供应商 */
-  const activeTab = ref('providers')
+  /* 系统设置子菜单当前分类（UI 选中态，供左侧子菜单与设置页共享），默认常规 */
+  const activeTab = ref('general')
   /* 新建会话默认配置写入队列：连续切换项目 / Agent / 模型时按序合并，避免相互覆盖 */
   let sessionDefaultsQueue: Promise<void> = Promise.resolve()
 

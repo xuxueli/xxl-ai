@@ -85,16 +85,22 @@ export const NAV_SECTIONS: Record<Exclude<SectionKey, 'home'>, NavSection> = {
     titleKey: 'settings.title',
     entryPath: '/settings',
     items: [
-      { key: 'providers', labelKey: 'settings.providers', icon: 'Cpu', tab: 'providers' },
-      { key: 'runtime', labelKey: 'settings.runtimeTab', icon: 'Monitor', tab: 'runtime' },
-      { key: 'general', labelKey: 'settings.general', icon: 'Setting', tab: 'general', divider: true },
+      { key: 'general', labelKey: 'settings.general', icon: 'Setting', tab: 'general' },
       {
         key: 'personalization',
         labelKey: 'settings.personalization',
         icon: 'User',
         tab: 'personalization'
       },
-      { key: 'about', labelKey: 'settings.about', icon: 'InfoFilled', tab: 'about' }
+      { key: 'about', labelKey: 'settings.about', icon: 'InfoFilled', tab: 'about' },
+      {
+        key: 'providers',
+        labelKey: 'settings.providers',
+        icon: 'Cpu',
+        tab: 'providers',
+        divider: true
+      },
+      { key: 'runtime', labelKey: 'settings.runtimeTab', icon: 'Monitor', tab: 'runtime' }
     ]
   }
 }

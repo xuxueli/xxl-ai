@@ -272,9 +272,6 @@ async function onRefresh(): Promise<void> {
   gap: 12px;
 }
 
-
-
-
 /* 文件夹列：等宽字体，便于区分相近目录名 */
 .folder-name {
   font-family: var(--desk-font-mono);

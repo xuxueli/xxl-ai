@@ -423,7 +423,6 @@ onUnmounted(() => {
 }
 
 
-
 .install-disabled {
   display: inline-flex;
 }

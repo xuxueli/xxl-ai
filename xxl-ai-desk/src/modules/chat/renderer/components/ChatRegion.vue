@@ -321,6 +321,7 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
             :message="message"
             :base-dir="props.projectRoot"
             :active="props.active"
+            :session-id="props.sessionId"
             :data-message-id="message.id"
             @edit="onEditMessage"
             @remove="onRemoveMessage(message)"

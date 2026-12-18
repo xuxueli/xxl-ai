@@ -117,8 +117,15 @@ function tryOpenDatabase(
   try {
     const connection = new Database(file)
     sqlite = connection
-    /* 增量回收模式必须在建表前设置；WAL 在 checkpoint 后按上限截断日志文件 */
+    /*
+     * 增量回收模式必须在建表前设置；已有库修改 auto_vacuum 需执行一次 VACUUM 才生效，
+     * 否则 PRAGMA incremental_vacuum 不会真正释放空闲页。
+     */
+    const autoVacuum = Number(connection.pragma('auto_vacuum', { simple: true })) || 0
     connection.pragma('auto_vacuum = INCREMENTAL')
+    if (autoVacuum !== 2) {
+      connection.exec('VACUUM')
+    }
     connection.pragma('journal_mode = WAL')
     connection.pragma(`journal_size_limit = ${WAL_SIZE_LIMIT_BYTES}`)
     connection.exec(ddl)

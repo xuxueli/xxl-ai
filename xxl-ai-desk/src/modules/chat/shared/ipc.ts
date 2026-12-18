@@ -10,6 +10,7 @@ export const SESSION_IPC = {
   rename: 'desk:session:rename',
   remove: 'desk:session:remove',
   conversation: 'desk:session:conversation',
+  messageEvents: 'desk:session:message-events',
   conversationMessages: 'desk:session:conversation-messages',
   deleteMessages: 'desk:session:delete-messages',
   changed: 'desk:session:changed',

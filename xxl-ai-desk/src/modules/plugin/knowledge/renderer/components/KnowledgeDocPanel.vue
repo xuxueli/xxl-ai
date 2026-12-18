@@ -347,7 +347,6 @@ function statusLabel(status: number): string {
             <el-button
               text
               type="primary"
-             
               :loading="vectorizingId === row.id"
               @click="onVectorize(row)"
             >
@@ -492,8 +491,6 @@ function statusLabel(status: number): string {
   color: var(--desk-text);
 }
 
-
-
 /* 编辑抽屉：表单撑满主体，正文输入框占满剩余高度 */
 :global(.knowledge-doc-edit-drawer .el-drawer__body) {
   display: flex;
@@ -588,6 +585,4 @@ function statusLabel(status: number): string {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-
 </style>

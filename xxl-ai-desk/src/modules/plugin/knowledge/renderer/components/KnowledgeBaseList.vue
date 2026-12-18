@@ -236,6 +236,4 @@ function onOpenDocs(row: KnowledgeBaseDTO): void {
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-sm);
 }
-
-
 </style>

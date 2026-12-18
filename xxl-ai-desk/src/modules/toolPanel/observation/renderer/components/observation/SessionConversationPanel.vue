@@ -7,6 +7,7 @@
  * @author xuxueli 2026-12-05
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
@@ -19,7 +20,7 @@ const props = defineProps<{
   active?: boolean
 }>()
 
-type TreeNodeKind = 'message' | 'step' | 'event'
+type TreeNodeKind = 'message' | 'step' | 'event' | 'loading'
 
 interface TreeNode {
   key: string
@@ -33,7 +34,12 @@ interface TreeNode {
 }
 
 const messages = ref<StoredMessage[]>([])
-const events = ref<StoredMessageEvent[]>([])
+/* 按消息缓存步骤事件：只有展开消息时才查询该消息的事件 */
+const eventsByMessage = ref<Record<number, StoredMessageEvent[]>>({})
+/* 已加载事件的消息集合 */
+const eventsLoaded = ref<Record<number, boolean>>({})
+/* 正在加载事件的消息（非响应式，仅做并发去重） */
+const loadingEventIds = new Set<number>()
 const loading = ref(false)
 const error = ref('')
 const selectedKey = ref('')
@@ -142,6 +148,9 @@ function nodeStatus(node: TreeNode): string {
 
 /* 右侧尾栏：消息与事件展示状态 / 耗时；步骤展示状态与模型请求耗时 */
 function showTail(node: TreeNode): boolean {
+  if (node.kind === 'loading') {
+    return false
+  }
   if (node.kind === 'step') {
     return true
   }
@@ -198,35 +207,40 @@ function eventNode(step: Step, item: StepItem): TreeNode {
   }
 }
 
-/* 构建消息 / 步骤 / 事件树 */
-function buildTree(items: StoredMessage[], records: StoredMessageEvent[]): TreeNode[] {
-  const byMessage = new Map<number, StoredMessageEvent[]>()
-  for (const event of records) {
-    const list = byMessage.get(event.messageId) ?? []
-    list.push(event)
-    byMessage.set(event.messageId, list)
+/* 未加载事件时的占位子节点：保留可展开入口，展开后异步加载该消息的事件 */
+function loadingNode(messageId: number): TreeNode {
+  return {
+    key: `loading:${messageId}`,
+    kind: 'loading',
+    label: t('toolPanel.observation.loading'),
+    meta: ''
   }
+}
+
+/* 构建消息 / 步骤 / 事件树：助手消息按需加载事件后才生成步骤 */
+function buildTree(items: StoredMessage[]): TreeNode[] {
   const roots: TreeNode[] = []
   for (const message of items) {
     if (message.role !== 'assistant') {
       roots.push(messageNode(message))
       continue
     }
-    const steps = buildMessageSteps(message, byMessage.get(message.id) ?? [])
-    const stepNodes: TreeNode[] = steps.map((step) => ({
-      key: `s:${step.id}`,
-      kind: 'step',
-      label: t('toolPanel.observation.stepLabel', [step.stepNo]),
-      meta: step.durationMs ? `${step.durationMs}ms` : '',
-      step,
-      children: step.items.map((item) => eventNode(step, item))
-    }))
+    const stepNodes: TreeNode[] = eventsLoaded.value[message.id]
+      ? buildMessageSteps(message, eventsByMessage.value[message.id] ?? []).map((step) => ({
+          key: `s:${step.id}`,
+          kind: 'step',
+          label: t('toolPanel.observation.stepLabel', [step.stepNo]),
+          meta: step.durationMs ? `${step.durationMs}ms` : '',
+          step,
+          children: step.items.map((item) => eventNode(step, item))
+        }))
+      : [loadingNode(message.id)]
     roots.push(messageNode(message, stepNodes))
   }
   return roots
 }
 
-const tree = computed(() => buildTree(messages.value, events.value))
+const tree = computed(() => buildTree(messages.value))
 
 /* 查找选中节点 */
 function findNode(nodes: TreeNode[], key: string): TreeNode | null {
@@ -246,6 +260,10 @@ const selected = computed(() => findNode(tree.value, selectedKey.value))
 
 /* 所有节点均可选中：点击整行只更新右侧详情，展开 / 折叠由左侧箭头负责 */
 function onNodeClick(node: TreeNode): void {
+  /* 占位节点只用于触发加载，不进入详情 */
+  if (node.kind === 'loading') {
+    return
+  }
   selectedKey.value = node.key
 }
 
@@ -258,7 +276,73 @@ function setExpanded(key: string, expanded: boolean): void {
   expandedKeys.value = keys
 }
 
-/* 读取消息分页 */
+/* 展开消息节点：异步加载（或刷新）该消息的步骤事件 */
+function onNodeExpand(node: TreeNode): void {
+  setExpanded(node.key, true)
+  if (node.kind !== 'message' || node.message?.role !== 'assistant') {
+    return
+  }
+  void loadMessageEvents(node.message.id, true, true)
+}
+
+/* 收起消息节点：不再参与轮询刷新 */
+function onNodeCollapse(node: TreeNode): void {
+  setExpanded(node.key, false)
+}
+
+/* 按消息异步加载步骤事件：仅展开的消息才查询该消息的事件 */
+async function loadMessageEvents(messageId: number, refresh: boolean, notify: boolean): Promise<void> {
+  const sessionId = Number(props.sessionId) || 0
+  if (!sessionId || loadingEventIds.has(messageId)) {
+    return
+  }
+  if (!refresh && eventsLoaded.value[messageId]) {
+    return
+  }
+  loadingEventIds.add(messageId)
+  try {
+    const rows = await api.session.messageEvents(sessionId, messageId)
+    /* 读取期间已切换会话：丢弃结果，避免旧会话事件覆盖当前轨迹 */
+    if ((Number(props.sessionId) || 0) !== sessionId) {
+      return
+    }
+    eventsByMessage.value[messageId] = [...rows].sort((a, b) => a.id - b.id)
+    eventsLoaded.value[messageId] = true
+    await nextTick()
+    if (expandedKeys.value.length > 0) {
+      expandedKeys.value = [...expandedKeys.value]
+    }
+  } catch (cause) {
+    if (notify) {
+      ElMessage.error(t('toolPanel.observation.loadEventsFailed', [(cause as Error).message]))
+    }
+  } finally {
+    loadingEventIds.delete(messageId)
+  }
+}
+
+/* 清理已不在当前页的事件缓存 */
+function pruneEventCache(items: StoredMessage[]): void {
+  const valid = new Set(items.map((item) => item.id))
+  const nextEvents: Record<number, StoredMessageEvent[]> = {}
+  const nextLoaded: Record<number, boolean> = {}
+  for (const [key, records] of Object.entries(eventsByMessage.value)) {
+    const messageId = Number(key)
+    if (valid.has(messageId)) {
+      nextEvents[messageId] = records
+    }
+  }
+  for (const [key, loaded] of Object.entries(eventsLoaded.value)) {
+    const messageId = Number(key)
+    if (valid.has(messageId) && loaded) {
+      nextLoaded[messageId] = true
+    }
+  }
+  eventsByMessage.value = nextEvents
+  eventsLoaded.value = nextLoaded
+}
+
+/* 读取消息分页：轮询只取正文，已展开消息的事件按需刷新 */
 async function load(): Promise<void> {
   if (!props.active) {
     return
@@ -266,7 +350,8 @@ async function load(): Promise<void> {
   const sessionId = Number(props.sessionId) || 0
   if (!sessionId) {
     messages.value = []
-    events.value = []
+    eventsByMessage.value = {}
+    eventsLoaded.value = {}
     total.value = 0
     return
   }
@@ -278,10 +363,18 @@ async function load(): Promise<void> {
     })
     /* 渲染顺序固定按 ID 升序（从小到大），不依赖分页返回顺序 */
     messages.value = [...result.messages].sort((a, b) => a.id - b.id)
-    events.value = [...result.events].sort((a, b) => a.id - b.id)
     total.value = result.total
     page.value = result.page
     error.value = ''
+    pruneEventCache(messages.value)
+    /* 轮询刷新当前展开消息的事件，折叠消息不查询 */
+    const expandedIds = new Set(expandedKeys.value)
+    const expandedMessages = messages.value.filter(
+      (item) => item.role === 'assistant' && expandedIds.has(`m:${item.id}`)
+    )
+    await Promise.all(
+      expandedMessages.map((item) => loadMessageEvents(item.id, true, false))
+    )
     /* 轮询会重建树节点：按用户展开记录重新展开，默认保持折叠 */
     await nextTick()
     if (expandedKeys.value.length > 0) {
@@ -331,7 +424,9 @@ watch(
     page.value = 1
     total.value = 0
     messages.value = []
-    events.value = []
+    eventsByMessage.value = {}
+    eventsLoaded.value = {}
+    loadingEventIds.clear()
     if (active) {
       loading.value = true
       void load()
@@ -392,8 +487,8 @@ const hasTelemetry = computed(() => {
             highlight-current
             :expand-on-click-node="false"
             @node-click="onNodeClick"
-            @node-expand="(node: TreeNode) => setExpanded(node.key, true)"
-            @node-collapse="(node: TreeNode) => setExpanded(node.key, false)"
+            @node-expand="onNodeExpand"
+            @node-collapse="onNodeCollapse"
           >
             <template #default="{ data }">
               <span class="tree-node">

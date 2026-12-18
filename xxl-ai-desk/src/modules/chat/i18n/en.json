@@ -175,6 +175,7 @@
     "requestFailed": "Request failed",
     "sendFailed": "Failed to send: {0}",
     "loadMessagesFailed": "Failed to load session messages: {0}",
+    "loadProcessFailed": "Failed to load session process: {0}",
     "toolFields": "{0} fields",
     "browser": {
       "noPage": "The browser has no page open. Use open_browser first.",

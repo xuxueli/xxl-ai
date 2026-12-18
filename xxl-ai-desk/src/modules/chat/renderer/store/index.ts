@@ -15,7 +15,7 @@ import type { ReasoningLevel } from '@modules/common/shared/model'
 import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 import { DRAFT_SESSION_KEY, useToolPanelStore } from '@modules/toolPanel/toolPanel/renderer'
 import { clearLastSessionId, readLastSessionId, writeLastSessionId } from '@modules/chat/renderer/store/lastSession'
-import { mapConversation, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
+import { mapAssistantEvents, mapConversation, nextLocalMessageId, appendPart, refreshContent } from '@modules/chat/renderer/store/messageMapping'
 import { createChatStream } from '@modules/chat/renderer/store/stream'
 import { createChatQueue } from '@modules/chat/renderer/store/queue'
 import { NEW_CHAT_TITLE } from '@modules/settings/settings/shared'
@@ -291,6 +291,36 @@ export const useChatStore = defineStore('chat', () => {
       ElMessage.error(t('chat.loadMessagesFailed', [(error as Error).message]))
     } finally {
       setLoading(id, false)
+    }
+  }
+
+  /* 按需加载指定消息的执行事件：展开会话过程时调用，只补载该条消息的步骤数据 */
+  async function loadMessageEvents(sessionId: number, messageId: number): Promise<void> {
+    const list = messagesBySession.value[String(sessionId)]
+    const target = list?.find((item) => item.id === messageId)
+    if (!target || target.processLoaded !== false || target.processLoading) {
+      return
+    }
+    target.processLoading = true
+    try {
+      const events = await api.session.messageEvents(sessionId, messageId)
+      const currentList = messagesBySession.value[String(sessionId)]
+      const index = currentList ? currentList.findIndex((item) => item.id === messageId) : -1
+      if (index < 0) {
+        return
+      }
+      const current = currentList[index]
+      if (!current.record) {
+        current.processLoaded = true
+        current.processLoading = false
+        return
+      }
+      const mapped = mapAssistantEvents(current.record, events)
+      mapped.processLoading = false
+      currentList[index] = mapped
+    } catch (error) {
+      target.processLoading = false
+      ElMessage.error(t('chat.loadProcessFailed', [(error as Error).message]))
     }
   }
 
@@ -879,6 +909,7 @@ export const useChatStore = defineStore('chat', () => {
     restoreLastSession,
     finishBootstrap,
     selectSession,
+    loadMessageEvents,
     createSession,
     startNewChat,
     removeSession,

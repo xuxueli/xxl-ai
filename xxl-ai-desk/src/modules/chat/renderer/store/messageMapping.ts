@@ -104,10 +104,10 @@ function toolPart(item: StepItem): MessagePart {
   }
 }
 
-/* 单个助手消息 → UI 消息 */
-function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMessage {
+/* 助手消息基础壳：保留落库记录供展开过程时补载事件 */
+function baseAssistant(record: StoredMessage): UiMessage {
   const running = record.status === 'running'
-  const message: UiMessage = {
+  return {
     id: record.id,
     role: 'assistant',
     content: '',
@@ -117,8 +117,49 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
     startedAt: toTimestamp(record.startedAt),
     endedAt: running ? undefined : toTimestamp(record.endedAt),
     status: running ? '' : (record.status as MessageStatus | ''),
-    pending: running
+    pending: running,
+    record
   }
+}
+
+/* 追加助手最终正文：只使用消息自身内容，事件正文不参与拼接 */
+function appendFinalContent(message: UiMessage, record: StoredMessage): void {
+  if (record.content) {
+    appendPart(message, {
+      type: 'text',
+      text: record.content,
+      error: record.status === 'error' || record.status === 'truncated'
+    })
+  } else if (
+    record.error &&
+    (record.status === 'error' || record.status === 'truncated')
+  ) {
+    /* 失败但无最终正文：直接把错误信息作为终态正文，避免只剩无内容提示 */
+    appendPart(message, { type: 'text', text: record.error, error: true })
+  }
+  refreshContent(message)
+  if (record.status === 'error' || record.status === 'truncated') {
+    markFailedPart(message)
+  } else if (record.status === 'aborted' && message.parts.length === 0) {
+    appendPart(message, { type: 'text', text: t('runtime.abortNote'), error: true })
+  }
+}
+
+/* 仅正文的助手消息：进入会话时只加载正文，执行过程展开时再异步补载 */
+function mapAssistantBody(record: StoredMessage): UiMessage {
+  const message = baseAssistant(record)
+  appendFinalContent(message, record)
+  message.processLoaded = false
+  return message
+}
+
+/* 单个助手消息 → UI 消息（正文 + 执行步骤） */
+export function mapAssistantEvents(
+  record: StoredMessage,
+  events: StoredMessageEvent[]
+): UiMessage {
+  const message = baseAssistant(record)
+  message.processLoaded = true
   const steps = buildMessageSteps(record, events)
   /* 最后一条事件正文由 record.content 提供，避免与最终正文重复 */
   let lastAnswerId = ''
@@ -167,37 +208,12 @@ function mapAssistant(record: StoredMessage, events: StoredMessageEvent[]): UiMe
       }
     }
   }
-  /* 最终正文：只使用消息自身内容，事件正文不参与拼接 */
-  if (record.content) {
-    appendPart(message, {
-      type: 'text',
-      text: record.content,
-      error: record.status === 'error' || record.status === 'truncated'
-    })
-  } else if (
-    record.error &&
-    (record.status === 'error' || record.status === 'truncated')
-  ) {
-    /* 失败但无最终正文：直接把错误信息作为终态正文，避免只剩无内容提示 */
-    appendPart(message, { type: 'text', text: record.error, error: true })
-  }
-  refreshContent(message)
-  if (record.status === 'error' || record.status === 'truncated') {
-    markFailedPart(message)
-  } else if (record.status === 'aborted' && message.parts.length === 0) {
-    appendPart(message, { type: 'text', text: t('runtime.abortNote'), error: true })
-  }
+  appendFinalContent(message, record)
   return message
 }
 
-/* 会话消息 + 事件 → UI 消息 */
+/* 会话正文消息 → UI 消息：不加载执行事件，过程步骤按需异步补载 */
 export function mapConversation(data: SessionConversation): UiMessage[] {
-  const events = new Map<number, StoredMessageEvent[]>()
-  for (const event of data.events) {
-    const list = events.get(event.messageId) ?? []
-    list.push(event)
-    events.set(event.messageId, list)
-  }
   const result: UiMessage[] = []
   for (const record of data.messages) {
     if (!record.visible) {
@@ -215,7 +231,7 @@ export function mapConversation(data: SessionConversation): UiMessage[] {
       continue
     }
     if (record.role === 'assistant') {
-      result.push(mapAssistant(record, events.get(record.id) ?? []))
+      result.push(mapAssistantBody(record))
     }
   }
   return result

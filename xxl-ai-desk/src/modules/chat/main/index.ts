@@ -12,8 +12,8 @@ export {
   getConversation,
   getSession,
   isSessionRemoved,
-  listEvents,
   listHistoryMessages,
+  listMessageEvents,
   listHistoryMessagesAfter,
   listMessages,
   listNewProjectMessages,
@@ -38,4 +38,4 @@ export {
   saveSessionContextUsage,
   setSessionMetricsSink
 } from './metricsService'
-export { purgeExpiredEventPayloads } from './eventService'
+export { clearAllEventRequests, purgeExpiredEventPayloads } from './eventService'

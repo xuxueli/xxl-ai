@@ -35,6 +35,7 @@
       "noSession": "暂无会话",
       "messages": "会话轨迹",
       "loading": "加载中…",
+      "loadEventsFailed": "加载会话事件失败：{0}",
       "empty": "暂无记录",
       "emptyContent": "（空）",
       "messageDetail": "消息详情",

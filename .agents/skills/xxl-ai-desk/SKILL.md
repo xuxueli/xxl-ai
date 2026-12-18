@@ -262,7 +262,7 @@ modules/{module}/
 - `event_type`: `model | tool | notice | retry | error`。
 - `status`: `running | success | error | aborted | skipped | denied`。
 - `step_no`: 一轮内逻辑模型步骤；只有真实模型响应计步；`error` 写入当前最大步骤号 + 1，`notice / retry` 附着最新步骤。
-- `llm_data`: 模型请求 / 原始响应 / 上下文；`tool_data`: 工具结果；`token_data`: Token 分项。
+- `llm_data`: 模型请求 / 原始响应 / 上下文；`request` 仅开发者模式开启时存储，关闭时写空串；`tool_data`: 工具结果；`token_data`: Token 分项。
 - `notice`: `notice` / `retry` 提示文本；`error`: `error` 错误文本。
 - 事件只属于助手消息；终止提示写 `aborted`，重试提示写 `success`。
 - 工具来源 `toolSource`: `builtin | mcp | rag`；知识库检索由主进程在提问前预执行，写 `rag` 工具事件并附着首个步骤（`step_no=1`），不来自运行时快照。
@@ -289,7 +289,7 @@ modules/{module}/
 
 - 用户消息来自 `desk_message`；助手响应与工具结果来自 `desk_message_event`。
 - 模型事件 `llm_data.response` 存 Pi 原始 assistant 消息，思考与正文均由响应内容块派生；历史直接复用原始响应。
-- `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有请求体 `llm_data.request` 可按保留期清理。
+- `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有请求体 `llm_data.request` 可清理：仅开发者模式开启时存储，关闭时置空，关闭开发者模式与启动时（开发者模式关闭）由 `eventService#clearAllEventRequests` 清空历史请求体，另有保留期清理。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`。
 - 摘要游标使用持久化消息 ID；`listHistoryMessagesAfter` 按消息 ID 取增量。
 - `HistoryMessage / ProjectMessageGroup / ProjectMessages` 由 `harness/shared/ports.ts` 单一定义，`chat/shared/session.ts` 只 re-export。
@@ -307,6 +307,14 @@ modules/{module}/
 - 文件卡片统一 `FileCard`（输入框 / 用户消息）；助手正文中的本地文件链接由 Markdown 渲染为同款卡片，下载统一走 `api.shell.saveFile`。
 - 不做拖拽上传、Office 在线预览与图片多模态内联；图片仅作为工作区文件路径交给 Agent。
 
+### 2.2.2 会话数据按需加载（硬）
+
+- 进入会话只加载正文：`api.session.conversation` / `getConversation` 只返回 `desk_message`（`SessionConversation` 仅 `messages`），不查询 `desk_message_event`；`ensureSessionMetrics` 只查水位与轮次计数。
+- 展开会话过程按需异步加载：首次展开助手消息调用 `api.session.messageEvents(sessionId, messageId)`，只查询该消息事件并重建步骤（`processLoaded / processLoading` 标记缓存与加载态）；未展开不查询事件。
+- 会话轨迹分页 `api.session.conversationMessages` / `getConversationMessages` 只返回消息正文（`SessionMessagePage` 不含 `events`）；`SessionConversationPanel` 展开消息时再按消息加载事件，轮询只刷新正文与已展开消息的事件。
+- 内部聚合只取必要列：`buildHistory` 只选历史重建字段；指标聚合只选 `event_type / status / duration_ms / token_data`，上下文单独取最近一次成功模型事件，禁止在聚合查询中读取整会话 `llm_data / tool_data`。
+- 事件步骤非必要不查询：聊天区与会话轨迹都不得在进入会话时一次性拉取事件正文。
+
 ### 2.3 步骤模型与三块渲染区
 
 #### 2.3.1 步骤聚合规则
@@ -323,7 +331,7 @@ modules/{module}/
 
 #### 2.3.2 会话过程区（聊天 Event 区）
 
-- 数据：`messageMapping.ts#mapAssistant` 把 `Step[]` 拍平为 `MessagePart[]`；聊天区不渲染步骤标题，只按顺序展示思考 / 过程正文 / 工具。
+- 数据：`messageMapping.ts` 进入会话用 `mapConversation` / `mapAssistantBody` 只映射最终正文（`processLoaded=false`），展开过程后由 `mapAssistantEvents` 把 `Step[]` 拍平为 `MessagePart[]`；聊天区不渲染步骤标题，只按顺序展示思考 / 过程正文 / 工具。
 - 展示：思考与工具折叠，共用一个展开槽位；过程正文为 `processOnly` 文本；最终正文常驻。
 - 终态：`error` 与中止类 `notice` 不在聊天过程区展示，由正文区展示 `record.content / record.error`，避免重复。
 - 摘要行：生成中始终平铺；完成后默认折叠为「已完成 / 已失败 / 已中断 / 已截断 + 耗时」；有过程时可展开。
@@ -347,7 +355,7 @@ modules/{module}/
 - 交互：点击整行只更新右侧详情；展开 / 折叠只由左侧箭头负责。
 - 事件详情：状态、耗时、参数、结果、details；工具标题复用 `stepDetail()` 显示参数摘要。
 - 消息详情：状态、`startedAt / endedAt`、最终正文、错误；耗时为 `endedAt - startedAt`。
-- 分页按消息 ID 正序；轮询只刷新当前页，展开态与选中态按 key 恢复。
+- 分页按消息 ID 正序；分页只取消息正文，助手消息展开时再异步加载该消息事件；轮询只刷新当前页正文与已展开消息事件，折叠消息不查事件，展开态与选中态按 key 恢复。
 - `request / response / Token / 上下文` 只在会话观测展示，聊天区不展示。
 
 #### 2.3.5 最近会话 key 与面板 LRU（硬）
@@ -365,6 +373,7 @@ modules/{module}/
 ### 2.4 数据与级联（硬）
 
 - `schema.ts` / `ddl.ts` 成对同步，`src/main/db.ts` 聚合；只面向全新安装，不做旧库迁移。
+- SQLite 存储优化：启用 `auto_vacuum = INCREMENTAL`（已有库打开时若模式不是 INCREMENTAL 需执行一次 `VACUUM` 生效）、`journal_mode = WAL`、`journal_size_limit = 32MB`；启动与删除会话后，数据库主文件超过 256MB 时按 `freelist_count` 执行增量回收（`common/main/db#reclaimDatabaseSpaceIfNeeded`）。
 - SQLite 无外键级联：删除父记录由所属 service 手动级联并清理运行时。
 - 会话双绑定：`project_id / agent_id` 创建后不可改；能力只存 `desk_agent`。
 - 长期记忆独立存储：`desk_memory` 按项目一条；项目名实时从项目域读取；`desk_setting.memoryEnabled` 为全局开关。
@@ -522,7 +531,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 会话压缩 | `harness/main/session/summary.ts` + `worker/session/summary.ts`（摘要存 `desk_session.summary*`；无摘要 / 上下文 ≥80% / 摘要后 ≥20 轮压缩） |
 | 上下文 / 指标 | `harness/worker/loop` + `content/token.ts` + `chat/main/metricsService.ts` |
 | 步骤模型 | `chat/shared/step.ts` + `chat/renderer/utils/turnSteps.ts` + `chat/renderer/config/stepView.ts` |
-| 事件生命周期 | `chat/main/eventService.ts`（只清理 `llm_data.request`，不得清理 response / tool_data） |
+| 事件生命周期 | `chat/main/eventService.ts`（只清理 `llm_data.request`，不得清理 response / tool_data；开发者模式关闭时清空历史请求体） |
 | 内置工具 | `harness/worker/tool/*`（实现）+ `plugin/tool/renderer`（目录） |
 | MCP / SKILL | `plugin/{mcp,skill}/worker`（适配）+ `harness/worker/{mcp,skill}`（装配） |
 | 协议变更 | `harness/shared/{event,protocol}.ts` → `worker/entry` → `worker/loop` → `main/runtime/host` |
@@ -548,7 +557,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 顶栏：首页图标 + 软件名（`appName` 优先）+ 板块图标 / 标题；交互控件 `no-drag`；标题不重复侧栏操作。
 - 图标栏每个入口只按自身路径高亮；禁止多个入口共用一个 `active` 布尔。
 - 外壳不承载域逻辑与启动逻辑；域逻辑下沉模块，启动编排在 `useAppBootstrap.ts`。
-- 跨「子菜单 ↔ 页面」选中态放所属域 store，不塞进 `layout`。
+- 跨「子菜单 ↔ 页面」选中态放所属域 store，不塞进 `layout`；设置子菜单顺序固定为「常规 → 个性化 → 关于 →（分组线）供应商 → 运行设置」，默认定位「常规」。
 
 ### 4.2 尺寸与交互复用（硬）
 
@@ -558,13 +567,14 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 面板拖拽复用 `usePanelResize` + `PanelResizer`；折叠复用 `CollapseShell` + `useCollapseAnimation`。
 - 页面标题区按内容自适应（标题 20px + 说明 16px + 间距）；`PageHeading` 分隔线与正文 28px 对齐。
 - 笔记目录树默认 240 / 最小 150；工具栏 < 880px 时低频动作收进「更多」。
-- 标题复用 `PageHeading`；工具条复用 `.desk-toolbar*`；顶栏按钮复用 `NavbarIconButton`；编辑器主题复用 `EditorThemeMenu`。
+- 标题复用 `PageHeading`；工具条复用 `.desk-toolbar*`；顶栏按钮复用 `NavbarIconButton`；编辑器主题复用 `EditorThemeMenu`；空状态统一复用 `DeskEmpty`（`description / tip / size` + 默认插槽放操作），禁止各页面散落 `el-empty`。
 - 面板标题栏一行承载「标题 + 操作」，禁止在标题栏下再叠一条只放同组按钮的工具条；操作区 `flex: 1` 并允许换行。
 - 工具面板 Tab 固定：文件 → Git → 终端 → 浏览器 →（开发者模式）会话观测；关闭回退文件。
 - 工具面板按会话常驻：每个最近会话一个实例，子工具首次打开后 `v-show` 保留；隐藏面板不刷新 Git / 文件 / 浏览器锚点 / 观测轮询。
 - 弹层 `append-to-body` 并处理拖拽区；日期 / 时间统一 `el-date-picker`。
 - 紧凑面板 Element Plus 控件对齐 28px / 6px / `--desk-font-xs`；teleport 弹层用 `popper-class` + `:global()` 限定。
 - 主按钮「浅品牌底 + 明确边框 + 品牌深色文字」；禁止实色 `--desk-primary` 铺满。
+- 圆角 / 字号 / 等宽字体 / 动效 / 控件高度统一引用 `tokens.scss` 的 `--desk-radius-* / --desk-font-* / --desk-motion-* / --desk-control-*`，禁止散落魔法数；长文本 tooltip 复用 `.desk-text-popper`（浅色卡片）。
 - 配色分层 `surface-chrome` > `surface-panel` > `surface-content`；仅「子菜单 ↔ 正文」保留 1px 边框。
 - `STORAGE_VERSION` 仅结构不兼容时升级；默认值调整优先字段级归一化。
 - localStorage 键统一由 `common/renderer/config/storageKeys.ts` 定义，格式 `desk:{domain}:{key}`；会话级前缀后接会话 key，禁止在业务文件散落字面量。
@@ -588,7 +598,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
   - 左侧消息 → 步骤 → 事件树；右侧选中节点详情。
   - 事件按步骤分组；步骤 = 一次模型请求 + 工具；点击整行只更新右侧详情，左侧箭头负责展开 / 折叠；步骤详情展示模型请求信息，事件详情只展示自身内容，避免重复。
   - 右上展示模型 / 上下文 / 请求 / 响应 / Token；工具事件展示参数 / 结果 / details。
-  - 数据走 `api.session.conversationMessages`，按消息 ID 正序分页（每页 20 条，从第 1 页开始）；当前页每 3s 刷新。
+  - 数据走 `api.session.conversationMessages`，按消息 ID 正序分页（每页 20 条，从第 1 页开始），分页只取消息正文；当前页每 3s 刷新正文。
+  - 助手消息展开时按消息调用 `api.session.messageEvents` 异步加载事件；轮询只刷新已展开消息的事件，折叠消息不查事件。
   - 复用 `buildMessageSteps` 与 `stepView`，禁止在观测层另写事件解析。
 - 不存在独立 `desk_llm_trace` 表，也不再维护「模型通讯」独立 Tab。
 
@@ -703,8 +714,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 无兼容层：无旧字段 / 旧前缀 / 旧通道 / 双读双写 / 迁移分支。
 - [ ] 无碎片化：无纯 re-export（模块 `index.ts` 除外）、无单行 wrapper、无单一调用方拆文件。
 - [ ] 闭环：同职责逻辑收拢到唯一归属，调用方只经公共入口。
-- [ ] 持久化：`getDb()` 唯一出口；`schema` / `ddl` 成对并聚合；删除手动级联并清理运行时。
+- [ ] 持久化：`getDb()` 唯一出口；`schema` / `ddl` 成对并聚合；删除手动级联并清理运行时；SQLite 启用增量回收、WAL 体积上限，启动 / 删除会话后超 256MB 自动增量回收。
 - [ ] 会话模型：`desk_message` 只存用户输入 + 最终输出；事件只挂助手消息；指标 / 上下文写入 JSON；历史可由事件重建。
+- [ ] 会话按需加载：进入会话只查正文；展开过程按消息异步加载事件（`messageEvents`），未展开 / 折叠消息不查事件；内部聚合不读整会话大字段。
 - [ ] 指标：轮次发送即 +1；模型响应成功才计步；Token / 耗时 / 上下文按步骤更新；`lastEventId` 水位可触发重建。
 - [ ] 渲染分层：最终正文只取 `record.content`；模型中间正文 / notice / retry 以 `processOnly` 过程片段展示；error 与中止类 notice 只在观测展示，正文由 `record.content / record.error` 展示；最后一条事件正文与最终正文同源时去重。
 - [ ] 会话面板：LRU 粒度是「对话区 + 工具面板」整体；最近会话用 `v-show` 常驻，淘汰即卸载并按库重读；LRU key 不持久化。
@@ -716,7 +728,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
 - [ ] 终止：`abortRequested` → 取消交互 → `agent.abort`；Loop 每轮检查 `isSessionAborted`；进程退出按 interrupted / 运行时异常结算。
 - [ ] 超时：主对话 2min；摘要 / 记忆 2~3min；MCP 6min；嵌入请求 60s；Shell 60s、Browser 8~30s；草稿 3s 落库。
-- [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；只按保留期清理 `llm_data.request`。
+- [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；`llm_data.request` 仅开发者模式开启时存储，关闭时置空并清空历史请求体。
 - [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
 - [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
 - [ ] 调度：`(task_id, slot_at)` 唯一；运行态只在 `runState`；巡检兜底；`turn-start` 统一；无人值守主进程结算。
@@ -725,8 +737,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] Bot 事件：`BOT_EVENT` 单一枚举；对话消息带 `chat.reply`，创建任务追加 `task.create`；同步事件一事件一消息；`event_value` 只存定位信息，详情读任务表；同步消息不进入模型历史。
 - [ ] Bot 任务：巡检推进必须落同步消息；步骤重试复用原 `sessionId`，任务级重试重置进度；任务主卡原地更新，标准化事件走 `BotEventCard`；不得恢复「动作折叠 + 独立卡片」两套链路。
 - [ ] 交互：输入框内联、按会话隔离、多问题 `1/N`；定时固定 `autonomous`。
-- [ ] 观测：2 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；会话轨迹为消息 → 步骤 → 事件树；复用 `buildMessageSteps`；轮询仅当前 Tab 可见。
-- [ ] 渲染：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；弹层 `append-to-body`。
+- [ ] 观测：2 Tab；会话信息覆盖设置 / 统计 / Token / 上下文 / 摘要；会话轨迹为消息 → 步骤 → 事件树；复用 `buildMessageSteps`；消息事件按展开异步加载；轮询仅当前 Tab 可见且折叠消息不查事件。
+- [ ] 渲染：只经 `api`；`t()` + zh/en 成对；tokens / 外壳 / 列表规范复用；空状态统一 `DeskEmpty`；弹层 `append-to-body`。
 - [ ] 尺寸：单源于 `layout.ts` / `tokens.scss`；跨进程常量共享；无魔法数。
 - [ ] 应用中心：注册表登记；安装 / 启用 / 配置走 `desk_app_setting`；应用页隐藏子菜单、顶栏取应用名；图标栏按路径高亮。
 - [ ] 控件密度：日期 / 时间 `el-date-picker`；紧凑面板控件 28px / 6px / 12px；teleport 弹层限定作用域。
@@ -741,10 +753,11 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 ## 8. 参考实现
 
 - Harness：`harness/main/loop/turn.ts`、`harness/worker/loop/index.ts`、`harness/shared/{event,protocol}.ts`
-- 会话模型：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/shared/{session,metrics,step}.ts`
+- 会话模型：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/shared/{session,metrics,step}.ts`、`chat/renderer/store/messageMapping.ts`
 - 步骤 / 观测：`chat/renderer/utils/turnSteps.ts`、`chat/renderer/config/stepView.ts`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
+- 存储优化：`common/main/db/index.ts#reclaimDatabaseSpaceIfNeeded`、`chat/main/eventService.ts#clearAllEventRequests`
 - 会话文件：`common/shared/fileTypes.ts`、`toolPanel/file/{shared/upload,main/fsService}.ts`、`platform/main/saveFileService.ts`、`chat/renderer/components/FileCard.vue`、`common/renderer/components/MarkdownBlock/{index.vue,useMarkdown.ts}`
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
-- 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor}`
+- 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty}`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/knowledgeDocService.ts,main/retrievalService.ts,main/embedding.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
 - Bot：`bot/{shared/contracts.ts,main/{turn,delegation,supervisor,taskService,messageService}.ts,preload/index.ts,renderer/{store.ts,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotEventCard}.vue}}`、`bot/i18n/{zh,en}.json`

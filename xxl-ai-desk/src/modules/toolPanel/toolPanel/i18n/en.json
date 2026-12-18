@@ -35,6 +35,7 @@
       "noSession": "No session",
       "messages": "Session Trace",
       "loading": "Loading…",
+      "loadEventsFailed": "Failed to load session events: {0}",
       "empty": "No records",
       "emptyContent": "(empty)",
       "messageDetail": "Message Detail",

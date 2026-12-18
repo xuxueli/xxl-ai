@@ -1,6 +1,6 @@
 /* 渲染进程 UI 类型 */
 
-import type { MessageStatus, ToolSource } from '@modules/chat/shared'
+import type { MessageStatus, StoredMessage, ToolSource } from '@modules/chat/shared'
 import type { WorkspaceFile } from '@modules/common/shared/fileTypes'
 
 /* 工具调用状态（含入参、结果与耗时，供执行过程时间线渲染） */
@@ -59,4 +59,10 @@ export interface UiMessage {
   startedAt?: number
   /* 助手消息本轮结束时间戳 */
   endedAt?: number
+  /* 已落库消息原始记录：展开会话过程时按需补载事件并重建步骤 */
+  record?: StoredMessage
+  /* 执行事件是否已加载（false 表示仅加载正文，展开时再异步补载） */
+  processLoaded?: boolean
+  /* 执行事件加载中 */
+  processLoading?: boolean
 }

@@ -5,7 +5,7 @@
  * @author xuxueli 2026-12-05
  */
 
-import { and, asc, count, eq, max } from 'drizzle-orm'
+import { and, count, desc, eq, max } from 'drizzle-orm'
 import { getDb } from '@modules/common/main/db'
 import { messageEventTable, messageTable, sessionTable } from '@modules/chat/main/schema'
 import {
@@ -109,10 +109,14 @@ function tokensOf(value: string): {
   }
 }
 
+/* 指标聚合所需的最小事件字段 */
+type MetricEventRow = Pick<
+  typeof messageEventTable.$inferSelect,
+  'eventType' | 'status' | 'durationMs' | 'tokenData'
+>
+
 /* 聚合一组事件 */
-function aggregateEvents(
-  rows: Array<typeof messageEventTable.$inferSelect>
-): EventAggregate {
+function aggregateEvents(rows: MetricEventRow[]): EventAggregate {
   const result = emptyAggregate()
   for (const row of rows) {
     if (row.eventType === 'model') {
@@ -141,7 +145,12 @@ export function aggregateMessageEvents(
   messageId: number
 ): EventAggregate {
   const rows = tx
-    .select()
+    .select({
+      eventType: messageEventTable.eventType,
+      status: messageEventTable.status,
+      durationMs: messageEventTable.durationMs,
+      tokenData: messageEventTable.tokenData
+    })
     .from(messageEventTable)
     .where(
       and(eq(messageEventTable.sessionId, sessionId), eq(messageEventTable.messageId, messageId))
@@ -263,11 +272,17 @@ export function rebuildSessionMetrics(sessionId: number): void {
         )
       )
       .get()?.value ?? 0
+  /* 聚合只取指标列，不读取 llm_data / tool_data 大字段 */
   const events = db
-    .select()
+    .select({
+      id: messageEventTable.id,
+      eventType: messageEventTable.eventType,
+      status: messageEventTable.status,
+      durationMs: messageEventTable.durationMs,
+      tokenData: messageEventTable.tokenData
+    })
     .from(messageEventTable)
     .where(eq(messageEventTable.sessionId, sessionId))
-    .orderBy(messageEventTable.id)
     .all()
   const aggregate = aggregateEvents(events)
   const metrics: SessionMetrics = {
@@ -283,7 +298,24 @@ export function rebuildSessionMetrics(sessionId: number): void {
     totalTokens: aggregate.totalTokens,
     lastEventId: events.reduce((maxId, event) => Math.max(maxId, event.id), 0)
   }
-  const context = latestContextOf(events, parseSessionContext(row.contextJson))
+  /* 上下文只取最近一次成功模型事件 */
+  const latestModel = db
+    .select({
+      llmData: messageEventTable.llmData,
+      tokenData: messageEventTable.tokenData
+    })
+    .from(messageEventTable)
+    .where(
+      and(
+        eq(messageEventTable.sessionId, sessionId),
+        eq(messageEventTable.eventType, 'model'),
+        eq(messageEventTable.status, 'success')
+      )
+    )
+    .orderBy(desc(messageEventTable.id))
+    .limit(1)
+    .get()
+  const context = latestContextOf(latestModel, parseSessionContext(row.contextJson))
   db.update(sessionTable)
     .set({
       metricsJson: serializeSessionMetrics(metrics),
@@ -296,38 +328,34 @@ export function rebuildSessionMetrics(sessionId: number): void {
 
 /* 最近一次成功模型事件的上下文 */
 function latestContextOf(
-  events: Array<typeof messageEventTable.$inferSelect>,
+  event: { llmData: string; tokenData: string } | undefined,
   fallback: SessionContext
 ): SessionContext {
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index]
-    if (event.eventType !== 'model' || event.status !== 'success') {
-      continue
-    }
-    const tokens = tokensOf(event.tokenData)
-    let window = fallback.window
-    let breakdown = fallback.breakdown
-    try {
-      const llm = JSON.parse(event.llmData || '{}') as {
-        contextWindow?: unknown
-        contextBreakdown?: ContextBreakdown
-      }
-      if (Number(llm.contextWindow) > 0) {
-        window = Number(llm.contextWindow)
-      }
-      if (llm.contextBreakdown) {
-        breakdown = llm.contextBreakdown
-      }
-    } catch {
-      /* 非法 JSON 忽略 */
-    }
-    return {
-      used: tokens.total || tokens.input + tokens.cacheRead + tokens.cacheWrite + tokens.output,
-      window,
-      breakdown
-    }
+  if (!event) {
+    return fallback
   }
-  return fallback
+  const tokens = tokensOf(event.tokenData)
+  let window = fallback.window
+  let breakdown = fallback.breakdown
+  try {
+    const llm = JSON.parse(event.llmData || '{}') as {
+      contextWindow?: unknown
+      contextBreakdown?: ContextBreakdown
+    }
+    if (Number(llm.contextWindow) > 0) {
+      window = Number(llm.contextWindow)
+    }
+    if (llm.contextBreakdown) {
+      breakdown = llm.contextBreakdown
+    }
+  } catch {
+    /* 非法 JSON 忽略 */
+  }
+  return {
+    used: tokens.total || tokens.input + tokens.cacheRead + tokens.cacheWrite + tokens.output,
+    window,
+    breakdown
+  }
 }
 
 /* 校验并修复会话指标：打开会话时调用 */
