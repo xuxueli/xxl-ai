@@ -1,5 +1,5 @@
 /*
- * Bot 对话回合：组装上下文、流式落库、解析 bot-action。
+ * Bot 对话回合：组装上下文、原生工具调用循环、流式落库与动作执行。
  * @author xuxueli 2026-12-13
  */
 
@@ -9,15 +9,17 @@ import { getSettings } from '@modules/settings/settings/main'
 import { abortTurn, runTurn } from '@modules/harness'
 import { getProject } from '@modules/plugin/project/main'
 import {
+  BOT_CHAT_MAX_TOOL_ROUNDS,
   BOT_EVENT,
   BOT_HISTORY_LIMIT,
-  BOT_SESSION_READ_MAX_ROUNDS,
   type BotDTO,
   type BotEvent,
   type BotEventType,
   type BotTaskCommand,
   type BotTaskPlanStep
 } from '../shared/contracts'
+import type { BotChatMessage, BotToolCall } from '../shared/protocol'
+import { BOT_TOOL } from '../shared/tools'
 import { getBot } from './botService'
 import { botHooks } from './hooks'
 import { maybeCompactMemory } from './memoryService'
@@ -29,7 +31,6 @@ import {
   listMessages,
   updateMessage
 } from './messageService'
-import type { BotProviderConfig } from '../shared/provider'
 import { resolveBotChatTarget } from './modelTarget'
 import {
   createBoundSession,
@@ -40,11 +41,9 @@ import {
   buildChatSystemPrompt,
   buildSessionReadPrompt,
   buildTaskIntro,
-  buildTaskRepairSystemPrompt,
-  buildTaskRepairUserPrompt,
   toChatMessages
 } from './prompt'
-import { abortBotRequest, runBotChat, runBotGenerate } from './runtime'
+import { abortBotRequest, runBotChat } from './runtime'
 import { createTask, initPlan, listTasks, taskCommand } from './taskService'
 import { runBotTaskNow } from './supervisor'
 
@@ -54,117 +53,14 @@ let running = false
 /* 当前流式消息 id */
 let runningMessageId = 0
 
-/* Bot 动作标记：流式期间不展示，动作块只在回合结束后解析 */
-const ACTION_MARKER = '```bot-action'
-
-/* 流式可见尾部：截断动作标记及其后续内容，避免原始 JSON 闪现在对话里 */
-function visibleEndOf(buffer: string): number {
-  const at = buffer.indexOf(ACTION_MARKER)
-  if (at >= 0) {
-    return at
-  }
-  /* 结尾是标记前缀时先扣住，等下一个增量补齐后再判断 */
-  const maxPrefix = Math.min(ACTION_MARKER.length - 1, buffer.length)
-  for (let size = maxPrefix; size > 0; size -= 1) {
-    if (buffer.endsWith(ACTION_MARKER.slice(0, size))) {
-      return buffer.length - size
-    }
-  }
-  return buffer.length
+/* 工具执行结果：返回给模型的文本 + 是否失败 + 需要挂在对话消息上的操作事件 */
+interface ToolOutcome {
+  content: string
+  isError: boolean
+  events: BotEvent[]
 }
 
-/* 提取 bot-action 块 */
-function extractAction(content: string): {
-  text: string
-  action: Record<string, unknown> | null
-} {
-  const marker = '```bot-action'
-  const start = content.lastIndexOf(marker)
-  if (start < 0) {
-    return { text: content, action: null }
-  }
-  const bodyStart = content.indexOf('\n', start)
-  const end = content.indexOf('```', bodyStart + 1)
-  if (bodyStart < 0 || end < 0) {
-    return { text: content, action: null }
-  }
-  try {
-    const action = JSON.parse(content.slice(bodyStart + 1, end).trim()) as Record<string, unknown>
-    const text = `${content.slice(0, start)}${content.slice(end + 3)}`.trim()
-    return { text, action }
-  } catch {
-    return { text: content, action: null }
-  }
-}
-
-/* 解析模型输出中的 JSON 对象 */
-function parseJsonObject(text: string): Record<string, unknown> | null {
-  const cleaned = text.replace(/```(?:json)?/gi, '').trim()
-  const start = cleaned.indexOf('{')
-  const end = cleaned.lastIndexOf('}')
-  if (start < 0 || end <= start) {
-    return null
-  }
-  try {
-    const value = JSON.parse(cleaned.slice(start, end + 1)) as unknown
-    return value && typeof value === 'object' ? (value as Record<string, unknown>) : null
-  } catch {
-    return null
-  }
-}
-
-/* 模型回复看起来在创建任务但缺少 action 块 */
-function looksLikeTaskCreated(text: string): boolean {
-  return (
-    /(任务已创建|任务已提交|任务创建|已创建任务|任务说明)/.test(text) &&
-    /(执行步骤|步骤)/.test(text)
-  )
-}
-
-/* 兜底修复：模型只输出任务介绍却漏掉 bot-action 时，提取 create_task 参数 */
-async function repairTaskAction(
-  bot: BotDTO,
-  target: { provider: BotProviderConfig; modelId: string },
-  userText: string,
-  replyText: string
-): Promise<Record<string, unknown> | null> {
-  try {
-    const raw = await runBotGenerate({
-      provider: target.provider,
-      modelId: target.modelId,
-      reasoningLevel: bot.reasoningLevel,
-      systemPrompt: buildTaskRepairSystemPrompt(bot),
-      userContent: buildTaskRepairUserPrompt(userText, replyText),
-      language: getSettings().language,
-      temperature: 0.1,
-      maxTokens: 2000,
-      timeoutMs: 60_000
-    })
-    const parsed = parseJsonObject(raw)
-    if (!parsed) {
-      return null
-    }
-    const title = String(parsed.title ?? '').trim()
-    const goal = String(parsed.goal ?? '').trim()
-    const steps = actionSteps(bot, parsed.steps)
-    if (!title || !goal || steps.length === 0) {
-      return null
-    }
-    return {
-      action: 'create_task',
-      title,
-      goal,
-      acceptance: String(parsed.acceptance ?? '').trim(),
-      timeoutMinutes: Number(parsed.timeoutMinutes) || 0,
-      steps
-    }
-  } catch (error) {
-    log.warn('[bot] 任务创建动作修复失败', error)
-    return null
-  }
-}
-
-/* 校验动作步骤 */
+/* 校验并归一工具步骤：projectId 必须来自绑定项目 */
 function actionSteps(bot: BotDTO, raw: unknown): BotTaskPlanStep[] {
   if (!Array.isArray(raw)) {
     return []
@@ -172,7 +68,7 @@ function actionSteps(bot: BotDTO, raw: unknown): BotTaskPlanStep[] {
   const projectIds = new Set(bot.projectBindings.map((item) => item.projectId))
   const steps: BotTaskPlanStep[] = []
   raw.forEach((item, index) => {
-    const source = item as Record<string, unknown>
+    const source = (item ?? {}) as Record<string, unknown>
     const projectId = Number(source.projectId) || 0
     const title = String(source.title ?? '').trim()
     const goal = String(source.goal ?? '').trim()
@@ -201,12 +97,17 @@ function notifyNotice(content: string): void {
   botHooks().notifyChanged({ type: 'message', message })
 }
 
-/* 执行 create_task 动作 */
+/* 工具失败结果 */
+function toolErrorOutcome(message: string): ToolOutcome {
+  return { content: message, isError: true, events: [] }
+}
+
+/* 执行 create_task 工具 */
 function applyCreateTask(
   action: Record<string, unknown>,
   bot: BotDTO,
   startSeq: number
-): BotEvent[] {
+): ToolOutcome {
   const steps = actionSteps(bot, action.steps)
   try {
     const task = createTask({
@@ -220,19 +121,23 @@ function applyCreateTask(
     }
     botHooks().notifyChanged({ type: 'task', taskId: task.id })
     runBotTaskNow(task.id)
-    return [buildEvent(startSeq, BOT_EVENT.taskCreate, JSON.stringify({ taskId: task.id }))]
+    return {
+      content: JSON.stringify({ taskId: task.id, title: task.title, status: 'created' }),
+      isError: false,
+      events: [buildEvent(startSeq, BOT_EVENT.taskCreate, JSON.stringify({ taskId: task.id }))]
+    }
   } catch (error) {
     notifyNotice((error as Error).message)
-    return []
+    return toolErrorOutcome((error as Error).message)
   }
 }
 
-/* 执行 task_command 动作 */
-function applyTaskCommand(action: Record<string, unknown>): BotEvent[] {
+/* 执行 task_command 工具 */
+function applyTaskCommand(action: Record<string, unknown>): ToolOutcome {
   const taskId = Number(action.taskId) || 0
   const command = String(action.command ?? '') as BotTaskCommand
   if (!taskId || !['cancel', 'retry'].includes(command)) {
-    return []
+    return toolErrorOutcome(t('bot.error.toolArgsInvalid'))
   }
   try {
     const sessionId = taskCommand(taskId, command)
@@ -243,18 +148,19 @@ function applyTaskCommand(action: Record<string, unknown>): BotEvent[] {
     if (command === 'retry') {
       runBotTaskNow(taskId)
     }
-    return []
+    return {
+      content: JSON.stringify({ taskId, command, status: 'ok' }),
+      isError: false,
+      events: []
+    }
   } catch (error) {
     notifyNotice((error as Error).message)
-    return []
+    return toolErrorOutcome((error as Error).message)
   }
 }
 
-/* 执行 session_create 动作 */
-function applySessionCreate(
-  action: Record<string, unknown>,
-  bot: BotDTO
-): BotEvent[] {
+/* 执行 session_create 工具 */
+function applySessionCreate(action: Record<string, unknown>, bot: BotDTO): ToolOutcome {
   const projectId = Number(action.projectId) || 0
   const title = String(action.title ?? '').trim()
   const text = String(action.text ?? '').trim()
@@ -281,22 +187,28 @@ function applySessionCreate(
       ])}${text ? `\n${text}` : ''}`
     )
     botHooks().notifyChanged({ type: 'message', message })
-    return []
+    return {
+      content: JSON.stringify({
+        sessionId: session.id,
+        projectId: session.projectId,
+        title: session.title,
+        hasText: Boolean(text)
+      }),
+      isError: false,
+      events: []
+    }
   } catch (error) {
     notifyNotice((error as Error).message)
-    return []
+    return toolErrorOutcome((error as Error).message)
   }
 }
 
-/* 执行 session_send 动作 */
-function applySessionSend(
-  action: Record<string, unknown>,
-  bot: BotDTO
-): BotEvent[] {
+/* 执行 session_send 工具 */
+function applySessionSend(action: Record<string, unknown>, bot: BotDTO): ToolOutcome {
   const sessionId = Number(action.sessionId) || 0
   const text = String(action.text ?? '').trim()
   if (!sessionId || !text) {
-    return []
+    return toolErrorOutcome(t('bot.error.toolArgsInvalid'))
   }
   try {
     const { session, projectName } = requireBoundSession(bot, sessionId)
@@ -316,29 +228,57 @@ function applySessionSend(
       ])}\n${text}`
     )
     botHooks().notifyChanged({ type: 'message', message })
-    return []
+    return {
+      content: JSON.stringify({ sessionId: session.id, status: 'sent' }),
+      isError: false,
+      events: []
+    }
   } catch (error) {
     notifyNotice((error as Error).message)
-    return []
+    return toolErrorOutcome((error as Error).message)
   }
 }
 
-/* 执行 action，返回本次新建任务的事件；命令类动作直接更新任务卡 */
-function applyAction(action: Record<string, unknown>, bot: BotDTO, startSeq: number): BotEvent[] {
-  const type = String(action.action ?? '')
-  if (type === 'create_task') {
-    return applyCreateTask(action, bot, startSeq)
+/* 执行 session_read 工具：回填绑定会话最近正文，不落 Bot 历史 */
+function applySessionRead(action: Record<string, unknown>, bot: BotDTO): ToolOutcome {
+  const sessionId = Number(action.sessionId) || 0
+  if (!sessionId) {
+    return toolErrorOutcome(t('bot.error.toolArgsInvalid'))
   }
-  if (type === 'task_command') {
-    return applyTaskCommand(action)
+  try {
+    const transcript = readBoundSessionTranscript(bot, sessionId)
+    return {
+      content: buildSessionReadPrompt(sessionId, transcript),
+      isError: false,
+      events: []
+    }
+  } catch (error) {
+    return toolErrorOutcome(t('bot.error.sessionReadFailed', [(error as Error).message]))
   }
-  if (type === 'session_create') {
-    return applySessionCreate(action, bot)
+}
+
+/* 分发一次工具调用 */
+function executeTool(call: BotToolCall, bot: BotDTO, startSeq: number): ToolOutcome {
+  if (call.argumentsError) {
+    return toolErrorOutcome(call.argumentsError)
   }
-  if (type === 'session_send') {
-    return applySessionSend(action, bot)
+  const args = call.arguments ?? {}
+  if (call.name === BOT_TOOL.createTask) {
+    return applyCreateTask(args, bot, startSeq)
   }
-  return []
+  if (call.name === BOT_TOOL.taskCommand) {
+    return applyTaskCommand(args)
+  }
+  if (call.name === BOT_TOOL.sessionCreate) {
+    return applySessionCreate(args, bot)
+  }
+  if (call.name === BOT_TOOL.sessionSend) {
+    return applySessionSend(args, bot)
+  }
+  if (call.name === BOT_TOOL.sessionRead) {
+    return applySessionRead(args, bot)
+  }
+  return toolErrorOutcome(t('bot.error.toolArgsInvalid'))
 }
 
 /* 发送一条用户消息并驱动一轮 Bot 回复 */
@@ -364,6 +304,7 @@ export async function sendBotMessage(text: string): Promise<void> {
     return
   }
   running = true
+  const actionEvents: BotEvent[] = []
   try {
     const userMessage = insertMessage('user', 'success', content)
     botHooks().notifyChanged({ type: 'message', message: userMessage })
@@ -374,15 +315,14 @@ export async function sendBotMessage(text: string): Promise<void> {
 
     const tasks = listTasks()
     const systemPrompt = buildChatSystemPrompt(bot, tasks)
-    let messages = toChatMessages(history)
-    let sessionReads = 0
-    let finalText = ''
-    let finalAction: Record<string, unknown> | null = null
+    const messages: BotChatMessage[] = toChatMessages(history)
+    let fullText = ''
+    let lastCreatedAction: Record<string, unknown> | null = null
     let aborted = false
+    let round = 0
     for (;;) {
+      round += 1
       let buffer = ''
-      /* 已推送到渲染层的可见长度：动作标记之后的内容不再下发 */
-      let sentLength = 0
       let lastPersist = 0
       const result = await runBotChat(
         {
@@ -398,83 +338,69 @@ export async function sendBotMessage(text: string): Promise<void> {
         },
         (delta) => {
           buffer += delta
-          const visibleEnd = visibleEndOf(buffer)
-          if (visibleEnd > sentLength) {
-            botHooks().notifyChanged({
-              type: 'message-delta',
-              id: placeholder.id,
-              text: buffer.slice(sentLength, visibleEnd)
-            })
-            sentLength = visibleEnd
-          }
+          botHooks().notifyChanged({
+            type: 'message-delta',
+            id: placeholder.id,
+            text: delta
+          })
           const now = Date.now()
           if (now - lastPersist > 3000) {
             lastPersist = now
-            updateMessage(placeholder.id, { content: buffer.slice(0, visibleEnd) })
+            updateMessage(placeholder.id, { content: fullText + buffer })
           }
         }
       )
       if (result.aborted) {
         aborted = true
-        const content = result.content || buffer
+        fullText += result.content || buffer
         updateMessage(placeholder.id, {
-          content: content.slice(0, visibleEndOf(content)),
-          status: 'aborted'
+          content: fullText,
+          status: 'aborted',
+          events: actionEvents
         })
         break
       }
-      const raw = result.content || buffer
-      const parsed = extractAction(raw)
-      const actionType = parsed.action ? String(parsed.action.action ?? '') : ''
-      /* 查看会话正文：把结果回填给模型继续回答，中间过程不展示、不落库 */
-      if (actionType === 'session_read') {
-        if (sessionReads >= BOT_SESSION_READ_MAX_ROUNDS) {
-          finalText = parsed.text || t('bot.error.sessionReadLimit')
-          break
-        }
-        sessionReads += 1
-        const sessionId = Number(parsed.action?.sessionId) || 0
-        let transcript = ''
-        try {
-          transcript = buildSessionReadPrompt(sessionId, readBoundSessionTranscript(bot, sessionId))
-        } catch (error) {
-          transcript = t('bot.error.sessionReadFailed', [(error as Error).message])
-        }
-        messages = [
-          ...messages,
-          { role: 'assistant', content: raw },
-          { role: 'user', content: transcript }
-        ]
-        updateMessage(placeholder.id, { content: '' })
-        const cleared = getMessage(placeholder.id)
-        if (cleared) {
-          botHooks().notifyChanged({ type: 'message', message: cleared })
-        }
-        continue
+      const roundText = result.content || buffer
+      fullText += roundText
+      const toolCalls = result.toolCalls ?? []
+      if (toolCalls.length === 0) {
+        break
       }
-      finalText = parsed.text
-      finalAction = parsed.action
-      break
-    }
-    /* 模型只输出任务介绍漏掉 action 时自动修复补建任务 */
-    if (!aborted && !finalAction && looksLikeTaskCreated(finalText)) {
-      finalAction = await repairTaskAction(bot, target, content, finalText)
+      /* 工具调用轮数达到上限：不再执行，保留已有正文或给出提示 */
+      if (round >= BOT_CHAT_MAX_TOOL_ROUNDS) {
+        if (!fullText.trim()) {
+          fullText = t('bot.error.toolRoundLimit')
+        }
+        break
+      }
+      messages.push({ role: 'assistant', content: roundText, toolCalls })
+      for (const call of toolCalls) {
+        const outcome = executeTool(call, bot, actionEvents.length + 2)
+        if (outcome.events.length > 0) {
+          actionEvents.push(...outcome.events)
+          if (call.name === BOT_TOOL.createTask && !outcome.isError) {
+            lastCreatedAction = call.arguments
+          }
+        }
+        messages.push({
+          role: 'tool',
+          toolCallId: call.id,
+          toolName: call.name,
+          content: outcome.content,
+          isError: outcome.isError
+        })
+      }
     }
     if (!aborted) {
-      /* 对话事件常驻；动作事件随最终消息一次写库 */
-      const events: BotEvent[] = [buildEvent(1, BOT_EVENT.chatReply, JSON.stringify({}))]
-      if (finalAction) {
-        const actionEvents = applyAction(finalAction, bot, events.length + 1)
-        events.push(...actionEvents)
-        /* 创建任务必须附带一条完整正文回复：模型省略正文时按任务详情结构兜底 */
-        if (
-          !finalText.trim() &&
-          actionEvents.some((event) => event.eventType === BOT_EVENT.taskCreate)
-        ) {
-          finalText = buildTaskIntro(finalAction ?? {})
-        }
+      /* 创建任务必须附带一条完整正文回复：模型省略正文时按任务详情结构兜底 */
+      if (!fullText.trim() && lastCreatedAction) {
+        fullText = buildTaskIntro(lastCreatedAction)
       }
-      updateMessage(placeholder.id, { content: finalText, status: 'success', events })
+      const events: BotEvent[] = [
+        buildEvent(1, BOT_EVENT.chatReply, JSON.stringify({})),
+        ...actionEvents
+      ]
+      updateMessage(placeholder.id, { content: fullText, status: 'success', events })
     }
     /* 按 id 回读：动作可能已追加同步消息，按 id 回读取本轮最新消息 */
     const finalMessage = getMessage(placeholder.id)
@@ -485,7 +411,8 @@ export async function sendBotMessage(text: string): Promise<void> {
     if (runningMessageId) {
       updateMessage(runningMessageId, {
         status: 'error',
-        error: (error as Error).message
+        error: (error as Error).message,
+        events: actionEvents
       })
       const message = getMessage(runningMessageId)
       if (message) {
@@ -503,4 +430,3 @@ export async function sendBotMessage(text: string): Promise<void> {
 export async function abortBotTurn(): Promise<void> {
   await abortBotRequest()
 }
-

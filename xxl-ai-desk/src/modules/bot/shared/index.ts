@@ -6,5 +6,6 @@
 export * from './contracts'
 export * from './provider'
 export * from './protocol'
+export * from './tools'
 export * from './ipc'
 export type { BotApi } from './api'

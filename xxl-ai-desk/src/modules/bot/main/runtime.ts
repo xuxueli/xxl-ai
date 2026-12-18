@@ -10,6 +10,7 @@ import log from 'electron-log/main'
 import type {
   BotChatInput,
   BotGenerateInput,
+  BotToolCall,
   BotWorkerMessage,
   BotWorkerRequest
 } from '../shared/protocol'
@@ -18,6 +19,7 @@ import type {
 interface ReplyResult {
   content: string
   aborted: boolean
+  toolCalls?: BotToolCall[]
 }
 
 /* 待结算请求 */
@@ -76,7 +78,11 @@ function handleMessage(message: BotWorkerMessage): void {
   }
   pending.delete(message.requestId)
   if (message.type === 'done') {
-    reply.resolve({ content: message.content, aborted: false })
+    reply.resolve({
+      content: message.content,
+      aborted: false,
+      ...(message.toolCalls ? { toolCalls: message.toolCalls } : {})
+    })
   } else if (message.type === 'aborted') {
     reply.resolve({ content: message.content ?? '', aborted: true })
   } else {

@@ -27,9 +27,11 @@ export const BOT_INSPECTION_DEFAULT_SECONDS = 10
 export const BOT_INSPECTION_MIN_SECONDS = 5
 export const BOT_INSPECTION_MAX_SECONDS = 600
 
-/* 按会话 ID 查看正文：单次读取上限（字符）与连续查看轮数上限 */
+/* 按会话 ID 查看正文：单次读取上限（字符） */
 export const BOT_SESSION_READ_MAX_CHARS = 12_000
-export const BOT_SESSION_READ_MAX_ROUNDS = 3
+
+/* 单轮对话工具调用循环上限：避免模型反复调用工具 */
+export const BOT_CHAT_MAX_TOOL_ROUNDS = 5
 
 /* 任务驱动与死循环防护 */
 export const BOT_INSPECTION_GUARD = 10_000

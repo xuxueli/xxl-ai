@@ -404,7 +404,7 @@ modules/{module}/
 
 #### 2.10.1 归属与表
 
-- 归属：Bot 只在 `modules/bot`，不新增 Harness 组件；`turn.ts` 负责对话与 `bot-action` 分发（各动作独立处理），`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取，`delegation.ts` 只做委派编排，`supervisor.ts` 负责巡检推进，`taskService.ts` 唯一读写任务表。
+- 归属：Bot 只在 `modules/bot`，不新增 Harness 组件；`shared/tools.ts` 唯一维护原生工具名 / 描述 / JSON Schema，`turn.ts` 负责对话与工具调用循环分发（各工具独立处理），`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取，`delegation.ts` 只做委派编排，`supervisor.ts` 负责巡检推进，`taskService.ts` 唯一读写任务表。
 - 表：
   - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
   - `desk_bot_message`：`user | bot | notice`；`event_json` 存操作事件；`notice` 只用于系统级错误。
@@ -417,10 +417,12 @@ modules/{module}/
   - 任务进度变化只刷新固定任务卡，不生成任何独立同步消息 / 事件卡；项目会话操作保留 `session.create / session.send` 消息。
   - `event_json` 每项固定 `{ seq, eventType, eventValue, at }`；`eventValue` 只存定位信息（`taskId / sessionId` 等 JSON），禁止复制任务全文；解析统一走 `parseBotEventValue`。
 - 消息规则：
-  - 发送任务：Bot 正文完整介绍任务（任务名称、目标、验收标准、有序步骤及每步项目 / 目标 / 验收，参考工作看板任务详情），随后追加 `task.create` 动作；不得只发简短占位正文。
-  - 任务进度：固定任务卡实时更新步骤、百分比、当前步骤与状态，中间不追加对话消息 / 事件卡；`appendNotice` 仅用于系统级错误、阻塞提示与动作失败。
+  - 发送任务：Bot 正文完整介绍任务（任务名称、目标、验收标准、有序步骤及每步项目 / 目标 / 验收，参考工作看板任务详情），并调用原生 `create_task` 工具；不得只发简短占位正文。
+  - 原生工具调用：`shared/tools.ts#BOT_TOOL_DEFINITIONS` 声明 `create_task / task_command / session_create / session_send / session_read`，Worker 经 Pi `tools` 下发并回传 `toolCalls`（含 `argumentsError`）；`turn.ts` 在主进程按工具名分发执行，工具结果以 `tool` 消息回填模型继续同一轮回答，单轮工具循环上限 `BOT_CHAT_MAX_TOOL_ROUNDS=5`；不再使用 `bot-action` 文本代码块与漏块修复调用。
+  - 对话中间态：流式 `text_delta` 实时推送；工具调用 / 工具结果不展示、不落 Bot 历史，只把最终正文与操作事件写入消息。
+  - 任务进度：固定任务卡实时更新步骤、百分比、当前步骤与状态，中间不追加对话消息 / 事件卡；`appendNotice` 仅用于系统级错误、阻塞提示与工具失败。
   - 任务完成：`summarizeTask` 推送一条 Markdown 正文汇总完整执行结果（模型失败回退步骤摘要），同时固定任务卡缓慢闪烁 5s 后移除。
-  - 任务创建可靠性：Bot 对话模型输出上限 6000 tokens（超时 180s），Prompt 明确要求完整任务介绍正文与 `bot-action` 代码块缺一不可、正文后必须紧接 action 块，同时保留 `buildTaskIntro` 正文兜底；模型只输出正文未输出 action 时任务不会创建，需排查截断 / 漏块。
+  - 任务创建可靠性：Bot 对话模型输出上限 6000 tokens（超时 180s），Prompt 明确要求完整任务介绍正文与 `create_task` 工具调用缺一不可，同时保留 `buildTaskIntro` 正文兜底；工具轮数到达上限时停止继续执行并保留已有正文或提示 `bot.error.toolRoundLimit`。
   - 普通对话回复走 Markdown；不得把 Bot 动作折叠后再另发独立卡片，形成两套链路。
 
 #### 2.10.3 推进规则
@@ -437,7 +439,7 @@ modules/{module}/
 
 #### 2.10.4 项目会话与历史隔离
 
-- 项目会话统筹：Bot 对话上下文只通过绑定项目逐个查询会话（`listSessionsByProject`，每项目最多 20 条：`sessionId / 标题 / 状态 / 触发 / 更新时间`），禁止全量读取会话或透传非绑定项目会话；`bot-action` 支持 `session_create`（项目必须已绑定，沿用绑定的 Agent / 模型 / 权限，`triggerType='bot'`）、`session_send`（会话必须属于绑定项目）与 `session_read`（按 `sessionId` 读取绑定项目会话正文：可见用户 / 助手消息，超 12000 字仅保留最近部分，回填后继续同一轮模型回答，最多连续 3 次；中间动作与回填内容不展示、不落 Bot 历史）；`session_create / session_send` 执行后追加 `session.create / session.send` 同步消息，事件卡带 `sessionId` 可直接打开会话；会话创建 / 归属校验统一走 `projectSession.ts`，渲染层不直连 chat 主进程内部。
+- 项目会话统筹：Bot 对话上下文只通过绑定项目逐个查询会话（`listSessionsByProject`，每项目最多 20 条：`sessionId / 标题 / 状态 / 触发 / 更新时间`），禁止全量读取会话或透传非绑定项目会话；原生工具支持 `session_create`（项目必须已绑定，沿用绑定的 Agent / 模型 / 权限，`triggerType='bot'`）、`session_send`（会话必须属于绑定项目）与 `session_read`（按 `sessionId` 读取绑定项目会话正文：可见用户 / 助手消息，超 12000 字仅保留最近部分，作为工具结果回填后继续同一轮模型回答；中间动作与工具结果不展示、不落 Bot 历史）；`session_create / session_send` 执行后追加 `session.create / session.send` 同步消息，事件卡带 `sessionId` 可直接打开会话；会话创建 / 归属校验统一走 `projectSession.ts`，渲染层不直连 chat 主进程内部。
 - 历史隔离：`listMessagesAfter` 与 `toChatMessages` 只放行用户消息与带 `chat.reply` 的对话回复；任务同步消息不进入模型上下文；动作执行失败经 `appendNotice` 追加后必须推送渲染层。
 
 #### 2.10.5 渲染
@@ -802,7 +804,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - [ ] 知识库：表 / 文件 / 解析 / 嵌入 / 检索只在 `plugin/knowledge`；Harness 只经 `retrieveKnowledge` 端口；Agent 只存 `kb_ids`；向量配置变化清空向量并重置状态；RAG 事件 `toolSource=rag` 且附着首个步骤；上下文只拼首轮提问，不进系统提示词与指纹。
 - [ ] Bot 事件：`BOT_EVENT` 只保留 `chat.reply / task.create / task.complete / task.summary / session.create / session.send`；对话消息带 `chat.reply`，创建任务追加 `task.create`（正文不足时 `buildTaskIntro` 兜底），任务完成汇总用 `chat.reply + task.complete + task.summary` 一条正文消息携带；项目会话操作为 `session.create / session.send` 并带 `sessionId`；任务进度变化不写消息、不生成事件卡；`event_value` 只存定位信息，详情读任务表；同步消息不进入模型历史（完成汇总因带 `chat.reply` 属于对话正文）。
-- [ ] Bot 项目会话：对话上下文只按绑定项目查询并包含其最近会话（禁止全量会话透传）；同步历史过滤任务同步消息；`session_create / session_send / session_read` 校验项目绑定与会话归属，会话解析 / 复用 / 创建统一走 `projectSession.ts`，创建沿用绑定 Agent / 模型 / 权限且 `triggerType='bot'`；`session_read` 只回填可见正文（截断保留最近 12000 字、最多连续 3 次）且中间过程不展示不落库。
+- [ ] Bot 原生工具：`shared/tools.ts` 唯一声明工具名 / 描述 / JSON Schema（`create_task / task_command / session_create / session_send / session_read`）；Worker 以 Pi `tools` 下发并回传 `toolCalls`（含 `argumentsError`），主进程 `turn.ts` 执行并以 `tool` 消息回填模型，单轮工具循环上限 5；不保留 `bot-action` 文本代码块、漏块修复或双协议兼容。
+- [ ] Bot 项目会话：对话上下文只按绑定项目查询并包含其最近会话（禁止全量会话透传）；同步历史过滤任务同步消息；`session_create / session_send / session_read` 校验项目绑定与会话归属，会话解析 / 复用 / 创建统一走 `projectSession.ts`，创建沿用绑定 Agent / 模型 / 权限且 `triggerType='bot'`；`session_read` 只回填可见正文（截断保留最近 12000 字）且中间工具过程不展示不落库。
 - [ ] Bot 任务：巡检默认 10s（5~600s）、单轮最多并行 5 个任务、`inFlight` 去重、`resyncBotSupervisor` 保存后重排、10s 看护兜底；空巡检只更新状态与查询待办后重排，不调模型/不碰会话，停用时停链；订阅 `onSessionStatusChange` 感知会话 `waiting-confirm / running / completed / failed / aborted` 并刷新任务，阻塞仅提示一次且 Bot 会话固定 `autonomous`；委派会话 `runTurn` 落定、规划完成、步骤通过 / 重试 / 重规划后立即推进验收或下一步，巡检保留兜底；单任务同项目复用同一会话且委派完整携带任务目标 / 历史步骤进展 / 新步骤要求；任务进度只 `notifyTask` 更新固定卡片，不产生独立消息 / 事件卡；步骤尝试上限 3、replan / 连续失败上限 20；完成必须发一条汇总正文（失败回退步骤摘要），固定 Dock 多任务标签可切换 / 新任务自动选中、无全宽分隔线、可展开步骤时间线、终态缓慢闪烁 5s 后移除，不得在消息内联任务卡；`BotEventCard` 只保留项目会话操作；`streaming` 仅由当前对话占位消息结算，后台汇总消息不得干扰发送 / 队列；不得恢复「动作折叠 + 独立卡片」两套链路。
 
 ### 7.6 观测与界面
@@ -839,5 +842,5 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty}`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/knowledgeDocService.ts,main/retrievalService.ts,main/embedding.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
-- Bot：`bot/{shared/contracts.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision}.ts,preload/index.ts,renderer/{store.ts,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock,BotEventCard}.vue}}`、`bot/i18n/{zh,en}.json`
+- Bot：`bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision}.ts,worker/{loop/chat.ts,entry.ts},preload/index.ts,renderer/{store.ts,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock,BotEventCard}.vue}}`、`bot/i18n/{zh,en}.json`
 - 打包 / 原生依赖：`xxl-ai-desk/{electron-builder.yml,package.json,scripts/postinstall.cjs,scripts/install-target-deps.cjs}`、`plugin/knowledge/main/documentParse.ts`（可选原生包动态 `import()`）

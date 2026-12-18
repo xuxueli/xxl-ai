@@ -18,6 +18,7 @@ import {
   type BotTaskDTO,
   type BotTaskPlanStep
 } from '../shared/contracts'
+import type { BotChatMessage } from '../shared/protocol'
 import { getTask } from './taskService'
 
 /* 对话上下文每个绑定项目最多展示的会话数：避免会话过多挤占模型上下文 */
@@ -140,19 +141,7 @@ export function buildTaskIntro(action: Record<string, unknown>): string {
   return lines.join('\n')
 }
 
-/* 创建任务兜底修复：助手声称已创建任务但漏掉 bot-action 时，提取任务结构重试 */
-export function buildTaskRepairSystemPrompt(bot: BotDTO): string {
-  return t('bot.prompt.repairSystem', [
-    projectChatLines(bot) || t('bot.prompt.noBindings')
-  ])
-}
-
-/* 创建任务兜底修复用户提示词 */
-export function buildTaskRepairUserPrompt(userText: string, replyText: string): string {
-  return t('bot.prompt.repairUser', [userText, replyText])
-}
-
-/* 按会话 ID 查看正文的上下文回填文案 */
+/* 按会话 ID 查看正文的工具结果文案 */
 export function buildSessionReadPrompt(sessionId: number, transcript: string): string {
   return t('bot.prompt.sessionReadContext', [
     String(sessionId),
@@ -160,7 +149,7 @@ export function buildSessionReadPrompt(sessionId: number, transcript: string): s
   ])
 }
 
-/* 助手历史正文补齐其真实执行过的任务创建动作，避免模型只模仿正文而忘记 bot-action */
+/* 助手历史正文补齐其实际创建过的任务记录，避免上下文丢失任务线索 */
 function assistantHistoryContent(message: BotMessageDTO): string {
   let content = message.content
   for (const event of message.events) {
@@ -169,31 +158,15 @@ function assistantHistoryContent(message: BotMessageDTO): string {
     }
     const taskId = Number(parseBotEventValue(event).taskId) || 0
     const task = taskId ? getTask(taskId) : null
-    if (!task) {
-      continue
+    if (task) {
+      content += `\n\n${t('bot.prompt.taskCreatedHistory', [String(task.id), task.title])}`
     }
-    const action = {
-      action: 'create_task',
-      title: task.title,
-      goal: task.goal,
-      acceptance: task.acceptance,
-      ...(task.timeoutMinutes > 0 ? { timeoutMinutes: task.timeoutMinutes } : {}),
-      steps: task.plan.map((step) => ({
-        projectId: step.projectId,
-        title: step.title,
-        goal: step.goal,
-        acceptance: step.acceptance
-      }))
-    }
-    content += `\n\n\`\`\`bot-action\n${JSON.stringify(action)}\n\`\`\``
   }
   return content
 }
 
 /* 历史消息 → 模型消息；任务同步消息不进入模型上下文 */
-export function toChatMessages(
-  messages: BotMessageDTO[]
-): Array<{ role: 'user' | 'assistant'; content: string }> {
+export function toChatMessages(messages: BotMessageDTO[]): BotChatMessage[] {
   return messages
     .filter(
       (item) =>

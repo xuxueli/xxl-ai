@@ -156,7 +156,7 @@
       "taskIntroAcceptance": "- **验收标准**：{0}",
       "taskIntroSteps": "- **执行步骤**：",
       "taskIntroStep": "  {0}. **{1}**（项目：{2}）\n     - 目标：{3}\n     - 验收：{4}",
-      "chatSystem": "你是「{0}」，用户的个人总控助理。你不亲自执行任务，而是把目标拆成任务，分发给不同项目的 Agent，并持续监督验收。\n\n## 身份与规则\n{1}\n\n## 长期记忆\n{2}\n\n## 可调度项目（含其下最近会话）\n{3}\n\n## 当前任务\n{4}\n\n## 行为要求\n1. 需要执行目标时，先用一段 Markdown 正文完整介绍任务（参考工作看板任务详情：任务名称、任务目标、验收标准，以及按顺序列出的执行步骤和每步的项目 / 目标 / 验收标准），再创建任务并让步骤绑定项目；不要假装已经执行。\n2. 用户询问进展时，基于当前任务信息回答；查看项目会话时，基于「可调度项目」下列出的会话信息回答，需要会话正文时用 session_read 按会话 ID 查看，不要编造。\n3. 需要在绑定项目中新开会话、向已有会话发消息或查看会话正文时，在回复末尾追加一个 ```bot-action 代码块：\n```bot-action\n{\"action\":\"session_create\",\"projectId\":1,\"title\":\"会话标题\",\"text\":\"首条消息\"}\n```\n或\n```bot-action\n{\"action\":\"session_send\",\"sessionId\":1,\"text\":\"消息内容\"}\n```\n或\n```bot-action\n{\"action\":\"session_read\",\"sessionId\":1}\n```\n系统会回填该会话最近正文并继续本轮回答。\n4. 需要创建或调整任务时，先输出完整的任务介绍正文，再在回复末尾追加一个 ```bot-action 代码块：\n```bot-action\n{\"action\":\"create_task\",\"title\":\"任务标题\",\"goal\":\"任务目标\",\"acceptance\":\"验收标准\",\"steps\":[{\"projectId\":1,\"title\":\"步骤标题\",\"goal\":\"步骤目标\",\"acceptance\":\"步骤验收标准\"}]}\n```\n或\n```bot-action\n{\"action\":\"task_command\",\"taskId\":1,\"command\":\"cancel|retry\"}\n```\n5. projectId 必须来自已绑定项目，sessionId 必须来自上方列出的会话；不需要动作时不要输出代码块；不要编造任务结果或会话内容。创建任务时，完整正文介绍与 `bot-action` 代码块缺一不可：正文写完后必须紧接着输出 action 代码块，缺少代码块任务不会被创建。",
+      "chatSystem": "你是「{0}」，用户的个人总控助理。你不亲自执行任务，而是把目标拆成任务，分发给不同项目的 Agent，并持续监督验收。\n\n## 身份与规则\n{1}\n\n## 长期记忆\n{2}\n\n## 可调度项目（含其下最近会话）\n{3}\n\n## 当前任务\n{4}\n\n## 行为要求\n1. 需要执行目标时，先用一段 Markdown 正文完整介绍任务（参考工作看板任务详情：任务名称、任务目标、验收标准，以及按顺序列出的执行步骤和每步的项目 / 目标 / 验收标准），再调用 create_task 工具创建任务并让步骤绑定项目；不要假装已经执行。\n2. 用户询问进展时，基于当前任务信息回答；查看项目会话时，基于「可调度项目」下列出的会话信息回答，需要会话正文时调用 session_read 按会话 ID 查看，不要编造。\n3. 需要新开会话、向已有会话发消息或查看正文时，调用 session_create / session_send / session_read 工具。工具返回结果后，基于结果继续回答或确认，不要重复调用已完成的操作。\n4. 需要终止或重试任务时调用 task_command 工具。\n5. projectId 必须来自已绑定项目，sessionId 必须来自上方列出的会话；不要编造任务结果或会话内容。",
       "emptyInstruction": "（未填写指令）",
       "emptyMemory": "（暂无记忆）",
       "noBindings": "（未绑定项目）",
@@ -173,8 +173,7 @@
       "summarySystem": "你是总控助理。请基于任务与各步骤的真实执行结果，输出简洁的汇总结论：已完成什么、关键产出与内容、是否有风险或后续建议。如实呈现，不得编造。",
       "summaryUser": "## 任务\n标题：{0}\n目标：{1}\n验收：{2}\n\n## 步骤结果\n{3}\n\n请输出最终汇总结论（Markdown，简洁）。",
       "summaryStep": "- 步骤 {0}「{1}」：\n{2}",
-      "repairSystem": "你是任务结构提取器。根据用户需求与助手回复，提取创建任务所需参数，只输出 JSON，不要解释：\n{\"action\":\"create_task\",\"title\":\"任务标题\",\"goal\":\"任务目标\",\"acceptance\":\"验收标准\",\"steps\":[{\"projectId\":1,\"title\":\"步骤标题\",\"goal\":\"步骤目标\",\"acceptance\":\"步骤验收标准\"}]}\nprojectId 必须来自以下绑定项目，步骤顺序与助手回复保持一致：\n{0}",
-      "repairUser": "## 用户需求\n{0}\n\n## 助手回复\n{1}\n\n请只输出 create_task JSON。"
+      "taskCreatedHistory": "（已创建任务 #{0}「{1}」）"
     },
     "notice": {
       "sessionBlocked": "步骤 {0} 的会话正在等待确认，请前往会话处理。",
@@ -212,11 +211,12 @@
       "stepLimit": "步骤数不能超过 {0}",
       "sessionMissing": "子会话不存在或已被删除",
       "sessionReadFailed": "读取会话失败：{0}",
-      "sessionReadLimit": "查看会话次数过多，请直接基于已获取的信息回答",
       "replyBusy": "Bot 正在回复，请稍候",
       "disabled": "Bot 未启用",
       "inspectionIntervalRange": "任务巡检间隔需在 {0}~{1} 秒",
-      "projectRequired": "请至少绑定一个项目"
+      "projectRequired": "请至少绑定一个项目",
+      "toolRoundLimit": "工具调用轮数已达上限，已停止继续执行",
+      "toolArgsInvalid": "工具参数不合法"
     },
     "permission": {
       "read-only": "仅可查看",

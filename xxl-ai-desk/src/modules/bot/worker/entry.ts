@@ -34,7 +34,12 @@ async function handle(request: BotWorkerRequest): Promise<void> {
       if (result.aborted) {
         post({ type: 'aborted', requestId: input.requestId, content: result.content })
       } else {
-        post({ type: 'done', requestId: input.requestId, content: result.content })
+        post({
+          type: 'done',
+          requestId: input.requestId,
+          content: result.content,
+          ...(result.toolCalls ? { toolCalls: result.toolCalls } : {})
+        })
       }
     } catch (error) {
       post({

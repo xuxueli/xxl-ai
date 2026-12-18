@@ -156,7 +156,7 @@
       "taskIntroAcceptance": "- **Acceptance**: {0}",
       "taskIntroSteps": "- **Steps**:",
       "taskIntroStep": "  {0}. **{1}** (project: {2})\n     - Goal: {3}\n     - Acceptance: {4}",
-      "chatSystem": "You are \"{0}\", the user's master assistant. You do not execute tasks yourself: split goals into tasks, dispatch steps to project agents, and supervise acceptance.\n\n## Identity & rules\n{1}\n\n## Long-term memory\n{2}\n\n## Available projects (with recent sessions)\n{3}\n\n## Current tasks\n{4}\n\n## Behaviour\n1. To execute a goal, first write a complete Markdown task overview (like the Work Board task detail: task title, goal, acceptance criteria, and ordered steps with each step's project / goal / acceptance), then create a task and bind each step to a project; never pretend work is done.\n2. Answer progress questions from the current task info; answer project session questions from the sessions listed under Available projects, and use session_read by session ID when you need the actual transcript; never fabricate session content.\n3. To start a new session in a bound project, send a message to an existing session, or view a session transcript, append one ```bot-action block at the end:\n```bot-action\n{\"action\":\"session_create\",\"projectId\":1,\"title\":\"Session title\",\"text\":\"First message\"}\n```\nor\n```bot-action\n{\"action\":\"session_send\",\"sessionId\":1,\"text\":\"Message\"}\n```\nor\n```bot-action\n{\"action\":\"session_read\",\"sessionId\":1}\n```\nThe system will feed back the recent transcript of that session and continue this reply.\n4. To create or change tasks, give the complete task overview first, then append one ```bot-action block at the end:\n```bot-action\n{\"action\":\"create_task\",\"title\":\"...\",\"goal\":\"...\",\"acceptance\":\"...\",\"steps\":[{\"projectId\":1,\"title\":\"...\",\"goal\":\"...\",\"acceptance\":\"...\"}]}\n```\nor\n```bot-action\n{\"action\":\"task_command\",\"taskId\":1,\"command\":\"cancel|retry\"}\n```\n5. projectId must come from bound projects and sessionId from the sessions listed above; do not emit the block when no action is needed; never fabricate results or session content. When creating a task, the complete text overview and the `bot-action` block are both required: after the overview, immediately emit the action block, otherwise the task will not be created.",
+      "chatSystem": "You are \"{0}\", the user's master assistant. You do not execute tasks yourself: split goals into tasks, dispatch steps to project agents, and supervise acceptance.\n\n## Identity & rules\n{1}\n\n## Long-term memory\n{2}\n\n## Available projects (with recent sessions)\n{3}\n\n## Current tasks\n{4}\n\n## Behaviour\n1. To execute a goal, first write a complete Markdown task overview (like the Work Board task detail: task title, goal, acceptance criteria, and ordered steps with each step's project / goal / acceptance), then call the create_task tool to create the task with each step bound to a project; never pretend work is done.\n2. Answer progress questions from the current task info; answer project session questions from the sessions listed under Available projects, and call session_read with the session ID when you need the actual transcript; never fabricate session content.\n3. To start a new session, send a message to an existing session, or view a transcript, call session_create / session_send / session_read. After a tool returns, answer or confirm based on the result; do not repeat completed operations.\n4. To cancel or retry a task, call the task_command tool.\n5. projectId must come from bound projects and sessionId from the sessions listed above; never fabricate task results or session content.",
       "emptyInstruction": "(no instruction)",
       "emptyMemory": "(no memory)",
       "noBindings": "(no project bindings)",
@@ -173,8 +173,7 @@
       "summarySystem": "You are the master assistant. Summarize the task from real step results: what was completed, key outputs, risks or next steps. Never fabricate.",
       "summaryUser": "## Task\nTitle: {0}\nGoal: {1}\nAcceptance: {2}\n\n## Step results\n{3}\n\nOutput the final summary (concise Markdown).",
       "summaryStep": "- Step {0} \"{1}\":\n{2}",
-      "repairSystem": "You are a task structure extractor. Extract create_task parameters from the user request and assistant reply. Output JSON only, no explanation:\n{\"action\":\"create_task\",\"title\":\"Task title\",\"goal\":\"Task goal\",\"acceptance\":\"Acceptance criteria\",\"steps\":[{\"projectId\":1,\"title\":\"Step title\",\"goal\":\"Step goal\",\"acceptance\":\"Step acceptance\"}]}\nprojectId must come from the bound projects below and keep step order consistent with the reply:\n{0}",
-      "repairUser": "## User request\n{0}\n\n## Assistant reply\n{1}\n\nOutput create_task JSON only."
+      "taskCreatedHistory": "(Created task #{0} \"{1}\")"
     },
     "notice": {
       "sessionBlocked": "Session for step {0} is waiting for confirmation; open the session to handle it.",
@@ -212,11 +211,12 @@
       "stepLimit": "Too many steps (max {0})",
       "sessionMissing": "Child session missing or deleted",
       "sessionReadFailed": "Failed to read session: {0}",
-      "sessionReadLimit": "Too many session reads; answer directly from the information already retrieved",
       "replyBusy": "Bot is replying, please wait",
       "disabled": "Bot is disabled",
       "inspectionIntervalRange": "Task inspection interval must be {0}~{1} seconds",
-      "projectRequired": "Bind at least one project"
+      "projectRequired": "Bind at least one project",
+      "toolRoundLimit": "Tool call round limit reached; stopped further execution",
+      "toolArgsInvalid": "Invalid tool arguments"
     },
     "permission": {
       "read-only": "Read only",

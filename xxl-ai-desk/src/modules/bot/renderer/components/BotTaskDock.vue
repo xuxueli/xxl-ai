@@ -195,7 +195,7 @@ onBeforeUnmount(() => {
 .task-tabs {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   padding: 1px 1px 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -211,31 +211,42 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   max-width: 240px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid transparent;
+  height: 30px;
+  padding: 0 11px;
+  border: 1px solid var(--desk-border-soft);
   border-radius: var(--desk-radius-pill);
-  background: transparent;
+  background: color-mix(in srgb, var(--desk-text) 4%, transparent);
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
     background var(--desk-motion-fast) ease,
     border-color var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease,
     color var(--desk-motion-fast) ease;
 }
 
 .task-tab:hover {
-  background: color-mix(in srgb, var(--desk-text) 5%, transparent);
+  border-color: var(--desk-border);
+  background: color-mix(in srgb, var(--desk-text) 8%, transparent);
   color: var(--desk-text);
 }
 
+.task-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--desk-focus-ring);
+}
+
 .task-tab.active {
-  border-color: var(--desk-border);
-  background: var(--desk-surface-elevated);
+  border-color: color-mix(in srgb, var(--desk-primary) 38%, var(--desk-border));
+  background: var(--desk-primary-soft);
   box-shadow: var(--desk-shadow-soft);
   color: var(--desk-text);
   font-weight: 600;
+}
+
+.task-tab.active:hover {
+  background: color-mix(in srgb, var(--desk-primary) 14%, transparent);
 }
 
 .task-tab-dot {
@@ -268,13 +279,19 @@ onBeforeUnmount(() => {
 
 .task-tab-percent {
   flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: var(--desk-radius-pill);
+  background: color-mix(in srgb, var(--desk-text) 6%, transparent);
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-2xs);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+  line-height: 16px;
 }
 
 .task-tab.active .task-tab-percent {
-  color: var(--desk-text-secondary);
+  background: color-mix(in srgb, var(--desk-primary) 16%, transparent);
+  color: var(--desk-primary);
 }
 
 .task-dock-item {

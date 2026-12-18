@@ -1,10 +1,11 @@
 /*
- * Bot 流式对话 loop：无工具、支持中止与重试。
+ * Bot 流式对话 loop：装配原生工具、支持中止与重试。
  * @author xuxueli 2026-12-13
  */
 
-import type { AssistantMessage, Message } from '@earendil-works/pi-ai'
-import type { BotChatInput } from '../../shared/protocol'
+import type { AssistantMessage, Message, Tool } from '@earendil-works/pi-ai'
+import type { BotChatInput, BotToolCall } from '../../shared/protocol'
+import { BOT_TOOL_DEFINITIONS } from '../../shared/tools'
 import { resolveModel } from '../model/invoke'
 
 /* 单次请求超时 */
@@ -24,18 +25,45 @@ const EMPTY_USAGE = {
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 }
 }
 
-/* 历史消息 → Pi 消息；助手消息补齐 usage 等运行时字段 */
+/* 原生工具声明：JSON Schema 由 shared/tools 单一维护 */
+const TOOLS: Tool[] = BOT_TOOL_DEFINITIONS.map((item) => ({
+  name: item.name,
+  description: item.description,
+  parameters: item.parameters
+}))
+
+/* 历史消息 → Pi 消息；助手消息补齐 usage 与工具调用块，工具结果转为 toolResult */
 function toPiMessages(input: BotChatInput): Message[] {
-  return input.messages.map((message) => {
+  return input.messages.map((message): Message => {
+    if (message.role === 'tool') {
+      return {
+        role: 'toolResult',
+        toolCallId: message.toolCallId,
+        toolName: message.toolName,
+        content: [{ type: 'text', text: message.content || '(no tool output)' }],
+        isError: Boolean(message.isError),
+        timestamp: Date.now()
+      }
+    }
     if (message.role === 'assistant') {
+      const toolCalls = message.toolCalls ?? []
       return {
         role: 'assistant',
-        content: [{ type: 'text', text: message.content }],
+        content: [
+          ...(message.content ? [{ type: 'text' as const, text: message.content }] : []),
+          ...toolCalls.map((call) => ({
+            type: 'toolCall' as const,
+            id: call.id,
+            name: call.name,
+            arguments: call.arguments as never,
+            ...(call.argumentsError ? { argumentsError: call.argumentsError } : {})
+          }))
+        ],
         api: 'openai-completions',
         provider: String(input.provider.id),
         model: input.modelId,
         usage: { ...EMPTY_USAGE, cost: { ...EMPTY_USAGE.cost } },
-        stopReason: 'stop',
+        stopReason: toolCalls.length > 0 ? 'toolUse' : 'stop',
         timestamp: Date.now()
       }
     }
@@ -63,6 +91,18 @@ function textOfMessage(message: AssistantMessage): string {
     .join('')
 }
 
+/* 提取助手工具调用 */
+function toolCallsOfMessage(message: AssistantMessage): BotToolCall[] {
+  return message.content
+    .filter((block) => block.type === 'toolCall')
+    .map((block) => ({
+      id: block.id,
+      name: block.name,
+      arguments: block.arguments as Record<string, unknown>,
+      ...(block.argumentsError ? { argumentsError: block.argumentsError } : {})
+    }))
+}
+
 /* 中止指定对话 */
 export function abortChat(requestId: string): void {
   controllers.get(requestId)?.abort()
@@ -72,7 +112,7 @@ export function abortChat(requestId: string): void {
 export async function runChat(
   input: BotChatInput,
   onDelta: (text: string) => void
-): Promise<{ content: string; aborted: boolean }> {
+): Promise<{ content: string; aborted: boolean; toolCalls?: BotToolCall[] }> {
   const controller = new AbortController()
   controllers.set(input.requestId, controller)
   try {
@@ -87,7 +127,8 @@ export async function runChat(
           model,
           {
             systemPrompt: input.systemPrompt,
-            messages: toPiMessages(input)
+            messages: toPiMessages(input),
+            tools: TOOLS
           },
           {
             temperature: input.temperature,
@@ -112,7 +153,12 @@ export async function runChat(
               content = finalText
               onDelta(rest)
             }
-            return { content: content || finalText, aborted: false }
+            const toolCalls = toolCallsOfMessage(event.message)
+            return {
+              content: content || finalText,
+              aborted: false,
+              ...(toolCalls.length > 0 ? { toolCalls } : {})
+            }
           } else if (event.type === 'error') {
             throw new Error(event.error.errorMessage || '模型返回错误')
           }
