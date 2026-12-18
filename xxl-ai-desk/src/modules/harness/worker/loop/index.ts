@@ -111,15 +111,22 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
         providerId: options.provider.id,
         modelId: options.modelId,
         contextWindow: model.contextWindow,
+        httpStatus: 0,
         request: JSON.stringify({
           systemPrompt,
           messages: context.messages
         })
       }
       requestTraces.push(trace)
+      const externalOnResponse = streamOptions?.onResponse
       const stream = models.streamSimple(model, context, {
         ...streamOptions,
-        timeoutMs: REQUEST_TIMEOUT_MS
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        /* 采集真实响应状态码（含重试与错误响应），随本次请求 trace 落库 */
+        onResponse: async (response, responseModel) => {
+          trace.httpStatus = Number(response?.status) || 0
+          await externalOnResponse?.(response, responseModel)
+        }
       })
       /* 请求失败不会产生 message_end：移除对应 trace，避免被下一次成功响应误消费 */
       void stream.result().catch(() => {

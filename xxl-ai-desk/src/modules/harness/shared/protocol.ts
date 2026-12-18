@@ -27,6 +27,8 @@ export interface ModelRequestTrace {
   providerId: number
   modelId: string
   contextWindow: number
+  /* 最近一次模型请求的 HTTP 状态码（无响应时为 0） */
+  httpStatus: number
   /* 请求上下文（systemPrompt + messages）的 JSON 文本 */
   request: string
   /* 上下文分项估算 */

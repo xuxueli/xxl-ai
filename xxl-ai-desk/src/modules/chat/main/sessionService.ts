@@ -822,6 +822,7 @@ function upsertModelEvent(
     providerId?: unknown
     modelId?: unknown
     contextWindow?: unknown
+    httpStatus?: unknown
     request?: unknown
     contextBreakdown?: unknown
   } | null
@@ -834,7 +835,7 @@ function upsertModelEvent(
   const llmData = JSON.stringify({
     providerId: Number(trace?.providerId) || 0,
     modelId: typeof trace?.modelId === 'string' ? trace.modelId : '',
-    httpStatus: 0,
+    httpStatus: Number(trace?.httpStatus) || 0,
     request: typeof trace?.request === 'string' ? trace.request : '',
     response,
     contextWindow: Number(trace?.contextWindow) || 0,
