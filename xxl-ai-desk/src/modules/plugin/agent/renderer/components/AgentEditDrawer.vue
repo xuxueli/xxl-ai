@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * Agent 编辑抽屉：标识 / 名称 / 描述 / 指令 / 知识库 / SKILL / MCP / 内置工具。
+ * Agent 编辑抽屉：标识 / 名称 / 描述 / 指令 / SKILL / MCP / 内置工具 / 知识库。
  * @author xuxueli 2026-11-07
  */
 import { computed, ref, watch } from 'vue'
@@ -179,7 +179,7 @@ watch([visible, () => props.draft], ([opened]) => {
       <section class="form-section">
         <div class="section-title">{{ t('agent.basicTitle') }}</div>
         <el-form label-position="top">
-          <el-form-item :label="t('agent.name')" required>
+          <el-form-item :label="t('agent.name')" class="name-form-item" required>
             <el-input
               v-model="form.name"
               :maxlength="AGENT_NAME_MAX_CHARS"
@@ -212,35 +212,9 @@ watch([visible, () => props.draft], ([opened]) => {
         />
       </section>
 
-      <!-- 知识库 -->
-      <section class="form-section">
-        <div class="section-title">{{ t('agent.kbLabel') }}</div>
-        <div class="section-tip">{{ t('agent.kbTip') }}</div>
-        <el-select
-          v-model="form.kbIds"
-          multiple
-          filterable
-          fit-input-width
-          popper-class="agent-select-popper"
-          :placeholder="t('agent.kbPlaceholder')"
-          style="width: 100%"
-        >
-          <el-option
-            v-for="item in knowledgeStore.bases"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          >
-            <div class="select-option-name">{{ item.name }}</div>
-            <div class="select-option-desc">{{ item.description }}</div>
-          </el-option>
-        </el-select>
-      </section>
-
       <!-- SKILL -->
       <section class="form-section">
         <div class="section-title">{{ t('agent.skillLabel') }}</div>
-        <div class="section-tip">{{ t('agent.skillTip') }}</div>
         <el-select
           v-model="form.skillIds"
           multiple
@@ -265,7 +239,6 @@ watch([visible, () => props.draft], ([opened]) => {
       <!-- MCP -->
       <section class="form-section">
         <div class="section-title">{{ t('agent.mcpLabel') }}</div>
-        <div class="section-tip">{{ t('agent.mcpTip') }}</div>
         <el-select
           v-model="form.mcpIds"
           multiple
@@ -290,7 +263,6 @@ watch([visible, () => props.draft], ([opened]) => {
       <!-- 内置工具 -->
       <section class="form-section">
         <div class="section-title">{{ t('agent.toolsLabel') }}</div>
-        <div class="section-tip">{{ t('agent.toolsTip') }}</div>
         <el-select
           v-model="toolKeys"
           multiple
@@ -307,6 +279,30 @@ watch([visible, () => props.draft], ([opened]) => {
           >
             <div class="select-option-name">{{ t(category.titleKey) }}</div>
             <div class="select-option-desc">{{ t(category.descriptionKey) }}</div>
+          </el-option>
+        </el-select>
+      </section>
+
+      <!-- 知识库 -->
+      <section class="form-section">
+        <div class="section-title">{{ t('agent.kbLabel') }}</div>
+        <el-select
+          v-model="form.kbIds"
+          multiple
+          filterable
+          fit-input-width
+          popper-class="agent-select-popper"
+          :placeholder="t('agent.kbPlaceholder')"
+          style="width: 100%"
+        >
+          <el-option
+            v-for="item in knowledgeStore.bases"
+            :key="item.id"
+            :label="item.name"
+            :value="item.id"
+          >
+            <div class="select-option-name">{{ item.name }}</div>
+            <div class="select-option-desc">{{ item.description }}</div>
           </el-option>
         </el-select>
       </section>
@@ -373,7 +369,6 @@ watch([visible, () => props.draft], ([opened]) => {
 
 .form-section {
   padding: 14px 0;
-  border-bottom: 1px solid var(--desk-border);
 }
 
 /* 首个分组不再叠加顶部内边距：抽屉标题与正文间距由全局统一控制 */
@@ -381,21 +376,22 @@ watch([visible, () => props.draft], ([opened]) => {
   padding-top: 0;
 }
 
-.form-section:last-child {
-  border-bottom: none;
+/* 名称必填星号放在标签右侧 */
+.name-form-item :deep(.el-form-item__label::before) {
+  display: none;
+}
+
+.name-form-item :deep(.el-form-item__label::after) {
+  content: '*';
+  margin-left: 4px;
+  color: var(--el-color-danger);
 }
 
 .section-title {
-  margin-bottom: 10px;
-  font-size: var(--desk-font-md);
+  margin-bottom: 8px;
+  font-size: var(--desk-font-sm);
   font-weight: 600;
   color: var(--desk-text);
-}
-
-.section-tip {
-  margin: -4px 0 10px;
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
 }
 
 /* 下拉选项：跟随输入框宽度，名称 / 描述单行截断 */
