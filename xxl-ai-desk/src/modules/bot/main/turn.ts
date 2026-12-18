@@ -323,8 +323,8 @@ export async function sendBotMessage(text: string): Promise<void> {
           messages,
           language: getSettings().language,
           temperature: 0.7,
-          maxTokens: 3000,
-          timeoutMs: 120_000
+          maxTokens: 6000,
+          timeoutMs: 180_000
         },
         (delta) => {
           buffer += delta

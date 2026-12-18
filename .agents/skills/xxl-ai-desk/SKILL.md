@@ -416,6 +416,7 @@ modules/{module}/
   - 发送任务：Bot 正文完整介绍任务（任务名称、目标、验收标准、有序步骤及每步项目 / 目标 / 验收，参考工作看板任务详情），随后追加 `task.create` 动作；不得只发简短占位正文。
   - 任务进度：固定任务卡实时更新步骤、百分比、当前步骤与状态，中间不追加对话消息 / 事件卡；`appendNotice` 仅用于系统级错误、阻塞提示与动作失败。
   - 任务完成：`summarizeTask` 推送一条 Markdown 正文汇总完整执行结果（模型失败回退步骤摘要），同时固定任务卡缓慢闪烁 5s 后移除。
+  - 任务创建可靠性：Bot 对话模型输出上限 6000 tokens（超时 180s），Prompt 明确要求完整任务介绍正文与 `bot-action` 代码块缺一不可、正文后必须紧接 action 块，同时保留 `buildTaskIntro` 正文兜底；模型只输出正文未输出 action 时任务不会创建，需排查截断 / 漏块。
   - 普通对话回复走 Markdown；不得把 Bot 动作折叠后再另发独立卡片，形成两套链路。
 - 推进规则：
   - 巡检是主进程事件循环里的单链 `setTimeout` 状态机（`supervisor.ts`），不是独立线程：间隔取 `inspectionIntervalSeconds`（默认 10s，范围 5~600s），每轮最多同时推进 `BOT_MAX_CONCURRENT_TASKS=5` 个任务并用 `inFlight` 去重，支持多任务并行执行与多任务卡并行展示；配置保存后 `resyncBotSupervisor` 立即重排；另有 `BOT_INSPECTION_GUARD=10s` 看护定时器，超过「间隔 + 30s」未巡检时补跑一次。
@@ -770,7 +771,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 轨迹：消息 → 步骤 → 事件树；点击整行只更新右侧详情，箭头负责展开；步骤详情展示模型请求信息，事件详情不重复；工具-only 步骤也能查看 telemetry。
 - [ ] 重试：连续失败 5 次、间隔 3s；正常返回（含 `length` 截断）清零；用户终止不计失败终态。
 - [ ] 终止：`abortRequested` → 取消交互 → `agent.abort`；Loop 每轮检查 `isSessionAborted`；进程退出按 interrupted / 运行时异常结算。
-- [ ] 超时：主对话 2min；摘要 / 记忆 2~3min；MCP 6min；嵌入请求 60s；Shell 60s、Browser 8~30s；草稿 3s 落库。
+- [ ] 超时：Bot 对话 3min（maxTokens 6000，创建任务需正文 + action 双输出）；主对话 2min；摘要 / 记忆 2~3min；MCP 6min；嵌入请求 60s；Shell 60s、Browser 8~30s；草稿 3s 落库。
 - [ ] 事件生命周期：`llm_data.response` 与 `tool_data` 永久保留；`llm_data.request` 仅开发者模式开启时存储，关闭时置空并清空历史请求体。
 - [ ] 契约：`desk:{domain}:{action}`、ISO、布尔归一、纯数据；`index.ts` 无未使用导出；`HistoryMessage / ProjectMessages / 供应商配置` 只在 Harness `shared` 定义，消费侧 re-export。
 - [ ] 事件契约：`HostEvent` 只在 `harness/shared/event.ts` 定义，`protocol.ts` 单向 re-export；`ChatEvent = { sessionId } & (HostEvent | 生命周期事件)`，禁止反向依赖与宽接口并行维护。
