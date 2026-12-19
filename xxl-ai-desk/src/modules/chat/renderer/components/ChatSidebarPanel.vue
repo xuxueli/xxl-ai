@@ -199,8 +199,8 @@ async function onSelect(id: number): Promise<void> {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* 左内边距对齐项目行文件夹图标（10px 列表内边距 + 12px 行内边距） */
-  padding: 0 16px 6px 22px;
+  /* 与侧栏标题文案左对齐（16px） */
+  padding: 0 16px 6px 16px;
 }
 
 /* 「项目」分组标签：小号加粗，颜色比条目略浅 */

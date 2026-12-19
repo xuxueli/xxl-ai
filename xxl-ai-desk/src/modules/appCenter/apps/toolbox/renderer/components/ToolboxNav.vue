@@ -4,7 +4,7 @@
  * @author xuxueli 2026-11-29
  */
 import { computed, ref } from 'vue'
-import { Search, Lock } from '@element-plus/icons-vue'
+import { Search } from '@element-plus/icons-vue'
 import { t } from '@modules/common/renderer/i18n'
 import { TOOL_GROUPS, TOOLBOX_TOOLS, type ToolboxTool } from '../config/tools'
 
@@ -51,7 +51,6 @@ function select(tool: ToolboxTool): void {
   <aside class="toolbox-nav">
     <header class="toolbox-nav-head">
       <h1 class="toolbox-nav-title">{{ t('toolbox.title') }}</h1>
-      <p class="toolbox-nav-subtitle">{{ t('toolbox.subtitle') }}</p>
     </header>
 
     <div class="toolbox-nav-search">
@@ -86,11 +85,6 @@ function select(tool: ToolboxTool): void {
       </div>
       <div v-if="!hasResult" class="toolbox-nav-empty">{{ t('toolbox.emptySearch') }}</div>
     </div>
-
-    <footer class="toolbox-nav-foot">
-      <el-icon><Lock /></el-icon>
-      <span>{{ t('toolbox.localOnly') }}</span>
-    </footer>
   </aside>
 </template>
 
@@ -107,22 +101,17 @@ function select(tool: ToolboxTool): void {
 }
 
 .toolbox-nav-head {
-  padding: 16px 16px 10px;
+  /* 与左侧栏子菜单标题保持同一间距 */
+  padding: 10px 16px 12px;
 }
 
+/* 与左侧栏子菜单标题保持同一字号与行高 */
 .toolbox-nav-title {
   margin: 0;
   color: var(--desk-text);
-  font-size: var(--desk-font-md);
+  font-size: var(--desk-font-lg);
   font-weight: 600;
-  line-height: 1.4;
-}
-
-.toolbox-nav-subtitle {
-  margin: 3px 0 0;
-  color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
-  line-height: 1.5;
+  line-height: 32px;
 }
 
 .toolbox-nav-search {
@@ -151,30 +140,35 @@ function select(tool: ToolboxTool): void {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 2px 8px 12px;
+  /* 与左侧栏子菜单列表左右内边距保持一致 */
+  padding: 0 10px 12px;
 }
 
 .toolbox-nav-group + .toolbox-nav-group {
   margin-top: 14px;
 }
 
+/* 与会话模块「项目」分组标题保持同一字体 */
 .toolbox-nav-group-title {
-  padding: 0 8px 5px;
-  color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  padding: 0 6px 5px;
+  color: var(--desk-text-secondary);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
 .toolbox-nav-item {
   width: 100%;
-  height: 32px;
-  padding: 0 8px;
+  /* 与左侧栏子菜单项保持同一行高与左对齐 */
+  height: 36px;
+  padding: 0 6px;
+  margin-bottom: 2px;
   border: none;
   border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
-  font-size: var(--desk-font-xs);
+  font-family: inherit;
+  font-size: var(--desk-font-base);
+  font-weight: 400;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -193,7 +187,6 @@ function select(tool: ToolboxTool): void {
 .toolbox-nav-item.active {
   background: var(--desk-selected-bg);
   color: var(--desk-primary);
-  font-weight: 600;
 }
 
 .toolbox-nav-icon {
@@ -202,7 +195,8 @@ function select(tool: ToolboxTool): void {
   height: 20px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  /* 图标左对齐，与分组标题 / 顶部标题文案齐平 */
+  justify-content: flex-start;
   font-size: var(--desk-font-md);
 }
 
@@ -219,14 +213,4 @@ function select(tool: ToolboxTool): void {
   font-size: var(--desk-font-xs);
 }
 
-.toolbox-nav-foot {
-  flex-shrink: 0;
-  padding: 10px 14px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  border-top: 1px solid var(--desk-border);
-  color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
-}
 </style>

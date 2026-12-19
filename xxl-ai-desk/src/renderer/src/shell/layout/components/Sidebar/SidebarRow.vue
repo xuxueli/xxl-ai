@@ -40,7 +40,10 @@ const emit = defineEmits<{ click: [] }>()
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  /* 列表容器左右内边距 10px + 行内边距 6px = 16px，与侧栏标题文案齐平 */
+  padding: 0 6px;
+  /* 固定行高，保证各板块子菜单项高度一致 */
+  height: 36px;
   margin-bottom: 2px;
   border-radius: var(--desk-radius-md);
   cursor: pointer;
@@ -52,8 +55,7 @@ const emit = defineEmits<{ click: [] }>()
 }
 
 .sidebar-row.dense {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  height: 30px;
 }
 
 .sidebar-row:hover {

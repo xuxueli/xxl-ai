@@ -1,10 +1,8 @@
 {
   "toolbox": {
     "title": "Toolbox",
-    "subtitle": "Everyday developer and text utilities, all local",
     "searchPlaceholder": "Search tools",
     "emptySearch": "No matching tools",
-    "localOnly": "Everything runs locally",
     "group": {
       "data": "Data",
       "text": "Text",

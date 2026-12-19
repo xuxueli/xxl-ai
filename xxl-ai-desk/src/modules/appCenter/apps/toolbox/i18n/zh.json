@@ -1,10 +1,8 @@
 {
   "toolbox": {
     "title": "工具箱",
-    "subtitle": "常用开发与文本处理工具，全部本地执行",
     "searchPlaceholder": "搜索工具",
     "emptySearch": "没有匹配的工具",
-    "localOnly": "所有计算均在本地完成",
     "group": {
       "data": "数据",
       "text": "文本",

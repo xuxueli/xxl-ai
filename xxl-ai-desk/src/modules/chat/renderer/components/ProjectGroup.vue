@@ -347,7 +347,8 @@ async function onDeleteSession(id: number): Promise<void> {
 }
 
 .session-empty {
-  padding: 6px 12px;
+  /* 与二级会话标题左对齐（10px 列表内边距 + 16px 缩进 + 6px 行内边距） */
+  padding: 6px 12px 6px 32px;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
 }
