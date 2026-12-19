@@ -20,7 +20,7 @@ export default defineConfig({
         input: {
           index: resolve('src/main/index.ts'),
           'harness/worker/entry': resolve('src/modules/harness/worker/entry.ts'),
-          'bot/worker/entry': resolve('src/modules/bot/worker/entry.ts')
+          'plugin/bot/worker/entry': resolve('src/modules/plugin/bot/worker/entry.ts')
         }
       }
     }

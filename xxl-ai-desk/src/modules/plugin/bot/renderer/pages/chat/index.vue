@@ -103,7 +103,7 @@ function goBottom(): void {
 }
 
 function goConfig(): void {
-  void router.push('/bot/config')
+  void router.push({ path: '/plugin/bot', query: { tab: 'config' } })
 }
 
 async function onSend(text: string): Promise<void> {

@@ -59,12 +59,6 @@ src/
 │   │   ├── worker/                   # entry / loop / content / session / tool / runtime / model / memory / mcp / skill
 │   │   └── i18n/                     # 领域词条
 │   ├── schedule/                     # 定时任务（desk_scheduled_task / desk_scheduled_log）
-│   ├── bot/                          # 个人总控 Bot（desk_bot / desk_bot_message / desk_bot_task）
-│   │   ├── shared/                   # 定义 / 消息 / 任务 / 操作事件枚举 / IPC / Api
-│   │   ├── main/                     # botService / messageService / taskService / delegation / supervisor / turn
-│   │   ├── preload/                  # DeskApi 片段
-│   │   ├── renderer/                 # pages（chat/tasks/config）/ components（TaskCard/EventCard）/ store
-│   │   └── i18n/                     # 领域词条
 │   ├── plugin/
 │   │   ├── plugin/                   # 分组主体（页面壳 / 公共文案）
 │   │   ├── agent/                    # Agent 配置（desk_agent）
@@ -73,6 +67,12 @@ src/
 │   │   ├── project/                  # 项目（desk_project，1:1 绑定本地目录）
 │   │   ├── memory/                   # 长期记忆（desk_memory，独立表与菜单）
 │   │   ├── knowledge/                # 知识库（desk_knowledge_base/doc/chunk，文档解析 / 向量化 / 检索）
+│   │   ├── bot/                      # 个人总控 Bot（desk_bot / desk_bot_message / desk_bot_task；扩展中心子页）
+│   │   │   ├── shared/               # 定义 / 消息 / 任务 / 操作事件枚举 / IPC / Api
+│   │   │   ├── main/                 # botService / messageService / taskService / delegation / supervisor / turn
+│   │   │   ├── preload/              # DeskApi 片段
+│   │   │   ├── renderer/             # pages（index/chat/tasks/config）/ components（BotMessageItem/BotTaskCard/BotTaskDock/BotComposer/BotConversationRail）/ store
+│   │   │   └── i18n/                 # 领域词条
 │   │   └── tool/                     # 内置工具产品目录（只读白名单，仅 renderer）
 │   ├── appCenter/
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
@@ -207,13 +207,13 @@ modules/{module}/
 | 会话指标 / 上下文 | `chat/main/{metricsService,eventService}.ts` |
 | 会话文件上传 | `toolPanel/file/{shared/upload,main/fsService}.ts`（复制到 `<project>/tmp`） |
 | 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` + `common/main/utils/attachmentContent.ts` + `chat`（`attachments_json` / `UiMessage.attachments` / `MessageItem`） + `chat/renderer/components/FileCard.vue` |
-| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider`（`ProviderEditDrawer` / `providerService`）+ `harness|bot/worker/model/build.ts` + `harness/main/loop/turn.ts` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider`（`ProviderEditDrawer` / `providerService`）+ `harness|plugin/bot/worker/model/build.ts` + `harness/main/loop/turn.ts` |
 | 工作区文件下载 | `platform/main/saveFileService.ts` + `api.shell.saveFile` |
 | 会话消息 / 跟踪 | `chat/shared/step.ts` + `chat/renderer/utils/turnSteps.ts` + `chat/renderer/config/stepView.ts` |
 | 会话观测 | `toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue` |
-| Bot 定义 / 消息 / 任务 | `bot/{shared,main,preload}`（`desk_bot` / `desk_bot_message` / `desk_bot_task`） |
-| Bot 对话 / 工作台 / 配置 | `bot/renderer/pages/{chat,tasks,config}` + `bot/renderer/store.ts` |
-| Bot 事件 / 操作事件 | `bot/shared/contracts.ts#BOT_EVENT` + `bot/main/messageService.ts#appendChatReply` + `bot/renderer/components/BotMessageItem.vue` |
+| Bot 定义 / 消息 / 任务 | `plugin/bot/{shared,main,preload}`（`desk_bot` / `desk_bot_message` / `desk_bot_task`） |
+| Bot 对话 / 工作台 / 配置 | `plugin/bot/renderer/pages/{index,chat,tasks,config}` + `plugin/bot/renderer/store.ts` |
+| Bot 事件 / 操作事件 | `plugin/bot/shared/contracts.ts#BOT_EVENT` + `plugin/bot/main/messageService.ts#appendChatReply` + `plugin/bot/renderer/components/BotMessageItem.vue` |
 | Harness 能力 | `harness/{main,worker}/{loop,content,session,tool,runtime,model,memory,mcp,skill}` |
 
 ## 2. 数据与契约
@@ -404,7 +404,7 @@ modules/{module}/
 
 #### 2.10.1 归属与表
 
-- 归属：Bot 只在 `modules/bot`，不新增 Harness 组件；`shared/tools.ts` 唯一维护原生工具名 / 描述 / JSON Schema，`turn.ts` 负责对话与工具调用循环分发（各工具独立处理），`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取，`delegation.ts` 只做委派编排，`supervisor.ts` 负责巡检推进，`taskService.ts` 唯一读写任务表。
+- 归属：Bot 只在 `modules/plugin/bot`，不新增 Harness 组件；`shared/tools.ts` 唯一维护原生工具名 / 描述 / JSON Schema，`turn.ts` 负责对话与工具调用循环分发（各工具独立处理），`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取，`delegation.ts` 只做委派编排，`supervisor.ts` 负责巡检推进，`taskService.ts` 唯一读写任务表。
 - 表：
   - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
   - `desk_bot_message`：`user | bot | notice`；`event_json` 存操作事件；`notice` 只用于系统级错误。
@@ -451,7 +451,7 @@ modules/{module}/
 - 流式隔离：`store.streaming` 只由当前对话占位消息（`streamingMessageId`）的 delta / 完成事件控制；后台任务完成汇总消息（`task.summary / task.complete`）只入消息列表，不得提前结束流式态、触发发送队列或导致 busy 卡住；`loadTasks` 按请求序号只采用最后一次结果，避免并发事件回写旧任务列表。
 - 定时消失：选中卡片与任务标签的终态闪烁都以 `animationend` 结束（5s），面板卸载时清理退出定时器；选中任务移除后自动切到最新活跃任务。
 - 消息正文只渲染 Markdown，不保留独立事件卡与平行卡片组件。
-- 文案全部在 `bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
+- 文案全部在 `plugin/bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
 
 ## 3. Harness 运行时
 
@@ -654,7 +654,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 4.6 知识库页面
 
-- 入口：扩展中心 → 知识库（`/plugin/knowledge`），与 MCP / SKILL / 内置工具 / 长期记忆同级；列表与文档管理通过 `query.baseId` 切换，不新增路由。
+- 入口：扩展中心 → 知识库（`/plugin/knowledge`），与 MCP / SKILL / 内置工具 / 长期记忆 / Bot 同级；列表与文档管理通过 `query.baseId` 切换，不新增路由。
 - 列表：名称 / 描述 / 嵌入模型 / 文档数 / 更新时间；搜索为前端过滤并重置分页；抽屉统一 720px，表单含嵌入模型与分片参数。
 - 文档管理：返回列表、查看目录、上传文档、全部向量化、向量检测；表格展示名称（不含扩展名）/ 类型 / 状态 / 分片数 / 更新时间。
 - 文档编辑抽屉：名称 + Markdown 正文；正文变化时主进程清空旧向量并回到未处理；向量检测仅对当前知识库执行，命中展示文档 / 分片 / 相似度 / 内容。
@@ -662,7 +662,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 4.7 Bot 会话界面
 
-- 入口：`/bot/chat`、`/bot/tasks`、`/bot/config`；导航与文案走 `shell/config/nav.ts` + `bot/i18n`。
+- 入口：扩展中心「长期记忆」下方「Bot」（`/plugin/bot`，`?tab=chat|tasks|config` 切换会话 / 工作看板 / 运行配置）；导航与文案走 `shell/config/nav.ts` + `plugin/bot/i18n`。
 - 会话页：参考普通会话的消息宽度、导航刻度与输入区；只保留 Bot 对话能力（模型切换、推理强度、发送队列、停止）。
 - 三阶段交互（发送任务 / 任务进度 / 任务完成）的消息与任务卡行为见 2.10.2 / 2.10.3。
 - 消息区：`chat.reply` / 任务汇总正文渲染 Markdown；`task.create` 与任务生命周期事件不生成消息卡；执行统一走任务委派，不渲染项目会话操作卡。
@@ -747,12 +747,12 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 目录 / Git 监听 | `common/main/utils/directoryWatcher.ts` + `toolPanel/git/main/gitService.ts`（多面板共享时引用计数） |
 | 本地存储键 | `common/renderer/config/storageKeys.ts` + 各 store 的 `createSessionScopedStorage` 前缀 |
 | 会话附件 / 上传 | `common/shared/fileTypes.ts` → `toolPanel/file/{shared/upload,main/fsService,preload}` → `common/main/utils/attachmentContent.ts` → `chat/main/sessionService` / `harness/main/loop/turn.ts` → `chat/renderer` |
-| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider`（编辑抽屉 / 归一 / 种子）→ `harness\|bot/worker/model/build.ts` → `harness/shared/protocol.ts` → `harness/worker/loop` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider`（编辑抽屉 / 归一 / 种子）→ `harness\|plugin/bot/worker/model/build.ts` → `harness/shared/protocol.ts` → `harness/worker/loop` |
 | 文件卡片 / 下载 | `chat/renderer/components/FileCard.vue` + `MarkdownBlock` + `platform/{shared,main,preload}` |
 | 跨进程协议 | `harness/shared/{event,protocol}` → `worker/entry` → `worker/loop` → `main/runtime/host` |
 | 知识库 / RAG | `plugin/knowledge/{shared,main,preload,renderer}` + `main/db.ts`（DDL）+ `harness/shared/ports.ts`（retrieveKnowledge）+ `harness/main/loop/turn.ts` + `plugin/agent`（kb_ids）+ 步骤模型（`ragSearch` / `toolSource=rag`） |
-| Bot 事件 / 操作事件 | `bot/shared/contracts.ts`（BOT_EVENT / BotEvent / parseBotEventValue）→ `bot/main/messageService.ts`（appendChatReply / 历史过滤）→ `bot/renderer/components/BotMessageItem.vue` + `bot/i18n` |
-| Bot 任务推进 | `bot/main/{turn,delegation,supervisor,taskService}.ts` + `bot/renderer/components/{BotTaskCard,BotTaskDock}.vue` + `bot/renderer/store.ts` |
+| Bot 事件 / 操作事件 | `plugin/bot/shared/contracts.ts`（BOT_EVENT / BotEvent / parseBotEventValue）→ `plugin/bot/main/messageService.ts`（appendChatReply / 历史过滤）→ `plugin/bot/renderer/components/BotMessageItem.vue` + `plugin/bot/i18n` |
+| Bot 任务推进 | `plugin/bot/main/{turn,delegation,supervisor,taskService}.ts` + `plugin/bot/renderer/components/{BotTaskCard,BotTaskDock}.vue` + `plugin/bot/renderer/store.ts` |
 | 文案 | `i18n/zh` + `i18n/en` + 组合根 |
 | 路由 / 导航 | `shell/router` + `shell/config/nav.ts` |
 | 应用注册 | `appCenter/shared/registry.ts` + `shell/appSettings.ts` |
@@ -842,5 +842,5 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 渲染：`chat/renderer/store/{index,stream}.ts`、`chat/renderer/pages/index.vue`、`chat/renderer/composables/useRecentSessions.ts`、`plugin/mcp/renderer`
 - 公共能力：`common/main/utils/directoryWatcher.ts`、`common/renderer/config/storageKeys.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty}`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/knowledgeDocService.ts,main/retrievalService.ts,main/embedding.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
-- Bot：`bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision}.ts,worker/{loop/chat.ts,entry.ts},preload/index.ts,renderer/{store.ts,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock}.vue}}`、`bot/i18n/{zh,en}.json`
+- Bot：`plugin/bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision}.ts,worker/{loop/chat.ts,entry.ts},preload/index.ts,renderer/{store.ts,pages/index.vue,pages/chat/index.vue,pages/tasks/index.vue,pages/config/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock}.vue}}`、`plugin/bot/i18n/{zh,en}.json`
 - 打包 / 原生依赖：`xxl-ai-desk/{electron-builder.yml,package.json,scripts/postinstall.cjs,scripts/install-target-deps.cjs}`、`plugin/knowledge/main/documentParse.ts`（可选原生包动态 `import()`）

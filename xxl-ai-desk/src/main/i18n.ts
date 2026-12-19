@@ -25,9 +25,9 @@ import enSchedule from '@modules/schedule/i18n/en.json'
 import zhSettings from '@modules/settings/settings/i18n/zh.json'
 import enSettings from '@modules/settings/settings/i18n/en.json'
 import zhToolPanel from '@modules/toolPanel/toolPanel/i18n/zh.json'
-import zhBot from '@modules/bot/i18n/zh.json'
+import zhBot from '@modules/plugin/bot/i18n/zh.json'
 import enToolPanel from '@modules/toolPanel/toolPanel/i18n/en.json'
-import enBot from '@modules/bot/i18n/en.json'
+import enBot from '@modules/plugin/bot/i18n/en.json'
 
 configureMessages({
   zh: { ...zhAgent, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhKnowledge, ...zhSchedule, ...zhSettings, ...zhToolPanel, ...zhBot },

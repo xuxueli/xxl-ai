@@ -21,7 +21,7 @@ import { SETTINGS_DDL } from '@modules/settings/settings/main/ddl'
 import { SCHEDULE_DDL } from '@modules/schedule/main/ddl'
 import { seedExampleScheduledTasks } from '@modules/schedule/main/seed'
 import { SKILL_DDL } from '@modules/plugin/skill/main/ddl'
-import { BOT_DDL } from '@modules/bot/main/ddl'
+import { BOT_DDL } from '@modules/plugin/bot/main/ddl'
 
 /* 各领域建表片段按依赖顺序拼接 */
 const DDL = [PROVIDER_DDL, PROJECT_DDL, MEMORY_DDL, KNOWLEDGE_DDL, CHAT_DDL, SETTINGS_DDL, MCP_DDL, SKILL_DDL, AGENT_DDL, APP_CENTER_DDL, SCHEDULE_DDL, BOT_DDL].join('\n')

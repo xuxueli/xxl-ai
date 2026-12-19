@@ -12,6 +12,7 @@ const PLUGIN_PAGES: Record<string, () => Promise<{ default: Component }>> = {
   builtin: () => import('@modules/plugin/tool/renderer/pages/index.vue'),
   knowledge: () => import('@modules/plugin/knowledge/renderer/pages/index.vue'),
   memory: () => import('@modules/plugin/memory/renderer/pages/index.vue'),
+  bot: () => import('@modules/plugin/bot/renderer/pages/index.vue'),
   agent: () => import('@modules/plugin/agent/renderer/pages/agents/index.vue')
 }
 
@@ -23,25 +24,6 @@ const router = createRouter({
       path: '/',
       name: 'chat',
       component: () => import('@modules/chat/renderer/pages/index.vue')
-    },
-    {
-      path: '/bot',
-      redirect: '/bot/chat'
-    },
-    {
-      path: '/bot/chat',
-      name: 'bot-chat',
-      component: () => import('@modules/bot/renderer/pages/chat/index.vue')
-    },
-    {
-      path: '/bot/tasks',
-      name: 'bot-tasks',
-      component: () => import('@modules/bot/renderer/pages/tasks/index.vue')
-    },
-    {
-      path: '/bot/config',
-      name: 'bot-config',
-      component: () => import('@modules/bot/renderer/pages/config/index.vue')
     },
     {
       path: '/schedule',
