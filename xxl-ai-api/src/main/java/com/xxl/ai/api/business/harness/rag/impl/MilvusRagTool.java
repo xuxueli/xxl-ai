@@ -10,6 +10,7 @@ import io.milvus.param.IndexType;
 import io.milvus.param.MetricType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.milvus.MilvusVectorStore;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Component;
 public class MilvusRagTool extends RagTool {
 
     private static final Logger logger = LoggerFactory.getLogger(MilvusRagTool.class);
+    private static final int DEFAULT_EMBEDDING_DIMENSION = 1024;
 
     @Value("${xxl-ai.milvus.uri:http://127.0.0.1:19530}")
     private String uri;
@@ -45,9 +47,27 @@ public class MilvusRagTool extends RagTool {
     @Override
     protected VectorStore buildVectorStore(KnowledgeBase kb, SupplierRuntime runtime) {
         long baseId = kb.getId();
-        MilvusVectorStore store = MilvusVectorStore.builder(getMilvusClient(), llmModelFactory.buildEmbeddingModel(runtime))
+        EmbeddingModel embeddingModel = llmModelFactory.buildEmbeddingModel(runtime);
+        String collectionName = collectionName(baseId);
+
+        // 探测嵌入模型维度：失败或结果无效时告警并回退默认维度
+        int dimensions;
+        try {
+            dimensions = embeddingModel.dimensions();
+            if (dimensions <= 0) {
+                logger.warn("嵌入模型维度探测结果无效，使用兜底维度, collection={}, detected={}, fallback={}", collectionName, dimensions, DEFAULT_EMBEDDING_DIMENSION);
+                dimensions = DEFAULT_EMBEDDING_DIMENSION;
+            }
+        } catch (Exception e) {
+            dimensions = DEFAULT_EMBEDDING_DIMENSION;
+            logger.warn("嵌入模型维度探测失败，使用兜底维度, collection={}, fallback={}, err={}", collectionName, dimensions, e.getMessage(), e);
+        }
+
+        // Milvus 向量存储构建（按知识库隔离集合）
+        MilvusVectorStore store = MilvusVectorStore.builder(getMilvusClient(), embeddingModel)
                 .databaseName(database)
-                .collectionName(collectionName(baseId))
+                .collectionName(collectionName)
+                .embeddingDimension(dimensions)
                 .metricType(MetricType.COSINE)
                 .indexType(IndexType.FLAT)
                 .initializeSchema(true)
@@ -56,7 +76,7 @@ public class MilvusRagTool extends RagTool {
         try {
             store.afterPropertiesSet();
         } catch (Exception e) {
-            throw new IllegalStateException("向量集合初始化失败, collection=" + collectionName(baseId), e);
+            throw new IllegalStateException("向量集合初始化失败, collection=" + collectionName, e);
         }
         logger.debug("向量存储构建完成, baseId={}", baseId);
         return store;
