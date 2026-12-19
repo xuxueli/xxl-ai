@@ -2,7 +2,7 @@
  * 对话流式 composable：SSE 事件解析 + 断线自动续传 + 主动终止
  *
  * 发送/续传均返回可读流 reader，由本模块统一按 `CHAT_STREAM_EVENT` 解析，
- * 中断时携带 msgId + lastEventId 自动续传（最多 3 次）；用户主动终止时不再续传。
+ * 中断时携带 msgId + lastEventId 持续自动续传（退避封顶 3s），不主动终止后端生成；用户主动终止时不再续传。
  */
 import modal from '@/utils/modal'
 import { chatApi } from '../api'
@@ -107,51 +107,53 @@ export function useChatStream() {
 }
 
 /**
- * 读取流并断线自动续传：正常结束（done/error 终态事件）返回；中断则携 msgId + lastEventId 续传（最多 3 次）
+ * 读取流并断线自动续传：正常结束（done/error 终态事件）返回；中断则携 msgId + lastEventId 持续续传（退避封顶 3s）
  *
- * @param reader    初始流（发送或续传获得）
- * @param state     流状态（stream 事件回填 msgId，内容事件推进 lastEventId）
- * @param handlers  事件回调集合（思考 / 正文 / 工具 / 提示 / 终态等）
- * @param isStopped 是否已被用户主动终止（终止即不再续传）
- * @param signal    取消信号（终止时中断 fetch）
+ * @param initialReader 初始流（发送或续传获得）
+ * @param state         流状态（stream 事件回填 msgId，内容事件推进 lastEventId）
+ * @param handlers      事件回调集合（思考 / 正文 / 工具 / 提示 / 终态等）
+ * @param isStopped     是否已被用户主动终止（终止即不再续传）
+ * @param signal        取消信号（终止时中断 fetch）
  */
 async function streamWithResume(
-  reader: ReadableStreamDefaultReader<Uint8Array> | null,
+  initialReader: ReadableStreamDefaultReader<Uint8Array> | null,
   state: ChatStreamState,
   handlers: ChatStreamHandlers,
   isStopped: () => boolean,
   signal: AbortSignal
 ): Promise<ChatStreamResult> {
+  let reader = initialReader
   let attempts = 0
-  while (reader) {
+  while (true) {
     if (isStopped()) return 'stopped'
-    let terminal: ChatStreamResult | null = null
-    try {
-      terminal = await readStream(reader, handlers, state)
-    } catch (e) {
-      // 网络中断：进入续传分支
-      terminal = null
+    if (reader) {
+      let terminal: ChatStreamResult | null = null
+      try {
+        terminal = await readStream(reader, handlers, state)
+      } catch (e) {
+        // 网络中断：进入续传分支
+        terminal = null
+      }
+      if (terminal) {
+        // 正常终态：释放读锁，避免残留连接占用浏览器并发
+        void reader.cancel().catch(() => {})
+        return terminal
+      }
+      if (isStopped()) return 'stopped'
+      reader = null
     }
-    if (terminal) {
-      // 正常终态：释放读锁，避免残留连接占用浏览器并发
-      void reader.cancel().catch(() => {})
-      return terminal
-    }
-    if (isStopped()) return 'stopped'
-    // 未正常结束且已获得 msgId：携带断点续传（最多 3 次）
-    if (!state.msgId || attempts >= 3) return 'timeout'
+    // 未拿到流标识（请求未被受理）无法续传，交由调用方以 DB 状态为准
+    if (!state.msgId) return 'timeout'
     attempts++
-    await new Promise((resolve) => setTimeout(resolve, 500 * attempts))
+    await new Promise((resolve) => setTimeout(resolve, Math.min(500 * attempts, 3000)))
     if (isStopped()) return 'stopped'
     try {
-      const resumed = await chatApi.resumeStream(state.msgId, state.lastEventId, signal)
-      if (!resumed) return 'timeout'
-      reader = resumed
+      reader = await chatApi.resumeStream(state.msgId, state.lastEventId, signal)
     } catch (e) {
-      return 'timeout'
+      // 续传失败（断网/服务不可用）：下一轮继续退避重试
+      reader = null
     }
   }
-  return 'timeout'
 }
 
 /**

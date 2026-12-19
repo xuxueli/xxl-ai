@@ -756,11 +756,8 @@ async function resumeGenerating(msg: ChatMessage) {
     const outcome = await resumeMessage(msg.id, createStreamHandlers(msg, token))
     if (activeToken !== token) return
     if (outcome === 'timeout') {
-      // 续传耗尽：让后端结算残留「生成中」消息，再延迟回读状态，避免永远运行中
-      if (sessionId != null) {
-        await chatApi.stopStream(sessionId).catch(() => {})
-        await reloadAfterStop(sessionId)
-      }
+      // 未取得流标识等极端情况：以数据库为准回读，不终止后端生成
+      if (sessionId != null) await reloadMessages()
       return
     }
     if (outcome === 'done' || outcome === 'error') {
@@ -917,9 +914,8 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     )
     if (activeToken !== token) return ok
     if (outcome === 'timeout') {
-      // 前台续传耗尽：让后端结算并延迟回读，避免一直停留在运行中
-      await chatApi.stopStream(sessionId).catch(() => {})
-      await reloadAfterStop(sessionId)
+      // 未取得流标识等极端情况：以数据库为准回读，不终止后端生成
+      await reloadMessages()
     } else if (outcome === 'done' || outcome === 'error') {
       // 终态以数据库为准（含完成/失败/截断状态与用量）
       await reloadMessages()

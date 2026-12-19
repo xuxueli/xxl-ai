@@ -36,7 +36,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -78,8 +77,6 @@ public class ChatTool implements SmartLifecycle {
     private static final long RETRY_DELAY_MILLIS = 3000;
     /** 终止感知间隔（毫秒）：定期比对 DB 状态，感知其它节点发起的终止 */
     private static final long CANCEL_CHECK_MILLIS = 5000;
-    /** 生成超时阈值（毫秒）：超过仍无终态视为 worker 异常/队列丢失，置为失败避免永远运行中 */
-    private static final long STALE_GENERATION_MILLIS = 30 * 60 * 1000L;
     /** 单个工具定义 token 的粗略估算值（仅用于会话观测分项展示） */
     private static final int TOOL_DEFINITION_TOKENS_ESTIMATE = 300;
 
@@ -87,6 +84,8 @@ public class ChatTool implements SmartLifecycle {
     private ChatTaskQueueTool chatTaskQueueTool;
     @Resource
     private ChatSseMessageQueueTool chatSseMessageQueueTool;
+    @Resource
+    private ChatAliveTool chatAliveTool;
     /** 会话校验单一来源；与 ChatServiceImpl 互相依赖，用 @Lazy 打破（生成器仍随容器启动托管线程） */
     @Lazy
     @Resource
@@ -142,12 +141,10 @@ public class ChatTool implements SmartLifecycle {
         // 2.2、任务消费线程启动：拉起 workerCount 个任务消费线程（守护线程，跨节点竞争消费）
         /* 先置运行标记再起线程：consumeTask 以 running 作为循环条件，否则线程可能启动即退出 */
         running = true;
-        /* 认领空闲阈值：生成超时阈值 + 60s，须大于单次生成最长耗时，避免在途长任务被其它 worker 误抢 */
-        Duration reclaimIdle = Duration.ofMillis(STALE_GENERATION_MILLIS + 60_000);
         for (int i = 0; i < workerCount; i++) {
             String consumer = "worker-" + instanceId + "-" + i;
             Thread thread = new Thread(
-                    () -> chatTaskQueueTool.consumeTask(consumer, () -> running, reclaimIdle, this::handleTask),
+                    () -> chatTaskQueueTool.consumeTask(consumer, () -> running, this::handleTask),
                     consumer);
             thread.setDaemon(true);
             workers.add(thread);
@@ -220,9 +217,6 @@ public class ChatTool implements SmartLifecycle {
      * @param lastEventId 上次接收到的事件 ID，用于续传
      */
     public SseEmitter monitor(long msgId, String lastEventId) {
-        if (timeoutProcess(msgId)) {
-            return chatSseMessageQueueTool.errorMessage(I18nUtil.getString("chat_timeout_resend"));
-        }
         return chatSseMessageQueueTool.monitorMessage(msgId, lastEventId);
     }
 
@@ -234,42 +228,6 @@ public class ChatTool implements SmartLifecycle {
      */
     public SseEmitter submitError(String message) {
         return chatSseMessageQueueTool.errorMessage(message);
-    }
-
-    /**
-     * 会话超时检测及处理：
-     *
-     * 处理逻辑：
-     *  - 超时判定：当前时间 - 消息创建时间 > STALE_GENERATION_MILLIS 且消息状态仍为 running
-     *  - 超时处理：
-     *      - 消息置为 error，写入超时提示事件
-     *      - 会话置为 failed
-     *
-     * @return 是否已超时
-     */
-    private boolean timeoutProcess(long msgId) {
-        try {
-            SessionMessage msg = sessionMessageMapper.load(msgId);
-            if (msg == null || !SessionMessageStatusEnum.RUNNING.getCode().equals(msg.getStatus()) || msg.getAddTime() == null) {
-                return false;
-            }
-            if (System.currentTimeMillis() - msg.getAddTime().getTime() < STALE_GENERATION_MILLIS) {
-                return false;
-            }
-            long sessionId = msg.getSessionId();
-            String notice = I18nUtil.getString("chat_timeout_notice");
-            sessionTool.finishEventsByMessageIds(List.of(msgId), SessionEventStatusEnum.ABORTED.getCode());
-            long eventId = sessionTool.appendErrorEvent(sessionId, msgId, 0, notice);
-            sessionTool.applySessionWatermark(sessionId, eventId);
-            sessionTool.saveMessage(msgId, msg.getContent(), notice, SessionMessageStatusEnum.ERROR.getCode(), new Date());
-            sessionTool.finishSession(sessionId, SessionStatusEnum.FAILED);
-            logger.warn("生成超时收尾, msgId={}, sessionId={}", msgId, sessionId);
-            return true;
-        } catch (Exception e) {
-            // 兜底查询失败不应阻断正常发送/续传
-            logger.warn("生成超时收尾失败, msgId={}, err={}", msgId, e.getMessage());
-            return false;
-        }
     }
 
     /**
@@ -394,7 +352,8 @@ public class ChatTool implements SmartLifecycle {
             return;
         }
 
-        // 3、登记运行上下文：（供终止定位生成线程与工具进程），并累积增量以便失败/终止回填
+        // 3、标记任务活跃（过程事件持续续期），随后登记运行上下文（供终止定位生成线程与工具进程）
+        chatAliveTool.markAlive(msgId);
         RunContext context = new RunContext(msgId, Thread.currentThread(), new AtomicReference<>(),
                 new AtomicBoolean(), new AtomicReference<>());
         runContexts.put(sessionId, context);

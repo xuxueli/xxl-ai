@@ -17,6 +17,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -34,18 +35,21 @@ import java.util.function.BooleanSupplier;
  *          - key = xxl:ai:chat:tasks
  *          - value = {msgId, agentId, sessionId, content}
  *     2.consumeTask() 消费任务；
- *      - 先 XCLAIM 认领超时任务（避免 worker 宕机导致的 PEL 消息永远不被消费）；
+ *      - 先 XCLAIM 认领超时任务：
  *          - XCLAIM 认领任务：
  *              - key = xxl:ai:chat:tasks
  *              - group = default-group
  *              - consumer = {consumer}
  *              - minIdle = {reclaimIdle}
+ *          - 处理逻辑：【超时检测】
+ *              - 作用：避免 worker 宕机导致的 PEL / Pending Entries List 消息永远不被消费；
+ *              - 超时：过期 > STALE_GENERATION_MILLIS + 1min 且无活动心跳（在途长任务持续有心跳，不认领）；
  *      - 再 XREAD GROUP 阻塞拉取新任务，交给 handler 处理；
  *          - XREAD GROUP 拉取任务：
  *              - key = xxl:ai:chat:tasks
  *              - group = default-group
  *              - consumer = {consumer}
- *           - handler 处理任务：
+ *           - 处理逻辑：handler 处理任务：
  *     3.ackTask() 确认任务已处理；
  *      - XACK 确认任务：
  *          - key = xxl:ai:chat:tasks
@@ -70,9 +74,13 @@ public class ChatTaskQueueTool {
     private static final long READ_BLOCK_MILLIS = 5000;
     /** 超时任务认领间隔（毫秒） */
     private static final long RECLAIM_INTERVAL_MILLIS = 60_000;
+    /** 未 ACK 任务认领空闲阈值：基于生成超时阈值 + 60s；仅认领无活动心跳的失联任务，避免误抢在途长任务 */
+    private static final Duration RECLAIM_IDLE = Duration.ofMillis(ChatAliveTool.STALE_GENERATION_MILLIS + 60_000);
 
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+    @Resource
+    private ChatAliveTool chatAliveTool;
 
     /**
      * 初始化任务消费组（幂等）：createGroup 自带 MKSTREAM，流缺失时自动建流；组已存在时以 BUSYGROUP 收敛
@@ -119,12 +127,10 @@ public class ChatTaskQueueTool {
      *
      * @param consumer 消费者名（实例标识 + 序号），统一消费组下
      * @param running 运行标记，false 时退出循环
-     * @param reclaimIdle 未 ACK 任务的认领空闲阈值
      * @param handler 单条任务处理器
      */
     public void consumeTask(String consumer,
                             BooleanSupplier running,
-                            Duration reclaimIdle,
                             java.util.function.Consumer<MapRecord<String, Object, Object>> handler) {
         long lastReclaim = 0L;
         while (running.getAsBoolean()) {
@@ -137,7 +143,7 @@ public class ChatTaskQueueTool {
                 long now = System.currentTimeMillis();
                 if (now - lastReclaim >= RECLAIM_INTERVAL_MILLIS) {
                     lastReclaim = now;
-                    for (MapRecord<String, Object, Object> record : reclaimTasks(consumer, reclaimIdle)) {
+                    for (MapRecord<String, Object, Object> record : reclaimTasks(consumer, RECLAIM_IDLE)) {
                         handler.accept(record);
                     }
                 }
@@ -211,17 +217,41 @@ public class ChatTaskQueueTool {
                 return Collections.emptyList();
             }
 
-            // 提取 RecordId 数组
-            RecordId[] ids = new RecordId[pending.size()];
+            // 过滤候选：仍有活动心跳的任务为在途长任务，不认领；仅保留失联任务
+            List<RecordId> claimableIds = new ArrayList<>();
             for (int i = 0; i < pending.size(); i++) {
-                ids[i] = pending.get(i).getId();
+                RecordId id = pending.get(i).getId();
+                List<MapRecord<String, Object, Object>> records = stringRedisTemplate.opsForStream()
+                        .range(AI_CHAT_TASK_TOPIC, Range.closed(id.getValue(), id.getValue()));
+                if (records == null || records.isEmpty()) {
+                    continue;
+                }
+                long msgId = parseLong(records.get(0).getValue().get("msgId"));
+                if (msgId > 0 && !chatAliveTool.isAlive(msgId)) {
+                    claimableIds.add(id);
+                }
+            }
+            if (claimableIds.isEmpty()) {
+                return Collections.emptyList();
             }
 
-            // XCLAIM 批量认领：将这些超时的消息从其他消费者的 PEL 中转移到当前消费者
-            return stringRedisTemplate.opsForStream().claim(AI_CHAT_TASK_TOPIC, AI_CHAT_TASK_CONSUME_GROUP, consumer, minIdle, ids);
+            // XCLAIM 批量认领：将这些超时的失联任务从其他消费者的 PEL 中转移到当前消费者
+            return stringRedisTemplate.opsForStream().claim(AI_CHAT_TASK_TOPIC, AI_CHAT_TASK_CONSUME_GROUP, consumer, minIdle,
+                    claimableIds.toArray(new RecordId[0]));
         } catch (Exception e) {
             logger.warn("Chat 任务认领失败, err={}", e.getMessage());
             return Collections.emptyList();
+        }
+    }
+
+    /**
+     * 安全解析 long：空值或非数字返回 0
+     */
+    private static long parseLong(Object value) {
+        try {
+            return Long.parseLong(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
