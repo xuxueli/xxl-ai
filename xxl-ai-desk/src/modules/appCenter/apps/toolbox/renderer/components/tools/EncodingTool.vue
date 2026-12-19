@@ -3,19 +3,20 @@
  * 编码转换工具：Base64 / URL / HTML / Unicode 双向实时转换。
  * @author xuxueli 2026-11-29
  */
-import { computed, ref } from 'vue'
+import { computed, toRef } from 'vue'
 import { Delete } from '@element-plus/icons-vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
+import { toolboxState } from '../../store'
 import { transformEncoding, type EncodingMode } from '../../utils/encoding'
 import CopyButton from '../CopyButton.vue'
 import SegmentedControl from '../SegmentedControl.vue'
 import ToolPane from '../ToolPane.vue'
 
-/* 输入与转换选项 */
-const input = ref('')
-const kind = ref('base64')
-const direction = ref('encode')
+/* 输入与转换选项：绑到工具箱状态，离开页面后再返回仍保留 */
+const input = toRef(toolboxState.encoding, 'input')
+const kind = toRef(toolboxState.encoding, 'kind')
+const direction = toRef(toolboxState.encoding, 'direction')
 
 /* 转换类型选项 */
 const kindOptions = computed(() => [

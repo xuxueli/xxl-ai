@@ -3,22 +3,23 @@
  * 哈希工具：使用 WebCrypto 计算 SHA 系列摘要，输入变化后自动重算。
  * @author xuxueli 2026-11-29
  */
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, toRef, watch } from 'vue'
 import { Delete } from '@element-plus/icons-vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
+import { toolboxState } from '../../store'
 import { HASH_ALGORITHMS, hashText, type HashAlgorithm } from '../../utils/hash'
 import CopyButton from '../CopyButton.vue'
 import SegmentedControl from '../SegmentedControl.vue'
 import ToolPane from '../ToolPane.vue'
 
-/* 输入、算法与结果 */
-const input = ref('')
-const algorithm = ref('SHA-256')
-const result = ref('')
+/* 输入、算法与结果：绑到工具箱状态，离开页面后再返回仍保留 */
+const input = toRef(toolboxState.hash, 'input')
+const algorithm = toRef(toolboxState.hash, 'algorithm')
+const result = toRef(toolboxState.hash, 'result')
 /* 结果对应的算法：算法切换后仍能准确标注旧结果 */
-const resultAlgorithm = ref('SHA-256')
-const failed = ref(false)
+const resultAlgorithm = toRef(toolboxState.hash, 'resultAlgorithm')
+const failed = toRef(toolboxState.hash, 'failed')
 let hashTimer = 0
 let runToken = 0
 

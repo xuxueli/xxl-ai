@@ -3,7 +3,7 @@
  * 时间戳工具：当前时间、时间戳转日期、日期转时间戳。
  * @author xuxueli 2026-11-29
  */
-import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, toRef, watch } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import {
   formatLocal,
@@ -12,6 +12,7 @@ import {
   timestampOf,
   type TimestampUnit
 } from '../../utils/timestamp'
+import { toolboxState } from '../../store'
 import CopyButton from '../CopyButton.vue'
 import SegmentedControl from '../SegmentedControl.vue'
 
@@ -19,12 +20,12 @@ import SegmentedControl from '../SegmentedControl.vue'
 const now = ref(new Date())
 let clockTimer = 0
 
-/* 时间戳 → 日期 */
-const unit = ref('seconds')
-const timestampInput = ref(String(Math.floor(Date.now() / 1000)))
+/* 时间戳 → 日期：绑到工具箱状态，离开页面后再返回仍保留 */
+const unit = toRef(toolboxState.timestamp, 'unit')
+const timestampInput = toRef(toolboxState.timestamp, 'timestampInput')
 
 /* 日期 → 时间戳：日期面板统一用 Date 承载，避免字符串时区歧义 */
-const datetimeInput = ref<Date | null>(new Date())
+const datetimeInput = toRef(toolboxState.timestamp, 'datetimeInput')
 
 /* 单位选项 */
 const unitOptions = computed(() => [

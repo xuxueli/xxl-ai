@@ -3,7 +3,7 @@
  * 文本对比工具：行级差异，支持统一 / 并排视图与差异复制。
  * @author xuxueli 2026-11-29
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue'
 import { Delete, Switch } from '@element-plus/icons-vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
@@ -14,14 +14,15 @@ import {
   toUnifiedText,
   type DiffResult
 } from '../../utils/diff'
+import { toolboxState } from '../../store'
 import CopyButton from '../CopyButton.vue'
 import SegmentedControl from '../SegmentedControl.vue'
 import ToolPane from '../ToolPane.vue'
 
-/* 两侧文本与视图模式 */
-const original = ref('')
-const changed = ref('')
-const view = ref('unified')
+/* 两侧文本与视图模式：绑到工具箱状态，离开页面后再返回仍保留 */
+const original = toRef(toolboxState.diff, 'original')
+const changed = toRef(toolboxState.diff, 'changed')
+const view = toRef(toolboxState.diff, 'view')
 
 /* 对比结果：null 表示未对比，tooLarge 表示超过上限 */
 const result = ref<DiffResult | null>(null)

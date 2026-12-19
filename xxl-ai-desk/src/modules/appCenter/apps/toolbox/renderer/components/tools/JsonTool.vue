@@ -3,7 +3,7 @@
  * JSON 工具：左侧编辑原文并就地格式化 / 压缩 / 转义，右侧以树视图展示解析结果。
  * @author xuxueli 2026-11-29
  */
-import { computed, ref } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { CircleCheck, Delete, Warning } from '@element-plus/icons-vue'
 import { CodeEditor, DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
@@ -16,6 +16,7 @@ import {
   unescapeJson,
   type JsonError
 } from '../../utils/json'
+import { toolboxState } from '../../store'
 import CopyButton from '../CopyButton.vue'
 import ToolPane from '../ToolPane.vue'
 import JsonTreeNode from './JsonTreeNode.vue'
@@ -23,7 +24,6 @@ import JsonTreeNode from './JsonTreeNode.vue'
 /* 示例 JSON：与界面语言无关，仅作为数据样例 */
 const SAMPLE_JSON = `{
   "name": "xxl-ai",
-  "version": "1.0.0",
   "features": ["format", "minify", "escape", "tree view"],
   "enabled": true,
   "meta": {
@@ -32,9 +32,9 @@ const SAMPLE_JSON = `{
   }
 }`
 
-/* 输入与缩进：缩进同时用于格式化与树视图右侧复制内容 */
-const input = ref('')
-const indent = ref('2')
+/* 输入与缩进：绑到工具箱状态，离开页面后再返回仍保留；缩进同时用于格式化与树视图右侧复制内容 */
+const input = toRef(toolboxState.json, 'input')
+const indent = toRef(toolboxState.json, 'indent')
 
 /* 解析结果：输入为空时不校验，也不渲染树 */
 const parsed = computed(() => parseJson(input.value))
@@ -83,7 +83,7 @@ const indentOptions = computed(() => [
 ])
 
 /* 树视图全局展开状态与指令版本 */
-const treeMode = ref<'expanded' | 'collapsed'>('expanded')
+const treeMode = toRef(toolboxState.json, 'treeMode')
 const treeVersion = ref(0)
 
 /* 左侧操作：全部作用于左侧输入内容 */
