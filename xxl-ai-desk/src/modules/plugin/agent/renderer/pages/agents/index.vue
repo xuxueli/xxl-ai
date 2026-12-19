@@ -10,7 +10,7 @@ import { PluginCenterShell } from '@modules/plugin/plugin/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import type { AgentDTO } from '@modules/plugin/agent/shared'
 
 const agentStore = useAgentStore()
@@ -141,7 +141,7 @@ function toolCount(tools: AgentDTO['tools']): number {
               <el-button text type="primary" @click="onEdit(row)">
                 {{ t('common.edit') }}
               </el-button>
-              <el-tooltip
+              <DeskTooltip
                 v-if="row.builtin"
                 :content="t('agent.builtinUndeletable')"
                 placement="top"
@@ -149,8 +149,8 @@ function toolCount(tools: AgentDTO['tools']): number {
                 <span>
                   <el-button text type="danger" disabled>{{ t('common.delete') }}</el-button>
                 </span>
-              </el-tooltip>
-              <el-tooltip
+              </DeskTooltip>
+              <DeskTooltip
                 v-else-if="row.sessionCount > 0"
                 :content="t('agent.inUseUndeletable')"
                 placement="top"
@@ -158,7 +158,7 @@ function toolCount(tools: AgentDTO['tools']): number {
                 <span>
                   <el-button text type="danger" disabled>{{ t('common.delete') }}</el-button>
                 </span>
-              </el-tooltip>
+              </DeskTooltip>
               <el-button v-else text type="danger" @click="onDelete(row)">
                 {{ t('common.delete') }}
               </el-button>

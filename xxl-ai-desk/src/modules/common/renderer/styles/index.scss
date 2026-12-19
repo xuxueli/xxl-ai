@@ -1012,19 +1012,21 @@ body.resizing-vertical {
   line-height: 1.65;
 }
 
-/* --- 长文本悬浮提示：统一浅色卡片、限宽、多行换行与滚动 --- */
+/* --- 长文本悬浮提示：统一浅色卡片、限宽限高、多行换行与滚动 --- */
 .el-popper.desk-text-popper {
   max-width: 560px;
+  max-height: 258px;
   padding: 8px 10px;
-  border: 1px solid var(--desk-border);
+  border: 1px solid var(--desk-text-popper-border);
   border-radius: var(--desk-radius-md);
-  background: var(--desk-surface-elevated);
+  background: var(--desk-text-popper-bg);
   color: var(--desk-text);
   font-size: var(--desk-font-sm);
   line-height: 1.6;
   white-space: normal;
   word-break: break-word;
-  box-shadow: var(--desk-shadow);
+  overflow-y: auto;
+  box-shadow: var(--desk-text-popper-shadow);
 }
 
 .desk-text-popper .desk-text-content {

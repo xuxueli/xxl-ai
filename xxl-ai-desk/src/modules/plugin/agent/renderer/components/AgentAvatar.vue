@@ -6,6 +6,7 @@
 import { computed } from 'vue'
 import { resolveAgentAvatar } from '@modules/plugin/agent/shared'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskTooltip } from '@modules/common/renderer/components'
 
 const props = withDefaults(
   defineProps<{
@@ -34,13 +35,11 @@ const iconStyle = computed(() => ({ fontSize: `${Math.round(props.size * 0.56)}p
 </script>
 
 <template>
-  <span
-    class="agent-avatar"
-    :style="avatarStyle"
-    :title="showTitle ? t(preset.labelKey) : undefined"
-  >
-    <el-icon :style="iconStyle"><component :is="preset.icon" /></el-icon>
-  </span>
+  <DeskTooltip :content="t(preset.labelKey)" :disabled="!showTitle">
+    <span class="agent-avatar" :style="avatarStyle">
+      <el-icon :style="iconStyle"><component :is="preset.icon" /></el-icon>
+    </span>
+  </DeskTooltip>
 </template>
 
 <style scoped lang="scss">

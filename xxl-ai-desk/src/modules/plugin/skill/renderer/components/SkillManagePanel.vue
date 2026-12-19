@@ -9,7 +9,7 @@ import { useSkillStore } from '@modules/plugin/skill/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import SkillGithubInstallDialog from '@modules/plugin/skill/renderer/components/SkillGithubInstallDialog.vue'
 import SkillImportResultDialog from '@modules/plugin/skill/renderer/components/SkillImportResultDialog.vue'
 import type { SkillDTO, SkillImportResult } from '@modules/plugin/skill/shared'
@@ -152,11 +152,11 @@ async function onRefresh(): Promise<void> {
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <el-tooltip :content="t('plugin.skillCenter.refreshTip')" placement="top">
+        <DeskTooltip :content="t('plugin.skillCenter.refreshTip')" placement="top">
           <el-button circle @click="onRefresh">
             <el-icon><Refresh /></el-icon>
           </el-button>
-        </el-tooltip>
+        </DeskTooltip>
       </div>
     </div>
 
@@ -171,7 +171,7 @@ async function onRefresh(): Promise<void> {
         :label="t('plugin.skillCenter.description')"
         min-width="220"
         prop="description"
-        :show-overflow-tooltip="{ popperClass: 'desk-text-popper' }"
+        show-overflow-tooltip
       >
         <template #default="{ row }">
           {{ row.description || t('common.noDescription') }}
@@ -181,7 +181,7 @@ async function onRefresh(): Promise<void> {
         :label="t('plugin.skillCenter.folderName')"
         min-width="150"
         prop="id"
-        :show-overflow-tooltip="{ popperClass: 'desk-text-popper' }"
+        show-overflow-tooltip
       >
         <template #default="{ row }">
           <span class="folder-name">/{{ row.id }}</span>
@@ -212,7 +212,7 @@ async function onRefresh(): Promise<void> {
             <el-button text type="primary" @click="onReveal(row)">
               {{ t('plugin.skillCenter.folder') }}
             </el-button>
-            <el-tooltip
+            <DeskTooltip
               v-if="row.agentCount > 0"
               :content="t('runtime.error.skillInUse', [row.agentCount])"
               placement="top"
@@ -220,7 +220,7 @@ async function onRefresh(): Promise<void> {
               <span>
                 <el-button text type="danger" disabled>{{ t('plugin.skillCenter.delete') }}</el-button>
               </span>
-            </el-tooltip>
+            </DeskTooltip>
             <el-button v-else text type="danger" @click="onDelete(row)">
               {{ t('plugin.skillCenter.delete') }}
             </el-button>

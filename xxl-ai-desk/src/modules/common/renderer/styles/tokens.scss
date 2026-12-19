@@ -173,6 +173,12 @@
   --desk-shadow-soft:
     0 1px 2px color-mix(in srgb, var(--theme-shadow) 4%, transparent),
     0 4px 12px color-mix(in srgb, var(--theme-shadow) 5%, transparent);
+  /* 长文本浮层（表格超长省略 / 多行内容）：与页面底色拉开层次，用细深边框 + 双层阴影 */
+  --desk-text-popper-bg: color-mix(in srgb, var(--theme-text) 5%, var(--theme-elevated));
+  --desk-text-popper-border: color-mix(in srgb, var(--theme-text) 24%, var(--theme-border));
+  --desk-text-popper-shadow:
+    0 3px 10px color-mix(in srgb, var(--theme-shadow) 14%, transparent),
+    0 12px 32px color-mix(in srgb, var(--theme-shadow) 24%, transparent);
   /* 即时提示气泡：浅色主题用深色高对比卡片，按主题文本色着色避免灰黑突兀 */
   --desk-tooltip-bg: color-mix(in srgb, var(--theme-text) 88%, var(--theme-mix-strong));
   --desk-tooltip-text: var(--theme-content);
@@ -275,6 +281,12 @@
   --desk-shadow-soft:
     0 1px 2px color-mix(in srgb, var(--theme-shadow) 35%, transparent),
     0 6px 18px color-mix(in srgb, var(--theme-shadow) 45%, transparent);
+  /* 长文本浮层：深色主题需比背景再亮一档，边框提亮保证轮廓清晰 */
+  --desk-text-popper-bg: color-mix(in srgb, var(--theme-text) 8%, var(--theme-elevated));
+  --desk-text-popper-border: color-mix(in srgb, var(--theme-text) 28%, var(--theme-border));
+  --desk-text-popper-shadow:
+    0 3px 10px color-mix(in srgb, var(--theme-shadow) 45%, transparent),
+    0 12px 32px color-mix(in srgb, var(--theme-shadow) 60%, transparent);
   /* 即时提示气泡：深色主题需比背景更亮一档（叠加大字号不抢，但轮廓清晰） */
   --desk-tooltip-bg: color-mix(in srgb, var(--theme-elevated) 86%, var(--theme-text));
   --desk-tooltip-text: color-mix(in srgb, var(--theme-text) 88%, var(--theme-mix-strong));

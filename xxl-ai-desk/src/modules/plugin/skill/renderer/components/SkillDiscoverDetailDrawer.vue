@@ -6,6 +6,7 @@
 import { ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskTooltip } from '@modules/common/renderer/components'
 import { api } from '@modules/common/renderer/api'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import type { SkillDiscoverItem } from '@modules/plugin/skill/shared'
@@ -97,14 +98,15 @@ function formatInstalls(value: number): string {
         <el-button @click="openInBrowser">
           <el-icon><TopRight /></el-icon>{{ t('plugin.skillCenter.openInBrowser') }}
         </el-button>
-        <el-tooltip
+        <DeskTooltip
           v-if="props.item && !props.item.installed && !props.item.installable"
           :content="t('plugin.skillCenter.notInstallable')"
+          placement="top"
         >
           <span class="install-disabled">
             <el-button disabled>{{ t('plugin.skillCenter.install') }}</el-button>
           </span>
-        </el-tooltip>
+        </DeskTooltip>
         <el-button
           v-else
           type="primary"

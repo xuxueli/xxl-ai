@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
-import { PageHeading } from '@modules/common/renderer/components'
+import { DeskTooltip, PageHeading } from '@modules/common/renderer/components'
 import { formatDateTime, formatDateTimeSeconds, formatLongDuration } from '@modules/common/renderer/utils/format'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
@@ -304,7 +304,10 @@ onBeforeUnmount(() => {
             @keydown.enter="openDetail(task)"
           >
             <div class="card-head">
-              <el-tooltip :content="task.title" placement="top" :show-after="300">
+              <el-tooltip placement="top" effect="light" popper-class="desk-text-popper" :show-after="200">
+                <template #content>
+                  <div class="desk-text-content">{{ task.title }}</div>
+                </template>
                 <div class="task-title">{{ task.title }}</div>
               </el-tooltip>
               <span class="card-menu" @click.stop>
@@ -338,15 +341,14 @@ onBeforeUnmount(() => {
             />
             <div class="card-foot">
               <div v-if="task.projectIds.length" class="tags">
-                <el-tooltip
+                <DeskTooltip
                   v-for="projectId in task.projectIds"
                   :key="projectId"
                   :content="projectName(projectId)"
                   placement="top"
-                  :show-after="300"
                 >
                   <span class="tag">{{ projectName(projectId) }}</span>
-                </el-tooltip>
+                </DeskTooltip>
               </div>
               <span class="card-time">{{ formatDateTime(taskTime(task)) || '-' }}</span>
             </div>
@@ -436,7 +438,12 @@ onBeforeUnmount(() => {
           <div v-for="step in selected.plan" :key="step.no" class="step-card">
             <div class="step-head">
               <span class="step-no">#{{ step.no }}</span>
-              <span class="step-title" :title="step.title">{{ step.title }}</span>
+              <el-tooltip placement="top" effect="light" popper-class="desk-text-popper" :show-after="200">
+                <template #content>
+                  <div class="desk-text-content">{{ step.title }}</div>
+                </template>
+                <span class="step-title">{{ step.title }}</span>
+              </el-tooltip>
               <el-tag
                 size="small"
                 :type="stepStatusType(stepState(selected, step.no)?.status ?? 'pending')"

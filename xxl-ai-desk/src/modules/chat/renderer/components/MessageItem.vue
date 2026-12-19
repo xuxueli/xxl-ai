@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskTooltip } from '@modules/common/renderer/components'
 import FileCard from '@modules/chat/renderer/components/FileCard.vue'
 import { formatTime } from '@modules/chat/renderer/utils/format'
 import MessageTimeline from '@modules/chat/renderer/components/MessageTimeline.vue'
@@ -67,16 +68,16 @@ function removeMessage(): void {
       <!-- 悬浮操作：发送时间 + 复制/删除/编辑 -->
       <div v-if="!message.pending" class="message-actions">
         <span class="message-time">{{ timeText }}</span>
-        <el-tooltip :content="t('common.copy')">
+        <DeskTooltip :content="t('common.copy')">
           <el-icon class="action" @click="copyContent"><CopyDocument /></el-icon>
-        </el-tooltip>
-        <el-tooltip :content="t('common.delete')">
+        </DeskTooltip>
+        <DeskTooltip :content="t('common.delete')">
           <el-icon class="action" @click="removeMessage"><Delete /></el-icon>
-        </el-tooltip>
+        </DeskTooltip>
         <!-- 仅用户消息：编辑后重新回答（内容回填输入框） -->
-        <el-tooltip v-if="message.role === 'user'" :content="t('chat.editAndRetry')">
+        <DeskTooltip v-if="message.role === 'user'" :content="t('chat.editAndRetry')">
           <el-icon class="action" @click="editContent"><EditPen /></el-icon>
-        </el-tooltip>
+        </DeskTooltip>
       </div>
     </div>
   </div>

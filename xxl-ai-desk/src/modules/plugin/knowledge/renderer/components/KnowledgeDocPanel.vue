@@ -32,6 +32,16 @@ const searched = ref(false)
 const searchHits = ref<KnowledgeHit[]>([])
 const hitTipWidth = ref(0) /* 命中内容浮层宽度：跟随表格列宽 */
 
+/* 文档名筛选 */
+const docKeyword = ref('')
+const filteredDocs = computed(() => {
+  const query = docKeyword.value.trim().toLowerCase()
+  if (!query) {
+    return docs.value
+  }
+  return docs.value.filter((item) => item.name.toLowerCase().includes(query))
+})
+
 /* 编辑文档 */
 const editVisible = ref(false)
 const editSaving = ref(false)
@@ -283,30 +293,42 @@ function statusLabel(status: number): string {
           <el-icon><ArrowLeft /></el-icon>{{ t('knowledge.back') }}
         </el-button>
         <span class="doc-base-name">{{ base?.name ?? '' }}</span>
+        <el-input
+          v-model="docKeyword"
+          class="doc-name-search"
+          :placeholder="t('knowledge.docNamePlaceholder')"
+          clearable
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
       </div>
       <div class="doc-toolbar-actions">
-        <el-button @click="onOpenDir">
-          <el-icon><FolderOpened /></el-icon>{{ t('knowledge.openDir') }}
-        </el-button>
         <el-button :loading="uploading" :disabled="vectorizingAll" @click="onUpload">
           <el-icon><UploadFilled /></el-icon>{{ uploading ? t('knowledge.uploading') : t('knowledge.upload') }}
         </el-button>
-        <el-button
-          :loading="vectorizingAll"
-          :disabled="docs.length === 0 || uploading"
-          @click="onVectorizeAll"
-        >
-          {{ t('knowledge.vectorizeAll') }}
+        <el-button @click="onOpenDir">
+          <el-icon><FolderOpened /></el-icon>{{ t('knowledge.openDir') }}
         </el-button>
-        <el-button :disabled="docs.length === 0" @click="onOpenSearch">
-          <el-icon><Search /></el-icon>{{ t('knowledge.vectorSearch') }}
-        </el-button>
+        <div class="doc-toolbar-group">
+          <el-button
+            :loading="vectorizingAll"
+            :disabled="docs.length === 0 || uploading"
+            @click="onVectorizeAll"
+          >
+            <el-icon><MagicStick /></el-icon>{{ t('knowledge.vectorize') }}
+          </el-button>
+          <el-button :disabled="docs.length === 0" @click="onOpenSearch">
+            <el-icon><Search /></el-icon>{{ t('knowledge.vectorSearch') }}
+          </el-button>
+        </div>
       </div>
     </div>
 
     <el-table
       v-loading="loading"
-      :data="docs"
+      :data="filteredDocs"
       style="width: 100%"
       row-key="id"
     >
@@ -484,6 +506,20 @@ function statusLabel(status: number): string {
 .doc-base-name {
   font-weight: 600;
   color: var(--desk-text);
+}
+
+/* 低频操作组：与主操作按钮之间留分隔间距 */
+.doc-toolbar-group {
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  margin-left: 4px;
+  border-left: 1px solid var(--desk-divider);
+}
+
+.doc-name-search {
+  width: 240px;
+  margin-left: 4px;
 }
 
 .doc-name {

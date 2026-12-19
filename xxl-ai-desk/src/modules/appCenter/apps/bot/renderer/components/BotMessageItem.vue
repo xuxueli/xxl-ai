@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
-import { MarkdownBlock } from '@modules/common/renderer/components'
+import { MarkdownBlock, DeskTooltip } from '@modules/common/renderer/components'
 import { BOT_EVENT, type BotMessageDTO } from '../../shared'
 import { formatTime } from '../utils/format'
 
@@ -71,15 +71,15 @@ function removeMessage(): void {
       </template>
       <div v-if="message.status !== 'running'" class="message-actions">
         <span class="message-time">{{ timeText }}</span>
-        <el-tooltip v-if="message.content" :content="t('common.copy')">
+        <DeskTooltip v-if="message.content" :content="t('common.copy')">
           <el-icon class="action" @click="copyContent"><CopyDocument /></el-icon>
-        </el-tooltip>
-        <el-tooltip :content="t('common.delete')">
+        </DeskTooltip>
+        <DeskTooltip :content="t('common.delete')">
           <el-icon class="action" @click="removeMessage"><Delete /></el-icon>
-        </el-tooltip>
-        <el-tooltip v-if="message.role === 'user'" :content="t('chat.editAndRetry')">
+        </DeskTooltip>
+        <DeskTooltip v-if="message.role === 'user'" :content="t('chat.editAndRetry')">
           <el-icon class="action" @click="editContent"><EditPen /></el-icon>
-        </el-tooltip>
+        </DeskTooltip>
       </div>
     </div>
   </div>

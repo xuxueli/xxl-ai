@@ -241,10 +241,14 @@ onBeforeUnmount(() => {
               <template #default="{ row }">
                 <el-tooltip
                   v-if="row.error"
-                  :content="row.error"
                   placement="top"
+                  effect="light"
+                  popper-class="desk-text-popper"
                   :show-after="200"
                 >
+                  <template #content>
+                    <div class="desk-text-content">{{ row.error }}</div>
+                  </template>
                   <el-tag size="small" :type="tagTypeOf(row.status)">
                     {{ t(`schedule.logStatus.${row.status}`) }}
                   </el-tag>

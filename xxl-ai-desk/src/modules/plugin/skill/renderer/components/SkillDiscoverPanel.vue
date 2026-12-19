@@ -9,7 +9,7 @@ import { useSkillStore } from '@modules/plugin/skill/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import SkillDiscoverDetailDrawer from '@modules/plugin/skill/renderer/components/SkillDiscoverDetailDrawer.vue'
 import type { SkillDiscoverItem, SkillDTO } from '@modules/plugin/skill/shared'
 
@@ -242,7 +242,17 @@ onUnmounted(() => {
         />
         <el-table-column :label="t('plugin.skillCenter.source')" min-width="180">
           <template #default="{ row }">
-            <span class="source-text" :title="row.id">{{ row.source }}</span>
+            <el-tooltip
+              placement="top"
+              effect="light"
+              popper-class="desk-text-popper"
+              :show-after="200"
+            >
+              <template #content>
+                <div class="desk-text-content">{{ row.id }}</div>
+              </template>
+              <span class="source-text">{{ row.source }}</span>
+            </el-tooltip>
           </template>
         </el-table-column>
         <el-table-column :label="installsLabel" width="130">
@@ -257,13 +267,13 @@ onUnmounted(() => {
               <el-tag v-if="row.installed" size="small" type="success">
                 {{ t('plugin.skillCenter.installed') }}
               </el-tag>
-              <el-tooltip v-else-if="!row.installable" :content="t('plugin.skillCenter.notInstallable')">
+              <DeskTooltip v-else-if="!row.installable" :content="t('plugin.skillCenter.notInstallable')" placement="top">
                 <span class="install-disabled">
                   <el-button size="small" disabled>
                     {{ t('plugin.skillCenter.install') }}
                   </el-button>
                 </span>
-              </el-tooltip>
+              </DeskTooltip>
               <el-button
                 v-else
                 size="small"

@@ -5,6 +5,7 @@
  */
 import { computed, ref } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
+import { DeskTooltip } from '@modules/common/renderer/components'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import type { BotTaskStatus, BotTaskStepStatus } from '../../shared'
 import { useBotStore } from '../store'
@@ -128,7 +129,7 @@ function toggleStepSummary(no: number): void {
         <span class="current-index">{{ currentRow.step.no }}/{{ total }}</span>
         <span class="current-title">{{ currentRow.step.title }}</span>
         <span class="current-project">{{ projectName(currentRow.step.projectId) }}</span>
-        <el-tooltip
+        <DeskTooltip
           v-if="currentRow.state?.sessionId"
           :content="t('bot.taskCard.open')"
           placement="top"
@@ -141,7 +142,7 @@ function toggleStepSummary(no: number): void {
           >
             <el-icon><TopRight /></el-icon>
           </button>
-        </el-tooltip>
+        </DeskTooltip>
       </template>
       <template v-else>
         <span class="current-label" :class="status">{{ statusLabel }}</span>

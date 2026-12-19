@@ -7,7 +7,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useMcpStore } from '@modules/plugin/mcp/renderer'
 import { api } from '@modules/common/renderer/api'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import McpDiscoverDetailDrawer from '@modules/plugin/mcp/renderer/components/McpDiscoverDetailDrawer.vue'
 import type { McpDiscoverDetail, McpDiscoverItem, McpDiscoverSort } from '@modules/plugin/mcp/shared'
 
@@ -156,17 +156,16 @@ onUnmounted(() => {
       >
         {{ t('plugin.mcpCenter.categoryAll') }}
       </button>
-      <button
-        v-for="item in mcp.categories"
-        :key="item.slug"
-        class="category-chip"
-        :class="{ active: mcp.category === item.slug }"
-        :title="item.label"
-        @click="onSelectCategory(item.slug)"
-      >
-        {{ item.label }}
-        <span v-if="item.count > 0" class="chip-count">{{ item.count }}</span>
-      </button>
+      <DeskTooltip v-for="item in mcp.categories" :key="item.slug" :content="item.label">
+        <button
+          class="category-chip"
+          :class="{ active: mcp.category === item.slug }"
+          @click="onSelectCategory(item.slug)"
+        >
+          {{ item.label }}
+          <span v-if="item.count > 0" class="chip-count">{{ item.count }}</span>
+        </button>
+      </DeskTooltip>
     </div>
 
     <!-- 错误态：提示并允许重试 / 在浏览器打开 -->
@@ -207,7 +206,12 @@ onUnmounted(() => {
       <div v-else class="card-grid">
         <div v-for="item in mcp.discoverItems" :key="item.slug" class="discover-card">
           <div class="card-head">
-            <span class="card-name" :title="item.name">{{ item.name }}</span>
+            <el-tooltip placement="top" effect="light" popper-class="desk-text-popper" :show-after="200">
+              <template #content>
+                <div class="desk-text-content">{{ item.name }}</div>
+              </template>
+              <span class="card-name">{{ item.name }}</span>
+            </el-tooltip>
             <el-tag v-if="item.remote" size="small" type="success">
               {{ t('plugin.mcpCenter.remoteServer') }}
             </el-tag>
@@ -216,12 +220,14 @@ onUnmounted(() => {
           <div class="card-meta">
             <span v-if="item.author" class="card-author">{{ item.author }}</span>
             <span v-if="item.category" class="card-category">{{ item.category }}</span>
-            <span v-if="item.stars" class="card-stars" :title="t('plugin.mcpCenter.stars')">
-              <svg class="desk-svg-icon card-star-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.6 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z" />
-              </svg>
-              {{ formatStars(item.stars) }}
-            </span>
+            <DeskTooltip v-if="item.stars" :content="t('plugin.mcpCenter.stars')" placement="top">
+              <span class="card-stars">
+                <svg class="desk-svg-icon card-star-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.6 6.1 20.8l1.2-6.5L2.5 9.7l6.6-.9z" />
+                </svg>
+                {{ formatStars(item.stars) }}
+              </span>
+            </DeskTooltip>
           </div>
           <div class="card-actions">
             <el-button size="small" text type="primary" @click="openDetail(item)">

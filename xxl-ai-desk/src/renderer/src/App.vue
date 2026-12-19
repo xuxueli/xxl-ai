@@ -14,12 +14,17 @@ import { i18n } from '@renderer/shell/i18n'
 
 useAppBootstrap()
 
+/* 表格超长省略悬浮统一走长文本卡片：与自定义长文本 tooltip 同一套 .desk-text-popper 样式 */
+const tableConfig = {
+  tooltipOptions: { effect: 'light', popperClass: 'desk-text-popper' }
+}
+
 /* Element Plus 组件语言跟随应用语言：日期选择器等内置文案与界面保持一致 */
 const elementLocale = computed(() => (i18n.global.locale.value === 'en' ? en : zhCn))
 </script>
 
 <template>
-  <el-config-provider :locale="elementLocale">
+  <el-config-provider :locale="elementLocale" :table="tableConfig">
     <!-- 布局主框架：顶栏 + 左侧栏 + 主内容区 -->
     <Layout />
 
