@@ -508,7 +508,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 工具面板 Tab 固定：文件 → Git → 终端 → 浏览器 →（开发者模式）会话观测；关闭回退文件；面板按会话常驻（见 §2.7）。
 - 弹层 `append-to-body` 并处理拖拽区；日期 / 时间统一 `el-date-picker`；紧凑面板 Element Plus 控件对齐 28px / 6px / `--desk-font-xs`，teleport 弹层用 `popper-class` + `:global()` 限定。
 - 主按钮「浅品牌底 + 明确边框 + 品牌深色文字」，禁止实色 `--desk-primary` 铺满；配色分层 `surface-chrome` > `surface-panel` > `surface-content`，仅「子菜单 ↔ 正文」保留 1px 边框。
-- 圆角 / 字号 / 等宽字体 / 动效 / 控件高度统一引用 `tokens.scss` 的 `--desk-radius-* / --desk-font-* / --desk-motion-* / --desk-control-*`，禁止散落魔法数；长文本 tooltip 复用 `.desk-text-popper`（浅色卡片）。
+- 圆角 / 字号 / 等宽字体 / 动效 / 控件高度统一引用 `tokens.scss` 的 `--desk-radius-* / --desk-font-* / --desk-motion-* / --desk-control-*`，禁止散落魔法数；短提示统一 `DeskTooltip`（高对比深色气泡，配色取 `--desk-tooltip-*`，随浅色 / 深色主题适配），长文本 tooltip 复用 `.desk-text-popper`（浅色卡片）。
 - `STORAGE_VERSION` 仅结构不兼容时升级；默认值调整优先字段级归一化；localStorage 键统一由 `common/renderer/config/storageKeys.ts` 定义，格式 `desk:{domain}:{key}`，会话级前缀后接会话 key，禁止业务文件散落字面量。
 
 ### 5.3 应用中心

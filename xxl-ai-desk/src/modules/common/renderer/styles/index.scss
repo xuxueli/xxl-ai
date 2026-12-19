@@ -79,19 +79,18 @@ body.resizing-vertical {
   color: var(--desk-text);
 }
 
-/* 图标悬浮提示（左侧图标栏 / 顶栏）：白底圆角卡片 + 细边框 + 柔和外阴影 */
+/* 图标悬浮提示（左侧图标栏 / 顶栏）：高对比深色卡片 + 细边框 + 分层外阴影 */
 .desk-tooltip.el-popper {
-  padding: 5px 12px;
-  border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
-  background: var(--desk-surface-elevated);
+  padding: 6px 12px;
+  border: 1px solid var(--desk-tooltip-border);
+  border-radius: var(--desk-radius-md);
+  background: var(--desk-tooltip-bg);
   font-size: var(--desk-font-sm);
+  font-weight: 500;
   line-height: 18px;
-  color: var(--desk-text);
+  color: var(--desk-tooltip-text);
   white-space: nowrap;
-  box-shadow:
-    0 1px 3px color-mix(in srgb, var(--theme-shadow) 8%, transparent),
-    0 8px 20px color-mix(in srgb, var(--theme-shadow) 14%, transparent);
+  box-shadow: var(--desk-tooltip-shadow);
 }
 
 /* 浮层紧贴图标，不需要箭头 */
@@ -99,21 +98,21 @@ body.resizing-vertical {
   display: none;
 }
 
-/* Element Plus 默认深色 tooltip 统一为浅色卡片，与 DeskTooltip 视觉一致 */
+/* Element Plus 默认深色 tooltip 统一为高对比深色卡片，与 DeskTooltip 视觉一致 */
 .el-popper.is-dark {
   padding: 6px 10px;
-  border: 1px solid var(--desk-border);
-  border-radius: var(--desk-radius-sm);
-  background: var(--desk-surface-elevated);
-  color: var(--desk-text);
+  border: 1px solid var(--desk-tooltip-border);
+  border-radius: var(--desk-radius-md);
+  background: var(--desk-tooltip-bg);
+  color: var(--desk-tooltip-text);
   font-size: var(--desk-font-sm);
   line-height: 18px;
-  box-shadow: var(--desk-shadow);
+  box-shadow: var(--desk-tooltip-shadow);
 }
 
 .el-popper.is-dark .el-popper__arrow::before {
-  background: var(--desk-surface-elevated);
-  border: 1px solid var(--desk-border);
+  background: var(--desk-tooltip-bg);
+  border: 1px solid var(--desk-tooltip-border);
 }
 
 /*
