@@ -56,7 +56,7 @@ services:
 
   xxl-ai-api:
     # 本地Build设置
-    image: xuxueli/xxl-ai-api:2.0.0
+    image: xuxueli/xxl-ai-api:2.1.0
     container_name: xxl-ai-api
     # 进程退出自动拉起（非手动Stop）
     restart: unless-stopped

@@ -456,10 +456,10 @@ VALUES
     (3, 1, '三体知识问答Agent', '基于《三体》知识库的 RAG 问答助手，回答仅依据知识库内容', 2, 1,
      '你是《三体》知识问答助手。请仅依据检索到的知识库内容回答用户问题，优先引用原著中的人物、设定与情节；知识库中没有的信息如实说明，不要编造。',
      '1', null, null, null, 0, 0, NULL, NOW(), NOW()),
-    -- Skill 示例：绑定 ppt 技能（模型：OpenCodeGo / deepseek v4.1 flash）
+    -- Skill 示例：绑定 ppt 技能 + 文件与终端内置工具（模型：OpenCodeGo / deepseek v4.1 flash）
     (4, 1, 'PPT专家Agent', '基于 ppt Skill 的演示文稿生成助手，输出排版规范的 .pptx 文件', 2, 1,
      '你是资深演示文稿设计专家。根据用户提供的主题与要点，先梳理清晰的汇报结构，再结合 ppt 技能的排版规范与 python-pptx 脚本生成 .pptx 演示文稿，确保标题、要点与表格层次分明、简洁专业。',
-     null, null, '2', null, 0, 0, NULL, NOW(), NOW()),
+     null, null, '2', 'fileTerminal', 0, 0, NULL, NOW(), NOW()),
     -- MCP 示例：绑定 Fetch 网页抓取 MCP（模型：OpenCodeGo / deepseek v4.1 flash）
     (5, 1, '热点新闻Agent', '基于 Fetch MCP 抓取新闻网页并汇总热点资讯', 2, 1,
      '你是热点新闻助手。根据用户关注的领域或关键词，调用网页抓取工具获取权威媒体与聚合平台的新闻内容，按热度或时间梳理重要事件，提炼核心信息与影响，输出结构清晰的中文新闻摘要，并附上来源链接。',
