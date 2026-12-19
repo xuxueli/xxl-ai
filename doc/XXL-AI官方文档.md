@@ -2226,9 +2226,10 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 
 ### v2.1.1 Release Notes[ING]
 
-- 1、【ING】云版发布：支持多发布模式，匿名方式、账号密码方式；
-- 2、【ING】容器加速：当前容器无Node环境，MCP加载慢，计划容器预装Node环境，提升MCP加载速度；
-- 3、【ING】Bot能力增强：
+- 1、【优化】客户端更新检测调整：改为请求 GitHub Release Atom Feed 检测版本，避免 GitHub REST API 限流导致的更新检测失败问题；
+- 2、【ING】云版发布：支持多发布模式，匿名方式、账号密码方式；
+- 3、【ING】容器加速：当前容器无Node环境，MCP加载慢，计划容器预装Node环境，提升MCP加载速度；
+- 4、【ING】Bot能力增强：
   - 主动巡检保活强化：避免Bot任务非预期，主动推动任务朝着目标执行；同时会检测并避免死循环；
   - Bot过程信息丰富：展示Bot任务分配操作步骤；
 
