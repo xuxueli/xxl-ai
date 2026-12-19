@@ -261,7 +261,8 @@ java -jar xxl-ai-api/target/xxl-ai-api-*.jar
 
 #### 2.1.6 方式三：Docker Compose 一键部署（生产部署）
 
-支持 Docker Compose 一键部署（api 镜像直接打包"已内嵌前端"的 jar，页面与接口同在 8080）：
+支持 Docker Compose 一键部署（api 镜像直接打包"已内嵌前端"的 jar，页面与接口同在 8080）：    
+（注意：该部署方式依赖本地构建环境，包括 node、npm、java、maven）
 
 ```
 # 前提：代码clone本部 + 前往仓库目录
@@ -285,7 +286,8 @@ docker compose down
 
 #### 2.1.7 方式四：Docker 镜像分步骤部署（生产部署）
 
-支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：
+支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：  
+（注意：该部署方式不依赖本地构建环境，可跳过“Docker镜像打包”步骤，直接操作“Docker Compose 启动容器”）
 
 - **Docker镜像打包（可选）**：
 
