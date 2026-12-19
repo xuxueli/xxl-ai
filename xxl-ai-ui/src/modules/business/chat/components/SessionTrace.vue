@@ -247,6 +247,10 @@ function statusIcon(status: string): string {
 /** 步骤模型请求上下文 */
 const telemetry = computed(() => selected.value?.step?.telemetry)
 
+/** 请求 / 响应展示文本：标题栏字数与文本块共用同一份格式化结果 */
+const requestText = computed(() => toolArgsText(telemetry.value?.request))
+const responseText = computed(() => toolArgsText(telemetry.value?.response))
+
 /** i18n 合法 key */
 type I18nKey = Parameters<typeof t>[0]
 
@@ -395,12 +399,18 @@ function textOrEmpty(value?: string): string {
             </div>
           </div>
           <div v-if="telemetry.request" class="trace-block">
-            <div class="trace-block-title">{{ t('business.chat.trace.request') }}</div>
-            <TraceText :text="toolArgsText(telemetry.request)" />
+            <div class="trace-block-head">
+              <div class="trace-block-title">{{ t('business.chat.trace.request') }}</div>
+              <span class="trace-block-meta">{{ t('business.chat.trace.contentChars', [requestText.length]) }}</span>
+            </div>
+            <TraceText :text="requestText" />
           </div>
           <div v-if="telemetry.response" class="trace-block">
-            <div class="trace-block-title">{{ t('business.chat.trace.response') }}</div>
-            <TraceText :text="toolArgsText(telemetry.response)" />
+            <div class="trace-block-head">
+              <div class="trace-block-title">{{ t('business.chat.trace.response') }}</div>
+              <span class="trace-block-meta">{{ t('business.chat.trace.contentChars', [responseText.length]) }}</span>
+            </div>
+            <TraceText :text="responseText" />
           </div>
           <div v-if="tokenEntries.length" class="trace-block">
             <div class="trace-block-title">{{ t('business.chat.trace.tokens') }}</div>
@@ -586,6 +596,14 @@ function textOrEmpty(value?: string): string {
 
 .trace-block-head .trace-block-title {
   margin-bottom: 0;
+}
+
+/* 标题栏右侧字数：与标题同基线、使用弱化色 */
+.trace-block-meta {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Markdown 预览：与原文块保持同一容器观感 */

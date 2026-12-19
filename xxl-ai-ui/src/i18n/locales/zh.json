@@ -660,6 +660,7 @@
         "contextWindow": "上下文窗口",
         "request": "请求",
         "response": "响应",
+        "contentChars": "{0} 字符",
         "tokens": "Token 用量",
         "contextBreakdown": "上下文分项",
         "cacheWriteTokens": "缓存写入",

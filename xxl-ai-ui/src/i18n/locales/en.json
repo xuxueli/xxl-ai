@@ -660,6 +660,7 @@
         "contextWindow": "Context Window",
         "request": "Request",
         "response": "Response",
+        "contentChars": "{0} chars",
         "tokens": "Tokens",
         "contextBreakdown": "Context Breakdown",
         "cacheWriteTokens": "Cache Write",
