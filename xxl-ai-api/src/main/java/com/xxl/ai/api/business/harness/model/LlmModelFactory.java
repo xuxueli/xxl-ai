@@ -10,10 +10,13 @@ import com.xxl.tool.cache.iface.Cache;
 import com.xxl.tool.core.StringTool;
 import com.xxl.tool.crypto.Sha256Tool;
 import io.micrometer.observation.ObservationRegistry;
+import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
@@ -78,6 +81,10 @@ public class LlmModelFactory {
             .expireAfterWrite(CACHE_EXPIRE)
             .build();
 
+    /* 工具调用管理器（读取 spring.ai.tools.* 限额配置） */
+    @Resource
+    private ToolCallingManager toolCallingManager;
+
     /**
      * 获取（或构建）对话模型，并包装为 ChatClient
      *
@@ -85,7 +92,12 @@ public class LlmModelFactory {
      * @param sessionId 会话标识（用于替换自定义Header中{session}占位符，可为空）
      */
     public ChatClient chatClient(SupplierRuntime runtime, String sessionId) {
-        return ChatClient.builder(chatModel(runtime, sessionId)).build();
+        // 显式注入工具调用管理器，避免手动构建 ChatClient 时使用 Spring AI 默认 40/150 限额
+        return ChatClient.builder(chatModel(runtime, sessionId))
+                .defaultAdvisors(ToolCallingAdvisor.builder()
+                        .toolCallingManager(toolCallingManager)
+                        .build())
+                .build();
     }
 
     /**
