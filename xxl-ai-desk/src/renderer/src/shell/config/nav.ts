@@ -14,6 +14,8 @@ interface NavItemBase {
   icon?: string
   /* 在该条目上方展示分隔线（用于分组之间） */
   divider?: boolean
+  /* 条目右侧角标文案 key（如 Beta） */
+  badgeKey?: string
 }
 
 /* 子菜单项：路由项跳 path，设置项切 tab（二者互斥，避免运行时靠真值猜测） */
@@ -68,7 +70,8 @@ export const NAV_SECTIONS: Record<Exclude<SectionKey, 'home'>, NavSection> = {
         divider: true
       },
       { key: 'memory', labelKey: 'plugin.memory', icon: 'Collection', path: '/plugin/memory' },
-      { key: 'bot', labelKey: 'bot.title', icon: 'User', path: '/plugin/bot' }
+      /* Bot：独立能力入口，与能力配置分组展示 */
+      { key: 'bot', labelKey: 'bot.title', icon: 'User', path: '/plugin/bot', divider: true, badgeKey: 'bot.beta' }
     ]
   },
   settings: {

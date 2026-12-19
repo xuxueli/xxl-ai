@@ -20,6 +20,7 @@ const emit = defineEmits<{ select: [item: NavItem] }>()
       <div v-if="item.divider" class="menu-divider" role="separator"></div>
       <SidebarRow
         :active="item.key === activeKey"
+        :badge="item.badgeKey ? t(item.badgeKey) : ''"
         @click="emit('select', item)"
       >
         <template #icon>

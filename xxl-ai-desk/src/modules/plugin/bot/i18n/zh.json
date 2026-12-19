@@ -1,6 +1,7 @@
 {
   "bot": {
     "title": "Bot",
+    "beta": "Beta",
     "defaultName": "Bot",
     "nav": {
       "chat": "Bot会话",

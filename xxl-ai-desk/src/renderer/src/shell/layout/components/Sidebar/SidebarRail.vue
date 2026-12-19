@@ -185,7 +185,7 @@ function goApp(path: string): void {
   height: 36px;
   padding: 0;
   border: none;
-  border-radius: 10px;
+  border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
   font-size: var(--desk-icon-lg);
@@ -195,8 +195,8 @@ function goApp(path: string): void {
   cursor: pointer;
   -webkit-app-region: no-drag;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .rail-btn:hover {
