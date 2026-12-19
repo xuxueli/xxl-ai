@@ -33,7 +33,7 @@ import {
   disposeBotSupervisor,
   ensureDefaultBot,
   startBotSupervisor
-} from '@modules/plugin/bot/main'
+} from '@modules/appCenter/apps/bot/main'
 import { bindBrowserShortcut } from '@modules/toolPanel/browser/main'
 import { initLogger } from '@modules/common/main/utils/logger'
 import { createMainWindow } from '@main/window'

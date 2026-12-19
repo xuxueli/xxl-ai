@@ -41,7 +41,7 @@ function ensureWorker(): Promise<UtilityProcess> {
   if (worker && workerReady) {
     return workerReady
   }
-  const proc = utilityProcess.fork(join(__dirname, 'plugin/bot/worker/entry.js'), [], {
+  const proc = utilityProcess.fork(join(__dirname, 'appCenter/apps/bot/worker/entry.js'), [], {
     serviceName: 'xxl-ai-desk-bot'
   })
   worker = proc

@@ -18,6 +18,7 @@ import {
 } from '../shared/contracts'
 import type { BotChatMessage, BotToolCall } from '../shared/protocol'
 import { BOT_TOOL } from '../shared/tools'
+import { isBotEnabled } from './appState'
 import { getBot } from './botService'
 import { botHooks } from './hooks'
 import { maybeCompactMemory } from './memoryService'
@@ -201,7 +202,7 @@ export async function sendBotMessage(text: string): Promise<void> {
     return
   }
   const bot = getBot()
-  if (!bot.enabled) {
+  if (!isBotEnabled()) {
     const message = insertMessage('bot', 'error', '', t('bot.error.disabled'))
     botHooks().notifyChanged({ type: 'message', message })
     return

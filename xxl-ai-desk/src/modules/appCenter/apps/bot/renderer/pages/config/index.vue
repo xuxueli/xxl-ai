@@ -83,7 +83,6 @@ const form = reactive({
   providerId: undefined as number | undefined,
   modelId: '',
   reasoningLevel: 'default' as ReasoningLevel,
-  enabled: true,
   projectBindings: [] as BindingForm[]
 })
 
@@ -143,7 +142,6 @@ function fill(): void {
   form.providerId = bot.providerId || undefined
   form.modelId = bot.modelId
   form.reasoningLevel = bot.reasoningLevel
-  form.enabled = bot.enabled
   form.projectBindings = bot.projectBindings.map((item) => ({ ...item }))
 }
 
@@ -206,19 +204,17 @@ async function clearChat(): Promise<void> {
 }
 
 async function save(): Promise<void> {
-  if (form.enabled) {
-    if (!form.providerId) {
-      ElMessage.warning(t('bot.config.providerRequired'))
-      return
-    }
-    if (!form.modelId) {
-      ElMessage.warning(t('bot.config.modelRequired'))
-      return
-    }
-    if (form.projectBindings.length === 0) {
-      ElMessage.warning(t('bot.config.projectRequired'))
-      return
-    }
+  if (!form.providerId) {
+    ElMessage.warning(t('bot.config.providerRequired'))
+    return
+  }
+  if (!form.modelId) {
+    ElMessage.warning(t('bot.config.modelRequired'))
+    return
+  }
+  if (form.projectBindings.length === 0) {
+    ElMessage.warning(t('bot.config.projectRequired'))
+    return
   }
   if (form.projectBindings.some((item) => !item.projectId || !item.agentId)) {
     ElMessage.warning(t('bot.config.required'))
@@ -244,8 +240,7 @@ async function save(): Promise<void> {
     providerId: form.providerId ?? 0,
     modelId: form.modelId,
     reasoningLevel: form.reasoningLevel,
-    projectBindings: bindings,
-    enabled: form.enabled
+    projectBindings: bindings
   }
   saving.value = true
   try {
@@ -304,15 +299,9 @@ onBeforeUnmount(stopStatusTimer)
       <div class="settings-inner">
         <section class="settings-section">
           <div class="settings-block-title">{{ t('bot.config.basic') }}</div>
-          <div class="grid-2">
-            <div class="field">
-              <span class="field-label">{{ t('bot.config.name') }}</span>
-              <el-input v-model="form.name" maxlength="40" />
-            </div>
-            <div class="field">
-              <span class="field-label">{{ t('bot.config.enabled') }}</span>
-              <div class="switch-line"><el-switch v-model="form.enabled" /></div>
-            </div>
+          <div class="field">
+            <span class="field-label">{{ t('bot.config.name') }}</span>
+            <el-input v-model="form.name" maxlength="40" />
           </div>
           <div class="field">
             <span class="field-label">{{ t('bot.config.instruction') }}</span>
@@ -672,12 +661,6 @@ onBeforeUnmount(stopStatusTimer)
 
 .inspection-field :deep(.el-input-number) {
   width: 100%;
-}
-
-.switch-line {
-  display: flex;
-  align-items: center;
-  min-height: 32px;
 }
 
 .grid-2 :deep(.el-select),

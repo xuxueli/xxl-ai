@@ -14,7 +14,6 @@
       "setup": "Complete provider, model and project bindings in Runtime Config first",
       "openConfig": "Open config",
       "model": "Session model",
-      "disabled": "The Bot is off; enable it to continue chatting",
       "modelMissing": "No model selected",
       "railFallback": "Question {0}",
       "queueTitle": "Queue",
@@ -42,7 +41,6 @@
       "permission": "Permission",
       "addBinding": "Add project",
       "removeBinding": "Remove",
-      "enabled": "Enable Bot",
       "save": "Save",
       "saved": "Saved",
       "chooseProject": "Select project",
@@ -73,7 +71,7 @@
       "inspectionNotScheduled": "Not scheduled",
       "actions": "Actions",
       "providerRequired": "Select a provider in Provider & Model first",
-      "projectRequired": "Bind at least one project when the Bot is enabled",
+      "projectRequired": "Bind at least one project",
       "inspectionTimes": "Inspection times"
     },
     "task": {

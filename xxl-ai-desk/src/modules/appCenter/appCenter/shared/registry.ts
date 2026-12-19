@@ -54,6 +54,15 @@ export const BUILTIN_APPS: BuiltinApp[] = [
     availability: 'available'
   },
   {
+    id: 'bot',
+    titleKey: 'bot.title',
+    descKey: 'appCenter.botDesc',
+    icon: 'User',
+    path: '/apps/bot',
+    category: 'ai',
+    availability: 'available'
+  },
+  {
     id: 'official-account',
     titleKey: 'appCenter.officialAccount',
     descKey: 'appCenter.officialAccountDesc',

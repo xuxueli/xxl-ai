@@ -18,7 +18,7 @@ Desk 是 **Electron + Vue3 + Pi + SQLite/Drizzle** 的三进程桌面应用；�
 | Renderer | `src/renderer/src` | 界面、Pinia、模块业务 | 只经 `@modules/common/renderer/api` 访问能力；无 Node / FS / DB |
 | Main | `src/main/index.ts` | 窗口、IPC / DB / i18n、`desk-file` 协议、会话数据与指标投影 | 业务在 `modules/**/main`；`getDb()` 唯一出口在 `common/main/db`；不执行 Agent |
 | Harness Worker | `modules/harness/worker/entry.ts` | Agent Loop、模型请求、工具、MCP、技能沙箱 | 不访问 DB 与主进程内部，只经 `harness/shared/{event,protocol}.ts` |
-| Bot Worker | `modules/plugin/bot/worker/entry.ts` | Bot 对话、任务汇总、规划 / 验收模型调用 | 主进程经 `bot/main/runtime.ts` 懒启动；不访问 DB、不属于 Harness 9 组件 |
+| Bot Worker | `modules/appCenter/apps/bot/worker/entry.ts` | Bot 对话、任务汇总、规划 / 验收模型调用 | 主进程经 `bot/main/runtime.ts` 懒启动；不访问 DB、不属于 Harness 9 组件 |
 
 ```text
 Renderer ──preload（DeskApi）──▶ Main ──utilityProcess──▶ Harness Worker（Agent 运行）
@@ -48,11 +48,10 @@ src/
 │   │   ├── project/                  # 项目（desk_project，1:1 绑定本地目录）
 │   │   ├── memory/                   # 长期记忆（desk_memory）
 │   │   ├── knowledge/                # 知识库（desk_knowledge_base/doc/chunk）
-│   │   ├── bot/                      # 个人总控 Bot（desk_bot / desk_bot_message / desk_bot_task；含独立 worker）
 │   │   └── tool/                     # 内置工具产品目录（只读白名单，仅 renderer）
 │   ├── appCenter/
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
-│   │   └── apps/{appId}/             # 内置应用（note = 笔记、toolbox = 工具箱）
+│   │   └── apps/{appId}/             # 内置应用（note = 笔记、toolbox = 工具箱、bot = 个人总控 Bot，含独立 worker）
 │   ├── toolPanel/
 │   │   ├── toolPanel/                # 分组主体（Tab / 宽度 / 宿主 / 会话级 UI 状态）
 │   │   ├── file/ git/ terminal/      # 文件 / Git / 终端 PTY
@@ -138,7 +137,7 @@ modules/{module}/
 - `harness`：固定 9 组件；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserInteract}.ts` 实现 `browser / browser_read / browser_interact`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
 - `plugin/knowledge`：解析 / 向量化 / 检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
-- `plugin/bot`：含独立 `worker/`（`entry / generate / loop/chat / model/{build,invoke}`）承接 Bot 模型调用；委派给项目的 Agent 执行仍经 Harness `runTurn`。
+- `appCenter/apps/bot`：含独立 `worker/`（`entry / generate / loop/chat / model/{build,invoke}`）承接 Bot 模型调用；委派给项目的 Agent 执行仍经 Harness `runTurn`。
 - `toolPanel/observation`：不建 trace 表；会话轨迹读 `desk_message` + `desk_message_event`，只保留摘要 IPC。
 
 ### 1.4 命名与落位速查
@@ -160,10 +159,10 @@ modules/{module}/
 | 知识库 / 检索 / 注入 | `plugin/knowledge/{shared,main,preload,renderer}` + `harness/main/loop/turn.ts`（`retrieveKnowledge` + `rag` 事件） |
 | 会话指标 / 事件生命周期 | `chat/main/{metricsService,eventService}.ts` |
 | 会话文件上传 / 附件 / 卡片 | `toolPanel/file/{shared/upload,main/fsService}.ts` + `common/main/utils/attachmentContent.ts` + `chat` + `chat/renderer/components/FileCard.vue` |
-| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider` + `harness|plugin/bot/worker/model/build.ts` + `harness/main/loop/turn.ts` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider` + `harness|appCenter/apps/bot/worker/model/build.ts` + `harness/main/loop/turn.ts` |
 | 工作区文件下载 | `platform/main/saveFileService.ts` + `api.shell.saveFile` |
 | 会话观测 | `toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue` |
-| Bot 全链路 | `plugin/bot/{shared,main,preload,worker,renderer,i18n}`（`desk_bot / desk_bot_message / desk_bot_task`） |
+| Bot 全链路 | `appCenter/apps/bot/{shared,main,preload,worker,renderer,i18n}`（`desk_bot / desk_bot_message / desk_bot_task`） |
 | Harness 能力 | `harness/{main,worker}/{loop,content,session,tool,runtime,model,memory,mcp,skill}` |
 
 ## 2. 数据、契约与会话模型
@@ -319,7 +318,7 @@ modules/{module}/
 
 ### 3.1 边界与 9 组件（硬）
 
-Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedule/main` 只触发与阻塞策略，`plugin/{agent,mcp,skill,memory}` 只存配置与数据。Bot 对话 / 规划 / 验收模型调用由 `plugin/bot/worker` 独立 `utilityProcess` 承担；Bot 委派给项目的 Agent 执行统一经 Harness `runTurn`。
+Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedule/main` 只触发与阻塞策略，`plugin/{agent,mcp,skill,memory}` 只存配置与数据。Bot 对话 / 规划 / 验收模型调用由 `appCenter/apps/bot/worker` 独立 `utilityProcess` 承担；Bot 委派给项目的 Agent 执行统一经 Harness `runTurn`。
 
 - Chat / Schedule 只经 `@modules/harness` 公共出口驱动，不持有 Loop 状态；配置模块禁止调用 `runTurn / abortTurn / evictAgent`、读写会话状态或决定 Loop 分支。
 - 配置只落数据；装配指纹覆盖 Agent 指令、记忆、摘要、SKILL、MCP、资源权限、工具开关、模型与供应商；固定 9 组件，禁止新增第 10 个业务组件。
@@ -428,10 +427,10 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 #### 4.2.1 归属、表与 Worker
 
-- 归属：Bot 只在 `modules/plugin/bot`，不新增 Harness 组件；`shared/tools.ts` 唯一维护原生工具名 / 描述 / JSON Schema；`turn.ts` 负责对话与工具调用循环分发；`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取；`delegation.ts` 只做委派编排；`supervisor.ts` 负责巡检推进；`taskService.ts` 唯一读写任务表。
+- 归属：Bot 只在 `modules/appCenter/apps/bot`，不新增 Harness 组件；`shared/tools.ts` 唯一维护原生工具名 / 描述 / JSON Schema；`turn.ts` 负责对话与工具调用循环分发；`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取；`delegation.ts` 只做委派编排；`supervisor.ts` 负责巡检推进；`taskService.ts` 唯一读写任务表。
 - 模型调用经 `main/runtime.ts` 懒启动独立 `worker/`（`entry / generate / loop/chat / model`），Worker 不访问 DB、不直接读写主进程内部。
 - 表：
-  - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定。
+  - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定；启用以 `desk_app_setting`（appId=bot）为准。
   - `desk_bot_message`：`user | bot | notice`；`event_json` 存操作事件；`notice` 只用于系统级错误。
   - `desk_bot_task`：`plan_json / progress_json / status / timeout_minutes / progress_fail_count / replan_count`；当前步骤、百分比、摘要由 DTO 派生，不落库。
 
@@ -451,7 +450,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 #### 4.2.3 巡检与推进规则
 
 - 巡检是主进程事件循环里的单链 `setTimeout` 状态机（`supervisor.ts`），非独立线程：间隔取 `inspectionIntervalSeconds`（默认 10s，范围 5~600s），每轮最多同时推进 `BOT_MAX_CONCURRENT_TASKS=5` 个任务并用 `inFlight` 去重；配置保存后 `resyncBotSupervisor` 立即重排；另有 `BOT_INSPECTION_GUARD=10s` 看护定时器，超过「间隔 + 30s」未巡检时补跑一次。
-- 空巡检（无 `pending / running` 任务）只更新 `lastRunAt`、执行一次 `listRunnableTasks` 查询并重排下一轮，不调模型、不读写会话；Bot 关闭时 `schedule()` 不排链（`nextRunAt=0`），仅看护定时器发现未启用后直接返回，不得忙等或轮询会话。
+- 空巡检（无 `pending / running` 任务）只更新 `lastRunAt`、执行一次 `listRunnableTasks` 查询并重排下一轮，不调模型、不读写会话；Bot 应用未安装或停用时 `schedule()` 不排链（`nextRunAt=0`），不得忙等或轮询会话。
 - 单任务一次只推进一步：未规划 → `planTask` 落计划；当前步骤 pending → `delegateStep`；running 且 `isTurnRunning` → 等待；子会话空闲 → 读取最后一条 assistant 正文调 `reviewStep`；通过结算并 `notifyTask` 刷新固定卡片；最后一步进入完成流程；重试复用同 `sessionId`（步骤尝试上限 3，项目 / Agent 变更或会话缺失才新建）；replan / 连续处理失败均上限 20；`timeoutMinutes` 超时直接失败并刷新卡片。
 - 会话状态感知：Harness `onSessionStatusChange` 在 `setSessionStatus` 后通知订阅者；Bot 巡检启动时订阅、停止时取消。状态变化按 `sessionId` 定位运行中任务步骤：`waiting-confirm` 只提示一次（`bot.notice.sessionBlocked`）并刷新任务，`running` 刷新任务，`completed / failed / aborted` 刷新任务并 `deferTaskInspect` 触发验收；Bot 会话 `triggerType='bot'` 固定 `autonomous`，审批 / 提问由主进程无人值守结算。
 - 及时推进：`delegateStep` 的 `runTurn` Promise 落定（`finally`）立即 `runBotTaskNow(taskId)`；规划完成、步骤通过（未完成）、步骤重试、重规划后经 `deferTaskInspect`（`setTimeout 0`，让出 `inFlight` 清理窗口）立即推进下一步；巡检保留作重启恢复 / 超时 / 失败兜底。
@@ -468,13 +467,13 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 #### 4.2.5 渲染
 
-- 入口：扩展中心「长期记忆」下方「Bot」（`/plugin/bot`，`?tab=chat|tasks|config` 切换会话 / 工作看板 / 运行配置）；导航与文案走 `shell/config/nav.ts` + `plugin/bot/i18n`。会话页参考普通会话的消息宽度、导航刻度与输入区，只保留 Bot 对话能力（模型切换、推理强度、发送队列、停止）。
+- 入口：应用中心「应用市场」安装并启用 Bot 应用后，经 `/apps/bot`（`?tab=chat|tasks|config` 切换会话 / 工作看板 / 运行配置）进入；应用启停由 `desk_app_setting` 统一控制（`bot/main/appState.ts#isBotEnabled`），配置页不再保留独立启用开关；导航与文案走 `appCenter/apps/bot/i18n`。会话页参考普通会话的消息宽度、导航刻度与输入区，只保留 Bot 对话能力（模型切换、推理强度、发送队列、停止）。
 - `BotMessageItem`：`chat.reply` / `task.summary` → Markdown 正文（完成汇总消息带 `chat.reply + task.complete + task.summary`）；`task.create` / `task.complete` 不在消息正文内联；不再保留会话操作事件卡与任务进度事件卡。
 - `BotTaskCard` 从任务表实时读，随 `onChanged({ type: 'task' })` 刷新；固定展示在会话区底部 `BotTaskDock`（输入区上方、不随消息滚动、无全宽分隔线）：头部状态圆点 + 标题 + 状态胶囊 + 进度 / 步数，细进度条，当前步骤条（规划中显示动效、运行显示当前步骤与项目、终态显示结果），点击头部展开步骤时间线（步骤状态 / 项目 / 验收摘要 / 打开子会话）。
 - Dock 多任务：顶部任务标签行（仅 >1 个任务时显示）支持切换，新任务创建自动选中；同一时刻只展示选中任务的一张卡片，任务按 id 固定排序、进度更新不跳动；终态保留卡片并缓慢闪烁 5s（CSS `1s ease-in-out 5` + 定时器兜底，以 `animationend` 结束）再移除；选中项移除后自动切到最新活跃任务，旧历史已完成任务不进 Dock；面板卸载时清理退出定时器。
 - 流式隔离：`store.streaming` 只由当前对话占位消息（`streamingMessageId`）的 delta / 完成事件控制；后台任务完成汇总消息（`task.summary / task.complete`）只入消息列表，不得提前结束流式态、触发发送队列或导致 busy 卡住；`loadTasks` 按请求序号只采用最后一次结果。
 - 工作台按状态查看任务与步骤进展，详情抽屉只读；配置页负责身份 / 记忆 / 模型 / 巡检间隔 / 项目绑定；视觉复用 `--desk-*` 令牌与紧凑面板密度。
-- 文案全部在 `plugin/bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
+- 文案全部在 `appCenter/apps/bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
 
 ### 4.3 知识库（RAG）（硬）
 
@@ -496,7 +495,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 图标栏固定 44px 只展示图标（不做悬浮展开 / 挤压内容），文案统一用 `DeskTooltip`（`placement="right"`）浮动提示；子菜单区经 `CollapseShell` `#prefix` 挂在图标栏右侧；每个入口只按自身路径高亮，禁止多个入口共用 `active` 布尔。
 - 外壳不承载域逻辑与启动逻辑；域逻辑下沉模块，启动编排在 `useAppBootstrap.ts`。
 - 跨「子菜单 ↔ 页面」选中态放所属域 store，不塞进 `layout`；设置子菜单顺序固定「常规 → 个性化 → 关于 →（分组线）供应商 → 运行设置」，默认定位「常规」。
-- 应用中心入口在 nav 的 apps 板块，扩展中心子菜单顺序为 Agent / MCP / SKILL / 内置工具 /（分组线）知识库 / 长期记忆 / Bot。
+- 应用中心入口在 nav 的 apps 板块，扩展中心子菜单顺序为 Agent / MCP / SKILL / 内置工具 /（分组线）知识库 / 长期记忆；Bot 作为内置应用注册在应用中心（应用市场 / 我的应用）。
 
 ### 5.2 尺寸、令牌与交互复用（硬）
 
@@ -515,7 +514,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - 注册表 `appCenter/shared/registry.ts`；安装 / 启用 / 配置走 `desk_app_setting`；安装即默认启用，卸载后重装同样默认启用；我的应用与市场共用卡片与 `useAppActions.ts`，差异只在数据范围。
 - 卡片固定：左下启用开关 + 打开，右下设置 + 安装 / 卸载；一卡最多一个主按钮，卸载用次级危险样式。
-- 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts`；现有 `note`（笔记）与 `toolbox`（工具箱），`official-account` 为建设中状态。
+- 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts`；现有 `note`（笔记）、`toolbox`（工具箱）与 `bot`（Bot），`official-account` 为建设中状态；应用启用状态为唯一控制源，业务模块订阅 `appCenter/main#subscribeAppState` 同步运行时（Bot 停用即停巡检并中止当前对话）。
 - 应用设置面板：appCenter 注册表 + `shell/appSettings.ts` 按 `appId` 登记；禁止反向依赖。
 - 笔记复用 `DirectoryWatcher`（非递归 + 50ms 去抖）；页面负责 `bindWatcher/unbindWatcher`，退出 `dispose`；工具栏左右两段，宽度不足才出现「更多」，文章目录右侧可关闭，帮助为弹窗。
 
@@ -535,7 +534,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 5.6 知识库页面
 
-- 入口：扩展中心 → 知识库（`/plugin/knowledge`），与 MCP / SKILL / 内置工具 / 长期记忆 / Bot 同级；列表与文档管理通过 `query.baseId` 切换，不新增路由。
+- 入口：扩展中心 → 知识库（`/plugin/knowledge`），与 MCP / SKILL / 内置工具 / 长期记忆同级；列表与文档管理通过 `query.baseId` 切换，不新增路由。
 - 列表：名称 / 描述 / 嵌入模型 / 文档数 / 更新时间；搜索为前端过滤并重置分页；抽屉统一 720px，表单含嵌入模型与分片参数。
 - 文档管理：返回列表、查看目录、上传文档、全部向量化、向量检测；表格展示名称（不含扩展名）/ 类型 / 状态 / 分片数 / 更新时间。
 - 文档编辑抽屉：名称 + Markdown 正文；正文变化时主进程清空旧向量并回到未处理；向量检测仅对当前知识库执行，命中展示文档 / 分片 / 相似度 / 内容；文档名称统一不含扩展名，下载时由 `fileType` 补回，页面不再二次剥后缀。
@@ -603,10 +602,10 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 契约 / 通道 / 表结构 | `shared/{contracts,ipc,api}` → `preload` → `main/{schema,ddl,ipc}` → `src/main/db.ts` → `renderer` |
 | 会话模型 / 指标 / 面板 | `chat/{main/{sessionService,metricsService,eventService},shared,renderer}` + `toolPanel/toolPanel/renderer` + `useRecentSessions` |
 | 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` → `toolPanel/file` → `common/main/utils/attachmentContent.ts` → `chat/main/sessionService` / `harness/main/loop/turn.ts` → `FileCard` / `MarkdownBlock` |
-| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider` → `harness\|plugin/bot/worker/model/build.ts` → `harness/shared/protocol.ts` → `harness/worker/loop` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider` → `harness\|appCenter/apps/bot/worker/model/build.ts` → `harness/shared/protocol.ts` → `harness/worker/loop` |
 | 跨进程协议 / 监听 | `harness/shared/{event,protocol}` → `worker/{entry,loop}` → `main/runtime/host`；监听复用 `common/main/utils/directoryWatcher.ts` |
 | 知识库 / RAG | `plugin/knowledge` + `src/main/db.ts` + `harness/shared/ports.ts` + `harness/main/loop/turn.ts` + `plugin/agent`（`kb_ids`）+ 步骤模型 |
-| Bot | `plugin/bot/{shared,main,worker,renderer,i18n}`（事件 / 任务 / 模型 / 运行时同步，见 §4.2） |
+| Bot | `appCenter/apps/bot/{shared,main,worker,renderer,i18n}`（事件 / 任务 / 模型 / 运行时同步，见 §4.2） |
 | 界面外壳 / 文案 / 本地存储 | `shell/{router,config/nav,appSettings}` + `common/renderer/config/storageKeys.ts` + `i18n/zh|en` + `appCenter/shared/registry.ts` |
 
 ## 7. 校验清单
@@ -683,5 +682,5 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 模型 / 附件：`common/shared/model.ts`、`common/main/utils/attachmentContent.ts`、`settings/provider/{main/providerService.ts,renderer/components/ProviderEditDrawer.vue}`、`harness/worker/model/build.ts`
 - 调度：`schedule/main/{scheduler,taskJob,inspection,runner,runState}.ts`、`schedule/shared/rule.ts`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/{knowledgeDocService,retrievalService,embedding}.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
-- Bot：`plugin/bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision,runtime}.ts,worker/{entry,generate,loop/chat,model/{build,invoke}}.ts,renderer/{store.ts,pages/{index,chat,tasks,config}/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock,BotComposer,BotConversationRail}.vue}}`
+- Bot：`appCenter/apps/bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision,runtime}.ts,worker/{entry,generate,loop/chat,model/{build,invoke}}.ts,renderer/{store.ts,pages/{index,chat,tasks,config}/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock,BotComposer,BotConversationRail}.vue}}`
 - 打包 / 原生依赖：`xxl-ai-desk/{electron-builder.yml,package.json,scripts/postinstall.cjs,scripts/install-target-deps.cjs}`、`plugin/knowledge/main/documentParse.ts`（可选原生包动态 `import()`）

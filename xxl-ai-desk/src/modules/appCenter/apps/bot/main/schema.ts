@@ -19,7 +19,6 @@ export const botTable = sqliteTable('desk_bot', {
   modelId: text('model_id').notNull().default(''),
   reasoningLevel: text('reasoning_level').notNull().default('default'),
   projectBindingsJson: text('project_bindings_json').notNull().default('[]'),
-  enabled: integer('enabled').notNull().default(1),
   addTime: text('add_time').notNull().default(''),
   updateTime: text('update_time').notNull().default('')
 })

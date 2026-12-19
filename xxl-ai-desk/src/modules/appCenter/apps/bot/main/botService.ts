@@ -105,7 +105,6 @@ function toBotDTO(row: BotRow): BotDTO {
     modelId: row.modelId,
     reasoningLevel: normalizeReasoningLevel(row.reasoningLevel),
     projectBindings: normalizeBindings(parseJson(row.projectBindingsJson, [])),
-    enabled: row.enabled === 1,
     addTime: row.addTime,
     updateTime: row.updateTime
   }
@@ -132,7 +131,6 @@ function ensureRow(): BotRow {
       modelId: '',
       reasoningLevel: 'default',
       projectBindingsJson: '[]',
-      enabled: 1,
       addTime: now,
       updateTime: now
     })
@@ -188,11 +186,10 @@ export function saveBot(input: BotSaveInput): BotDTO {
 
   const providerId = input.providerId ?? current.providerId
   const modelId = input.modelId ?? current.modelId
-  const enabled = input.enabled ?? current.enabled
-  if (enabled && !providerId) {
+  if (!providerId) {
     throw new Error(t('bot.error.providerMissing'))
   }
-  if (enabled && !modelId) {
+  if (!modelId) {
     throw new Error(t('bot.error.modelMissing'))
   }
   const inspectionIntervalSeconds = input.inspectionIntervalSeconds ?? current.inspectionIntervalSeconds
@@ -219,7 +216,7 @@ export function saveBot(input: BotSaveInput): BotDTO {
   }
 
   const bindings = normalizeBindings(input.projectBindings ?? current.projectBindings)
-  if (enabled && bindings.length === 0) {
+  if (bindings.length === 0) {
     throw new Error(t('bot.error.projectRequired'))
   }
   for (const binding of bindings) {
@@ -245,7 +242,6 @@ export function saveBot(input: BotSaveInput): BotDTO {
       modelId,
       reasoningLevel: normalizeReasoningLevel(input.reasoningLevel ?? current.reasoningLevel),
       projectBindingsJson: JSON.stringify(bindings),
-      enabled: enabled ? 1 : 0,
       updateTime: now
     })
     .where(eq(botTable.id, 1))

@@ -9,7 +9,7 @@ export interface AppStateDTO {
   appId: string
   /* 是否已安装 */
   installed: boolean
-  /* 是否启用（左侧图标栏入口） */
+  /* 是否启用（应用入口与运行时） */
   enabled: boolean
   /* 应用配置（每类应用结构不同，JSON 对象） */
   config: Record<string, unknown>

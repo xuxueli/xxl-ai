@@ -16,7 +16,6 @@ CREATE TABLE IF NOT EXISTS desk_bot (
   model_id                TEXT NOT NULL DEFAULT '',
   reasoning_level         TEXT NOT NULL DEFAULT 'default',
   project_bindings_json   TEXT NOT NULL DEFAULT '[]',
-  enabled                 INTEGER NOT NULL DEFAULT 1,
   add_time                TEXT NOT NULL DEFAULT '',
   update_time             TEXT NOT NULL DEFAULT ''
 );

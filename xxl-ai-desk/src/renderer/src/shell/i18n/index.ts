@@ -31,9 +31,9 @@ import enSchedule from '@modules/schedule/i18n/en.json'
 import zhSettings from '@modules/settings/settings/i18n/zh.json'
 import enSettings from '@modules/settings/settings/i18n/en.json'
 import zhToolPanel from '@modules/toolPanel/toolPanel/i18n/zh.json'
-import zhBot from '@modules/plugin/bot/i18n/zh.json'
+import zhBot from '@modules/appCenter/apps/bot/i18n/zh.json'
 import enToolPanel from '@modules/toolPanel/toolPanel/i18n/en.json'
-import enBot from '@modules/plugin/bot/i18n/en.json'
+import enBot from '@modules/appCenter/apps/bot/i18n/en.json'
 
 /* 词条装配：公共词条在前，领域词条按模块顺序合并 */
 registerMessages({

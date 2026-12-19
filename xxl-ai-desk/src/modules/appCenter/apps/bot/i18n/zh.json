@@ -14,7 +14,6 @@
       "setup": "请先在 运行配置 中完成供应商、模型与项目绑定",
       "openConfig": "去配置",
       "model": "会话模型",
-      "disabled": "Bot 已关闭，开启后才能继续对话",
       "modelMissing": "未选择模型",
       "railFallback": "问题 {0}",
       "queueTitle": "发送队列",
@@ -42,7 +41,6 @@
       "permission": "权限",
       "addBinding": "添加项目",
       "removeBinding": "删除",
-      "enabled": "启用 Bot",
       "save": "保存",
       "saved": "已保存",
       "chooseProject": "选择项目",
@@ -73,7 +71,7 @@
       "inspectionNotScheduled": "未安排",
       "actions": "操作",
       "providerRequired": "请先在「供应商模型」中选择供应商",
-      "projectRequired": "启用 Bot 时请至少绑定一个项目",
+      "projectRequired": "请至少绑定一个项目",
       "inspectionTimes": "巡检时间"
     },
     "task": {

@@ -3,9 +3,10 @@
  * Bot 扩展中心入口页：顶部 TAB 切换 Bot 会话 / 工作看板 / 运行配置。
  * @author xuxueli 2026-12-19
  */
-import { computed } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { PluginCenterShell } from '@modules/plugin/plugin/renderer'
+import { useAppCenterStore } from '@modules/appCenter/appCenter/renderer'
 import BotChatPage from './chat/index.vue'
 import BotTasksPage from './tasks/index.vue'
 import BotConfigPage from './config/index.vue'
@@ -21,6 +22,7 @@ const TABS = [
 
 const route = useRoute()
 const router = useRouter()
+const appCenter = useAppCenterStore()
 
 /* query.tab 归一：非法或缺失均回退 Bot 会话 */
 const activeTab = computed<BotTabKey>(() => {
@@ -35,8 +37,31 @@ function onTabChange(key: string): void {
     return
   }
   const query = tab === 'chat' ? {} : { tab }
-  void router.replace({ path: '/plugin/bot', query })
+  void router.replace({ path: '/apps/bot', query })
 }
+
+/* 停用后离开 Bot 应用页 */
+watch(
+  () => appCenter.stateOf('bot').enabled,
+  (enabled) => {
+    if (!enabled) {
+      void router.replace('/apps/installed')
+    }
+  }
+)
+
+onMounted(async () => {
+  await appCenter.ensureLoaded()
+  const state = appCenter.stateOf('bot')
+  /* 未安装：先去应用市场安装 */
+  if (!state.installed) {
+    void router.replace('/apps/market')
+    return
+  }
+  if (!state.enabled) {
+    void router.replace('/apps/installed')
+  }
+})
 </script>
 
 <template>

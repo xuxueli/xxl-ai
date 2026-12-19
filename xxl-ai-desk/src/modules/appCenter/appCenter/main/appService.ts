@@ -84,6 +84,25 @@ export function getAppConfig(appId: string): AppConfig {
   return getAppState(appId).config
 }
 
+/* 应用状态变化监听（主进程内跨模块同步运行时用） */
+type AppStateListener = (state: AppStateDTO) => void
+const stateListeners = new Set<AppStateListener>()
+
+/* 订阅应用状态变化：返回取消函数 */
+export function subscribeAppState(listener: AppStateListener): () => void {
+  stateListeners.add(listener)
+  return () => {
+    stateListeners.delete(listener)
+  }
+}
+
+/* 广播应用状态变化 */
+function notifyAppState(state: AppStateDTO): void {
+  for (const listener of [...stateListeners]) {
+    listener(state)
+  }
+}
+
 /* 写入应用状态：不存在则创建，存在则合并更新 */
 function upsertState(
   appId: string,
@@ -114,7 +133,9 @@ function upsertState(
       }
     })
     .run()
-  return toState(row)
+  const state = toState(row)
+  notifyAppState(state)
+  return state
 }
 
 /* 安装应用（幂等）：安装即启用，卸载后重新安装同样默认打开 */

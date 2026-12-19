@@ -52,7 +52,6 @@ export const useBotStore = defineStore('bot', () => {
   /* 配置是否可用 */
   const configured = computed(
     () =>
-      Boolean(bot.value?.enabled) &&
       Boolean(bot.value?.providerId) &&
       Boolean(bot.value?.modelId) &&
       (bot.value?.projectBindings.length ?? 0) > 0

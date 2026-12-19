@@ -10,6 +10,7 @@ export {
   listAppStates,
   patchAppConfig,
   setAppEnabled,
+  subscribeAppState,
   uninstallApp
 } from './appService'
 export type { AppConfig } from './appService'

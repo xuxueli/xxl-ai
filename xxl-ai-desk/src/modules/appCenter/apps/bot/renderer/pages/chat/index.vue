@@ -33,13 +33,10 @@ const hasMessages = computed(() => store.messages.length > 0)
 /* 空态：无消息且非载入中；空态下标题与输入框作为一组整体居中 */
 const emptyState = computed(() => !hasMessages.value && !store.loading)
 
-/* 未配置 / 未启用提示；显示在空态标题上方 */
+/* 未配置提示；显示在空态标题上方 */
 const setupHint = computed(() => {
   if (!store.bot) {
     return ''
-  }
-  if (!store.bot.enabled) {
-    return t('bot.chat.disabled')
   }
   return store.configured ? '' : t('bot.chat.setup')
 })
@@ -103,7 +100,7 @@ function goBottom(): void {
 }
 
 function goConfig(): void {
-  void router.push({ path: '/plugin/bot', query: { tab: 'config' } })
+  void router.push({ path: '/apps/bot', query: { tab: 'config' } })
 }
 
 async function onSend(text: string): Promise<void> {

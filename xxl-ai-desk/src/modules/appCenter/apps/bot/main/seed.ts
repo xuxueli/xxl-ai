@@ -53,7 +53,6 @@ export function ensureDefaultBot(): void {
       modelId: target.modelId,
       reasoningLevel: 'default',
       projectBindingsJson: JSON.stringify(bindings),
-      enabled: 1,
       addTime: now,
       updateTime: now
     })

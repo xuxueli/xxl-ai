@@ -77,7 +77,6 @@ export interface BotDTO {
   modelId: string
   reasoningLevel: ReasoningLevel
   projectBindings: BotProjectBinding[]
-  enabled: boolean
   addTime: string
   updateTime: string
 }
@@ -93,7 +92,6 @@ export interface BotSaveInput {
   modelId?: string
   reasoningLevel?: ReasoningLevel
   projectBindings?: BotProjectBinding[]
-  enabled?: boolean
 }
 
 /* 巡检运行状态：上次 / 下次巡检时间，空串表示未执行 / 未安排 */

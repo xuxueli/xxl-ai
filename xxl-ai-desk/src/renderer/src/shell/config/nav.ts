@@ -69,9 +69,7 @@ export const NAV_SECTIONS: Record<Exclude<SectionKey, 'home'>, NavSection> = {
         path: '/plugin/knowledge',
         divider: true
       },
-      { key: 'memory', labelKey: 'plugin.memory', icon: 'Collection', path: '/plugin/memory' },
-      /* Bot：独立能力入口，与能力配置分组展示 */
-      { key: 'bot', labelKey: 'bot.title', icon: 'User', path: '/plugin/bot', divider: true, badgeKey: 'bot.beta' }
+      { key: 'memory', labelKey: 'plugin.memory', icon: 'Collection', path: '/plugin/memory' }
     ]
   },
   settings: {

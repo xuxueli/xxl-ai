@@ -25,6 +25,7 @@
     "officialAccountDesc": "Article layout, templates, copy full text / HTML.",
     "toolbox": "Toolbox",
     "toolboxDesc": "JSON, encoding, timestamps, text diff, hashing and more.",
+    "botDesc": "Master Bot for delegating, supervising and accepting project tasks.",
     "buildingTip": "\"{0}\" is under construction. Stay tuned.",
     "category": {
       "efficiency": "Productivity",

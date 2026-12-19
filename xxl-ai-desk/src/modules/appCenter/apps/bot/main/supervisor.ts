@@ -19,6 +19,7 @@ import {
   type BotInspectionStatusDTO,
   type BotTaskDTO
 } from '../shared/contracts'
+import { isBotEnabled } from './appState'
 import { getBot } from './botService'
 import { planTask, reviewStep } from './decision'
 import { getSettings } from '@modules/settings/settings/main'
@@ -74,8 +75,8 @@ function schedule(delay?: number): void {
     clearTimeout(timer)
     timer = null
   }
-  /* 关闭 Bot 时不再安排巡检；重新启用后由 resyncBotSupervisor 拉起 */
-  if (!getBot().enabled) {
+  /* 停用 Bot 应用时不再安排巡检；重新启用后由 resyncBotSupervisor 拉起 */
+  if (!isBotEnabled()) {
     nextInspectionAt = 0
     return
   }
@@ -101,7 +102,7 @@ async function inspect(): Promise<void> {
   lastInspectionAt = Date.now()
   try {
     const bot = getBot()
-    if (!bot.enabled || !bot.providerId || !bot.modelId) {
+    if (!isBotEnabled() || !bot.providerId || !bot.modelId) {
       schedule()
       return
     }
@@ -253,7 +254,7 @@ export async function inspectTask(taskId: number): Promise<void> {
     return
   }
   const bot = getBot()
-  if (!bot.enabled || !bot.providerId || !bot.modelId) {
+  if (!isBotEnabled() || !bot.providerId || !bot.modelId) {
     return
   }
   /* 超时检查：只更新固定任务卡，不追加对话消息 */
@@ -407,7 +408,7 @@ export function resyncBotSupervisor(): void {
   if (!running) {
     return
   }
-  if (getBot().enabled) {
+  if (isBotEnabled()) {
     void inspect()
   } else {
     schedule()

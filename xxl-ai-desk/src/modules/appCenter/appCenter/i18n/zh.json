@@ -25,6 +25,7 @@
     "officialAccountDesc": "文章排版、模板选择、复制全文 / HTML。",
     "toolbox": "工具箱",
     "toolboxDesc": "JSON、编码、时间戳、文本对比与哈希等常用工具。",
+    "botDesc": "项目任务委派与验收的总控 Bot。",
     "buildingTip": "「{0}」功能建设中，敬请期待",
     "category": {
       "efficiency": "效率工具",

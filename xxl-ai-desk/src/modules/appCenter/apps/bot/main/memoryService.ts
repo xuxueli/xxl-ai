@@ -5,6 +5,7 @@
 
 import log from 'electron-log/main'
 import { getSettings } from '@modules/settings/settings/main'
+import { isBotEnabled } from './appState'
 import { getBot, saveMemory } from './botService'
 import { countMessagesAfter, getMessage, listMessagesAfter } from './messageService'
 import { resolveBotChatTarget } from './modelTarget'
@@ -30,7 +31,7 @@ export async function maybeCompactMemory(): Promise<void> {
     return
   }
   const bot = getBot()
-  if (!bot.enabled) {
+  if (!isBotEnabled()) {
     return
   }
   const newCount = countMessagesAfter(bot.memoryLastMessageId)

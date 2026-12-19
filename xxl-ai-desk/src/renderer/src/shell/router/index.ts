@@ -12,7 +12,6 @@ const PLUGIN_PAGES: Record<string, () => Promise<{ default: Component }>> = {
   builtin: () => import('@modules/plugin/tool/renderer/pages/index.vue'),
   knowledge: () => import('@modules/plugin/knowledge/renderer/pages/index.vue'),
   memory: () => import('@modules/plugin/memory/renderer/pages/index.vue'),
-  bot: () => import('@modules/plugin/bot/renderer/pages/index.vue'),
   agent: () => import('@modules/plugin/agent/renderer/pages/agents/index.vue')
 }
 
@@ -72,6 +71,11 @@ const router = createRouter({
       path: '/apps/toolbox',
       name: 'apps-toolbox',
       component: () => import('@modules/appCenter/apps/toolbox/renderer/pages/index.vue')
+    },
+    {
+      path: '/apps/bot',
+      name: 'apps-bot',
+      component: () => import('@modules/appCenter/apps/bot/renderer/pages/index.vue')
     },
     {
       path: '/plugin',

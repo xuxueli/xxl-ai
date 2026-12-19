@@ -4,6 +4,7 @@
  */
 
 import type { IpcContext } from '@modules/common/main/ipc'
+import { subscribeAppState } from '@modules/appCenter/appCenter/main'
 import { SESSION_IPC } from '@modules/chat/shared'
 import { abortTurn } from '@modules/harness'
 import { BOT_IPC } from '../shared/ipc'
@@ -22,6 +23,16 @@ export function registerBotIpc(ipc: IpcContext): void {
   configureBotRuntime({
     notifyChanged: (event) => ipc.send(BOT_IPC.changed, event),
     notifySessionChanged: (sessionId) => ipc.send(SESSION_IPC.changed, { sessionId })
+  })
+  /* 应用中心启停 Bot 时同步巡检链并中止当前 Bot 对话 */
+  subscribeAppState((state) => {
+    if (state.appId !== 'bot') {
+      return
+    }
+    resyncBotSupervisor()
+    if (!state.installed || !state.enabled) {
+      void abortBotTurn()
+    }
   })
 
   ipc.handle(BOT_IPC.get, () => getBot())
