@@ -41,36 +41,41 @@ const { sidebarWidth, resetSidebarWidth } = usePanelWidths(() => sessionKey.valu
 </script>
 
 <template>
-  <CollapseShell
-    tag="aside"
-    class="sidebar-container"
-    :width="sidebarWidth"
-    :collapsed="!showContent"
-    offset="var(--desk-rail-width)"
-    :animated="animated && isChat"
-    @transitionend="onTransitionEnd"
-  >
-    <template #prefix>
-      <SidebarRail />
-    </template>
+  <div class="sidebar-wrapper">
+    <SidebarRail />
+    <CollapseShell
+      class="sidebar-container"
+      :width="sidebarWidth"
+      :collapsed="!showContent"
+      :animated="animated && isChat"
+      @transitionend="onTransitionEnd"
+    >
+      <!-- 右边缘拖拽手柄：拖拽调整面板宽度，双击恢复默认宽度 -->
+      <PanelResizer
+        v-if="showContent"
+        v-model:size="sidebarWidth"
+        side="left"
+        :title="t('layout.resetPanelWidth')"
+        @reset="resetSidebarWidth"
+      />
 
-    <!-- 右边缘拖拽手柄：拖拽调整面板宽度，双击恢复默认宽度 -->
-    <PanelResizer
-      v-if="showContent"
-      v-model:size="sidebarWidth"
-      side="left"
-      :title="t('layout.resetPanelWidth')"
-      @reset="resetSidebarWidth"
-    />
-
-    <div class="sidebar-content">
-      <SidebarContent />
-    </div>
-  </CollapseShell>
+      <div class="sidebar-content">
+        <SidebarContent />
+      </div>
+    </CollapseShell>
+  </div>
 </template>
 
 <style scoped lang="scss">
-/* 左侧栏：图标栏 + 子菜单内容区（宽度过渡与折叠位移由 CollapseShell 提供） */
+/* 左侧栏：图标栏 + 可折叠子菜单区 */
+.sidebar-wrapper {
+  flex-shrink: 0;
+  height: 100%;
+  position: relative;
+  display: flex;
+  background: var(--desk-surface-sidebar);
+}
+
 .sidebar-container {
   position: relative;
   background: var(--desk-surface-sidebar);

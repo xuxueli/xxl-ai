@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /*
  * 左侧常驻导航图标栏：首页 / 扩展中心 / 应用中心 / 已启用应用，底部系统设置。
+ * 悬浮时覆层展开为「图标 + 文案」，移出恢复仅图标宽度。
  * @author xuxueli 2026-10-18
  */
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { SECTION_ENTRY, SECTION_ICON, sectionOfPath, type SectionKey } from '@renderer/shell/config/nav'
 import { useAppCenterStore } from '@modules/appCenter/appCenter/renderer'
-import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@renderer/shell/i18n'
 
 const route = useRoute()
@@ -79,125 +79,156 @@ function goApp(path: string): void {
 
 <template>
   <nav class="sidebar-rail">
-    <div class="rail-top">
-      <div class="rail-group">
-        <DeskTooltip
-          v-for="entry in TOP_ENTRIES"
-          :key="entry.key"
-          :content="t(entry.labelKey)"
-          placement="right"
-        >
+    <div class="rail-surface">
+      <div class="rail-top">
+        <div class="rail-group">
           <button
+            v-for="entry in TOP_ENTRIES"
+            :key="entry.key"
             class="rail-btn"
             :class="{ active: isFixedActive(entry.key) }"
             :aria-label="t(entry.labelKey)"
             @click="goSection(entry.key)"
           >
-            <el-icon><component :is="SECTION_ICON[entry.key]" /></el-icon>
+            <el-icon class="rail-btn-icon"><component :is="SECTION_ICON[entry.key]" /></el-icon>
+            <span class="rail-btn-label">{{ t(entry.labelKey) }}</span>
           </button>
-        </DeskTooltip>
-      </div>
+        </div>
 
-      <!-- 应用类入口：与固定入口用细线分隔，无应用时不展示 -->
-      <template v-if="appEntries.length > 0">
-        <div class="rail-divider" role="separator"></div>
-        <div class="rail-group">
-          <DeskTooltip
-            v-for="entry in appEntries"
-            :key="entry.key"
-            :content="t(entry.labelKey)"
-            placement="right"
-          >
+        <!-- 应用类入口：与固定入口用细线分隔，无应用时不展示 -->
+        <template v-if="appEntries.length > 0">
+          <div class="rail-divider" role="separator"></div>
+          <div class="rail-group">
             <button
+              v-for="entry in appEntries"
+              :key="entry.key"
               class="rail-btn"
               :class="{ active: isAppActive(entry.path) }"
               :aria-label="t(entry.labelKey)"
               @click="goApp(entry.path)"
             >
-              <el-icon :style="entry.iconScale ? { transform: `scale(${entry.iconScale})` } : undefined">
+              <el-icon
+                class="rail-btn-icon"
+                :style="entry.iconScale ? { transform: `scale(${entry.iconScale})` } : undefined"
+              >
                 <component :is="entry.icon" />
               </el-icon>
+              <span class="rail-btn-label">{{ t(entry.labelKey) }}</span>
             </button>
-          </DeskTooltip>
-        </div>
-      </template>
-    </div>
+          </div>
+        </template>
+      </div>
 
-    <div class="rail-group">
-      <DeskTooltip
-        v-for="entry in BOTTOM_ENTRIES"
-        :key="entry.key"
-        :content="t(entry.labelKey)"
-        placement="right"
-      >
+      <div class="rail-group">
         <button
+          v-for="entry in BOTTOM_ENTRIES"
+          :key="entry.key"
           class="rail-btn"
           :class="{ active: isFixedActive(entry.key) }"
           :aria-label="t(entry.labelKey)"
           @click="goSection(entry.key)"
         >
-          <el-icon><component :is="SECTION_ICON[entry.key]" /></el-icon>
+          <el-icon class="rail-btn-icon"><component :is="SECTION_ICON[entry.key]" /></el-icon>
+          <span class="rail-btn-label">{{ t(entry.labelKey) }}</span>
         </button>
-      </DeskTooltip>
+      </div>
     </div>
   </nav>
 </template>
 
 <style scoped lang="scss">
-/* 常驻图标栏：固定宽度，与顶部栏同色（最深） */
+/* 常驻图标栏：外层固定占位，悬浮时由覆层向右展开，不挤压右侧内容 */
 .sidebar-rail {
   flex-shrink: 0;
   width: var(--desk-rail-width);
-  /* 盖在内容区之上，避免内容区滚动时溢出到图标栏 */
   position: relative;
-  z-index: 1;
+  z-index: 20;
+}
+
+.rail-surface {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--desk-rail-width);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  align-items: center;
-  padding: 8px 0;
+  align-items: stretch;
+  padding: 8px 4px;
   background: var(--desk-surface-chrome);
+  overflow: hidden;
+  /* 裁掉上下与左侧阴影，仅保留右侧投影 */
+  clip-path: inset(0 -48px 0 0);
+  transition:
+    width var(--desk-motion-fast) ease,
+    box-shadow var(--desk-motion-fast) ease;
+}
+
+.sidebar-rail:hover .rail-surface {
+  width: var(--desk-rail-expanded-width);
+  /* 仅右侧投影，强化覆层与内容的层级区分 */
+  box-shadow: 6px 0 18px color-mix(in srgb, var(--theme-shadow) 25%, transparent);
 }
 
 .rail-top {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 6px;
 }
 
 .rail-group {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 6px;
 }
 
 /* 应用类入口分隔线：短横线，避免与图标同宽造成视觉噪声 */
 .rail-divider {
-  width: 24px;
   height: 1px;
+  margin: 0 6px;
   background: var(--desk-divider);
 }
 
-/* 图标按钮：44px 栏内留 4px 边距，色块饱满且不贴边 */
+/* 图标按钮：图标位置固定，展开时右侧补出文案 */
 .rail-btn {
-  width: 36px;
+  width: 100%;
   height: 36px;
-  padding: 0;
+  padding: 0 9px;
   border: none;
   border-radius: var(--desk-radius-md);
   background: transparent;
   color: var(--desk-text-secondary);
-  font-size: var(--desk-icon-lg);
+  font-family: inherit;
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
   cursor: pointer;
   -webkit-app-region: no-drag;
   transition:
     background var(--desk-motion-fast) ease,
     color var(--desk-motion-fast) ease;
+}
+
+.rail-btn-icon {
+  flex-shrink: 0;
+  font-size: var(--desk-icon-lg);
+}
+
+.rail-btn-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: var(--desk-font-base);
+  opacity: 0;
+  transition: opacity var(--desk-motion-fast) ease;
+}
+
+.sidebar-rail:hover .rail-btn-label {
+  opacity: 1;
 }
 
 .rail-btn:hover {
