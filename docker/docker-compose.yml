@@ -7,6 +7,7 @@ services:
   mysql:
     image: mysql:8.4
     container_name: xxl-ai-mysql
+    restart: unless-stopped
     environment:
       # 数据库设置：密码、实例名称
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
@@ -34,6 +35,7 @@ services:
   redis:
     image: redis:8.2
     container_name: xxl-ai-redis
+    restart: unless-stopped
     environment:
       # Redis设置：访问密码
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -86,6 +88,7 @@ services:
   xxl-ai-sample:
     image: xuxueli/xxl-ai-sample:local
     container_name: xxl-ai-sample
+    restart: unless-stopped
     pull_policy: never
     build:
       context: ../xxl-ai-sample

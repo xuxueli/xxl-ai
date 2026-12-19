@@ -10,9 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springaicommunity.agent.exec.LocalExecBackend;
 import org.springaicommunity.agent.tools.FileSystemTools;
-import org.springaicommunity.agent.tools.GlobTool;
-import org.springaicommunity.agent.tools.GrepTool;
-import org.springaicommunity.agent.tools.ListDirectoryTool;
 import org.springaicommunity.agent.tools.ShellTools;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
@@ -25,6 +22,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -32,7 +30,7 @@ import java.util.stream.Stream;
  * 运行时沙箱工具工厂（harness 运行时，不涉及技能物化与技能元数据）
  *
  * 职责：
- *  - 执行工具装配：按 Agent 开关与资源权限装配 Shell（终端）与 FileSystem / Glob / Grep / ListDirectory（文件）
+ *  - 执行工具装配：按 Agent 开关与资源权限装配文件与终端工具（Read / Write / Edit / Bash）
  *  - 工作目录限定 Agent×访客工作区，文件白名单 = 工作区 + 调用方传入的技能目录
  *  - 进程跟踪与 Agent 工作区清理
  *
@@ -43,13 +41,19 @@ public class RuntimeToolFactory {
 
     private static final Logger logger = LoggerFactory.getLogger(RuntimeToolFactory.class);
 
+    /** 只读档允许的工具：仅 Read */
+    private static final Set<String> READ_ONLY_TOOLS = Set.of("Read");
+
+    /** 工作区内修改档允许的工具：Read / Write / Edit / Bash */
+    private static final Set<String> WORKSPACE_WRITE_TOOLS = Set.of("Read", "Write", "Edit", "Bash");
+
     @Resource
     private RuntimePathTool runtimePathTool;
 
     /**
-     * 构建 Agent 的终端/文件执行工具集
+     * 构建 Agent 的文件与终端执行工具集
      *
-     * 按 Agent 的文件 / 终端开关装配对应工具组；两组均关闭时不创建工具。
+     * 文件与终端合并为一个工具类型；未启用时不创建工具。
      *
      * @param skillDirectories 本次会话可读的技能目录（并入文件白名单，可为空）
      */
@@ -59,9 +63,7 @@ public class RuntimeToolFactory {
                                            List<Path> skillDirectories) {
 
         // 参数解析：工具开关 + 资源权限（只读不装配终端）
-        boolean shellEnabled = hasToolType(agent, BuiltinToolCatalog.CATEGORY_SHELL);
-        boolean fsEnabled = hasToolType(agent, BuiltinToolCatalog.CATEGORY_FS);
-        if (!shellEnabled && !fsEnabled) {
+        if (!hasToolType(agent, BuiltinToolCatalog.CATEGORY_FILE_TERMINAL)) {
             return new ArrayList<>();
         }
         ResourcePermissionEnum resourcePermission = ResourcePermissionEnum.normalize(agent.getResourcePermission());
@@ -75,43 +77,29 @@ public class RuntimeToolFactory {
         }
         Path[] allowed = allowedDirectories.toArray(new Path[0]);
 
-        // 2、build 工具集：
+        // 2、build 工具集：文件与终端合并装配，只读档仅保留 Read
+        FileSystemTools fileSystemTools = FileSystemTools.builder()
+                .workingDirectory(workspace).allowedDirectories(allowed).build();
+        ShellTools shellTools = resourcePermission == ResourcePermissionEnum.READ_ONLY
+                ? null
+                : ShellTools.builder().execBackend(tracker).build();
+        FileTerminalTools fileTerminalTools = new FileTerminalTools(fileSystemTools, shellTools);
+
+        Set<String> allowedTools = resourcePermission == ResourcePermissionEnum.READ_ONLY
+                ? READ_ONLY_TOOLS
+                : WORKSPACE_WRITE_TOOLS;
         List<Object> tools = new ArrayList<>();
-
-        // 2.1、终端工具（Shell）：按开关装配，只读不装配
-        if (shellEnabled && resourcePermission != ResourcePermissionEnum.READ_ONLY) {
-            // Bash、BashOutput、KillShell
-            tools.add(ShellTools.builder().execBackend(tracker).build());
-        }
-
-        // 2.2、文件工具（FileSystem / Glob / Grep / ListDirectory）：按开关装配
-        if (fsEnabled) {
-
-            // a、文件工具：Read / Write / Edit，按权限剔除 Write / Edit
-            FileSystemTools fileSystemTools = FileSystemTools.builder()
-                    .workingDirectory(workspace).allowedDirectories(allowed).build();
-            if (resourcePermission == ResourcePermissionEnum.READ_ONLY) {
-                tools.add(readOnlyFileTools(fileSystemTools));
-            } else {
-                tools.add(fileSystemTools);
-            }
-            // b、Glob工具
-            tools.add(GlobTool.builder().workingDirectory(workspace).allowedDirectories(allowed).build());
-            // c、Grep工具
-            tools.add(GrepTool.builder().workingDirectory(workspace).allowedDirectories(allowed).build());
-            // d、ListDirectory工具
-            tools.add(ListDirectoryTool.builder().workingDirectory(workspace).allowedDirectories(allowed).build());
-        }
+        tools.add(selectCallbacks(fileTerminalTools, allowedTools));
         return tools;
     }
 
     /**
-     * 只读文件工具：复用 FileSystemTools 的 Read 定义，剔除 Write / Edit
+     * 按工具名筛选回调：只暴露精简后的工具能力
      */
-    private static ToolCallbackProvider readOnlyFileTools(FileSystemTools fileSystemTools) {
+    private static ToolCallbackProvider selectCallbacks(Object tools, Set<String> names) {
         List<ToolCallback> callbacks = new ArrayList<>();
-        for (ToolCallback callback : ToolCallbacks.from(fileSystemTools)) {
-            if ("Read".equals(callback.getToolDefinition().name())) {
+        for (ToolCallback callback : ToolCallbacks.from(tools)) {
+            if (names.contains(callback.getToolDefinition().name())) {
                 callbacks.add(callback);
             }
         }

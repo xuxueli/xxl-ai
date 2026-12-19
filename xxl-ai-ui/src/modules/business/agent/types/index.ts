@@ -30,7 +30,7 @@ export interface Agent {
   mcpIds?: number[]
   /** SKILL ID 集合 */
   skillIds?: number[]
-  /** 内置工具类型集合（如 fs、shell，后续新增类型无需改表结构） */
+  /** 内置工具类型集合（如 fileTerminal，后续新增类型无需改表结构） */
   toolTypes?: string[]
   /** 记忆开关：0-关闭、1-开启 */
   memoryStatus?: number

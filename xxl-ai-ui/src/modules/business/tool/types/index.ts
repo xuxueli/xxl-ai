@@ -4,8 +4,8 @@
  * @author xxl-ai 2026-11-29
  */
 
-/** 内置工具分类：fs-文件、shell-终端 */
-export type BuiltinToolCategory = 'fs' | 'shell'
+/** 内置工具分类：fileTerminal-文件与终端（对齐 Desk） */
+export type BuiltinToolCategory = 'fileTerminal'
 
 /** 内置工具目录项 */
 export interface BuiltinTool {

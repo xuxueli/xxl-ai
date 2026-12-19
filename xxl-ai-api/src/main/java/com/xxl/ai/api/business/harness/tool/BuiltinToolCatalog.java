@@ -6,32 +6,23 @@ import java.util.List;
  * 内置工具目录（harness 运行时能力清单）
  *
  * 只描述运行时可装配的内置工具名称、分类与读写属性，供「扩展中心 → 内置工具」在线查看；
- * 是否启用由 Agent 的文件 / 终端开关决定，本目录不参与任何执行逻辑。
+ * 是否启用由 Agent 的内置工具开关决定，本目录不参与任何执行逻辑。
  * 工具名称必须与 RuntimeToolFactory 实际装配的工具保持一致，新增工具需两处同步。
  *
  * @author xxl-ai 2026-11-29
  */
 public final class BuiltinToolCatalog {
 
-    /** 文件类工具 */
-    public static final String CATEGORY_FS = "fs";
-
-    /** 终端类工具 */
-    public static final String CATEGORY_SHELL = "shell";
+    /** 文件与终端类工具（对齐 Desk：文件与终端合并为一个工具类型） */
+    public static final String CATEGORY_FILE_TERMINAL = "fileTerminal";
 
     /** 内置工具清单（顺序即页面展示顺序） */
     private static final List<Tool> TOOLS = List.of(
-            // 文件类：读取、写入、编辑、查找与目录列举
-            new Tool("Read", CATEGORY_FS, true),
-            new Tool("Write", CATEGORY_FS, false),
-            new Tool("Edit", CATEGORY_FS, false),
-            new Tool("Glob", CATEGORY_FS, true),
-            new Tool("Grep", CATEGORY_FS, true),
-            new Tool("ListDirectory", CATEGORY_FS, true),
-            // 终端类：执行命令、读取后台输出、终止后台命令
-            new Tool("Bash", CATEGORY_SHELL, false),
-            new Tool("BashOutput", CATEGORY_SHELL, true),
-            new Tool("KillShell", CATEGORY_SHELL, false)
+            // 文件与终端类：读取、写入、编辑、执行命令
+            new Tool("Read", CATEGORY_FILE_TERMINAL, true),
+            new Tool("Write", CATEGORY_FILE_TERMINAL, false),
+            new Tool("Edit", CATEGORY_FILE_TERMINAL, false),
+            new Tool("Bash", CATEGORY_FILE_TERMINAL, false)
     );
 
     private BuiltinToolCatalog() {

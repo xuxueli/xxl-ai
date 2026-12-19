@@ -232,19 +232,24 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
+/* 移动端：工作栏铺满侧栏之外的对话工作区，侧栏占位时自动缩放到剩余宽度 */
 @media (max-width: 992px) {
   .tool-panel {
     position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 21;
+    inset: 0;
+    z-index: 2;
     width: 100% !important;
-    max-width: 520px;
+    max-width: none;
+    min-width: 0;
+    border-left: none;
   }
 
   .tool-resizer {
     display: none;
+  }
+
+  .tool-body {
+    overscroll-behavior: contain;
   }
 }
 </style>

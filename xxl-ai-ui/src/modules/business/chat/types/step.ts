@@ -18,14 +18,9 @@ export const STEP_KINDS = [
   'mcpTool',
   'skillLoad',
   'runCommand',
-  'commandOutput',
-  'killCommand',
   'fileRead',
   'fileWrite',
   'fileEdit',
-  'fileList',
-  'fileGlob',
-  'fileSearch',
   'ragSearch',
   'unknownTool'
 ] as const

@@ -255,10 +255,9 @@ const formState = ref<FormState<AgentForm>>({
   }
 })
 
-// 内置工具分类下拉选项：与 MCP / SKILL 统一下拉交互，展示名称 + 描述
+// 内置工具分类下拉选项：与 MCP / SKILL 统一下拉交互，展示名称 + 描述（文件与终端已整合）
 const toolCategoryOptions = computed(() => [
-  { value: 'fs' as BuiltinToolCategory, name: t('business.tool.category.fs'), description: t('business.tool.categoryDesc.fs') },
-  { value: 'shell' as BuiltinToolCategory, name: t('business.tool.category.shell'), description: t('business.tool.categoryDesc.shell') }
+  { value: 'fileTerminal' as BuiltinToolCategory, name: t('business.tool.category.fileTerminal'), description: t('business.tool.categoryDesc.fileTerminal') }
 ])
 
 // ---------------------- 分页检索 ----------------------

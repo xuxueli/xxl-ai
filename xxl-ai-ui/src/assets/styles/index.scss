@@ -55,6 +55,9 @@ label {
 html {
   height: 100%;
   box-sizing: border-box;
+  /* 禁止移动端横竖屏切换时浏览器自动放大字体 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 #app {

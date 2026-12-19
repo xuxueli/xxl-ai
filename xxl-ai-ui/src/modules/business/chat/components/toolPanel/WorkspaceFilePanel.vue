@@ -756,4 +756,11 @@ onBeforeUnmount(() => {
   background: var(--el-fill-color-light);
   color: var(--el-color-danger);
 }
+
+/* 移动端：文件树滚动到底不带动页面滚动穿透 */
+@media (max-width: 992px) {
+  .file-tree-body {
+    overscroll-behavior: contain;
+  }
+}
 </style>

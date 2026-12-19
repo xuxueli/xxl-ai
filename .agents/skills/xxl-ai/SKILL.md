@@ -113,20 +113,21 @@ business/harness
 - `xxl_ai_agent.tool_types` 存逗号分隔的内置工具类型集合（选填，未选择时为 NULL），参考 `kb_ids / mcp_ids / skill_ids` 的存储方式；实体为 `String`，DTO 为 `List<String>`。
 - 新增工具类型只扩展类型集合、`harness/tool/BuiltinToolCatalog`（展示目录）与 `RuntimeToolFactory`（实际装配），禁止再为每个类型新增 `xxx_tool_status` 列。
 - 运行时由 `RuntimeToolFactory` 统一解析 `tool_types` 并装配工具，业务层不重复判断开关；`BuiltinToolCatalog` 只供「扩展中心 → 内置工具」在线查看，不参与执行。
-- 工具标识保持运行时真实名称（`Read/Write/Edit/Glob/Grep/ListDirectory/Bash/...`）；展示名跨端统一（`Glob` → 查找文件，`Grep` → 检索文件内容），禁止为统一展示重命名注册工具。
+- 文件与终端合并为单一工具类型 `fileTerminal`（对齐 Desk）；`harness/runtime/FileTerminalTools` 仅暴露 `Read/Write/Edit/Bash`，精简工具说明以降低上下文占用，底层复用 `FileSystemTools` / `ShellTools`。
+- 工具标识保持运行时真实名称（`Read/Write/Edit/Bash`），禁止为统一展示重命名注册工具。
 
 ### 3.4 Agent 资源权限
 
 - `xxl_ai_agent.resource_permission`（TINYINT，默认 `1`）保存 Agent 级资源权限；枚举 `ResourcePermissionEnum`（`business/agent/enums`，实现 `EnumTool.IEnum`），前端用 `useEnumOption('ResourcePermissionEnum')` 加载。
 - 档位与工具装配：
 
-| code | 档位 | 文件工具 | 终端 |
-|---|---|---|---|
-| 0 | 仅可查看 | 仅 `Read/Glob/Grep/ListDirectory` | 不装配 |
-| 1 | 工作区内修改 | `Read/Write/Edit` + `Glob/Grep/ListDirectory` | 按 `tool_types` 装配 |
-| 2 | 完全权限 | 预留，未开放 | 预留，归一为 `1` |
+| code | 档位 | 文件与终端工具 |
+|---|---|---|
+| 0 | 仅可查看 | 仅 `Read`（不装配终端） |
+| 1 | 工作区内修改 | `Read/Write/Edit` + `Bash`（按 `tool_types` 装配） |
+| 2 | 完全权限 | 预留，未开放，归一为 `1` |
 
-- 装配唯一入口是 `RuntimeToolFactory#buildExecutorTools`：只读档从 `FileSystemTools` 剔除 `Write/Edit`，并跳过 `ShellTools`；业务层不重复判断权限。
+- 装配唯一入口是 `RuntimeToolFactory#buildExecutorTools`：只读档只保留 `Read`，并跳过 `ShellTools`；业务层不重复判断权限。
 - 文件白名单统一为「工作区 + 技能目录」，云版不做 Desk 的全局读；终端不做命令级路径拦截，`workspace-write` 的终端写入只受默认工作目录与提示词约束。
 - 管理端 Agent 弹窗中，「资源权限」与「长期记忆」同排维护；新增 Agent 默认 `workspace-write`。
 - 系统指令仅在 `tool_types` 非空时注入：`ContentTool#resourcePermissionPrompt` 按权限选择 `chat_resource_permission_read_only` / `chat_resource_permission_workspace_write`，不注入真实域名与服务器路径。
@@ -702,7 +703,7 @@ if (role == ADMIN) {
 
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
-- [ ] 资源权限：`read-only` 不装配 `Write/Edit` 与 `Shell`，`workspace-write` 按 `tool_types` 装配，`full-access` 保持预留；系统指令按权限注入。
+- [ ] 资源权限：`read-only` 仅装配 `Read`，`workspace-write` 按 `tool_types`（`fileTerminal`）装配 `Read/Write/Edit/Bash`，`full-access` 保持预留；系统指令按权限注入。
 - [ ] 会话状态实时落 `xxl_ai_session.status`；消息状态由 `xxl_ai_session_message.status` 表达；前端忙碌态由 `pending = status === 'running'` 派生，无并行发送/运行标记。
 - [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；`model.llm_data.response` 含思考 / 正文 / `toolCall` 块，`source=rag` 的检索事件按模型步骤归属且不作为轮次分界；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。

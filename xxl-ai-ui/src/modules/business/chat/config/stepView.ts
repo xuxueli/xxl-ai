@@ -31,14 +31,9 @@ const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   mcpTool: { titleKey: 'business.chat.tool.mcp', icon: 'Connection', chatVisible: true },
   skillLoad: { titleKey: 'business.chat.tool.readSkill', icon: 'Reading', chatVisible: true },
   runCommand: { titleKey: 'business.chat.tool.command', icon: 'Monitor', chatVisible: true },
-  commandOutput: { titleKey: 'business.chat.tool.commandOutput', icon: 'Monitor', chatVisible: true },
-  killCommand: { titleKey: 'business.chat.tool.killCommand', icon: 'CircleClose', chatVisible: true },
   fileRead: { titleKey: 'business.chat.tool.readFile', icon: 'Document', chatVisible: true },
   fileWrite: { titleKey: 'business.chat.tool.writeFile', icon: 'DocumentAdd', chatVisible: true },
   fileEdit: { titleKey: 'business.chat.tool.editFile', icon: 'EditPen', chatVisible: true },
-  fileList: { titleKey: 'business.chat.tool.listDir', icon: 'Folder', chatVisible: true },
-  fileGlob: { titleKey: 'business.chat.tool.glob', icon: 'Search', chatVisible: true },
-  fileSearch: { titleKey: 'business.chat.tool.search', icon: 'Search', chatVisible: true },
   ragSearch: { titleKey: 'business.chat.tool.knowledge', icon: 'Collection', separator: '·', chatVisible: true },
   unknownTool: { titleKey: 'business.chat.tool.generic', icon: 'Tools', chatVisible: true }
 }
@@ -48,12 +43,7 @@ const TOOL_KIND_BY_NAME: Record<string, ToolStepKind> = {
   Read: 'fileRead',
   Write: 'fileWrite',
   Edit: 'fileEdit',
-  ListDirectory: 'fileList',
-  Glob: 'fileGlob',
-  Grep: 'fileSearch',
   Bash: 'runCommand',
-  BashOutput: 'commandOutput',
-  KillShell: 'killCommand',
   Skill: 'skillLoad'
 }
 
@@ -117,21 +107,10 @@ export function stepDetail(kind: StepKind, args: ToolArgs, label?: string, toolN
     }
     case 'runCommand':
       return clip(pick(args, 'command'))
-    case 'commandOutput':
-    case 'killCommand':
-      return clip(pick(args, 'bash_id'))
     case 'fileRead':
     case 'fileWrite':
     case 'fileEdit':
-    case 'fileList':
       return clip(pick(args, 'filePath') || pick(args, 'path'))
-    case 'fileGlob':
-      return clip(pick(args, 'pattern'))
-    case 'fileSearch': {
-      const pattern = pick(args, 'pattern')
-      const path = pick(args, 'path')
-      return clip(path ? `${pattern}  (${path})` : pattern)
-    }
     case 'unknownTool':
       return clip(toolName ?? '')
     default:

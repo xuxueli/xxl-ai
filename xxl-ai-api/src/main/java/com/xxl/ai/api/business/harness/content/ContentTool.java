@@ -111,7 +111,7 @@ public class ContentTool {
     }
 
     /**
-     * 资源权限约束：仅在内置工具（文件 / 终端）开启时下发
+     * 资源权限约束：仅在内置工具（文件与终端）开启时下发
      */
     private String resourcePermissionPrompt(Agent agent) {
         if (!hasBuiltinTools(agent)) {
@@ -125,7 +125,7 @@ public class ContentTool {
     }
 
     /**
-     * 是否启用内置工具（文件 / 终端）
+     * 是否启用内置工具（文件与终端）
      */
     private boolean hasBuiltinTools(Agent agent) {
         return StringTool.isNotBlank(agent.getToolTypes());

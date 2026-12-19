@@ -21,7 +21,7 @@ public class Agent {
     private String kbIds;           /* 知识库ID集合(逗号分隔) */
     private String mcpIds;          /* MCP ID集合(逗号分隔) */
     private String skillIds;        /* Skill ID集合(逗号分隔) */
-    private String toolTypes;       /* 内置工具类型集合(逗号分隔，如 fs,shell) */
+    private String toolTypes;       /* 内置工具类型集合(逗号分隔，如 fileTerminal) */
     private int memoryStatus;       /* 记忆开关：0-关闭、1-开启 */
     private int resourcePermission; /* 资源权限：0-仅可查看、1-工作区内修改 */
     private int publishStatus;      /* 发布状态：0-未发布、1-已发布 */

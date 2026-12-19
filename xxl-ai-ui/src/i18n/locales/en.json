@@ -405,12 +405,10 @@
     "tool": {
       "intro": "This page lists the built-in file and terminal tools; whether they are enabled is decided by the Agent configuration.",
       "category": {
-        "fs": "File Tools",
-        "shell": "Terminal Tools"
+        "fileTerminal": "File & Terminal"
       },
       "categoryDesc": {
-        "fs": "Read, write, edit and search files inside the Agent workspace; write operations require workspace permission.",
-        "shell": "Run shell commands inside the Agent workspace, including background commands and process cleanup."
+        "fileTerminal": "Read, write and edit files and run shell commands inside the Agent workspace; write and command operations require workspace permission."
       },
       "count": "{0} tools",
       "name": "Tool",
@@ -423,23 +421,13 @@
         "Read": "Read File",
         "Write": "Write File",
         "Edit": "Edit File",
-        "Glob": "Find Files",
-        "Grep": "Search File Contents",
-        "ListDirectory": "List Directory",
-        "Bash": "Run Command",
-        "BashOutput": "Read Background Output",
-        "KillShell": "Kill Background Command"
+        "Bash": "Run Command"
       },
       "desc": {
         "Read": "Read a text file in the workspace, optionally by line range",
         "Write": "Create or overwrite a file and create parent directories automatically",
-        "Edit": "Replace the specified text in a file with new text",
-        "Glob": "Find matching file paths by glob pattern",
-        "Grep": "Search file contents by regular expression and return matching lines",
-        "ListDirectory": "List files and subdirectories of a directory",
-        "Bash": "Run a shell command in the workspace and return its output, with background support",
-        "BashOutput": "Read output of a background command, filterable by regular expression",
-        "KillShell": "Kill the specified background command"
+        "Edit": "Replace an exact occurrence of the specified text in a file, optionally replacing all matches",
+        "Bash": "Run a shell command in the workspace and return its output"
       }
     },
     "knowledge": {
@@ -566,12 +554,7 @@
         "readFile": "Read file",
         "writeFile": "Write file",
         "editFile": "Edit file",
-        "listDir": "List directory",
-        "glob": "Find files",
-        "search": "Search file contents",
         "command": "Run command",
-        "commandOutput": "View command output",
-        "killCommand": "Stop command",
         "readSkill": "Read skill",
         "mcp": "MCP tool",
         "knowledge": "Query knowledge base",

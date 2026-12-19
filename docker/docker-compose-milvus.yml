@@ -8,6 +8,7 @@ services:
   etcd:
     image: quay.io/coreos/etcd:v3.5.25
     container_name: xxl-ai-etcd
+    restart: unless-stopped
     environment:
       - ETCD_AUTO_COMPACTION_MODE=revision
       - ETCD_AUTO_COMPACTION_RETENTION=1000
@@ -27,6 +28,7 @@ services:
   minio:
     image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z
     container_name: xxl-ai-minio
+    restart: unless-stopped
     environment:
       MINIO_ACCESS_KEY: minioadmin
       MINIO_SECRET_KEY: minioadmin
@@ -47,6 +49,7 @@ services:
   milvus:
     image: milvusdb/milvus:v3.0.2
     container_name: xxl-ai-milvus
+    restart: unless-stopped
     # 说明：以 root 运行，避免数据卷属主非 milvus 时的权限问题
     user: "0:0"
     command: ["milvus", "run", "standalone"]
@@ -76,6 +79,7 @@ services:
   attu:
     image: zilliz/attu:v3.0.1
     container_name: xxl-ai-attu
+    restart: unless-stopped
     ports:
       - "3030:3000"
     environment:

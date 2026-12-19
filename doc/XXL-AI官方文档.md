@@ -945,7 +945,7 @@ SKILL 以 `SKILL.md` + 文件树沉淀领域知识与脚本，运行时把 DB �
 
 - **SKILL `SkillToolFactory` + `SkillSyncTool`**：将 DB 技能文件树按空间共享物化为 `{runtime.root}/space_{spaceId}/skills/skill_{skillId}/`（`.locks` 跨节点串行、守护线程按更新时间指纹同步），构建 `SkillsTool`；
 - **SKILL 上传 `SkillServiceImpl#upload` + `SkillPathTool#skillUploadDir`**：Zip 先落 `{space}/tmp/skills/upload/{uuid}/`，通过 SnakeYAML 解析 `SKILL.md` frontmatter，识别一包多技能，校验非法文件与同名后事务写入 `xxl_ai_skill` / `xxl_ai_skill_file`，最后清理临时目录；
-- **运行时 `RuntimeToolFactory`**：独立于技能元数据，按 Agent 的 `tool_types` 集合（默认 `fs,shell`）装配终端 / 文件执行工具（Bash / BashOutput / KillShell、Read / Write / Edit、Glob、Grep、ListDirectory），工作目录限定 `projects/agent_{agentId}/user_{visitorId}/`。
+- **运行时 `RuntimeToolFactory`**：独立于技能元数据，按 Agent 的 `tool_types` 集合（文件与终端合并为 `fileTerminal`）装配文件与终端执行工具（仅保留 Read / Write / Edit / Bash），工作目录限定 `projects/agent_{agentId}/user_{visitorId}/`。
 
 #### 5.4.4、MCP 工具
 
@@ -2204,17 +2204,22 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 **【云版（Web 服务端）】**
 
-- 1、【ING】SSE流程中断恢复：会话长时间离线后重新连接，支持SSE流程自动恢复、会话区域内容重新加载渲染，避免会话中断；
-- 2、【ING】长程任务优化；
+- 1、【工具】内置工具整合：文件及终端工具整合，仅保留read/write/edit/bash工具能力，清理冗余工具及指令，降低上下文占用；
+- 2、【体验】会话UI优化：禁止手机端双击放大；工作栏展开状态下，菜单栏展开不遮挡工作栏；
+- 3、【保障】Docker Compose优化：全部容器阶段支持停机后自动拉起，避免服务中断；
+
+
+- 1、【ING】模型会话支持图片：模型会话需要传递文件给LLM时，当会话模型支持多模态时，图片直接传递给LLM处理；其他情况下仅传递给LLM的相关文件路径，LLM借助工具处理；
+- 2、【ING】会话性能强化：
+  - 会话数据加载优化，进入会话仅查询加载正文数据，展开会话过程时异步加载步骤数据(event步骤非必要不查询)，避免一次性加载过多数据导致卡顿；
+  - 会话数据存储优化，LLMData移除systemPrompt仅保留PI原始messages内容；LLMData中观测属性request仅开始“开发者模式”才存储，关闭时置空；
+- 3、【ING】SSE流程中断恢复：会话长时间离线后重新连接，支持SSE流程自动恢复、会话区域内容重新加载渲染，避免会话中断；
+- 4、【ING】长程任务优化；
   - Tool工具调用限制调整：调大Tool call limit次数40次限制，避免长程任务中断；兜底限制单次调用次数，避免恶意或异常调用导致服务不可用；
   （Tool call limit (40) exceeded for tool 'Bash'. No further calls to this tool are allowed in this turn.）
   - 任务超时限制优化，解决任务499超时中断问题，避免长程任务中断；
-- 3、【ING】会话UI优化：禁止手机端双击放大；工作栏展开状态下，菜单栏展开不遮挡工作栏；会话区滚动条样式优化，提升体验；
-- 4、【ING】会话性能强化：
-  - 会话数据加载优化，进入会话仅查询加载正文数据，展开会话过程时异步加载步骤数据(event步骤非必要不查询)，避免一次性加载过多数据导致卡顿；
-  - 会话数据存储优化，LLMData中观测属性request仅开始“开发者模式”才存储，关闭时置空；
-- 5、【ING】Docker Compose优化：全部容器阶段支持停机后自动拉起，避免服务中断；
-- 6、【ING】模型会话支持图片：模型会话需要传递文件给LLM时，当会话模型支持多模态时，图片可直接传递给LLM处理；其他情况下仅传递给LLM的相关文件路径，LLM借助工具处理；
+
+
 
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。

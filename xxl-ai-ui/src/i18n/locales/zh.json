@@ -405,12 +405,10 @@
     "tool": {
       "intro": "本页展示平台内置的文件与终端工具能力目录；是否启用由 Agent 配置决定。",
       "category": {
-        "fs": "文件工具",
-        "shell": "终端工具"
+        "fileTerminal": "文件与终端"
       },
       "categoryDesc": {
-        "fs": "在 Agent 工作区内读取、写入、编辑与查找文件；写入类操作需要工作区权限。",
-        "shell": "在 Agent 工作区内执行 shell 命令，支持后台命令与进程回收。"
+        "fileTerminal": "在 Agent 工作区内读取、写入、编辑文件并执行 shell 命令；写入与命令需工作区权限。"
       },
       "count": "{0} 个工具",
       "name": "工具",
@@ -423,23 +421,13 @@
         "Read": "读取文件",
         "Write": "写入文件",
         "Edit": "编辑文件",
-        "Glob": "查找文件",
-        "Grep": "检索文件内容",
-        "ListDirectory": "列出目录",
-        "Bash": "执行命令",
-        "BashOutput": "读取后台输出",
-        "KillShell": "终止后台命令"
+        "Bash": "执行命令"
       },
       "desc": {
         "Read": "按行范围读取工作区内的文本文件",
         "Write": "创建或覆盖文件，自动创建父目录",
-        "Edit": "将文件中的指定文本替换为新文本",
-        "Glob": "按 glob 模式查找匹配的文件路径",
-        "Grep": "按正则搜索文件内容并返回匹配行",
-        "ListDirectory": "列出目录下的文件与子目录",
-        "Bash": "在工作区内执行 shell 命令并返回输出，支持后台运行",
-        "BashOutput": "读取后台命令的输出，可按正则过滤行",
-        "KillShell": "终止指定的后台命令"
+        "Edit": "将文件中的指定原文精确替换为新文本，可选择替换全部匹配项",
+        "Bash": "在工作区内执行 shell 命令并返回输出"
       }
     },
     "knowledge": {
@@ -566,12 +554,7 @@
         "readFile": "读取文件",
         "writeFile": "写入文件",
         "editFile": "编辑文件",
-        "listDir": "列出目录",
-        "glob": "查找文件",
-        "search": "检索文件内容",
         "command": "执行命令",
-        "commandOutput": "查看命令输出",
-        "killCommand": "停止命令",
         "readSkill": "读取技能",
         "mcp": "MCP 工具",
         "knowledge": "查询知识库",
