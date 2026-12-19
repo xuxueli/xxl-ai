@@ -1,5 +1,5 @@
 /*
- * Bot 项目会话统筹：按绑定项目创建会话、校验会话归属与驱动对话。
+ * Bot 项目会话统筹：任务步骤会话解析 / 复用 / 创建、会话归属校验与正文读取。
  *   - 会话沿用项目绑定的 Agent / 模型预设 / 权限；
  *   - 触发来源固定为 bot，保持 Bot 会话自主决策语义。
  * @author xuxueli 2026-12-19
@@ -57,28 +57,18 @@ function createBoundSessionRecord(
   })
 }
 
-/* 在绑定项目下新建会话（沿用绑定的 Agent / 模型 / 权限） */
-export function createBoundSession(
-  bot: BotDTO,
-  projectId: number,
-  title = ''
-): SessionDTO {
-  const { binding } = requireBinding(bot, projectId)
-  const target = resolveBotTarget(bot, binding)
-  if ('error' in target) {
-    throw new Error(target.error)
-  }
-  return createBoundSessionRecord(binding, target, title)
-}
-
-/* 查找任务内同项目可复用会话：当前步骤会话优先，其次同任务历史步骤会话 */
+/* 查找任务内可复用会话：步骤指定会话优先，其次当前步骤会话与同任务历史步骤会话 */
 function reusableTaskSession(
   task: BotTaskDTO,
+  step: BotTaskPlanStep,
   state: BotTaskStepProgress,
   binding: BotProjectBinding
 ): SessionDTO | null {
   const candidateIds: number[] = []
-  if (state.sessionId) {
+  if (step.sessionId) {
+    candidateIds.push(step.sessionId)
+  }
+  if (state.sessionId && !candidateIds.includes(state.sessionId)) {
     candidateIds.push(state.sessionId)
   }
   for (let index = task.progress.length - 1; index >= 0; index -= 1) {
@@ -108,7 +98,7 @@ export function resolveTaskSession(
   if ('error' in target) {
     throw new Error(target.error)
   }
-  const reusable = reusableTaskSession(task, state, binding)
+  const reusable = reusableTaskSession(task, step, state, binding)
   if (reusable) {
     return { session: reusable }
   }
@@ -119,7 +109,7 @@ export function resolveTaskSession(
 }
 
 /* 校验会话存在且归属 Bot 绑定项目，返回会话与项目名 */
-export function requireBoundSession(
+function requireBoundSession(
   bot: BotDTO,
   sessionId: number
 ): { session: SessionDTO; projectName: string } {

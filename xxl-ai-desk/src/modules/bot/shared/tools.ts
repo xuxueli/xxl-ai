@@ -7,8 +7,6 @@
 export const BOT_TOOL = {
   createTask: 'create_task',
   taskCommand: 'task_command',
-  sessionCreate: 'session_create',
-  sessionSend: 'session_send',
   sessionRead: 'session_read'
 } as const
 
@@ -26,7 +24,7 @@ export const BOT_TOOL_DEFINITIONS: BotToolDefinition[] = [
   {
     name: BOT_TOOL.createTask,
     description:
-      '创建任务并委派给绑定项目的 Agent 执行，每个步骤绑定一个项目。\nCreate a task and delegate it to bound project agents; each step binds one bound project.',
+      '创建任务并委派给绑定项目的 Agent 执行，每个步骤绑定一个项目，可复用同项目已有会话。\nCreate a task and delegate it to bound project agents; each step binds one bound project and may reuse an existing session.',
     parameters: {
       type: 'object',
       properties: {
@@ -51,7 +49,12 @@ export const BOT_TOOL_DEFINITIONS: BotToolDefinition[] = [
               },
               title: { type: 'string', description: '步骤标题 / Step title' },
               goal: { type: 'string', description: '步骤目标 / Step goal' },
-              acceptance: { type: 'string', description: '步骤验收标准 / Step acceptance' }
+              acceptance: { type: 'string', description: '步骤验收标准 / Step acceptance' },
+              sessionId: {
+                type: 'integer',
+                description:
+                  '可选：复用同项目已有会话的 sessionId，不传则新建会话 / Optional existing session id in the same project to reuse; omit to create a new session'
+              }
             },
             required: ['projectId', 'title', 'goal']
           }
@@ -74,33 +77,6 @@ export const BOT_TOOL_DEFINITIONS: BotToolDefinition[] = [
         }
       },
       required: ['taskId', 'command']
-    }
-  },
-  {
-    name: BOT_TOOL.sessionCreate,
-    description:
-      '在已绑定项目下新建会话，可附带首条消息。\nCreate a session in a bound project, optionally with a first message.',
-    parameters: {
-      type: 'object',
-      properties: {
-        projectId: { type: 'integer', description: '已绑定项目的 projectId / Bound project id' },
-        title: { type: 'string', description: '会话标题 / Session title' },
-        text: { type: 'string', description: '首条消息，可省略 / Optional first message' }
-      },
-      required: ['projectId']
-    }
-  },
-  {
-    name: BOT_TOOL.sessionSend,
-    description:
-      '向已绑定项目的已有会话发送一条消息。\nSend a message to an existing session of a bound project.',
-    parameters: {
-      type: 'object',
-      properties: {
-        sessionId: { type: 'integer', description: '会话 ID / Session id' },
-        text: { type: 'string', description: '消息内容 / Message content' }
-      },
-      required: ['sessionId', 'text']
     }
   },
   {

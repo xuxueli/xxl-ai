@@ -243,7 +243,6 @@ onBeforeUnmount(() => {
             :message="message"
             @edit="onEditMessage"
             @remove="onRemoveMessage(message)"
-            @open-session="openSession"
           />
         </div>
       </div>

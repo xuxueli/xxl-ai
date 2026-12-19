@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /*
- * Bot 单条消息：用户气泡 / Bot Markdown 正文与任务卡 / 系统通知，悬浮展示时间与复制。
+ * Bot 单条消息：用户气泡 / Bot Markdown 正文 / 系统通知，悬浮展示时间与复制。
  * @author xuxueli 2026-12-13
  */
 import { computed } from 'vue'
@@ -8,14 +8,12 @@ import { t } from '@modules/common/renderer/i18n'
 import { MarkdownBlock } from '@modules/common/renderer/components'
 import { BOT_EVENT, type BotMessageDTO } from '../../shared'
 import { formatTime } from '../utils/format'
-import BotEventCard from './BotEventCard.vue'
 
 const props = defineProps<{ message: BotMessageDTO }>()
 
 const emit = defineEmits<{
   edit: [content: string]
   remove: []
-  openSession: [sessionId: number]
 }>()
 
 /* 对话回复：带 chat.reply 或历史消息没有事件时按正文渲染 */
@@ -23,17 +21,6 @@ const isChatReply = computed(
   () =>
     props.message.events.length === 0 ||
     props.message.events.some((event) => event.eventType === BOT_EVENT.chatReply)
-)
-
-/* 任务同步事件：交给固定卡片呈现，正文不再重复渲染 */
-const eventCards = computed(() =>
-  props.message.events.filter(
-    (event) =>
-      event.eventType !== BOT_EVENT.chatReply &&
-      event.eventType !== BOT_EVENT.taskCreate &&
-      event.eventType !== BOT_EVENT.taskSummary &&
-      event.eventType !== BOT_EVENT.taskComplete
-  )
 )
 
 /* 发送时间 */
@@ -75,19 +62,7 @@ function removeMessage(): void {
       </template>
       <template v-else>
         <MarkdownBlock v-if="message.content && isChatReply" :content="message.content" />
-        <div v-if="eventCards.length" class="event-cards">
-          <BotEventCard
-            v-for="event in eventCards"
-            :key="`${event.eventType}-${event.seq}`"
-            :event="event"
-            :content="message.content"
-            @open="emit('openSession', $event)"
-          />
-        </div>
-        <div
-          v-if="!message.content && message.status === 'running' && !eventCards.length"
-          class="typing"
-        >
+        <div v-if="!message.content && message.status === 'running'" class="typing">
           <span></span><span></span><span></span>
         </div>
         <div v-if="statusNote" class="status-note" :class="{ error: message.status === 'error' }">
@@ -158,12 +133,6 @@ function removeMessage(): void {
   color: var(--desk-text-tertiary);
   font-size: var(--desk-font-xs);
   text-align: center;
-}
-
-.event-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .typing {

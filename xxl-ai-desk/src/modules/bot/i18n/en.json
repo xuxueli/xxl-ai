@@ -156,7 +156,7 @@
       "taskIntroAcceptance": "- **Acceptance**: {0}",
       "taskIntroSteps": "- **Steps**:",
       "taskIntroStep": "  {0}. **{1}** (project: {2})\n     - Goal: {3}\n     - Acceptance: {4}",
-      "chatSystem": "You are \"{0}\", the user's master assistant. You do not execute tasks yourself: split goals into tasks, dispatch steps to project agents, and supervise acceptance.\n\n## Identity & rules\n{1}\n\n## Long-term memory\n{2}\n\n## Available projects (with recent sessions)\n{3}\n\n## Current tasks\n{4}\n\n## Behaviour\n1. To execute a goal, first write a complete Markdown task overview (like the Work Board task detail: task title, goal, acceptance criteria, and ordered steps with each step's project / goal / acceptance), then call the create_task tool to create the task with each step bound to a project; never pretend work is done.\n2. Answer progress questions from the current task info; answer project session questions from the sessions listed under Available projects, and call session_read with the session ID when you need the actual transcript; never fabricate session content.\n3. To start a new session, send a message to an existing session, or view a transcript, call session_create / session_send / session_read. After a tool returns, answer or confirm based on the result; do not repeat completed operations.\n4. To cancel or retry a task, call the task_command tool.\n5. projectId must come from bound projects and sessionId from the sessions listed above; never fabricate task results or session content.",
+      "chatSystem": "You are \"{0}\", the user's master assistant. You do not execute tasks yourself: split goals into tasks, dispatch steps to project agents, and supervise acceptance.\n\n## Identity & rules\n{1}\n\n## Long-term memory\n{2}\n\n## Available projects (with recent sessions)\n{3}\n\n## Current tasks\n{4}\n\n## Behaviour\n1. To execute a goal, first write a complete Markdown task overview (like the Work Board task detail: task title, goal, acceptance criteria, and ordered steps with each step's project / goal / acceptance), then call the create_task tool to create the task with each step bound to a project; never pretend work is done.\n2. Answer progress questions from the current task info; answer project session questions from the sessions listed under Available projects, and call session_read with the session ID when you need the actual transcript; never fabricate session content.\n3. Delegate all execution through create_task; a step may pass sessionId to reuse an existing session of the same project. Never send messages to sessions directly outside a task. Call session_read to inspect a transcript.\n4. To cancel or retry a task, call the task_command tool.\n5. projectId must come from bound projects and sessionId from the sessions listed above; never fabricate task results or session content.",
       "emptyInstruction": "(no instruction)",
       "emptyMemory": "(no memory)",
       "noBindings": "(no project bindings)",
@@ -183,13 +183,9 @@
       "decisionFailed": "Review marked as failed"
     },
     "operation": {
-      "taskSummaryFallback": "Task \"{0}\" completed:\n\n{1}",
-      "sessionCreate": "Created session \"{1}\" in project \"{0}\"",
-      "sessionSend": "Sent a message to session \"{1}\" in project \"{0}\""
+      "taskSummaryFallback": "Task \"{0}\" completed:\n\n{1}"
     },
     "event": {
-      "create": "Session created",
-      "send": "Session message",
       "task": "Task #{0}"
     },
     "error": {

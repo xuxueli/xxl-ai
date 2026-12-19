@@ -110,15 +110,13 @@ export type BotMessageStatus = 'running' | 'success' | 'error' | 'aborted'
  * Bot 操作事件枚举：只记录对话 / 任务生命周期关键动作。
  *   - chat.reply / task.create / task.complete / task.summary 属于对话消息；
  *   - 任务进度变化只更新固定任务卡，不再生成独立同步事件卡；
- *   - session.create / session.send 为项目会话操作消息。
+ *   - 执行统一走任务委派，不保留项目会话直发事件。
  */
 export const BOT_EVENT = {
   chatReply: 'chat.reply',
   taskCreate: 'task.create',
   taskComplete: 'task.complete',
-  taskSummary: 'task.summary',
-  sessionCreate: 'session.create',
-  sessionSend: 'session.send'
+  taskSummary: 'task.summary'
 } as const
 
 export type BotEventType = (typeof BOT_EVENT)[keyof typeof BOT_EVENT]
@@ -188,13 +186,15 @@ export type BotTaskStatus = 'pending' | 'running' | 'failed' | 'completed' | 'ca
 /* 步骤状态 */
 export type BotTaskStepStatus = 'pending' | 'running' | 'success' | 'failed'
 
-/* 规划步骤：每步绑定一个项目 */
+/* 规划步骤：每步绑定一个项目，可选复用同项目已有会话 */
 export interface BotTaskPlanStep {
   no: number
   projectId: number
   title: string
   goal: string
   acceptance: string
+  /* 可选：复用同项目同 Agent 的已有会话；缺省或 0 表示新建 */
+  sessionId?: number
 }
 
 /* 步骤进度：每步只维护一个会话 */

@@ -168,21 +168,6 @@ export function appendNotice(content: string): BotMessageDTO {
   return insertMessage('notice', 'success', content)
 }
 
-/* 追加一条任务同步消息：一个事件 + 一条可直接展示的文案 */
-export function appendOperation(
-  eventType: BotEventType,
-  eventValue: Record<string, unknown>,
-  content: string
-): BotMessageDTO {
-  const event: BotEvent = {
-    seq: 1,
-    eventType,
-    eventValue: JSON.stringify(eventValue),
-    at: new Date().toISOString()
-  }
-  return insertMessage('bot', 'success', content, '', [event])
-}
-
 /*
  * 追加一条对话正文消息：带 chat.reply 进入模型历史，
  * 同时挂载完成任务等关键操作事件，供 UI 与观测按需读取。

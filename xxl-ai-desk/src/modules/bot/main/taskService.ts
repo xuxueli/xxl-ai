@@ -43,12 +43,14 @@ function normalizePlan(raw: unknown): BotTaskPlanStep[] {
       return
     }
     const source = item as Partial<BotTaskPlanStep>
+    const sessionId = Number(source.sessionId) || 0
     list.push({
       no: index + 1,
       projectId: Number(source.projectId) || 0,
       title: String(source.title ?? '').trim(),
       goal: String(source.goal ?? '').trim(),
-      acceptance: String(source.acceptance ?? '').trim()
+      acceptance: String(source.acceptance ?? '').trim(),
+      ...(sessionId > 0 ? { sessionId } : {})
     })
   })
   return list
