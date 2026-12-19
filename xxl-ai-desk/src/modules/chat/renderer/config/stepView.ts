@@ -32,7 +32,7 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   fileRead: { titleKey: 'chat.tool.readFile', icon: 'Document', chatVisible: true },
   fileWrite: { titleKey: 'chat.tool.writeFile', icon: 'DocumentAdd', chatVisible: true },
   fileEdit: { titleKey: 'chat.tool.editFile', icon: 'EditPen', chatVisible: true },
-  browserPage: { titleKey: 'chat.tool.browserPage', icon: 'Link', chatVisible: true },
+  browserOpen: { titleKey: 'chat.tool.openBrowser', icon: 'Link', chatVisible: true },
   browserRead: { titleKey: 'chat.tool.readBrowser', icon: 'View', chatVisible: true },
   browserSnapshot: { titleKey: 'chat.tool.snapshotBrowser', icon: 'Document', chatVisible: true },
   browserMove: { titleKey: 'chat.tool.moveBrowser', icon: 'SetUp', chatVisible: true },
@@ -124,7 +124,7 @@ export function stepDetail(
     case 'fileWrite':
     case 'fileEdit':
       return clip(pick(args, 'path'))
-    case 'browserPage':
+    case 'browserOpen':
       return clip(pick(args, 'url') || pick(args, 'tab_id') || pick(args, 'action'))
     case 'browserRead':
       return clip(pick(args, 'selector'))

@@ -136,7 +136,7 @@ modules/{module}/
 **模块特例**
 
 - `chat`：`main` 含 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 含 `metrics.ts / step.ts`；`renderer` 含 `config/stepView.ts / utils/turnSteps.ts`。
-- `harness`：固定 9 组件；`worker/model/{build,invoke}.ts` 是 Pi 模型适配（模型构建 / 解析 / 一次补全）唯一实现，经 `worker/index.ts` 公共出口供 Bot / Translate Worker 引用；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserInteract}.ts` 实现 `browser / browser_read / browser_interact`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
+- `harness`：固定 9 组件；`worker/model/{build,invoke}.ts` 是 Pi 模型适配（模型构建 / 解析 / 一次补全）唯一实现，经 `worker/index.ts` 公共出口供 Bot / Translate Worker 引用；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserOperate}.ts` 实现 `browser_open / browser_read / browser_operate`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
 - `plugin/knowledge`：解析 / 向量化 / 检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
 - `appCenter/apps/bot`：含独立 `worker/`（`entry / generate / loop/chat`）承接 Bot 模型调用，模型适配复用 `@modules/harness/worker` 公共出口；委派给项目的 Agent 执行仍经 Harness `runTurn`。
@@ -273,7 +273,7 @@ modules/{module}/
 - 全局模型 `chat/shared/step.ts`（`Step / StepItem / StepKind / StepStatus / StepTelemetry`）；构建 `chat/renderer/utils/turnSteps.ts#buildMessageSteps(message, events)`；展示注册表 `chat/renderer/config/stepView.ts`（标题 / 图标 / 参数摘要 / MCP 展示名）。
 - `model` 事件建立步骤，写入状态 / 时间 / 耗时 / `telemetry`；从 `llm_data.response` 派生思考（未脱敏 thinking）与正文（text）；没有 thinking / text 时步骤只保留工具子项。
 - `tool` 事件按 `step_no` 挂到同一步骤；工具失败或中止提升步骤状态；展示名 / 来源 / 参数摘要由 `stepView` 统一给出；知识库检索为 `ragSearch` 类型（`toolSource=rag`），附着首个模型步骤。
-- 动作式工具步骤类型 `resolveToolStepKind(source, toolName, args)` 按 `args.action` 推导（`browser / browser_read / browser_interact` 映射到原有 `browser*` 步骤类型），调用方（`turnSteps` / `useToolView`）必须传入 `args`。
+- 动作式工具步骤类型 `resolveToolStepKind(source, toolName, args)` 按 `args.action` 推导（`browser_open / browser_read / browser_operate` 映射到 `browser*` 步骤类型），调用方（`turnSteps` / `useToolView`）必须传入 `args`。
 - `notice / retry` 附着当前最大步骤，不单独计步（中止提示 `aborted`，重试提示 `success`）；`error` 写入 `max(step_no) + 1` 作为末尾合成步骤（`error / aborted`）。
 - 步骤内事件按 `startedAt` 稳定排序，同一时间保持构建顺序，不得依赖事件自增 id 表达时序；无事件但有 `message.content` 时兜底 1 个 answer 步骤，时间取 `message.startedAt / endedAt`。
 
@@ -386,7 +386,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - 工具域固定：`fileTerminal / browser / skill / interaction`；除 `skill` 恒启用外，其余三类按 Agent 开关。
 - 工具元信息：`group / readOnly / resourcePermissions / requiresApproval / maxOutput`；结果文本统一由注册表按 `maxOutput` 截断。
-- 浏览器工具固定 3 个（能力并入 `action`，禁止再按动作拆平行工具）：`browser`（只读：`goto / reload / back / forward / tab_list / tab_select / tab_close / wait`）、`browser_read`（只读：`read / snapshot / screenshot / inspect`，按动作运行时裁剪结果上限）、`browser_interact`（写：`click / fill / type / press / hover / drag / scroll / upload / dialog`）；元素定位优先 `browser_read` 的 snapshot 返回的 ref；`wait` 使用 `wait_url`，`dialog` 使用 `dialog_action`，避免与顶层 `action` / `url` 冲突。
+- 浏览器工具固定 3 个（能力并入 `action`，禁止再按动作拆平行工具）：`browser_open`（只读：`goto / reload / back / forward / tab_list / tab_select / tab_close / wait`）、`browser_read`（只读：`read / snapshot / screenshot / inspect`，按动作运行时裁剪结果上限）、`browser_operate`（写：`click / fill / type / press / hover / drag / scroll / upload / dialog`）；元素定位优先 `browser_read` 的 snapshot 返回的 ref；`wait` 使用 `wait_url`，`dialog` 使用 `dialog_action`，避免与顶层 `action` / `url` 冲突。
 - 路径校验唯一闸门：`guardPath / guardPaths` → `hitl` → 主进程 → 渲染层；禁止自写路径判断。
 - 权限档位：`read-only` 全局可读、禁止写 / 命令；`workspace-write` 仅项目目录与系统临时目录直接写；`full-access` 全局读写。
 - 信任域：项目目录与技能库 `{dataDir}/skills` 完全信任；敏感路径即使 `full-access` 也禁写，由 `protectedPathOf` 兜底。
@@ -411,7 +411,8 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - Agent 保存 / 记忆变更后清理绑定会话运行时，下一轮按装配指纹重新装配；默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
 - 长期记忆入口在「扩展中心 → 长期记忆」，按项目展示已有记录，不在 Agent 页另建。
 - 「扩展中心 → 内置工具」是产品能力目录而非注册表镜像；只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 重复的能力；分类固定 `fileTerminal / browser / interaction`。
-- 内置工具命名与 Pi 对齐：文件与终端固定 4 个工具 `read / write / edit / bash`，浏览器固定 3 个动作式工具 `browser / browser_read / browser_interact`；工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
+- 内置工具命名与 Pi 对齐：文件与终端固定 4 个工具 `read / write / edit / bash`，浏览器固定 3 个动作式工具 `browser_open / browser_read / browser_operate`；工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
+- 项目面向新用户，不做历史兼容：工具改名、步骤类型与事件契约变更直接切换，禁止保留旧工具名别名、旧 key 兜底或兼容分支。
 
 ### 3.7 SKILL 导入（硬）
 
@@ -686,7 +687,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] 会话附件：`attachments_json` 只存元数据；模型输入由 `buildAttachmentPrompt` 单点生成，多模态图片直传 `image` 内容块、其余仅传工作区路径；历史按当前模型能力还原；路径 / 图片不写回消息正文；`kind` 主进程重算；IPC 前转纯对象。
 - [ ] 模型元数据：类型只用 `chat / embedding / text_to_image`（默认 `chat`）；标签 `reasoning` 仅 `chat`、`multimodal` 三类均可用并按类型过滤；仅 `reasoning` 显示推理等级，仅 `multimodal` 将 Pi 模型 `input` 设为 `['text', 'image']`；模型未找到错误按 `language` 走 i18n（`runtime.error.modelNotFound`）。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
-- [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash` 与 `browser / browser_read / browser_interact`）；动作式浏览器工具的步骤映射读取 `args.action`；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
+- [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash` 与 `browser_open / browser_read / browser_operate`）；动作式浏览器工具的步骤映射读取 `args.action`；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
 
 ### 7.8 打包与交付
 

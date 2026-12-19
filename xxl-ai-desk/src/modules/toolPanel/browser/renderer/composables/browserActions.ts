@@ -63,7 +63,7 @@ function currentUrlOf(view: WebviewElement): string {
 
 /*
  * 等待页面真正可读：webview 已 dom-ready、不在加载中、且已离开 about:blank。
- * browser 的 goto 与 browser_read 的 read 可能同批并行，必须等导航落地后再取正文。
+ * browser_open 的 goto 与 browser_read 的 read 可能同批并行，必须等导航落地后再取正文。
  */
 async function waitForPageReady(
   tab: BrowserTab,

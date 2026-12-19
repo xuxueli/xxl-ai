@@ -1,7 +1,7 @@
 /*
  * 浏览器交互类工具：点击、填写、键盘、悬停、拖拽、滚动、上传与原生对话框。
  *   - 统一经动作桥转发渲染层执行，交互元素优先使用 browser_read 的 snapshot 返回的 ref；
- *   - 所有交互动作合并到 browser_interact 工具，通过 action 区分。
+ *   - 所有交互动作合并到 browser_operate 工具，通过 action 区分。
  *
  * @author xuxueli 2026-12-19
  */
@@ -30,15 +30,15 @@ function modifiersSchema(Schema: BrowserSchemaBuilder) {
   )
 }
 
-/* 页面操作：所有改变页面状态或触发交互副作用的动作统一入口 */
-export function createBrowserInteractTool(
+/* 操作网页：所有改变页面状态或触发交互副作用的动作统一入口 */
+export function createBrowserOperateTool(
   Schema: BrowserSchemaBuilder,
   context: ToolContext
 ): AgentTool {
   const guard = createGuard(context)
   return {
-    name: 'browser_interact',
-    label: '操作页面',
+    name: 'browser_operate',
+    label: '操作网页',
     description: describe(
       '操作当前页面：click 点击元素或坐标；fill 批量填写表单；type 输入文本；press 发送按键；hover 悬停；drag 拖拽；scroll 滚动；upload 上传文件；dialog 处理原生对话框',
       'Interact with the current page: click an element or coordinate; fill forms in bulk; type text; press keys; hover; drag; scroll; upload files; handle native dialogs.'
@@ -314,7 +314,7 @@ export function createBrowserInteractTool(
         }
         const resolved: string[] = []
         for (const file of files) {
-          const checked = await guard(file, 'read', 'browser_interact')
+          const checked = await guard(file, 'read', 'browser_operate')
           if (!checked.ok) {
             return checked.result
           }

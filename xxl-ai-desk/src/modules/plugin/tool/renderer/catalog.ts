@@ -83,24 +83,24 @@ export const BUILTIN_TOOL_CATALOG: BuiltinToolCatalogItem[] = [
     readOnly: false
   },
   {
-    name: 'browser',
+    name: 'browser_open',
     category: 'browser',
-    titleKey: 'chat.tool.browser',
-    descriptionKey: 'plugin.builtinTool.desc.browser',
+    titleKey: 'chat.tool.openBrowser',
+    descriptionKey: 'plugin.builtinTool.desc.openBrowser',
     readOnly: true
   },
   {
     name: 'browser_read',
     category: 'browser',
-    titleKey: 'chat.tool.browserRead',
-    descriptionKey: 'plugin.builtinTool.desc.browserRead',
+    titleKey: 'chat.tool.readBrowser',
+    descriptionKey: 'plugin.builtinTool.desc.readBrowser',
     readOnly: true
   },
   {
-    name: 'browser_interact',
+    name: 'browser_operate',
     category: 'browser',
-    titleKey: 'chat.tool.browserInteract',
-    descriptionKey: 'plugin.builtinTool.desc.browserInteract',
+    titleKey: 'chat.tool.operateBrowser',
+    descriptionKey: 'plugin.builtinTool.desc.operateBrowser',
     readOnly: false
   },
   {

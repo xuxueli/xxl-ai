@@ -1597,7 +1597,7 @@ SKILL 是「文件即插件」的流程知识包：一个目录 + 一份 `SKILL.
 | fileTerminal | `read` | 三档（路径闸门） |
 | fileTerminal | `write` / `edit` | 工作区 / 完全（路径闸门 + 越界审批） |
 | fileTerminal | `bash` | 工作区 / 完全（危险命令拦截 + 越界写入审批） |
-| browser | `browser`（导航 / 标签页 / 等待）/ `browser_read`（读取 / 快照 / 截图 / 诊断）/ `browser_interact`（点击 / 填写 / 键盘 / 悬停 / 拖拽 / 滚动 / 上传 / 对话框） | 读工具三档；交互工具工作区 / 完全 |
+| browser | `browser_open`（导航 / 标签页 / 等待）/ `browser_read`（读取 / 快照 / 截图 / 诊断）/ `browser_operate`（点击 / 填写 / 键盘 / 悬停 / 拖拽 / 滚动 / 上传 / 对话框） | 读工具三档；交互工具工作区 / 完全 |
 | skill | `read_skill` | 三档（技能目录限定） |
 | interaction | `ask_user` | 三档 |
 

@@ -1,8 +1,8 @@
 /*
- * 浏览器类内置工具：页面与标签页 / 读取与观测 / 页面操作三个入口。
- *   - browser：导航、历史、标签页与等待；
+ * 浏览器类内置工具：打开网页 / 读取网页 / 操作网页三个入口。
+ *   - browser_open：导航、历史、标签页与等待；
  *   - browser_read：正文读取、结构快照、截图与页面诊断；
- *   - browser_interact：点击、填写、键盘、悬停、拖拽、滚动、上传与原生对话框；
+ *   - browser_operate：点击、填写、键盘、悬停、拖拽、滚动、上传与原生对话框；
  *   - 元素 ref 由 browser_read 的 snapshot 动作生成，交互优先使用 ref，避免猜测 CSS。
  *
  * @author xuxueli 2026-12-19
@@ -24,16 +24,16 @@ import {
 import { BROWSER_READ_DEFAULT_CHARS, BROWSER_READ_MAX_CHARS } from '@modules/toolPanel/browser/shared'
 import { runBrowserAction } from './browserBridgeClient'
 import { pageHeader, snapshotText } from './browserFormat'
-import { createBrowserInteractTool, type BrowserSchemaBuilder } from './browserInteract'
+import { createBrowserOperateTool, type BrowserSchemaBuilder } from './browserOperate'
 
 /* Pi 的 Type 构建器（从动态导入模块取类型，避免静态依赖） */
 type SchemaBuilder = BrowserSchemaBuilder
 
-/* 浏览器页面与导航：导航、历史、标签页与等待 */
-function createBrowserTool(Schema: SchemaBuilder, context: ToolContext): AgentTool {
+/* 打开网页：导航、历史、标签页与等待 */
+function createBrowserOpenTool(Schema: SchemaBuilder, context: ToolContext): AgentTool {
   return {
-    name: 'browser',
-    label: '浏览器页面与导航',
+    name: 'browser_open',
+    label: '打开网页',
     description: describe(
       '管理浏览器页面、标签页与等待：默认 goto 打开 url，reload / back / forward 导航，tab_list / tab_select / tab_close 管理标签页，wait 等待 selector / text / wait_url 至少一个条件成立',
       'Manage browser pages, tabs and waits: goto (default) opens a URL, reload / back / forward navigate, tab_list / tab_select / tab_close manage tabs, wait waits until any of selector / text / wait_url matches.'
@@ -152,11 +152,11 @@ function createBrowserTool(Schema: SchemaBuilder, context: ToolContext): AgentTo
   }
 }
 
-/* 读取与观测页面：正文、结构快照、截图与页面诊断 */
+/* 读取网页：正文、结构快照、截图与页面诊断 */
 function createBrowserReadTool(Schema: SchemaBuilder, context: ToolContext): AgentTool {
   return {
     name: 'browser_read',
-    label: '读取与观测页面',
+    label: '读取网页',
     description: describe(
       `读取或观测当前标签页：read 提取标题、地址与正文（selector 限定 CSS 子树，max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 列出可交互元素及稳定 ref（含同源 iframe 与开放 Shadow DOM）；screenshot 截取当前可见页面；inspect 读取控制台告警/错误与加载失败记录`,
       `Read or inspect the current tab: read extracts the title, URL and visible text (selector picks a CSS subtree, max_chars defaults to ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot lists interactive elements with stable refs (including same-origin iframes and open Shadow DOM); screenshot captures the visible page; inspect returns console warnings/errors and failed loads.`
@@ -284,7 +284,7 @@ const BROWSER_TOOL_DEFINITIONS: Array<{
 }> = [
   {
     meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 8000 },
-    create: createBrowserTool
+    create: createBrowserOpenTool
   },
   {
     meta: { group: 'browser', readOnly: true, resourcePermissions: ALL_RESOURCE_PERMISSIONS, maxOutput: 81000 },
@@ -297,7 +297,7 @@ const BROWSER_TOOL_DEFINITIONS: Array<{
       resourcePermissions: WRITE_RESOURCE_PERMISSIONS,
       maxOutput: 6000
     },
-    create: createBrowserInteractTool
+    create: createBrowserOperateTool
   }
 ]
 

@@ -169,9 +169,9 @@
         "editFile": "Replace exact text in a file with new text, optionally replacing every occurrence",
         "command": "Run a shell command inside the project directory and return output; dangerous commands are blocked and out-of-root writes require approval",
         "askUser": "Let the user decide among candidate options, with single or multiple selection and an \"Other\" free-form entry",
-        "browser": "Open, navigate or search pages; reload / back / forward; manage tabs and wait for page conditions",
-        "browserRead": "Read page text and structure snapshots, capture screenshots, and inspect console warnings/errors and failed loads",
-        "browserInteract": "Click, fill forms, type text and press keys, hover, drag, scroll, upload files and handle native dialogs"
+        "openBrowser": "Open, navigate or search pages; reload / back / forward; manage tabs and wait for page conditions",
+        "readBrowser": "Read page text and structure snapshots, capture screenshots, and inspect console warnings/errors and failed loads",
+        "operateBrowser": "Click, fill forms, type text and press keys, hover, drag, scroll, upload files and handle native dialogs"
       }
     },
     "agent": "Agent"

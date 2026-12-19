@@ -211,11 +211,11 @@
     "seed": {
       "dailyNews": {
         "name": "Daily briefing",
-        "prompt": "Check today's trending topics, gather them from authoritative sources, deduplicate, and keep 10 hot items.\nFor each item, give me: title, summary, source platform, and original link. Use clean, consistent formatting that can be scanned at a glance. Reply directly; do not build a separate page."
+        "prompt": "Check the last 24 hours of hot news and pick 10 items; for each include: title, summary, source platform, and original link. Use clean, consistent formatting that can be scanned at a glance. Write the result to daily-briefing/YYYY-MM-DD.md (create the folder if missing), then include the full content in your reply—do not just give the file path."
       },
       "weeklyIndustry": {
         "name": "Weekly industry watch",
-        "prompt": "Research last week's AI industry news, focusing on open-source models, AI products and applications, industry policy and moves of major players. Public sites are fine; choose the sources yourself, preferring official and authoritative media. Write a one-page watch: 3 trend judgments, 3 items worth following (with links) and 1 takeaway for us. Write the result to industry-watch/YYYY-Www.md, creating the folder if missing. Read and write only inside the working directory, and skip any action that needs permission approval."
+        "prompt": "Research last week's AI industry news, focusing on open-source models, AI products and applications, industry policy, and moves of major players. Write a one-page watch: 3 trend judgments, 3 items worth following (with links), and 1 takeaway for us; keep it concise and evidence-based. Save it to industry-watch/YYYY-Www.md (create the folder if missing), then include the full content in your reply—do not just give the file path."
       }
     }
   }

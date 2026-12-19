@@ -22,7 +22,7 @@ export const STEP_KINDS = [
   'fileRead',
   'fileWrite',
   'fileEdit',
-  'browserPage',
+  'browserOpen',
   'browserRead',
   'browserSnapshot',
   'browserMove',
@@ -117,14 +117,14 @@ const TOOL_KIND_BY_NAME: Record<string, StepKind> = {
 
 /* 浏览器工具 action → 步骤类型：按动作还原聊天与观测中的展示标题 */
 const BROWSER_KIND_BY_ACTION: Record<string, Record<string, StepKind>> = {
-  browser: {
-    goto: 'browserPage',
-    reload: 'browserPage',
-    back: 'browserPage',
-    forward: 'browserPage',
-    tab_list: 'browserPage',
-    tab_select: 'browserPage',
-    tab_close: 'browserPage',
+  browser_open: {
+    goto: 'browserOpen',
+    reload: 'browserOpen',
+    back: 'browserOpen',
+    forward: 'browserOpen',
+    tab_list: 'browserOpen',
+    tab_select: 'browserOpen',
+    tab_close: 'browserOpen',
     wait: 'browserWait'
   },
   browser_read: {
@@ -133,7 +133,7 @@ const BROWSER_KIND_BY_ACTION: Record<string, Record<string, StepKind>> = {
     screenshot: 'browserScreenshot',
     inspect: 'browserInspect'
   },
-  browser_interact: {
+  browser_operate: {
     click: 'browserClick',
     fill: 'browserFill',
     type: 'browserKeyboard',
@@ -161,7 +161,7 @@ function browserStepKind(toolName: string, action: string): StepKind | undefined
   if (!table) {
     return undefined
   }
-  if (!action && toolName === 'browser') {
+  if (!action && toolName === 'browser_open') {
     return table.goto
   }
   return table[action]
