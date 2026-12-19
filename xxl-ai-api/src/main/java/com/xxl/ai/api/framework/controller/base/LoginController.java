@@ -203,14 +203,6 @@ public class LoginController {
 	@RequestMapping("/logout")
 	@XxlSso(login = false)
 	public Response<String> logout(HttpServletRequest request) {
-		return logoutWithHeader(request);
-	}
-
-	/**
-	 * logout with header
-	 */
-	private static Response<String> logoutWithHeader(HttpServletRequest request) {
-		// do logout
 		return XxlSsoHelper.logoutWithHeader(request);
 	}
 

@@ -2217,6 +2217,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 9、【稳定】SSE流程中断恢复：前端 SSE 自动续传且不再误杀后端生成，后端移除固定转发截止并按 DB 状态补发终态；未指定有效会话时保持新建会话首页；
 - 10、【修复】MCP配置兼容性修复：MCP URL query 参数丢失问题修复，ISSUE-11；
 - 11、【优化】MilvusVectorStore 构建优化：显示探测并指定嵌入模型维度，兜底指定默认维度，提升 MilvusVectorStore 构建健壮性；
+- 12、【修复】AI应用平台退登优化：解决服务端登出异常阻断前端退出问题；
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```
