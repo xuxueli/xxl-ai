@@ -28,8 +28,10 @@ import zhToolPanel from '@modules/toolPanel/toolPanel/i18n/zh.json'
 import zhBot from '@modules/appCenter/apps/bot/i18n/zh.json'
 import enToolPanel from '@modules/toolPanel/toolPanel/i18n/en.json'
 import enBot from '@modules/appCenter/apps/bot/i18n/en.json'
+import zhTranslate from '@modules/appCenter/apps/translate/i18n/zh.json'
+import enTranslate from '@modules/appCenter/apps/translate/i18n/en.json'
 
 configureMessages({
-  zh: { ...zhAgent, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhKnowledge, ...zhSchedule, ...zhSettings, ...zhToolPanel, ...zhBot },
-  en: { ...enAgent, ...enHarness, ...enApp, ...enChat, ...enGit, ...enPlugin, ...enProject, ...enKnowledge, ...enSchedule, ...enSettings, ...enToolPanel, ...enBot }
+  zh: { ...zhAgent, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhKnowledge, ...zhSchedule, ...zhSettings, ...zhToolPanel, ...zhBot, ...zhTranslate },
+  en: { ...enAgent, ...enHarness, ...enApp, ...enChat, ...enGit, ...enPlugin, ...enProject, ...enKnowledge, ...enSchedule, ...enSettings, ...enToolPanel, ...enBot, ...enTranslate }
 })

@@ -10,4 +10,10 @@ export {
   listProviders,
   syncProvidersFromBackup
 } from './providerService'
+export {
+  resolveSessionModelTarget,
+  toProviderModelConfig,
+  type SessionModelFailure,
+  type SessionModelTarget
+} from './sessionTarget'
 export { decryptSecret, encryptSecret } from './securityService'

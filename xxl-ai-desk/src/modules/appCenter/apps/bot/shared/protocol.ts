@@ -4,7 +4,7 @@
  */
 
 import type { ReasoningLevel } from '@modules/common/shared/model'
-import type { BotProviderConfig } from './provider'
+import type { ProviderModelConfig } from '@modules/harness/shared'
 
 /* 模型返回的工具调用：arguments 已由 Pi 解析为 JSON 对象 */
 export interface BotToolCall {
@@ -23,7 +23,7 @@ export type BotChatMessage =
 /* 流式对话入参 */
 export interface BotChatInput {
   requestId: string
-  provider: BotProviderConfig
+  provider: ProviderModelConfig
   modelId: string
   reasoningLevel: ReasoningLevel
   systemPrompt: string
@@ -37,7 +37,7 @@ export interface BotChatInput {
 /* 一次补全入参（记忆 / 规划 / 验收） */
 export interface BotGenerateInput {
   requestId: string
-  provider: BotProviderConfig
+  provider: ProviderModelConfig
   modelId: string
   reasoningLevel: ReasoningLevel
   systemPrompt: string

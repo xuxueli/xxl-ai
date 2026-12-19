@@ -9,7 +9,7 @@
 import type { Message, MutableModels } from '@earendil-works/pi-ai'
 import { translate, type AppLanguage } from '@modules/common/shared/i18n'
 import { buildModels } from './build'
-import type { ProviderModelConfig } from '../../shared/protocol'
+import type { ProviderModelConfig } from '../../shared/provider'
 
 /* 一次性补全入参 */
 export interface CompleteInput {

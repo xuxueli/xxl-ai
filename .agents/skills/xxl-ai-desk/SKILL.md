@@ -17,12 +17,14 @@ Desk 是 **Electron + Vue3 + Pi + SQLite/Drizzle** 的三进程桌面应用；�
 |---|---|---|---|
 | Renderer | `src/renderer/src` | 界面、Pinia、模块业务 | 只经 `@modules/common/renderer/api` 访问能力；无 Node / FS / DB |
 | Main | `src/main/index.ts` | 窗口、IPC / DB / i18n、`desk-file` 协议、会话数据与指标投影 | 业务在 `modules/**/main`；`getDb()` 唯一出口在 `common/main/db`；不执行 Agent |
-| Harness Worker | `modules/harness/worker/entry.ts` | Agent Loop、模型请求、工具、MCP、技能沙箱 | 不访问 DB 与主进程内部，只经 `harness/shared/{event,protocol}.ts` |
-| Bot Worker | `modules/appCenter/apps/bot/worker/entry.ts` | Bot 对话、任务汇总、规划 / 验收模型调用 | 主进程经 `bot/main/runtime.ts` 懒启动；不访问 DB、不属于 Harness 9 组件 |
+| Harness Worker | `modules/harness/worker/entry.ts` | Agent Loop、模型请求、工具、MCP、技能沙箱；`worker/model/*` 为跨应用共用的 Pi 模型适配 | 不访问 DB 与主进程内部，只经 `harness/shared/{event,protocol}.ts`；模型适配经 `worker/index.ts` 公共出口输出 |
+| Bot Worker | `modules/appCenter/apps/bot/worker/entry.ts` | Bot 对话、任务汇总、规划 / 验收模型调用 | 主进程经 `bot/main/runtime.ts` 懒启动；不访问 DB、不属于 Harness 9 组件；仅复用 Harness 模型适配，Loop 与进程独立 |
+| Translate Worker | `modules/appCenter/apps/translate/worker/entry.ts` | 翻译单轮流式模型调用 | 主进程经 `translate/main/runtime.ts` 懒启动；不访问 DB、不参与会话；仅复用 Harness 模型适配，Loop 与进程独立 |
 
 ```text
-Renderer ──preload（DeskApi）──▶ Main ──utilityProcess──▶ Harness Worker（Agent 运行）
-                                      └─utilityProcess──▶ Bot Worker（Bot 模型调用）
+Renderer ──preload（DeskApi）──▶ Main ──utilityProcess──▶ Harness Worker（Agent 运行 + 共享 Pi 模型适配）
+                                      ├─utilityProcess──▶ Bot Worker（Bot 模型调用）
+                                      └─utilityProcess──▶ Translate Worker（翻译模型调用）
 ```
 
 ### 1.2 目录地图
@@ -51,7 +53,7 @@ src/
 │   │   └── tool/                     # 内置工具产品目录（只读白名单，仅 renderer）
 │   ├── appCenter/
 │   │   ├── appCenter/                # 应用配置 / 安装启用 / 市场（desk_app_setting）
-│   │   └── apps/{appId}/             # 内置应用（note = 笔记、toolbox = 工具箱、bot = 个人总控 Bot，含独立 worker）
+│   │   └── apps/{appId}/             # 内置应用（note = 笔记、toolbox = 工具箱、translate = 翻译、bot = 个人总控 Bot；bot / translate 含独立 worker）
 │   ├── toolPanel/
 │   │   ├── toolPanel/                # 分组主体（Tab / 宽度 / 宿主 / 会话级 UI 状态）
 │   │   ├── file/ git/ terminal/      # 文件 / Git / 终端 PTY
@@ -134,10 +136,11 @@ modules/{module}/
 **模块特例**
 
 - `chat`：`main` 含 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 含 `metrics.ts / step.ts`；`renderer` 含 `config/stepView.ts / utils/turnSteps.ts`。
-- `harness`：固定 9 组件；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserInteract}.ts` 实现 `browser / browser_read / browser_interact`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
+- `harness`：固定 9 组件；`worker/model/{build,invoke}.ts` 是 Pi 模型适配（模型构建 / 解析 / 一次补全）唯一实现，经 `worker/index.ts` 公共出口供 Bot / Translate Worker 引用；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserInteract}.ts` 实现 `browser / browser_read / browser_interact`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名。
 - `plugin/knowledge`：解析 / 向量化 / 检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
-- `appCenter/apps/bot`：含独立 `worker/`（`entry / generate / loop/chat / model/{build,invoke}`）承接 Bot 模型调用；委派给项目的 Agent 执行仍经 Harness `runTurn`。
+- `appCenter/apps/bot`：含独立 `worker/`（`entry / generate / loop/chat`）承接 Bot 模型调用，模型适配复用 `@modules/harness/worker` 公共出口；委派给项目的 Agent 执行仍经 Harness `runTurn`。
+- `appCenter/apps/translate`：含独立 `worker/`（`entry / loop`）承接翻译单轮流式调用，模型适配复用 `@modules/harness/worker` 公共出口；设置存 `desk_app_setting`，不建表、不写会话。
 - `toolPanel/observation`：不建 trace 表；会话轨迹读 `desk_message` + `desk_message_event`，只保留摘要 IPC。
 
 ### 1.4 命名与落位速查
@@ -159,10 +162,13 @@ modules/{module}/
 | 知识库 / 检索 / 注入 | `plugin/knowledge/{shared,main,preload,renderer}` + `harness/main/loop/turn.ts`（`retrieveKnowledge` + `rag` 事件） |
 | 会话指标 / 事件生命周期 | `chat/main/{metricsService,eventService}.ts` |
 | 会话文件上传 / 附件 / 卡片 | `toolPanel/file/{shared/upload,main/fsService}.ts` + `common/main/utils/attachmentContent.ts` + `chat` + `chat/renderer/components/FileCard.vue` |
-| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider` + `harness|appCenter/apps/bot/worker/model/build.ts` + `harness/main/loop/turn.ts` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` + `settings/provider` + `harness/worker/model/build.ts`（Harness / Bot / Translate Worker 共用） + `harness/main/loop/turn.ts` |
+| 会话模型目标解析 | `settings/provider/main/sessionTarget.ts`（`toProviderModelConfig` / `resolveSessionModelTarget`，Bot / Translate 共用校验与转换，错误文案由应用映射） |
+| 剪贴板复制 | `common/renderer/utils/clipboard.ts#writeClipboard`（Clipboard API + 临时文本域降级，复制按钮 / 代码块 / 翻译共用） |
 | 工作区文件下载 | `platform/main/saveFileService.ts` + `api.shell.saveFile` |
 | 会话观测 | `toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue` |
 | Bot 全链路 | `appCenter/apps/bot/{shared,main,preload,worker,renderer,i18n}`（`desk_bot / desk_bot_message / desk_bot_task`） |
+| 翻译应用全链路 | `appCenter/apps/translate/{shared,main,preload,worker,renderer,i18n}`（设置存 `desk_app_setting`，不建表；模型适配复用 `@modules/harness/worker`） |
 | Harness 能力 | `harness/{main,worker}/{loop,content,session,tool,runtime,model,memory,mcp,skill}` |
 
 ## 2. 数据、契约与会话模型
@@ -173,7 +179,7 @@ modules/{module}/
 - 通道 `desk:{domain}:{action}`；时间 ISO；SQLite 布尔 INTEGER 归一；三段式 `shared/ipc.ts` → `main/ipc.ts` → `preload/index.ts`，组合根只聚合。
 - 单一数据源：同一配置只有一处权威存储；派生字段保存时统一重生；敏感值不落明文、不进日志，列表脱敏、编辑态解密。
 - 公共词条 `common/shared/i18n/locales`，领域词条 `modules/{module}/i18n`，渲染组合根 `shell/i18n/index.ts`；zh/en 成对，插值用 `t(key, [...])` / `t(key, {...})`，用户可见文案禁止硬编码中文；语言由配置决定，不支持运行时切换。
-- 供应商运行时配置唯一来源 `harness/shared/provider.ts`（`ProviderModelConfig` / `HarnessProviderConfig`），`protocol.ts` 与 `ports.ts` 只 re-export。
+- 供应商运行时配置唯一来源 `harness/shared/provider.ts`（`ProviderModelConfig` / `HarnessProviderConfig`），`protocol.ts` 与 `ports.ts` 只 re-export；Harness / Bot / Translate 共用同一 `ProviderModelConfig`，各应用不得另建重复配置类型。
 
 ### 2.2 会话模型（Session / Message / Event / Step）
 
@@ -235,7 +241,7 @@ modules/{module}/
 
 - 单一来源 `common/shared/model.ts`：模型类型 `MODEL_TYPES = ['chat', 'embedding', 'text_to_image']`（`chat` 即「会话模型」，默认 `chat`）；标签 `MODEL_TAGS = ['reasoning', 'multimodal']`。
 - 标签适用类型：`reasoning` 仅 `chat`；`multimodal` 三类均适用。下拉只展示当前类型适用标签，切换类型移除不适用标签；读写统一经 `normalizeModelTags` / `modelTypeOf` 归一，非法或缺失类型回退 `chat`。
-- 仅 `chat` 模型进入会话 / 定时任务 / Bot 可选范围；仅选中 `reasoning` 展示推理等级并向 Pi 开启 `reasoning`；仅选中 `multimodal` 在 Pi 模型构建时声明 `input: ['text', 'image']`，否则固定 `['text']`（否则 Pi 会将图片替换为不支持占位文案）。
+- 仅 `chat` 模型进入会话 / 定时任务 / Bot / Translate 可选范围；仅选中 `reasoning` 展示推理等级并向 Pi 开启 `reasoning`；仅选中 `multimodal` 在 Pi 模型构建（`harness/worker/model/build.ts` 唯一实现）时声明 `input: ['text', 'image']`，否则固定 `['text']`（否则 Pi 会将图片替换为不支持占位文案）。
 - 供应商模型 JSON 字段 `{ id, contextWindow, type, tags }` 由 `settings/provider/main/providerService.ts` 归一；预设 OpenCodeGo `deepseek-v4.1-flash` 为 `chat` + `reasoning` + `multimodal`，其余预设类型默认 `chat`。
 
 ### 2.4 会话文件与附件（硬）
@@ -318,10 +324,11 @@ modules/{module}/
 
 ### 3.1 边界与 9 组件（硬）
 
-Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedule/main` 只触发与阻塞策略，`plugin/{agent,mcp,skill,memory}` 只存配置与数据。Bot 对话 / 规划 / 验收模型调用由 `appCenter/apps/bot/worker` 独立 `utilityProcess` 承担；Bot 委派给项目的 Agent 执行统一经 Harness `runTurn`。
+Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedule/main` 只触发与阻塞策略，`plugin/{agent,mcp,skill,memory}` 只存配置与数据。Bot 对话 / 规划 / 验收模型调用由 `appCenter/apps/bot/worker` 独立 `utilityProcess` 承担，翻译模型调用由 `appCenter/apps/translate/worker` 独立 `utilityProcess` 承担；两者仅复用 `@modules/harness/worker` 的 Pi 模型适配（`buildModels / resolveModel / completeText / textOf`），各自 Loop、事件协议、重试与进程边界保持独立。Bot 委派给项目的 Agent 执行统一经 Harness `runTurn`。
 
 - Chat / Schedule 只经 `@modules/harness` 公共出口驱动，不持有 Loop 状态；配置模块禁止调用 `runTurn / abortTurn / evictAgent`、读写会话状态或决定 Loop 分支。
 - 配置只落数据；装配指纹覆盖 Agent 指令、记忆、摘要、SKILL、MCP、资源权限、工具开关、模型与供应商；固定 9 组件，禁止新增第 10 个业务组件。
+- Pi 模型适配唯一归属 `harness/worker/model/{build,invoke}.ts`：模型构建、请求头（`{session}` / UA / 本地免 Key / 默认 2min 超时）、模型解析与一次补全只实现一份，经 `harness/worker/index.ts` 公共出口提供给 Bot / Translate Worker；禁止在业务 Worker 复制 `buildModels / resolveModel / completeText` 或另建供应商配置类型。
 
 | 组件 | main | worker | 职责 |
 |---|---|---|---|
@@ -330,13 +337,13 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | Session | `session/{status,summary}.ts` | `session/{runtime,summary}.ts` | 状态回写、Agent 缓存、摘要压缩 |
 | Tool | — | `tool/` | 工具注册、装配、执行、沙箱 |
 | Runtime | `runtime/{host,interaction,interactionPolicy}.ts` | `runtime/` | 进程托管、事件转发、交互配对、HITL、路径沙箱 |
-| Model | `model/target.ts` | `model/{build,invoke}.ts` | 模型构建 / 调用；请求 trace 由 worker loop 随消息携带 |
+| Model | `model/target.ts` | `model/{build,invoke}.ts`（经 `worker/index.ts` 公共出口供 Bot / Translate Worker 复用） | 模型构建 / 调用；请求 trace 由 worker loop 随消息携带 |
 | Memory | `memory/trigger.ts` | `memory/generate.ts` | 记忆触发与生成 |
 | Mcp | `mcp/index.ts` | `mcp/` | MCP 连接生命周期与工具装配 |
 | Skill | `skill/index.ts` | `skill/tool.ts` | SKILL 索引注入与 `read_skill` |
 
 - 知识库检索不新增组件：Loop 在 `startTurn` 后经 `HarnessDataSource.retrieveKnowledge` 预执行，自身只拼上下文与写 `rag` 事件；解析 / 嵌入 / 检索实现属于 `plugin/knowledge`。
-- Pi 模型请求超时统一 `2min`：主对话 `REQUEST_TIMEOUT_MS`、摘要 / 记忆 `timeoutMs`，并在 `worker/model/build.ts` 给 Pi API 注入默认 `timeoutMs`（调用方显式传入时以其为准）。
+- Pi 模型请求超时统一 `2min`：主对话 `REQUEST_TIMEOUT_MS`、摘要 / 记忆 `timeoutMs`，并在共享 `worker/model/build.ts` 给 Pi API 注入默认 `timeoutMs`（调用方显式传入时以其为准）。
 
 ### 3.2 重试、终止与超时（硬）
 
@@ -350,7 +357,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 | 场景 | 默认 | 位置 | 行为 |
 |---|---|---|---|
-| 主对话模型请求 | 2min | `loop/index.ts#REQUEST_TIMEOUT_MS` + `worker/model/build.ts` 默认注入 | 超时按请求异常进入连续重试 |
+| 主对话模型请求 | 2min | `loop/index.ts#REQUEST_TIMEOUT_MS` + 共享 `worker/model/build.ts` 默认注入 | 超时按请求异常进入连续重试；Bot / Translate Worker 共用默认注入 |
 | 摘要 / 记忆补全 | 2min（worker）；主进程 IPC 3min | `worker/session/summary.ts`、`worker/memory/generate.ts`、`host.GENERATE_REQUEST_TIMEOUT` | 失败只记日志 / 保留旧摘要，不阻断对话 |
 | MCP 请求 | 6min | `host.MCP_REQUEST_TIMEOUT` | 覆盖 stdio 首次下载依赖 |
 | 嵌入请求 | 60s | `plugin/knowledge/main/embedding.ts#EMBED_TIMEOUT_MS` | 单批嵌入超时按失败处理，文档状态置失败 |
@@ -428,7 +435,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 #### 4.2.1 归属、表与 Worker
 
 - 归属：Bot 只在 `modules/appCenter/apps/bot`，不新增 Harness 组件；`shared/tools.ts` 唯一维护原生工具名 / 描述 / JSON Schema；`turn.ts` 负责对话与工具调用循环分发；`projectSession.ts` 唯一负责绑定项目会话解析（复用 / 创建）、归属校验与正文读取；`delegation.ts` 只做委派编排；`supervisor.ts` 负责巡检推进；`taskService.ts` 唯一读写任务表。
-- 模型调用经 `main/runtime.ts` 懒启动独立 `worker/`（`entry / generate / loop/chat / model`），Worker 不访问 DB、不直接读写主进程内部。
+- 模型调用经 `main/runtime.ts` 懒启动独立 `worker/`（`entry / generate / loop/chat`），Pi 模型构建与调用复用 `@modules/harness/worker` 公共出口；Worker 不访问 DB、不直接读写主进程内部。
 - 表：
   - `desk_bot`：全局单行，存身份 / 指令 / 记忆 / 模型 / 巡检间隔 / 项目绑定；启用以 `desk_app_setting`（appId=bot）为准。
   - `desk_bot_message`：`user | bot | notice`；`event_json` 存操作事件；`notice` 只用于系统级错误。
@@ -486,6 +493,14 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - **运行时注入**：每轮 `startTurn` 后、运行时下发前检索 Agent 的 `kbIds`；命中片段格式化后拼到首轮提问前（重试续写不重复注入），不进入系统提示词与装配指纹；检索过程写 `rag` 工具事件与降级 `notice`，聊天区展示为「查询知识库」步骤。
 - **Agent 与种子**：能力只存 `desk_agent.kb_ids`（JSON 数组），保存时过滤已删除的知识库，运行时只读绑定 Agent；知识库表为空且存在 Ollama 嵌入模型时创建默认知识库，找不到模型则跳过，不阻断启动。
 
+### 4.4 翻译应用（Translate）
+
+- **归属与边界**：仅在 `appCenter/apps/translate`（`shared / main / preload / worker / renderer / i18n`）；设置复用 `desk_app_setting`（`appId=translate`），不建表、不读写会话、不参与 Agent 运行时；仅 `chat` 模型可选。
+- **Worker 与 Loop**：`main/runtime.ts` 懒启动独立 `utilityProcess`（`worker/{entry,loop}.ts`），单轮流式翻译、支持按 `requestId` 中止与最多 2 次重试（间隔 800ms，超时 2min / 8192 tokens）；不持有会话状态，不与 Harness / Bot Loop 合并。
+- **模型适配**：Worker 仅从 `@modules/harness/worker` 引用共享 `resolveModel`，供应商配置使用唯一 `ProviderModelConfig`；主进程经 `settings/provider/main#resolveSessionModelTarget` 校验供应商 / 会话模型并结合 `toProviderModelConfig` 生成运行时配置；不得复制 Pi `buildModels` / 请求头 / 超时逻辑或供应商 / 模型校验。
+- **协议与错误**：`shared/protocol.ts` 的 `TranslateWorkerInput` 携带 `provider / modelId / language / systemPrompt / userText / temperature / maxTokens / timeoutMs`；模型未找到等错误经共享 `resolveModel` 按 `language` 输出 i18n 文案；流式事件固定 `delta / done / aborted / error`，按 `requestId` 关联。
+- **流程**：`translateService.ts#startTranslate` 校验入参 → 解析启用供应商下的 `chat` 模型 → 组装翻译系统提示词 → 下发 Worker；流式增量推送渲染层，不落库。
+
 ## 5. 界面与外壳
 
 ### 5.1 外壳与导航（硬）
@@ -514,7 +529,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - 注册表 `appCenter/shared/registry.ts`；安装 / 启用 / 配置走 `desk_app_setting`；安装即默认启用，卸载后重装同样默认启用；我的应用与市场共用卡片与 `useAppActions.ts`，差异只在数据范围。
 - 卡片固定：左下启用开关 + 打开，右下设置 + 安装 / 卸载；一卡最多一个主按钮，卸载用次级危险样式。
-- 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts`；现有 `note`（笔记）、`toolbox`（工具箱）与 `bot`（Bot），`official-account` 为建设中状态；应用启用状态为唯一控制源，业务模块订阅 `appCenter/main#subscribeAppState` 同步运行时（Bot 停用即停巡检并中止当前对话）。
+- 子应用统一 `appCenter/apps/{appId}`，路由 `/apps/{appId}`，只经各自 `index.ts`；现有 `note`（笔记）、`toolbox`（工具箱）、`translate`（翻译）与 `bot`（Bot）；应用启用状态为唯一控制源，业务模块订阅 `appCenter/main#subscribeAppState` 同步运行时（Bot 停用即停巡检并中止当前对话）。
 - 应用设置面板：appCenter 注册表 + `shell/appSettings.ts` 按 `appId` 登记；禁止反向依赖。
 - 笔记复用 `DirectoryWatcher`（非递归 + 50ms 去抖）；页面负责 `bindWatcher/unbindWatcher`，退出 `dispose`；工具栏左右两段，宽度不足才出现「更多」，文章目录右侧可关闭，帮助为弹窗。
 
@@ -555,6 +570,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 ### 6.2 其他规范与反例（软）
 
 - 早返回；边界禁止 `any`，强制转换需紧邻注释；组件 PascalCase；样式 scoped；全局选择器必须写明影响面并验证；别名优先 `@modules/*` / `@renderer/*`，禁止 3 层以上 `../`；Agent 工具描述只保留「做什么 + 默认行为 + 关键限制」。
+- 剪贴板复制统一 `common/renderer/utils/clipboard.ts#writeClipboard`，禁止各组件重复实现 Clipboard API + 临时文本域降级逻辑。
 - 反例：
   - 配置模块直连 MCP / 实现协议 → 配置与运行时耦合。
   - 失败轮次写缺字段消息 → 下一轮 `message.content is not iterable`。
@@ -602,10 +618,11 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | 契约 / 通道 / 表结构 | `shared/{contracts,ipc,api}` → `preload` → `main/{schema,ddl,ipc}` → `src/main/db.ts` → `renderer` |
 | 会话模型 / 指标 / 面板 | `chat/{main/{sessionService,metricsService,eventService},shared,renderer}` + `toolPanel/toolPanel/renderer` + `useRecentSessions` |
 | 会话附件 / 文件卡片 | `common/shared/fileTypes.ts` → `toolPanel/file` → `common/main/utils/attachmentContent.ts` → `chat/main/sessionService` / `harness/main/loop/turn.ts` → `FileCard` / `MarkdownBlock` |
-| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider` → `harness\|appCenter/apps/bot/worker/model/build.ts` → `harness/shared/protocol.ts` → `harness/worker/loop` |
+| 模型类型 / 标签 / 多模态 | `common/shared/model.ts` → `settings/provider` → `harness/worker/model/build.ts`（Harness / Bot / Translate Worker 共用） → `harness/shared/protocol.ts` → `harness/worker/loop` |
 | 跨进程协议 / 监听 | `harness/shared/{event,protocol}` → `worker/{entry,loop}` → `main/runtime/host`；监听复用 `common/main/utils/directoryWatcher.ts` |
 | 知识库 / RAG | `plugin/knowledge` + `src/main/db.ts` + `harness/shared/ports.ts` + `harness/main/loop/turn.ts` + `plugin/agent`（`kb_ids`）+ 步骤模型 |
 | Bot | `appCenter/apps/bot/{shared,main,worker,renderer,i18n}`（事件 / 任务 / 模型 / 运行时同步，见 §4.2） |
+| 翻译应用 | `appCenter/apps/translate/{shared,main,preload,worker,renderer,i18n}`（独立单轮 Loop；模型适配复用 `harness/worker/model`，见 §4.4） |
 | 界面外壳 / 文案 / 本地存储 | `shell/{router,config/nav,appSettings}` + `common/renderer/config/storageKeys.ts` + `i18n/zh|en` + `appCenter/shared/registry.ts` |
 
 ## 7. 校验清单
@@ -617,6 +634,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - [ ] DRY / KISS / 单一职责：无预建抽象、无重复实现、一个文件一个变更理由；无纯 re-export（模块 `index.ts` 除外）、单行 wrapper、单一调用方拆文件。
 - [ ] 结构：仅 `src/modules` 两级；分组主体在同名子目录；`common` 无领域内容；无三级嵌套 / 第五分组；无预建空文件。
 - [ ] 落位与依赖：符合 §1.3 分层与公共入口；组合根只装配；无循环；无兼容层；同职责逻辑收拢到唯一归属。
+- [ ] 模型适配收敛：`buildModels / resolveModel / completeText / textOf` 只在 `harness/worker/model/{build,invoke}.ts` 实现，经 `harness/worker/index.ts` 公共出口供 Bot / Translate Worker 引用；`ProviderModelConfig` 只在 `harness/shared/provider.ts` 定义（Worker 直接引用 source，不在 `build.ts` 重复定义 / re-export）；供应商与会话模型校验 / `ProviderDTO → ProviderModelConfig` 统一在 `settings/provider/main/sessionTarget.ts`，各应用只负责原因文案映射；禁止在业务 Worker 复制模型构建 / 请求头 / 超时逻辑，同时保持各 Worker 进程与 Loop 独立（不合并 Loop）。
 
 ### 7.2 数据、契约与会话
 
@@ -665,22 +683,23 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - [ ] 会话文件：上传只走主进程对话框并落 `<project>/tmp`；同名不覆盖；允许类型由 `FILE_KIND_EXTENSIONS` 派生；`WorkspaceFile` 单一定义。
 - [ ] 会话附件：`attachments_json` 只存元数据；模型输入由 `buildAttachmentPrompt` 单点生成，多模态图片直传 `image` 内容块、其余仅传工作区路径；历史按当前模型能力还原；路径 / 图片不写回消息正文；`kind` 主进程重算；IPC 前转纯对象。
-- [ ] 模型元数据：类型只用 `chat / embedding / text_to_image`（默认 `chat`）；标签 `reasoning` 仅 `chat`、`multimodal` 三类均可用并按类型过滤；仅 `reasoning` 显示推理等级，仅 `multimodal` 将 Pi 模型 `input` 设为 `['text', 'image']`。
+- [ ] 模型元数据：类型只用 `chat / embedding / text_to_image`（默认 `chat`）；标签 `reasoning` 仅 `chat`、`multimodal` 三类均可用并按类型过滤；仅 `reasoning` 显示推理等级，仅 `multimodal` 将 Pi 模型 `input` 设为 `['text', 'image']`；模型未找到错误按 `language` 走 i18n（`runtime.error.modelNotFound`）。
 - [ ] 文件卡片：输入框 / 用户消息 / Markdown 三处高度一致；移除附件回收 tmp；重复选择提示；下载走 `api.shell.saveFile`。
 - [ ] 内置工具 / 技能库：目录不混入 MCP / SKILL 内部工具；工具名与 `harness/worker/tool` 注册表一致（`read / write / edit / bash` 与 `browser / browser_read / browser_interact`）；动作式浏览器工具的步骤映射读取 `args.action`；分组 key 跨目录与 Agent 开关统一；技能库读写不触发审批；`read_skill` 只认已启用技能。
 
 ### 7.8 打包与交付
 
 - [ ] 打包 / 原生依赖：跨平台打包经 `install-target-deps.cjs` 补齐目标平台可选原生包（版本动态、幂等、不改 lock、不触发 `postinstall`）；`electron-builder.yml` 三平台裁剪规则同步；`postinstall` 不承担跨平台补包；主进程 / Worker 对可选原生包按需 `import()`。
-- [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本。
+- [ ] 交付：`type-check`、`build` 通过；无死代码 / 调试残留 / 测试数据；依赖精确版本；剪贴板复制复用公共 `writeClipboard` 工具。
 
 ## 8. 参考实现
 
-- 架构 / 公共：`common/{main/utils/directoryWatcher,main/db/index,shared/fileTypes,renderer/config/storageKeys}.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty,MarkdownBlock}`
-- Harness：`harness/main/{loop/turn,session/status,runtime/host,content/prompt}.ts`、`harness/worker/{entry,loop/index,model/build,tool/registry}.ts`、`harness/shared/{event,protocol,ports,messageStatus}.ts`
+- 架构 / 公共：`common/{main/utils/directoryWatcher,main/db/index,shared/fileTypes,renderer/config/storageKeys,renderer/utils/clipboard}.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty,MarkdownBlock}`
+- Harness：`harness/main/{loop/turn,session/status,runtime/host,content/prompt}.ts`、`harness/worker/{entry,index,loop/index,model/{build,invoke},tool/registry}.ts`、`harness/shared/{event,protocol,provider,ports,messageStatus}.ts`、`settings/provider/main/sessionTarget.ts`（Bot / Translate 共用会话模型目标解析）
 - 会话 / 步骤 / 观测：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/renderer/{store/{index,stream},pages/index.vue,utils/turnSteps.ts,config/stepView.ts,components/FileCard.vue}`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
-- 模型 / 附件：`common/shared/model.ts`、`common/main/utils/attachmentContent.ts`、`settings/provider/{main/providerService.ts,renderer/components/ProviderEditDrawer.vue}`、`harness/worker/model/build.ts`
+- 模型 / 附件：`common/shared/model.ts`、`common/main/utils/attachmentContent.ts`、`settings/provider/{main/providerService.ts,renderer/components/ProviderEditDrawer.vue}`、`harness/worker/{index,model/{build,invoke}}.ts`（Harness / Bot / Translate 共用 Pi 模型适配）
 - 调度：`schedule/main/{scheduler,taskJob,inspection,runner,runState}.ts`、`schedule/shared/rule.ts`
 - 知识库：`plugin/knowledge/{shared/contracts.ts,main/{knowledgeDocService,retrievalService,embedding}.ts,renderer/components/KnowledgeDocPanel.vue}`、`harness/main/loop/turn.ts#retrieveTurnKnowledge`
-- Bot：`appCenter/apps/bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision,runtime}.ts,worker/{entry,generate,loop/chat,model/{build,invoke}}.ts,renderer/{store.ts,pages/{index,chat,tasks,config}/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock,BotComposer,BotConversationRail}.vue}}`
+- Bot：`appCenter/apps/bot/{shared/{contracts,tools,protocol}.ts,main/{turn,delegation,supervisor,taskService,messageService,projectSession,prompt,decision,runtime}.ts,worker/{entry,generate,loop/chat}.ts,renderer/{store.ts,pages/{index,chat,tasks,config}/index.vue,components/{BotMessageItem,BotTaskCard,BotTaskDock,BotComposer,BotConversationRail}.vue}}`
+- 翻译：`appCenter/apps/translate/{shared/{contracts,protocol,languages,ipc}.ts,main/{translateService,modelTarget,prompt,settingsService,runtime,ipc}.ts,worker/{entry,loop}.ts,renderer/{store.ts,pages/index.vue,components/{TextTranslatePage,TranslateSettingsPage,TranslateNav}.vue},i18n}`
 - 打包 / 原生依赖：`xxl-ai-desk/{electron-builder.yml,package.json,scripts/postinstall.cjs,scripts/install-target-deps.cjs}`、`plugin/knowledge/main/documentParse.ts`（可选原生包动态 `import()`）

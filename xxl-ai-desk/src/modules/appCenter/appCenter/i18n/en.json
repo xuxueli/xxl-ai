@@ -21,11 +21,10 @@
     "uninstall": "Uninstall",
     "uninstallConfirm": "Uninstall \"{0}\"? It will be removed from My Apps. Local note files will not be deleted.",
     "uninstallSuccess": "\"{0}\" uninstalled",
-    "officialAccount": "Official Account Editor",
-    "officialAccountDesc": "Article layout, templates, copy full text / HTML.",
     "toolbox": "Toolbox",
     "toolboxDesc": "JSON, encoding, timestamps, text diff, hashing and more.",
-    "botDesc": "Master Bot for delegating, supervising and accepting project tasks.",
+    "botDesc": "Bot Assistant: a master AI assistant for breaking down goals, delegating tasks and verifying outcomes, skilled at multi-task coordination and long-running delivery.",
+    "translateDesc": "AI text translation with auto language detection, multiple styles and streaming output.",
     "buildingTip": "\"{0}\" is under construction. Stay tuned.",
     "category": {
       "efficiency": "Productivity",

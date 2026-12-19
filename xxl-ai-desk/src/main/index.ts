@@ -34,6 +34,7 @@ import {
   ensureDefaultBot,
   startBotSupervisor
 } from '@modules/appCenter/apps/bot/main'
+import { disposeTranslateRuntime } from '@modules/appCenter/apps/translate/main'
 import { bindBrowserShortcut } from '@modules/toolPanel/browser/main'
 import { initLogger } from '@modules/common/main/utils/logger'
 import { createMainWindow } from '@main/window'
@@ -179,6 +180,7 @@ if (!gotLock) {
     disposeScheduleScheduler()
     disposeBotSupervisor()
     disposeBotRuntime()
+    disposeTranslateRuntime()
     void disposeRuntime().finally(() => {
       disposeAllTerminals()
       disposeAllFsWatch()

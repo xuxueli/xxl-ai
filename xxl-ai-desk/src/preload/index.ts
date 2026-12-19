@@ -21,6 +21,7 @@ import { providerApi } from '@modules/settings/provider/preload'
 import { settingsApi } from '@modules/settings/settings/preload'
 import { scheduleApi } from '@modules/schedule/preload'
 import { botApi } from '@modules/appCenter/apps/bot/preload'
+import { translateApi } from '@modules/appCenter/apps/translate/preload'
 import { skillApi } from '@modules/plugin/skill/preload'
 import { terminalApi } from '@modules/toolPanel/terminal/preload'
 import type { DeskApi } from './deskApi'
@@ -45,6 +46,7 @@ const api: DeskApi = {
   skill: skillApi,
   schedule: scheduleApi,
   bot: botApi,
+  translate: translateApi,
   observation: observationApi,
   note: noteApi,
   appCenter: appCenterApi

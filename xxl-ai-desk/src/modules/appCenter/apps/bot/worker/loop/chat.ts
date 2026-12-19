@@ -4,9 +4,9 @@
  */
 
 import type { AssistantMessage, Message, Tool } from '@earendil-works/pi-ai'
+import { resolveModel } from '@modules/harness/worker'
 import type { BotChatInput, BotToolCall } from '../../shared/protocol'
 import { BOT_TOOL_DEFINITIONS } from '../../shared/tools'
-import { resolveModel } from '../model/invoke'
 
 /* 单次请求超时 */
 const REQUEST_TIMEOUT_MS = 120_000
@@ -122,7 +122,11 @@ export async function runChat(
         return { content: '', aborted: true }
       }
       try {
-        const { models, model } = await resolveModel(input.provider, input.modelId)
+        const { models, model } = await resolveModel(
+          input.provider,
+          input.modelId,
+          input.language
+        )
         const stream = models.streamSimple(
           model,
           {

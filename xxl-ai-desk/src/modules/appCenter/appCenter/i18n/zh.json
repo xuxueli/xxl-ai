@@ -21,11 +21,10 @@
     "uninstall": "卸载",
     "uninstallConfirm": "确定卸载「{0}」吗？卸载后会从「我的应用」移除，本地笔记文件不会被删除。",
     "uninstallSuccess": "已卸载「{0}」",
-    "officialAccount": "公众号编辑器",
-    "officialAccountDesc": "文章排版、模板选择、复制全文 / HTML。",
     "toolbox": "工具箱",
     "toolboxDesc": "JSON、编码、时间戳、文本对比与哈希等常用工具。",
-    "botDesc": "项目任务委派与验收的总控 Bot。",
+    "botDesc": "Bot助理：统筹目标拆解、任务分派与结果验收的总控 AI 助理，擅长多任务协同与长链路任务交付。",
+    "translateDesc": "AI 文本翻译：语言自动检测、多风格表达与流式译文。",
     "buildingTip": "「{0}」功能建设中，敬请期待",
     "category": {
       "efficiency": "效率工具",

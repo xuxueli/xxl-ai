@@ -45,6 +45,15 @@ export const BUILTIN_APPS: BuiltinApp[] = [
     availability: 'available'
   },
   {
+    id: 'translate',
+    titleKey: 'translate.title',
+    descKey: 'appCenter.translateDesc',
+    icon: 'DocumentCopy',
+    path: '/apps/translate',
+    category: 'ai',
+    availability: 'available'
+  },
+  {
     id: 'toolbox',
     titleKey: 'appCenter.toolbox',
     descKey: 'appCenter.toolboxDesc',
@@ -61,14 +70,6 @@ export const BUILTIN_APPS: BuiltinApp[] = [
     path: '/apps/bot',
     category: 'ai',
     availability: 'available'
-  },
-  {
-    id: 'official-account',
-    titleKey: 'appCenter.officialAccount',
-    descKey: 'appCenter.officialAccountDesc',
-    icon: 'EditPen',
-    category: 'content',
-    availability: 'building'
   },
 ]
 

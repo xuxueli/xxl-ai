@@ -3,14 +3,15 @@
  * @author xuxueli 2026-12-13
  */
 
+import { completeText, textOf } from '@modules/harness/worker'
 import type { BotGenerateInput } from '../shared/protocol'
-import { completeText, textOf } from './model/invoke'
 
 /* 执行一次补全 */
 export async function runGenerate(input: BotGenerateInput): Promise<string> {
   const message = await completeText({
     provider: input.provider,
     modelId: input.modelId,
+    language: input.language,
     systemPrompt: input.systemPrompt,
     userContent: input.userContent,
     temperature: input.temperature ?? 0.2,

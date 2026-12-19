@@ -73,6 +73,11 @@ const router = createRouter({
       component: () => import('@modules/appCenter/apps/toolbox/renderer/pages/index.vue')
     },
     {
+      path: '/apps/translate',
+      name: 'apps-translate',
+      component: () => import('@modules/appCenter/apps/translate/renderer/pages/index.vue')
+    },
+    {
       path: '/apps/bot',
       name: 'apps-bot',
       component: () => import('@modules/appCenter/apps/bot/renderer/pages/index.vue')

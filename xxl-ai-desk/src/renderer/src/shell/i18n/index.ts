@@ -12,6 +12,8 @@ import zhNote from '@modules/appCenter/apps/note/i18n/zh.json'
 import enNote from '@modules/appCenter/apps/note/i18n/en.json'
 import zhToolbox from '@modules/appCenter/apps/toolbox/i18n/zh.json'
 import enToolbox from '@modules/appCenter/apps/toolbox/i18n/en.json'
+import zhTranslate from '@modules/appCenter/apps/translate/i18n/zh.json'
+import enTranslate from '@modules/appCenter/apps/translate/i18n/en.json'
 import zhBrowser from '@modules/toolPanel/browser/i18n/zh.json'
 import enBrowser from '@modules/toolPanel/browser/i18n/en.json'
 import zhChat from '@modules/chat/i18n/zh.json'
@@ -44,6 +46,7 @@ registerMessages({
     ...zhAppCenter,
     ...zhNote,
     ...zhToolbox,
+    ...zhTranslate,
     ...zhBrowser,
     ...zhChat,
     ...zhGit,
@@ -63,6 +66,7 @@ registerMessages({
     ...enAppCenter,
     ...enNote,
     ...enToolbox,
+    ...enTranslate,
     ...enBrowser,
     ...enChat,
     ...enGit,

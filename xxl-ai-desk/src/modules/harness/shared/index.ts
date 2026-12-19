@@ -3,6 +3,7 @@
  * @author xuxueli 2026-11-29
  */
 
+export type { ProviderModelConfig } from './provider'
 export type {
   HarnessAgentSnapshot,
   HarnessDataSource,

@@ -8,6 +8,7 @@ import { ElMessage } from 'element-plus'
 import { Check, CopyDocument } from '@element-plus/icons-vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
+import { writeClipboard } from '@modules/common/renderer/utils/clipboard'
 
 const props = withDefaults(
   defineProps<{
@@ -24,29 +25,6 @@ const props = withDefaults(
 /* 复制反馈态 */
 const copied = ref(false)
 let resetTimer = 0
-
-/* 写剪贴板：优先 Clipboard API，失败时降级临时文本域 */
-async function writeClipboard(value: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(value)
-    return true
-  } catch {
-    const textarea = document.createElement('textarea')
-    textarea.value = value
-    textarea.style.position = 'fixed'
-    textarea.style.opacity = '0'
-    document.body.appendChild(textarea)
-    textarea.select()
-    let ok = false
-    try {
-      ok = document.execCommand('copy')
-    } catch {
-      ok = false
-    }
-    document.body.removeChild(textarea)
-    return ok
-  }
-}
 
 async function copy(): Promise<void> {
   if (props.disabled || !props.text) {

@@ -1,18 +1,21 @@
 /*
- * Bot 模型目标解析：Bot 对话 / 项目绑定的供应商与模型校验。
+ * Bot 模型目标解析：复用供应商域会话模型校验，转换为 Bot i18n 错误文案。
  * @author xuxueli 2026-12-13
  */
 
-import { isSessionModel } from '@modules/common/shared/model'
 import { t } from '@modules/common/main/i18n'
-import { getProvider } from '@modules/settings/provider/main'
-import type { BotProviderConfig } from '../shared/provider'
+import {
+  getProvider,
+  resolveSessionModelTarget,
+  type SessionModelFailure
+} from '@modules/settings/provider/main'
+import type { ProviderModelConfig } from '@modules/harness/shared'
 import type { BotDTO, BotProjectBinding } from '../shared/contracts'
 
 /* 解析结果 */
 export type BotTarget =
   | {
-      provider: BotProviderConfig
+      provider: ProviderModelConfig
       modelId: string
       projectId: number
       agentId: number
@@ -20,58 +23,36 @@ export type BotTarget =
     }
   | { error: string }
 
-/* ProviderDTO → Bot 运行时配置 */
-function toProviderConfig(provider: {
-  id: number
-  name: string
-  baseUrl: string
-  apiKey?: string
-  headers: Record<string, string>
-  models: Array<{ id: string; contextWindow: number }>
-}): BotProviderConfig {
-  return {
-    id: provider.id,
-    name: provider.name,
-    baseUrl: provider.baseUrl,
-    apiKey: provider.apiKey ?? '',
-    headers: provider.headers,
-    models: provider.models,
-    sessionId: 1
+/* 校验失败原因 → Bot 错误文案 */
+function failureMessage(failure: SessionModelFailure): string {
+  switch (failure.reason) {
+    case 'providerMissing':
+      return t('bot.error.providerMissing')
+    case 'providerDisabled':
+      return t('bot.error.providerDisabled', [failure.providerName ?? ''])
+    case 'modelMissing':
+      return t('bot.error.modelMissing')
+    case 'modelNotChat':
+      return t('bot.error.modelNotChat', [failure.modelId ?? ''])
   }
 }
 
-/* 校验供应商与模型，返回可读错误 */
+/* 解析供应商与模型：失败返回可读错误 */
 function resolveProvider(
   providerId: number,
   modelId: string
-): { provider: BotProviderConfig; modelId: string } | { error: string } {
-  if (!providerId) {
-    return { error: t('bot.error.providerMissing') }
+): { provider: ProviderModelConfig; modelId: string } | { error: string } {
+  const target = resolveSessionModelTarget(providerId, modelId)
+  if ('failure' in target) {
+    return { error: failureMessage(target.failure) }
   }
-  const provider = getProvider(providerId)
-  if (!provider) {
-    return { error: t('bot.error.providerMissing') }
-  }
-  if (!provider.enabled) {
-    return { error: t('bot.error.providerDisabled', [provider.name]) }
-  }
-  if (!modelId) {
-    return { error: t('bot.error.modelMissing') }
-  }
-  const model = provider.models.find((item) => item.id === modelId)
-  if (!model) {
-    return { error: t('bot.error.modelMissing') }
-  }
-  if (!isSessionModel(model)) {
-    return { error: t('bot.error.modelNotChat', [modelId]) }
-  }
-  return { provider: toProviderConfig(provider), modelId }
+  return { provider: target.provider, modelId: target.modelId }
 }
 
 /* Bot 对话目标：Bot 默认 → 设置默认 */
 export function resolveBotChatTarget(
   bot: BotDTO
-): { provider: BotProviderConfig; modelId: string } | { error: string } {
+): { provider: ProviderModelConfig; modelId: string } | { error: string } {
   return resolveProvider(bot.providerId, bot.modelId)
 }
 
@@ -101,21 +82,18 @@ export function validateBindingModel(binding: BotProjectBinding, fallbackProvide
   if (!providerId) {
     return
   }
-  const provider = getProvider(providerId)
-  if (!provider) {
-    throw new Error(t('bot.error.providerMissing'))
-  }
-  if (!provider.enabled) {
-    throw new Error(t('bot.error.providerDisabled', [provider.name]))
-  }
   if (!binding.modelId) {
+    const provider = getProvider(providerId)
+    if (!provider) {
+      throw new Error(t('bot.error.providerMissing'))
+    }
+    if (!provider.enabled) {
+      throw new Error(t('bot.error.providerDisabled', [provider.name]))
+    }
     return
   }
-  const model = provider.models.find((item) => item.id === binding.modelId)
-  if (!model) {
-    throw new Error(t('bot.error.modelMissing'))
-  }
-  if (!isSessionModel(model)) {
-    throw new Error(t('bot.error.modelNotChat', [binding.modelId]))
+  const target = resolveSessionModelTarget(providerId, binding.modelId)
+  if ('failure' in target) {
+    throw new Error(failureMessage(target.failure))
   }
 }

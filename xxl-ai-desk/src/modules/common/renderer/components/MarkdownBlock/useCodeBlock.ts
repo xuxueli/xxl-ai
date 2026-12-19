@@ -6,6 +6,7 @@
 
 import { ElMessage } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
+import { writeClipboard } from '@modules/common/renderer/utils/clipboard'
 
 /* 复制反馈持续时间（毫秒） */
 const FEEDBACK_MS = 1500
@@ -22,30 +23,6 @@ const wrappedCodes = new Set<string>()
 /* 取按钮所在代码块的纯文本 */
 function codeOf(button: HTMLElement): string {
   return button.closest('.code-block')?.querySelector('code')?.textContent ?? ''
-}
-
-/* 写剪贴板：优先 navigator.clipboard，失败时降级 textarea + execCommand */
-async function writeClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    /* 剪贴板不可用时降级为临时文本域选中复制 */
-    const textarea = document.createElement('textarea')
-    textarea.value = text
-    textarea.style.position = 'fixed'
-    textarea.style.opacity = '0'
-    document.body.appendChild(textarea)
-    textarea.select()
-    let ok = false
-    try {
-      ok = document.execCommand('copy')
-    } catch {
-      ok = false
-    }
-    document.body.removeChild(textarea)
-    return ok
-  }
 }
 
 /* 应用「已复制」反馈（按钮仍在文档中才更新） */

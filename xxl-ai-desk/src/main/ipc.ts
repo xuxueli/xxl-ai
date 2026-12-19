@@ -26,6 +26,7 @@ import { registerSkillIpc } from '@modules/plugin/skill/main/ipc'
 import { registerObservationIpc } from '@modules/toolPanel/observation/main/ipc'
 import { registerScheduleIpc } from '@modules/schedule/main/ipc'
 import { registerBotIpc } from '@modules/appCenter/apps/bot/main/ipc'
+import { registerTranslateIpc } from '@modules/appCenter/apps/translate/main/ipc'
 import { clearAllEventRequests, countSessionsByAgents } from '@modules/chat/main'
 import { configureHarnessRuntime } from './harnessWiring'
 
@@ -55,4 +56,5 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerObservationIpc(ipc)
   registerScheduleIpc(ipc)
   registerBotIpc(ipc)
+  registerTranslateIpc(ipc)
 }
