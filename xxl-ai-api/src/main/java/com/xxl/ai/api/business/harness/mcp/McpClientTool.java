@@ -205,31 +205,60 @@ public class McpClientTool {
     /**
      * Streamable HTTP 传输：url（完整消息端点） + headers
      *
-     * SDK 传输层按 「base = scheme://host:port、endpoint = url.path」构建，
-     * 保证配置的服务地址精确作为 MCP 消息端点使用（避免 resolve("/mcp") 覆盖路径导致的 404）
+     *  SDK 传输层按 「base = scheme://host:port、endpoint = 路径 + 查询参数」构建，
+     *  保证配置的服务地址精确作为 MCP 消息端点使用（避免 resolve("/mcp") 覆盖路径导致的 404）。
+     *  查询参数必须原样保留，连通测试与 Agent 运行时共用此方法。
+     *
+     *  <pre>
+     *  输入输出示例：
+     *  1. 含路径与 query：https://host:8443/mcp/v1?token=abc&tenant=1
+     *     -> baseUri = https://host:8443、endpoint = /mcp/v1?token=abc&tenant=1
+     *  2. 仅协议与主机：https://host:8443?token=abc
+     *     -> baseUri = https://host:8443、endpoint = /mcp?token=abc（空路径回退 /mcp）
+     *  3. 无 query：https://host:8443/mcp/v1
+     *     -> baseUri = https://host:8443、endpoint = /mcp/v1
+     *  4. 无法解析或缺少 scheme/authority：原样透传 url 作为 baseUri、endpoint 保持 /mcp
+     *  </pre>
      */
     private McpClientTransport buildHttpTransport(McpConfig config) {
+        /* 未配置地址无法构建 HTTP 传输，返回 null 由调用方按无传输处理 */
         if (config.url == null || config.url.isEmpty()) {
             return null;
         }
+        /* 默认原样透传 url 与 /mcp，解析成功后再按 base + endpoint 拆分 */
         String baseUri = config.url;
         String endpoint = "/mcp";
         try {
             URI uri = URI.create(config.url);
+            /* 仅当 scheme 与 authority 齐全时才拆分，否则保留原样地址交给 SDK 处理 */
             if (uri.getScheme() != null && uri.getAuthority() != null) {
+                /* base 只保留协议与主机端口，避免重复拼接路径 */
                 baseUri = uri.getScheme() + "://" + uri.getAuthority();
+
+                /* 路径为空时回退默认端点 /mcp */
                 String path = uri.getPath();
                 endpoint = (path == null || path.isEmpty()) ? "/mcp" : path;
+
+                /* 密钥等参数在 query 上，拆成 path 后必须拼回，否则请求会丢鉴权 */
+                String query = uri.getRawQuery();
+                if (query != null && !query.isEmpty()) {
+                    endpoint = endpoint + "?" + query;
+                }
             }
         } catch (IllegalArgumentException e) {
+            /* 地址非法时降级为原样透传，避免阻断传输构建 */
             logger.warn("MCP 服务地址解析失败, 使用原样地址, err={}", e.getMessage());
         }
-        HttpClientStreamableHttpTransport.Builder builder = HttpClientStreamableHttpTransport.builder(baseUri)
+        HttpClientStreamableHttpTransport.Builder builder = HttpClientStreamableHttpTransport
+                .builder(baseUri)
                 .endpoint(endpoint)
                 .customizeClient(clientBuilder -> clientBuilder.connectTimeout(Duration.ofSeconds(10)));
+
+        /* 配置了自定义请求头才注册注入器，避免无意义的自定义处理 */
         if (config.headers != null && !config.headers.isEmpty()) {
             builder.addHttpRequestCustomizer(headerCustomizer(config.headers));
         }
+
         return builder.build();
     }
 
