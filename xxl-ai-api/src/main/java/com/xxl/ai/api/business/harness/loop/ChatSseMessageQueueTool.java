@@ -31,7 +31,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -146,6 +145,32 @@ public class ChatSseMessageQueueTool {
      * @param data 事件数据（JSON 字符串）
      */
     public void writeMessage(long msgId, String type, String data) {
+        /*
+         * 用户终止会打断生成线程：回调写结果流时若线程仍带中断标记，Lettuce 会抛
+         * RedisSystemException（Redis command interrupted），进而掩盖终止流程并触发
+         * Spring AI 聚合异常日志。此处临时清除中断标记写 Redis，完成后恢复；
+         * 若写入过程中被终止中断，则跳过该条中间事件，终态由 ChatTool 清理后补发。
+         */
+        boolean interrupted = Thread.interrupted();
+        try {
+            writeMessageInternal(msgId, type, data);
+        } catch (RuntimeException e) {
+            /* 写前已中断或写中被中断：跳过本条中间事件，终态由 ChatTool 清理后补发 */
+            if (!interrupted && !Thread.currentThread().isInterrupted()) {
+                throw e;
+            }
+            logger.debug("生成线程已中断，跳过结果流事件写入, msgId={}, type={}", msgId, type);
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /**
+     * 写入结果流条目（XADD + TTL 续期 + 活动心跳）
+     */
+    private void writeMessageInternal(long msgId, String type, String data) {
 
         // 1、写入结果流
         String key = buildResultKey(msgId);
@@ -159,7 +184,7 @@ public class ChatSseMessageQueueTool {
         // 2、完整终态（done/error）写入时：直接设置 TTL 并清理续期记录与活动心跳；
         long now = System.currentTimeMillis();
         if (ChatEventEnum.DONE.getCode().equals(type) || ChatEventEnum.ERROR.getCode().equals(type)) {
-            stringRedisTemplate.expire(key, resultTtlSeconds, TimeUnit.SECONDS);
+            stringRedisTemplate.expire(key, Duration.ofSeconds(resultTtlSeconds));
             resultExpireAt.remove(msgId);
             chatAliveTool.clearAlive(msgId);
             return;
@@ -168,7 +193,7 @@ public class ChatSseMessageQueueTool {
         // 3、非终态条目写入时：按半 TTL 续期（避免频繁续期），保证断线/刷新可续传时间窗；同步续期活动心跳
         Long last = resultExpireAt.get(msgId);
         if (last == null || now - last >= resultTtlSeconds * 1000 / 2) {
-            stringRedisTemplate.expire(key, resultTtlSeconds, TimeUnit.SECONDS);
+            stringRedisTemplate.expire(key, Duration.ofSeconds(resultTtlSeconds));
             resultExpireAt.put(msgId, now);
         }
         chatAliveTool.touchAlive(msgId);

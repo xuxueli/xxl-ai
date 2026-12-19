@@ -43,14 +43,16 @@ export const supplierApi = {
   },
 
   /**
-   * 查询当前空间供应商列表（下拉选择：Agent 模型 / 知识库向量化模型）
+   * 查询当前空间正常状态供应商列表（业务下拉：可按模型类型过滤）
    *
+   * @param modelType 模型类型（0-会话、1-嵌入、2-文生图），不传返回全部正常供应商
    * @returns 供应商列表
    */
-  listBySpace(): Promise<Response<Supplier[]>> {
+  listBySpace(modelType?: number): Promise<Response<Supplier[]>> {
     return request({
       url: '/supplier/listBySpace',
-      method: 'get'
+      method: 'get',
+      params: { modelType }
     })
   },
 

@@ -38,7 +38,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Date;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -141,9 +140,49 @@ public class SessionServiceImpl implements SessionService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Response<String> delete(long sessionId) {
+        return deleteCascade(sessionId) > 0 ? Response.ofSuccess() : Response.ofFail();
+    }
+
+    /**
+     * 批量删除会话（连带消息与事件，校验归属当前空间）
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Response<String> delete(long spaceId, List<Long> ids) {
+        if (CollectionTool.isEmpty(ids)) {
+            return Response.ofFail("参数无效");
+        }
+        List<Long> targets = new ArrayList<>();
+        for (Long id : ids) {
+            if (id == null) {
+                continue;
+            }
+            Session session = sessionMapper.load(id);
+            if (session == null) {
+                continue;
+            }
+            Agent agent = agentMapper.load(session.getAgentId());
+            if (agent == null || agent.getSpaceId() != spaceId) {
+                return Response.ofFail("会话不存在");
+            }
+            targets.add(id);
+        }
+        if (CollectionTool.isEmpty(targets)) {
+            return Response.ofFail("会话不存在");
+        }
+        for (Long id : targets) {
+            deleteCascade(id);
+        }
+        return Response.ofSuccess();
+    }
+
+    /**
+     * 删除会话及其消息、事件（同一事务内按依赖顺序清理）
+     */
+    private int deleteCascade(long sessionId) {
         sessionEventMapper.deleteBySessionId(sessionId);
         sessionMessageMapper.deleteBySessionId(sessionId);
-        return sessionMapper.delete(sessionId) > 0 ? Response.ofSuccess() : Response.ofFail();
+        return sessionMapper.delete(sessionId);
     }
 
     /**
@@ -153,8 +192,19 @@ public class SessionServiceImpl implements SessionService {
     public Response<SessionConversation> conversation(long sessionId) {
         sessionTool.ensureSession(sessionId);
         List<SessionMessage> messages = sessionMessageMapper.listBySessionId(sessionId);
-        List<SessionEvent> events = sessionEventMapper.listBySessionId(sessionId);
-        return Response.ofSuccess(new SessionConversation(messages, events));
+        return Response.ofSuccess(new SessionConversation(messages));
+    }
+
+    /**
+     * 指定消息的执行事件（公开访问，展开会话过程时按需加载）
+     */
+    @Override
+    public Response<List<SessionEvent>> messageEvents(long sessionId, long messageId) {
+        SessionMessage message = sessionMessageMapper.load(messageId);
+        if (message == null || message.getSessionId() != sessionId) {
+            return Response.ofFail("消息不存在");
+        }
+        return Response.ofSuccess(sessionEventMapper.listByMessageId(messageId));
     }
 
     /**
@@ -214,11 +264,42 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * 分页查询会话消息明细（消息内嵌事件，校验会话归属当前空间与 Agent）
+     * 分页查询会话消息明细（只返回消息正文，执行事件展开时按需加载，校验会话归属当前空间与 Agent）
      */
     @Override
     public Response<PageModel<SessionMessageDTO>> pageMsgList(long spaceId, long agentId, long sessionId,
                                                              int offset, int pagesize) {
+        Response<Session> access = requireSessionAccess(spaceId, agentId, sessionId);
+        if (!access.isSuccess()) {
+            return Response.ofFail(access.getMsg());
+        }
+        PageModel<SessionMessageDTO> pageModel = new PageModel<>();
+        List<SessionMessageDTO> pageList = sessionMessageMapper.pageBySessionId(sessionId, offset, pagesize);
+        pageModel.setData(pageList != null ? pageList : new ArrayList<>());
+        pageModel.setTotal(sessionMessageMapper.countBySessionId(sessionId));
+        return Response.ofSuccess(pageModel);
+    }
+
+    /**
+     * 指定消息的执行事件（管理端，校验空间与 Agent 归属）
+     */
+    @Override
+    public Response<List<SessionEventDTO>> messageEvents(long spaceId, long agentId, long sessionId, long messageId) {
+        Response<Session> access = requireSessionAccess(spaceId, agentId, sessionId);
+        if (!access.isSuccess()) {
+            return Response.ofFail(access.getMsg());
+        }
+        SessionMessage message = sessionMessageMapper.load(messageId);
+        if (message == null || message.getSessionId() != sessionId) {
+            return Response.ofFail("消息不存在");
+        }
+        return Response.ofSuccess(SessionAdaptor.adaptEvents(sessionEventMapper.listByMessageId(messageId)));
+    }
+
+    /**
+     * 校验会话归属当前空间与 Agent（管理端明细与按需事件共用）
+     */
+    private Response<Session> requireSessionAccess(long spaceId, long agentId, long sessionId) {
         Session session = sessionMapper.load(sessionId);
         if (session == null) {
             return Response.ofFail("会话不存在");
@@ -227,36 +308,7 @@ public class SessionServiceImpl implements SessionService {
         if (agent == null || agent.getSpaceId() != spaceId || (agentId > 0 && agent.getId() != agentId)) {
             return Response.ofFail("会话不存在");
         }
-        PageModel<SessionMessageDTO> pageModel = new PageModel<>();
-        List<SessionMessageDTO> pageList = sessionMessageMapper.pageBySessionId(sessionId, offset, pagesize);
-        // 时间正序分页：查询与页面展示均按 id 正序（从早到晚）
-        if (CollectionTool.isNotEmpty(pageList)) {
-            attachEvents(pageList);
-        }
-        pageModel.setData(pageList != null ? pageList : new ArrayList<>());
-        pageModel.setTotal(sessionMessageMapper.countBySessionId(sessionId));
-        return Response.ofSuccess(pageModel);
-    }
-
-    /**
-     * 为消息批量附加事件（按消息ID分组）
-     */
-    private void attachEvents(List<SessionMessageDTO> messages) {
-        List<Long> messageIds = new ArrayList<>();
-        for (SessionMessageDTO message : messages) {
-            messageIds.add(message.getId());
-        }
-        List<SessionEvent> events = sessionEventMapper.listByMessageIds(messageIds);
-        if (CollectionTool.isEmpty(events)) {
-            return;
-        }
-        Map<Long, List<SessionEventDTO>> grouped = new HashMap<>();
-        for (SessionEvent event : events) {
-            grouped.computeIfAbsent(event.getMessageId(), key -> new ArrayList<>()).add(SessionAdaptor.adapt(event));
-        }
-        for (SessionMessageDTO message : messages) {
-            message.setEvents(grouped.getOrDefault(message.getId(), new ArrayList<>()));
-        }
+        return Response.ofSuccess(session);
     }
 
     // ==================== 运行时支撑（chat 模块调用） ====================

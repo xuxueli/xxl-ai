@@ -3,6 +3,7 @@ package com.xxl.ai.api.business.agent.model.adaptor;
 import com.xxl.ai.api.business.agent.enums.ResourcePermissionEnum;
 import com.xxl.ai.api.business.agent.model.dto.AgentDTO;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
+import com.xxl.ai.api.framework.util.IdListUtil;
 import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.DateTool;
 import com.xxl.tool.core.StringTool;
@@ -64,9 +65,9 @@ public class AgentAdaptor {
         dto.setModelId(agent.getModelId());
         dto.setModelName(agent.getModelName());
         dto.setSystemPrompt(agent.getSystemPrompt());
-        dto.setKbIds(splitIds(agent.getKbIds()));
-        dto.setMcpIds(splitIds(agent.getMcpIds()));
-        dto.setSkillIds(splitIds(agent.getSkillIds()));
+        dto.setKbIds(IdListUtil.parseLongIds(agent.getKbIds()));
+        dto.setMcpIds(IdListUtil.parseLongIds(agent.getMcpIds()));
+        dto.setSkillIds(IdListUtil.parseLongIds(agent.getSkillIds()));
         dto.setToolTypes(splitValues(agent.getToolTypes()));
         dto.setMemoryStatus(agent.getMemoryStatus());
         dto.setResourcePermission(ResourcePermissionEnum.normalize(agent.getResourcePermission()).getCode());
@@ -86,19 +87,6 @@ public class AgentAdaptor {
         }
         return ids.stream().filter(id -> id != null && id > 0)
                 .map(String::valueOf).collect(Collectors.joining(","));
-    }
-
-    /**
-     * 逗号分隔字符串转 ID 集合
-     */
-    private static List<Long> splitIds(String ids) {
-        if (StringTool.isBlank(ids)) {
-            return new ArrayList<>();
-        }
-        return Arrays.stream(ids.split(","))
-                .filter(StringTool::isNotBlank)
-                .map(Long::parseLong)
-                .collect(Collectors.toList());
     }
 
     /**

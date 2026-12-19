@@ -97,21 +97,20 @@
 		WHERE t.id = #{id}
 	</select>
 
-	<select id="listBySessionId" parameterType="java.util.HashMap" resultMap="SessionEvent">
+	<select id="listByMessageId" parameterType="java.util.HashMap" resultMap="SessionEvent">
 		SELECT <include refid="Base_Column_List" />
 		FROM xxl_ai_session_event AS t
-		WHERE t.session_id = #{sessionId}
+		WHERE t.message_id = #{messageId}
 		ORDER BY t.id ASC
 	</select>
 
-	<select id="listByMessageIds" parameterType="java.util.HashMap" resultMap="SessionEvent">
-		SELECT <include refid="Base_Column_List" />
+	<select id="listMetricsBySessionId" parameterType="java.util.HashMap" resultMap="SessionEvent">
+		SELECT t.id,
+			t.event_type,
+			t.duration_ms,
+			t.token_data
 		FROM xxl_ai_session_event AS t
-		WHERE t.message_id IN
-		<foreach collection="messageIds" item="messageId" open="(" separator="," close=")">
-			#{messageId}
-		</foreach>
-		ORDER BY t.id ASC
+		WHERE t.session_id = #{sessionId}
 	</select>
 
 	<select id="maxIdBySessionId" parameterType="java.util.HashMap" resultType="java.lang.Long">

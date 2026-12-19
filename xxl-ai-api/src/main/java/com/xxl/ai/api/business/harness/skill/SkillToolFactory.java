@@ -3,8 +3,8 @@ package com.xxl.ai.api.business.harness.skill;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.skill.model.entity.Skill;
 import com.xxl.ai.api.business.skill.service.SkillService;
+import com.xxl.ai.api.framework.util.IdListUtil;
 import com.xxl.tool.core.CollectionTool;
-import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,7 +76,7 @@ public class SkillToolFactory {
      * 查询 Agent 绑定的可用技能（限本空间、启用状态）
      */
     private List<Skill> loadSkills(Agent agent) {
-        List<Long> skillIds = splitIds(agent.getSkillIds());
+        List<Long> skillIds = IdListUtil.parseLongIds(agent.getSkillIds());
         if (CollectionTool.isEmpty(skillIds)) {
             return Collections.emptyList();
         }
@@ -91,25 +91,6 @@ public class SkillToolFactory {
             }
         }
         return result;
-    }
-
-    /**
-     * 逗号分隔字符串转 ID 集合
-     */
-    private List<Long> splitIds(String ids) {
-        List<Long> list = new ArrayList<>();
-        if (StringTool.isBlank(ids)) {
-            return list;
-        }
-        for (String id : ids.split(",")) {
-            if (StringTool.isNotBlank(id)) {
-                try {
-                    list.add(Long.parseLong(id.trim()));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        return list;
     }
 
     /**

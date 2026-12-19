@@ -5,7 +5,7 @@
  * @author xuxueli 2026-11-22
  */
 import { request } from '@/utils/request'
-import type { SessionDTO, SessionMessage, SessionMessageQuery, SessionQuery } from '../types'
+import type { SessionDTO, SessionEvent, SessionMessage, SessionMessageQuery, SessionQuery } from '../types'
 import type { PageModel, Response } from '@/types'
 
 /** 会话管理 API，调用方式：sessionApi.pageList(...) */
@@ -30,7 +30,7 @@ export const sessionApi = {
   },
 
   /**
-   * 分页查询会话消息明细（消息内嵌事件，页面内按时间正序）
+   * 分页查询会话消息明细（只返回消息正文，执行事件展开时按需加载；页面内按时间正序）
    *
    * @param query 消息查询条件
    * @returns 消息分页结果
@@ -45,6 +45,36 @@ export const sessionApi = {
         pagesize: pageSize,
         ...search
       }
+    })
+  },
+
+  /**
+   * 查询单条消息的执行事件（展开会话过程时按需加载）
+   *
+   * @param sessionId 会话主键
+   * @param messageId 消息主键
+   * @param agentId Agent 主键（可按 Agent 过滤）
+   * @returns 执行事件列表
+   */
+  msgEvents(sessionId: number, messageId: number, agentId?: number): Promise<Response<SessionEvent[]>> {
+    return request({
+      url: '/session/msgEvents',
+      method: 'get',
+      params: { sessionId, messageId, agentId }
+    })
+  },
+
+  /**
+   * 删除会话：单条或批量，连带删除消息与执行事件
+   *
+   * @param ids 会话主键或主键集合
+   * @returns 删除结果
+   */
+  delete(ids: number | number[]): Promise<Response<string>> {
+    return request({
+      url: '/session/delete',
+      method: 'post',
+      data: Array.isArray(ids) ? ids : [ids]
     })
   }
 }

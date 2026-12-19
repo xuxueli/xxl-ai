@@ -21,8 +21,8 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 长期记忆归档工具（harness 运行时）
@@ -120,7 +120,7 @@ public class MemoryArchiveTool implements SmartLifecycle {
         }
 
         // 抢锁：TTL 取心跳间隔，抢不到直接忽略
-        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(LOCK_KEY, instanceId, TICK_MILLIS, TimeUnit.MILLISECONDS);
+        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(LOCK_KEY, instanceId, Duration.ofMillis(TICK_MILLIS));
         if (!Boolean.TRUE.equals(locked)) {
             return;
         }

@@ -1,5 +1,7 @@
 package com.xxl.ai.api.business.supplier.model.dto;
 
+import java.util.List;
+
 /**
  * 供应商模型 展示DTO
  *
@@ -9,11 +11,10 @@ public class SupplierModelDTO {
 
     private long id;            /* 模型ID */
     private long supplierId;    /* 供应商ID */
-    private String name;        /* 模型展示名称 */
     private String model;       /* 模型标识 */
-    private int type;           /* 类型：0-对话、1-嵌入、2-通用、3-文生图 */
+    private int type;           /* 类型：0-会话、1-嵌入、2-文生图 */
+    private List<String> tags;  /* 模型标签（如 multimodal） */
     private Integer contextWindow; /* 上下文窗口（Token），空值保存时回退默认值 */
-    private int status;         /* 状态：0-正常、1-停用 */
 
     public long getId() {
         return id;
@@ -29,14 +30,6 @@ public class SupplierModelDTO {
 
     public void setSupplierId(long supplierId) {
         this.supplierId = supplierId;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
-        this.name = name;
     }
 
     public String getModel() {
@@ -55,20 +48,20 @@ public class SupplierModelDTO {
         this.type = type;
     }
 
+    public List<String> getTags() {
+        return tags;
+    }
+
+    public void setTags(List<String> tags) {
+        this.tags = tags;
+    }
+
     public Integer getContextWindow() {
         return contextWindow;
     }
 
     public void setContextWindow(Integer contextWindow) {
         this.contextWindow = contextWindow;
-    }
-
-    public int getStatus() {
-        return status;
-    }
-
-    public void setStatus(int status) {
-        this.status = status;
     }
 
 }

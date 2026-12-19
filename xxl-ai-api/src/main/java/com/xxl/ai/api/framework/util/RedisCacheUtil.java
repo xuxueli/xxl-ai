@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.BoundSetOperations;
 import org.springframework.data.redis.core.HashOperations;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.types.Expiration;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Component;
 
@@ -44,7 +45,7 @@ public class RedisCacheUtil {
      * @param unit     unit
      */
     public <T> void setObject(final String key, final T value, final long timeout, final TimeUnit unit) {
-        redisTemplate.opsForValue().set(key, value, timeout, unit);
+        redisTemplate.opsForValue().set(key, value, Expiration.from(timeout, unit));
     }
 
     /**
@@ -81,7 +82,7 @@ public class RedisCacheUtil {
      * @return true means success; false means failure
      */
     public boolean expire(final String key, final long timeout, final TimeUnit unit) {
-        return redisTemplate.expire(key, timeout, unit);
+        return Boolean.TRUE.equals(redisTemplate.expire(key, Expiration.from(timeout, unit)));
     }
 
     /**

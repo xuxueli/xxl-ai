@@ -24,7 +24,7 @@ public interface SupplierMapper {
 
     Supplier load(@Param("id") long id);
 
-    List<Supplier> listBySpace(@Param("spaceId") long spaceId);
+    List<Supplier> listBySpace(@Param("spaceId") long spaceId, @Param("modelType") int modelType);
 
     /** 统计空间下数据量（删除空间前置校验） */
     int countBySpaceId(@Param("spaceId") long spaceId);

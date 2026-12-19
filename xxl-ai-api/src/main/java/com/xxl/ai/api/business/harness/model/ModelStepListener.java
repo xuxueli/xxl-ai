@@ -32,6 +32,14 @@ public interface ModelStepListener {
     }
 
     /**
+     * 模型请求开始：每次真实模型请求前触发（含工具调用后的续跑请求）
+     *
+     * @param messages 本次实际发送给模型的消息快照（角色 / 文本）
+     */
+    default void onModelRequest(List<ModelRequestMessage> messages) {
+    }
+
+    /**
      * 模型步骤结果
      *
      * @param thinking   思考文本
@@ -43,6 +51,15 @@ public interface ModelStepListener {
      */
     record ModelStep(String thinking, String content, List<ModelToolCall> toolCalls,
                      String finishReason, String usage, long durationMs) {
+    }
+
+    /**
+     * 模型请求消息快照
+     *
+     * @param role    角色（system / user / assistant / tool）
+     * @param content 文本内容
+     */
+    record ModelRequestMessage(String role, String content) {
     }
 
     /**

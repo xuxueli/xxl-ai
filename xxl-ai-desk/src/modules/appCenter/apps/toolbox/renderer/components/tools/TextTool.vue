@@ -87,7 +87,7 @@ function clear(): void {
             spellcheck="false"
             :placeholder="t('toolbox.text.placeholder')"
           ></textarea>
-          <div class="text-stats">{{ statsText }}</div>
+          <div class="toolbox-stats">{{ statsText }}</div>
         </div>
       </ToolPane>
 
@@ -127,16 +127,5 @@ function clear(): void {
   flex: 1;
   min-height: 0;
   height: auto;
-}
-
-.text-stats {
-  flex-shrink: 0;
-  padding: 5px 10px;
-  border-top: 1px solid var(--desk-border);
-  color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 </style>

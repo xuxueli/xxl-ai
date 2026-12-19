@@ -48,10 +48,11 @@ public interface SessionEventMapper {
 
     SessionEvent load(@Param("id") long id);
 
-    List<SessionEvent> listBySessionId(@Param("sessionId") long sessionId);
+    /** 按消息查询执行事件（展开会话过程时按需加载） */
+    List<SessionEvent> listByMessageId(@Param("messageId") long messageId);
 
-    /** 按消息批量查询事件（管理端分页 / C 端刷新） */
-    List<SessionEvent> listByMessageIds(@Param("messageIds") List<Long> messageIds);
+    /** 指标重建专用投影：只取指标列，不读取 llm_data / tool_data 大字段 */
+    List<SessionEvent> listMetricsBySessionId(@Param("sessionId") long sessionId);
 
     /** 会话内最大事件 ID（指标水位） */
     Long maxIdBySessionId(@Param("sessionId") long sessionId);

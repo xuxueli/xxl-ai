@@ -6,6 +6,7 @@ import com.xxl.ai.api.business.harness.model.SupplierApiTool;
 import com.xxl.ai.api.business.supplier.mapper.SupplierMapper;
 import com.xxl.ai.api.business.supplier.mapper.SupplierModelMapper;
 import com.xxl.ai.api.business.supplier.constant.SupplierModelConstant;
+import com.xxl.ai.api.business.supplier.enums.ModelTagEnum;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
 import com.xxl.ai.api.business.supplier.model.adaptor.SupplierAdaptor;
 import com.xxl.ai.api.business.supplier.model.dto.RemoteModelDTO;
@@ -127,8 +128,8 @@ public class SupplierServiceImpl implements SupplierService {
      * 查询空间内供应商列表
      */
     @Override
-    public List<Supplier> listBySpace(long spaceId) {
-        return supplierMapper.listBySpace(spaceId);
+    public List<Supplier> listBySpace(long spaceId, int modelType) {
+        return supplierMapper.listBySpace(spaceId, modelType);
     }
 
     /**
@@ -147,9 +148,6 @@ public class SupplierServiceImpl implements SupplierService {
         if (supplierModel == null || supplierModel.getSupplierId() != supplierId) {
             return Response.ofFail("模型不存在或不属于该供应商");
         }
-        if (supplierModel.getStatus() == 1) {
-            return Response.ofFail("模型已停用");
-        }
         SupplierRuntime runtime = new SupplierRuntime();
         runtime.setSupplierId(supplier.getId());
         runtime.setSupplierName(supplier.getName());
@@ -158,6 +156,7 @@ public class SupplierServiceImpl implements SupplierService {
         runtime.setBaseUrl(supplier.getBaseUrl());
         runtime.setApiKey(supplier.getApiKey());
         runtime.setModelType(supplierModel.getType());
+        runtime.setTags(ModelTagEnum.format(supplierModel.getTags(), supplierModel.getType()));
         runtime.setContextWindow(supplierModel.getContextWindow() > 0
                 ? supplierModel.getContextWindow()
                 : SupplierModelConstant.CONTEXT_WINDOW_DEFAULT);

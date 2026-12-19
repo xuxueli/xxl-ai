@@ -1,6 +1,5 @@
 package com.xxl.ai.api.framework.config;
 
-import org.springframework.cache.annotation.CachingConfigurerSupport;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
@@ -14,7 +13,7 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
  * @author xuxueli 2020-01-01
  */
 @Configuration
-public class RedisConfig extends CachingConfigurerSupport {
+public class RedisConfig {
 
     @Bean
     public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory) {

@@ -15,14 +15,17 @@ import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.ai.api.framework.util.I18nUtil;
+import com.xxl.ai.api.framework.util.IdListUtil;
 import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.content.Media;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -50,6 +53,8 @@ public class ContentTool {
     private RagTool ragTool;
     @Resource
     private KnowledgeBaseMapper knowledgeBaseMapper;
+    @Resource
+    private AttachmentContentTool attachmentContentTool;
 
     /** 附加给模型的最近历史消息条数上限（控制上下文长度） */
     @Value("${xxl-ai.chat.history.limit}")
@@ -59,15 +64,16 @@ public class ContentTool {
     private static final String WORKSPACE_FILE_SCHEME = "xxl-ai-desk-file://";
 
     /**
-     * 装载历史消息（角色 / 内容平行列表）：仅取当前助手占位之前最近的 historyLimit 条
+     * 装载历史消息（结构化：角色 / 文本 / 图片内容块）：仅取当前助手占位之前最近的 historyLimit 条
+     *
+     * 历史用户消息按「当前模型是否多模态」重新构建附件输入：多模态图片内联，其余回退路径块。
      */
-    public History loadHistory(long sessionId, long msgId) {
+    public History loadHistory(long sessionId, long msgId, Path workspace, boolean multimodal) {
 
         // 查询按 id 倒序取最近 N 条，此处按 id 升序排列还原为对话时间顺序
         List<SessionMessage> recentMsgs = sessionMessageMapper.listRecentBySessionId(sessionId, msgId, historyLimit);
         recentMsgs.sort(Comparator.comparingLong(SessionMessage::getId));
-        List<String> roleList = new ArrayList<>();
-        List<String> contentList = new ArrayList<>();
+        List<HistoryMessage> messages = new ArrayList<>();
 
         for (SessionMessage historyMsg : recentMsgs) {
 
@@ -77,23 +83,29 @@ public class ContentTool {
                 continue;
             }
 
+            // 历史消息附件装配：多模态模型图片直传，其余仅附路径块
+            AttachmentContentTool.AttachmentPrompt prompt = attachmentContentTool.build(
+                    historyMsg.getContent(),
+                    SessionAttachmentAdaptor.parse(historyMsg.getAttachmentsJson()),
+                    workspace,
+                    multimodal);
+            String historyContent = prompt.text();
             // 助手终态无正文（模型空响应 / 只有思考）：补可读说明，避免空 assistant 消息进入上下文
-            String historyContent = buildUserContent(historyMsg.getContent(), SessionAttachmentAdaptor.parse(historyMsg.getAttachmentsJson()));
             if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
                     && StringTool.isBlank(historyContent)) {
                 historyContent = I18nUtil.getString("chat_empty_reply");
             }
 
-            // write data
-            roleList.add(historyMsg.getRole());
-            contentList.add(historyContent);
+            // write data：助手消息不带图片附件
+            List<Media> images = SessionConstant.ROLE_USER.equals(historyMsg.getRole())
+                    ? prompt.images() : List.of();
+            messages.add(new HistoryMessage(historyMsg.getRole(), historyContent, images));
         }
         // 末尾为本次刚落库的当前提问，移除避免重复注入
-        if (!roleList.isEmpty() && SessionConstant.ROLE_USER.equals(roleList.get(roleList.size() - 1))) {
-            roleList.remove(roleList.size() - 1);
-            contentList.remove(contentList.size() - 1);
+        if (!messages.isEmpty() && SessionConstant.ROLE_USER.equals(messages.get(messages.size() - 1).role())) {
+            messages.remove(messages.size() - 1);
         }
-        return new History(roleList, contentList);
+        return new History(messages);
     }
 
     /**
@@ -168,23 +180,13 @@ public class ContentTool {
     }
 
     /**
-     * 构建用户消息的模型内容：原始输入 + 附件路径块（仅用于模型上下文，不写回消息正文）
+     * 构建当前用户消息的模型内容：原始输入 + 附件路径块 + 可直传图片（仅用于模型上下文，不写回消息正文）
      */
-    public String buildUserContent(String content, List<SessionAttachmentDTO> attachments) {
-        String text = content == null ? "" : content;
-        if (attachments == null || attachments.isEmpty()) {
-            return text;
-        }
-        StringBuilder builder = new StringBuilder(text);
-        if (!text.isEmpty()) {
-            builder.append("\n\n");
-        }
-        builder.append(I18nUtil.getString("harness_file_attachments_title")).append("\n");
-        for (SessionAttachmentDTO attachment : attachments) {
-            builder.append("- ").append(attachment.getPath()).append("\n");
-        }
-        builder.append(I18nUtil.getString("harness_file_attachments_hint"));
-        return builder.toString();
+    public AttachmentContentTool.AttachmentPrompt buildUserPrompt(String content,
+                                                                   List<SessionAttachmentDTO> attachments,
+                                                                   Path workspace,
+                                                                   boolean multimodal) {
+        return attachmentContentTool.build(content, attachments, workspace, multimodal);
     }
 
     /**
@@ -200,7 +202,7 @@ public class ContentTool {
         List<String> degradeNotices = new ArrayList<>();
 
         // 按 Agent 绑定的知识库逐个装配 RAG Advisor
-        for (Long kbId : splitIds(agent.getKbIds())) {
+        for (Long kbId : IdListUtil.parseLongIds(agent.getKbIds())) {
 
             // 加载知识库（不存在或不属于当前 Agent 空间时跳过）
             KnowledgeBase knowledgeBase = knowledgeBaseMapper.load(kbId);
@@ -226,28 +228,15 @@ public class ContentTool {
     }
 
     /**
-     * 逗号分隔字符串转 ID 集合
+     * 历史消息（结构化：角色 / 文本 / 图片内容块）
      */
-    private List<Long> splitIds(String ids) {
-        List<Long> list = new ArrayList<>();
-        if (StringTool.isBlank(ids)) {
-            return list;
-        }
-        for (String id : ids.split(",")) {
-            if (StringTool.isNotBlank(id)) {
-                try {
-                    list.add(Long.parseLong(id.trim()));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        return list;
+    public record HistoryMessage(String role, String content, List<Media> images) {
     }
 
     /**
-     * 历史消息（角色 / 内容平行列表）
+     * 历史消息集合
      */
-    public record History(List<String> roles, List<String> contents) {
+    public record History(List<HistoryMessage> messages) {
     }
 
     /**

@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.xxl.ai.api.business.harness.content.ContentTool;
 import com.xxl.ai.api.business.harness.model.ModelStepListener;
 import com.xxl.ai.api.business.harness.tool.ToolCallEvent;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
@@ -27,27 +26,29 @@ final class ChatEventCodec {
     }
 
     /**
-     * 模型请求快照：系统指令 + 历史消息 + 当前提问，随模型事件落库
+     * 模型请求快照：messages（system 提示词已在首条，按本次真实请求消息构造），随模型事件落库
      */
-    static String buildRequestTrace(SupplierRuntime runtime, String systemPrompt,
-                                    ContentTool.History history, String content) {
-        Map<String, Object> request = new LinkedHashMap<>();
-        request.put("systemPrompt", systemPrompt == null ? "" : systemPrompt);
-        List<Map<String, String>> messages = new ArrayList<>();
-        List<String> roles = history.roles();
-        List<String> contents = history.contents();
-        for (int i = 0; i < roles.size(); i++) {
-            Map<String, String> message = new LinkedHashMap<>();
-            message.put("role", roles.get(i));
-            message.put("content", contents.get(i));
-            messages.add(message);
-        }
-        Map<String, String> current = new LinkedHashMap<>();
-        current.put("role", "user");
-        current.put("content", content);
-        messages.add(current);
-        request.put("messages", messages);
+    static String buildRequestTrace(SupplierRuntime runtime,
+                                    List<ModelStepListener.ModelRequestMessage> messages) {
 
+        Map<String, Object> request = new LinkedHashMap<>();
+        List<Map<String, String>> requestMessages = new ArrayList<>();
+
+        // build request messages
+        if (messages != null) {
+            for (ModelStepListener.ModelRequestMessage item : messages) {
+                if (item == null) {
+                    continue;
+                }
+                Map<String, String> message = new LinkedHashMap<>();
+                message.put("role", item.role() == null ? "" : item.role());
+                message.put("content", item.content() == null ? "" : item.content());
+                requestMessages.add(message);
+            }
+        }
+        request.put("messages", requestMessages);
+
+        // build event llm_data trace
         Map<String, Object> trace = new LinkedHashMap<>();
         trace.put("providerId", runtime.getSupplierId());
         trace.put("modelId", runtime.getModelName());

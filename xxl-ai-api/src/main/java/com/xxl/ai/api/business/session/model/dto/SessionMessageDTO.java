@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 会话消息 展示DTO（管理端明细，内嵌执行事件）
+ * 会话消息 展示DTO（管理端明细；执行事件按消息按需加载）
  *
  * @author xxl-ai 2026-10-17
  */
@@ -22,7 +22,6 @@ public class SessionMessageDTO {
     private String endedAt;         /* 轮次结束（格式化字符串） */
     private String addTime;         /* 新增时间（格式化字符串） */
     private String updateTime;      /* 更新时间（格式化字符串） */
-    private List<SessionEventDTO> events = new ArrayList<>(); /* 执行事件 */
 
     public long getId() {
         return id;
@@ -118,14 +117,6 @@ public class SessionMessageDTO {
 
     public void setUpdateTime(String updateTime) {
         this.updateTime = updateTime;
-    }
-
-    public List<SessionEventDTO> getEvents() {
-        return events;
-    }
-
-    public void setEvents(List<SessionEventDTO> events) {
-        this.events = events;
     }
 
 }

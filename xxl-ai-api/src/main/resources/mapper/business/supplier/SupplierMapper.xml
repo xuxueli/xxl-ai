@@ -71,6 +71,13 @@
 		SELECT <include refid="Base_Column_List" />
 		FROM xxl_ai_supplier AS t
 		WHERE t.space_id = #{spaceId}
+		  AND t.status = 0
+		<if test="modelType gt -1">
+			AND EXISTS (
+				SELECT 1 FROM xxl_ai_supplier_model AS m
+				WHERE m.supplier_id = t.id AND m.type = #{modelType}
+			)
+		</if>
 		ORDER BY t.id ASC
 	</select>
 

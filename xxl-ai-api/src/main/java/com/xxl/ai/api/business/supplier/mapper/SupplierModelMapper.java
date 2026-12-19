@@ -26,16 +26,19 @@ public interface SupplierModelMapper {
 
     List<SupplierModel> listBySupplier(@Param("supplierId") long supplierId);
 
+    List<SupplierModel> listBySupplierType(@Param("supplierId") long supplierId,
+                                           @Param("type") int type);
+
     List<SupplierModel> pageList(@Param("supplierId") long supplierId,
                                  @Param("offset") int offset,
                                  @Param("pagesize") int pagesize,
-                                 @Param("name") String name,
+                                 @Param("model") String model,
                                  @Param("type") int type);
 
     int pageListCount(@Param("supplierId") long supplierId,
                       @Param("offset") int offset,
                       @Param("pagesize") int pagesize,
-                      @Param("name") String name,
+                      @Param("model") String model,
                       @Param("type") int type);
 
     /** 首页：统计当前空间下的供应商模型数 */

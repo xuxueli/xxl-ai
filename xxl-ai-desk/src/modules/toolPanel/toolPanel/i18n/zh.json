@@ -54,6 +54,7 @@
       "contextMessage": "消息",
       "request": "请求",
       "response": "响应",
+      "contentChars": "{0} 字符",
       "toolArgs": "参数",
       "toolDetails": "结构化结果",
       "statusSuccess": "成功",

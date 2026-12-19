@@ -205,9 +205,6 @@ public class AgentServiceImpl implements AgentService {
         if (!ModelTypeEnum.isChat(model.getType())) {
             return Response.ofFail("所选模型不是对话模型");
         }
-        if (model.getStatus() != 0) {
-            return Response.ofFail("所选模型已停用，请重新选择");
-        }
         return Response.ofSuccess();
     }
 

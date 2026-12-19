@@ -43,7 +43,8 @@
       "copyFailed": "复制失败",
       "clear": "清空",
       "swap": "交换",
-      "useAsInput": "用作输入"
+      "useAsInput": "用作输入",
+      "stats": "字符 {0} · 行 {1}"
     },
     "json": {
       "indent": "缩进",

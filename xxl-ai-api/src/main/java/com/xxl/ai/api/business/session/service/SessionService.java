@@ -2,8 +2,10 @@ package com.xxl.ai.api.business.session.service;
 
 import com.xxl.ai.api.business.session.model.dto.SessionAttachmentDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
+import com.xxl.ai.api.business.session.model.dto.SessionEventDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
+import com.xxl.ai.api.business.session.model.entity.SessionEvent;
 import com.xxl.ai.api.business.session.model.vo.SessionConversation;
 import com.xxl.tool.response.PageModel;
 import com.xxl.tool.response.Response;
@@ -49,6 +51,11 @@ public interface SessionService {
     Response<SessionConversation> conversation(long sessionId);
 
     /**
+     * 指定消息的执行事件（公开访问，展开会话过程时按需加载）
+     */
+    Response<List<SessionEvent>> messageEvents(long sessionId, long messageId);
+
+    /**
      * 删除单条消息（公开访问）：删除用户提问时连带其后的助手回复
      */
     Response<String> deleteMsg(long sessionId, List<Long> ids);
@@ -61,9 +68,19 @@ public interface SessionService {
     PageModel<SessionDTO> pageList(long spaceId, long agentId, int offset, int pagesize, String title, String visitorId);
 
     /**
-     * 分页查询会话消息明细（消息内嵌事件，校验会话归属当前空间与 Agent）
+     * 分页查询会话消息明细（只返回消息正文，执行事件展开时按需加载；校验会话归属当前空间与 Agent）
      */
     Response<PageModel<SessionMessageDTO>> pageMsgList(long spaceId, long agentId, long sessionId, int offset, int pagesize);
+
+    /**
+     * 指定消息的执行事件（管理端，校验空间与 Agent 归属）
+     */
+    Response<List<SessionEventDTO>> messageEvents(long spaceId, long agentId, long sessionId, long messageId);
+
+    /**
+     * 批量删除会话（连带消息与事件，校验归属当前空间）
+     */
+    Response<String> delete(long spaceId, List<Long> ids);
 
     // ==================== 运行时支撑（chat 模块调用） ====================
 

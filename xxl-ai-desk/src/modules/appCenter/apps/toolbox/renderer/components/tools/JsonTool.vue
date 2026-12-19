@@ -16,6 +16,7 @@ import {
   unescapeJson,
   type JsonError
 } from '../../utils/json'
+import { textStats } from '../../utils/text'
 import { toolboxState } from '../../store'
 import CopyButton from '../CopyButton.vue'
 import ToolPane from '../ToolPane.vue'
@@ -44,6 +45,12 @@ const overLimit = computed(() => parsed.value.error?.tooLarge === true)
 
 /* 上限展示：由常量换算，避免文案与实现脱节 */
 const limitLabel = `${JSON_MAX_CHARS / 1_000_000} MB`
+
+/* 输入统计：字符数与行数 */
+const inputStatsText = computed(() => {
+  const stats = textStats(input.value)
+  return t('toolbox.common.stats', [String(stats.chars), String(stats.lines)])
+})
 
 /* 校验状态：空输入不展示 */
 const status = computed(() => {
@@ -174,7 +181,10 @@ function collapseAll(): void {
           <CopyButton :text="copyText" compact :disabled="!copyText" />
         </template>
 
-        <CodeEditor v-model="input" file-name="input.json" />
+        <div class="json-input">
+          <CodeEditor v-model="input" file-name="input.json" />
+          <div class="toolbox-stats">{{ inputStatsText }}</div>
+        </div>
       </ToolPane>
 
       <ToolPane :title="t('toolbox.common.output')">
@@ -240,6 +250,14 @@ function collapseAll(): void {
 /* 操作区弹簧：把校验状态与清空推到右侧 */
 .json-toolbar-spacer {
   flex: 1;
+}
+
+/* 输入容器：编辑器占满剩余高度，底部保留统计条 */
+.json-input {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .json-indent {

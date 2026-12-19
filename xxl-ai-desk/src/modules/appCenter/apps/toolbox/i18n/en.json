@@ -43,7 +43,8 @@
       "copyFailed": "Copy failed",
       "clear": "Clear",
       "swap": "Swap",
-      "useAsInput": "Use as input"
+      "useAsInput": "Use as input",
+      "stats": "{0} chars · {1} lines"
     },
     "json": {
       "indent": "Indent",

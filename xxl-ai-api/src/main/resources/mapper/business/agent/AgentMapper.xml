@@ -118,7 +118,7 @@
 	</select>
 
 	<select id="pageList" parameterType="java.util.HashMap" resultMap="Agent">
-		SELECT <include refid="Base_Column_List" />, s.name AS model_supplier_name, m.name AS model_name
+		SELECT <include refid="Base_Column_List" />, s.name AS model_supplier_name, m.model AS model_name
 		FROM xxl_ai_agent AS t
 		LEFT JOIN xxl_ai_supplier AS s ON t.model_supplier_id = s.id
 		LEFT JOIN xxl_ai_supplier_model AS m ON t.model_id = m.id

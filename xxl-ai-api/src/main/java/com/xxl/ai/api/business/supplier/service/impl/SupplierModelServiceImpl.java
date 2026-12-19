@@ -37,9 +37,9 @@ public class SupplierModelServiceImpl implements SupplierModelService {
      * 分页查询模型列表
      */
     @Override
-    public PageModel<SupplierModelDTO> pageList(long supplierId, int offset, int pagesize, String name, int type) {
-        List<SupplierModel> pageList = supplierModelMapper.pageList(supplierId, offset, pagesize, name, type);
-        int totalCount = supplierModelMapper.pageListCount(supplierId, offset, pagesize, name, type);
+    public PageModel<SupplierModelDTO> pageList(long supplierId, int offset, int pagesize, String model, int type) {
+        List<SupplierModel> pageList = supplierModelMapper.pageList(supplierId, offset, pagesize, model, type);
+        int totalCount = supplierModelMapper.pageListCount(supplierId, offset, pagesize, model, type);
         List<SupplierModelDTO> pageListDto = SupplierModelAdaptor.adapt2dto(pageList);
         PageModel<SupplierModelDTO> pageModel = new PageModel<>();
         pageModel.setData(pageListDto);
@@ -61,9 +61,8 @@ public class SupplierModelServiceImpl implements SupplierModelService {
     @Override
     public Response<String> insert(long supplierId, SupplierModelDTO dto) {
         SupplierModel supplierModel = SupplierModelAdaptor.adapt(dto);
-        if (supplierModel == null || StringTool.isBlank(supplierModel.getName())
-                || StringTool.isBlank(supplierModel.getModel())) {
-            return Response.ofFail("模型名称/模型标识不能为空");
+        if (supplierModel == null || StringTool.isBlank(supplierModel.getModel())) {
+            return Response.ofFail("模型标识不能为空");
         }
         supplierModel.setSupplierId(supplierId);
         supplierModel.setContextWindow(SupplierModelConstant.contextWindowOrDefault(dto.getContextWindow()));
@@ -106,9 +105,8 @@ public class SupplierModelServiceImpl implements SupplierModelService {
     @Override
     public Response<String> update(SupplierModelDTO dto) {
         SupplierModel supplierModel = SupplierModelAdaptor.adapt(dto);
-        if (supplierModel == null || StringTool.isBlank(supplierModel.getName())
-                || StringTool.isBlank(supplierModel.getModel())) {
-            return Response.ofFail("模型名称/模型标识不能为空");
+        if (supplierModel == null || StringTool.isBlank(supplierModel.getModel())) {
+            return Response.ofFail("模型标识不能为空");
         }
         supplierModel.setContextWindow(SupplierModelConstant.contextWindowOrDefault(dto.getContextWindow()));
         List<SupplierModel> existList = supplierModelMapper.listBySupplier(supplierModel.getSupplierId());
@@ -127,8 +125,8 @@ public class SupplierModelServiceImpl implements SupplierModelService {
      * 查询供应商下模型列表
      */
     @Override
-    public List<SupplierModel> listBySupplier(long supplierId) {
-        return supplierModelMapper.listBySupplier(supplierId);
+    public List<SupplierModel> listBySupplier(long supplierId, int type) {
+        return supplierModelMapper.listBySupplierType(supplierId, type);
     }
 
     /**
@@ -151,11 +149,9 @@ public class SupplierModelServiceImpl implements SupplierModelService {
             }
             SupplierModel supplierModel = new SupplierModel();
             supplierModel.setSupplierId(supplierId);
-            supplierModel.setName(modelId.trim());
             supplierModel.setModel(modelId.trim());
             supplierModel.setType(ModelTypeEnum.CHAT.getCode());
             supplierModel.setContextWindow(SupplierModelConstant.CONTEXT_WINDOW_DEFAULT);
-            supplierModel.setStatus(0);
             supplierModelMapper.insert(supplierModel);
             count++;
         }

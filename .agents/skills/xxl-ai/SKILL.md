@@ -83,7 +83,7 @@ business/harness
 ├── session   SessionTool（消息回写 + 事件写入 + 状态/指标，只做存储写入）
 ├── tool      ToolAssemblyTool（MCP + Skill + 运行时沙箱工具装配）+ BuiltinToolCatalog（内置工具目录）
 ├── runtime   RuntimePathTool、RuntimeToolFactory、SkillShellTracker（工作区隔离与执行沙箱）
-├── model     LlmModelFactory、LlmChatTool、SupplierApiTool（模型构建/调用、供应商探测）
+├── model     LlmModelFactory、LlmChatTool、ModelRequestAdvisor（每次真实模型请求快照，最内层 Advisor）、ModelStepListener、SupplierApiTool（模型构建/调用、供应商探测）
 ├── memory    MemoryTool、MemoryArchiveTool（长期记忆注入与归档）
 ├── mcp       McpClientTool、McpToolFactory
 ├── skill     SkillToolFactory、SkillSyncTool、SkillPathTool（技能物化、上传临时目录、共享目录与工具装配）
@@ -96,6 +96,7 @@ business/harness
 - **允许反向读元数据**：harness 可按 ID 经 business 的 Mapper/Service 读配置，但不把 CRUD 挪进 harness。
 - **禁止项**：`business/{module}` 不得新增 `client/rag/tool/stream` 等运行时子包，不得直接依赖 spring-ai / Milvus / MCP SDK / Redis；harness 不得新增 controller 与元数据表。
 - **命名**：harness 内新增能力优先 `XxxTool` / `XxxClient` / `XxxFactory`。
+- **逗号 ID 解析单一来源**：Agent 绑定字段（`kbIds / mcpIds / skillIds`）等逗号分隔 ID 统一走 `framework/util/IdListUtil#parseLongIds`，不在各工具工厂重复私有解析。
 - **例外**：`harness/loop/ChatTool` 按 uuid 复校 Agent 并回填消息，属对话域运行时的既定行为。运行时接口 URL 保持不变，前端 `api/` 无需改动。
 
 ### 3.2 SKILL 上传约定
@@ -146,6 +147,8 @@ business/harness
 - `tool_data` 显式携带 `source`（`builtin/mcp/rag`），由工具装配方写入，渲染层不再按工具名推断来源。
 - 知识库检索（RAG）复用 `tool` 事件：`source=rag`、`name=KnowledgeRetrieval`、`label=知识库名称`、`args={query}`、`result=命中段数与片段`、`details=[{id,score,text}]`，由 `RagTraceAdvisor` 在 `QuestionAnswerAdvisor` 检索前后写入；不新增事件类型、不建表。
 - 删除用户消息时按 `parent_message_id` 连带删除助手回复与全部事件，并重建指标。
+- **会话按需加载**：`conversation` / `pageMsgList` 只返回消息正文，不查询执行事件；展开某条消息过程时按 messageId 调 `messageEvents`（C 端 `GET /chat/session/msgEvents`、管理端 `GET /session/msgEvents`，管理端校验空间与 Agent 归属）补载。前端以 `ChatMessage.record / processLoaded / processLoading` 标记懒加载状态，`MessageTimeline` 与 `SessionTrace` 在展开时才异步拉事件。
+- **管理端会话删除**：`POST /session/delete` 接收会话 ID 集合（单条/批量），校验归属当前空间后在同一事务内级联删除「事件 → 消息 → 会话」；公开删除复用同一 `deleteCascade`。删除后当前页最后一条被删自动回退一页，被删会话的详情抽屉自动关闭。
 
 ### 4.2 状态机
 
@@ -164,6 +167,7 @@ business/harness
 1. `openRound`：插入用户消息 + 助手占位，会话置 `running`，刷新 turns。
 2. 运行提示：RAG 降级等写 `notice` 事件，并按 `notice` 事件实时下发。
 3. 模型步骤：首次增量建 `model` 事件；思考写 `llm_data.reasoning`，完整响应写 `llm_data.response`（`content` 按顺序包含 `thinking` / `text` / `toolCall` 块，并带 `finishReason`）；工具调用由 `LlmChatTool` 从流式响应中按 id 去重收集，随步骤一起落库，保证「模型响应」能看到完整返回。
+3.1 **模型请求快照（按步骤）**：`ModelRequestAdvisor`（`StreamAdvisor`，order `LOWEST_PRECEDENCE - 1`，位于 `ToolCallingAdvisor` 最内层）在每次真实模型请求前读取 `ChatClientRequest.prompt().getInstructions()`，经 `ModelStepListener#onModelRequest` 回调；抓取范围包含 RAG 注入后的 system、历史消息、助手 `toolCall` 与工具 `tool` 结果。`ChatEventCodec#buildRequestTrace` 只输出 `request: {"messages":[{role,content}]}`，system 提示词并入首条 message，无顶层 `systemPrompt`；`StepBuffer` 在步骤开启时固定本步骤 `requestTrace`，后续步骤/重试的新请求不会覆盖当前步骤；当前 request 完整落库不做长度截断（若恢复过滤，应截断并追加截断提示 + `warn` 日志）。
 4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。工具开始执行同时作为轮次分界：`LlmChatTool` 结算当前模型步骤并开启下一轮，保证「步骤 = 一次模型请求 + 其工具」，Spring AI 内部工具循环下同样成立；无正文的工具轮次由 `ChatTool` 在工具开始时先开启步骤（`currentStep == null` 时幂等开步），并在工具开始执行时记录模型响应结束时刻，步骤耗时只计模型请求（不含工具执行），避免出现 0 耗时步骤。
 5. 知识库检索：`RagTraceAdvisor` 在每次模型请求前包装 `QuestionAnswerAdvisor`，把检索过程写为 `source=rag` 的 `tool` 事件（`running` 先开步骤、`success/error` 回填命中片段与耗时）。它发生在模型请求前、属于当前步骤：**不作为轮次分界**，也不截断步骤耗时；模型事件先于检索事件落库，前端展示时固定把 `ragSearch` 排到步骤最前。
 6. 终态：写消息终态 + `notice/retry/error` 事件；助手正文只取最后一个模型步骤（截断取最后一步半截正文），过程正文只留 `model` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
@@ -173,7 +177,7 @@ business/harness
 
 ### 4.4 重试与终止判定
 
-- 重试循环在 `ChatTool#handleTask`：每次尝试重新装配上下文并重放工具调用，再调用 `LlmChatTool#chat`（与 Desk 的原上下文续写不同）。
+- 重试循环在 `ChatTool#handleTask`：每次尝试重新装配上下文并重放工具调用，再调用 `LlmChatTool#chat(ChatRequest, ChatCallbacks)`（与 Desk 的原上下文续写不同）；`ChatRequest` 收拢模型运行时/会话标识/系统指令/历史/当前输入/图片/工具/RAG Advisor，`ChatCallbacks` 收拢思考/正文/工具/模型步骤回调，`ChatCallbacks.NONE` 用于记忆生成等无工具无回调的纯文本聚合场景。
 - **失败重试（对齐 Desk）**：所有未产生正文的异常统一重试，连续失败上限 5 次（首次 + 最多 4 次重试），间隔 3s；每次失败写 `retry` 事件，并按 `retry` 事件实时下发；失败尝试的正文不进入最终消息；仅达到连续失败上限才落 `error` 终态并展示原因。
 - **无不可重试错误**：所有未完成异常一律进入重试，不拆状态码 / 鉴权关键字；未产生正文的 `Throwable` 进入重试，已产生正文且未收到结束原因的传输中断按 `truncated` 结束，不做错误类型分类。模型结束原因由 `ChatFinishReasonEnum` 按 Spring AI 标准分类判定，仅明确失败（`FILTERED`、供应商原始 `error/failed`）转异常，其余分类放过并视为终止边界。
 - `failures` 是单轮局部连续计数：成功即结束本轮并置 `failure=null`，下一轮从 0 开始；达到 `MAX_CONSECUTIVE_FAILURES=5` 或用户取消才退出。
@@ -181,6 +185,7 @@ business/harness
 - 失败步骤即回落库：`LlmChatTool` 在「无正文的中断」时同步回调 `ModelStepListener#onStepError`，由 `ChatTool` 以 `error`（用户已终止时 `aborted`）收敛该 `model` 事件并回填已产生的思考 / 正文 / 用量；`closeFailedAttempt` 只兜底尚未关闭的步骤与工具。
 - 达到上限：写 `error` 事件（`chat_retry_final` 带次数与原因），消息 `error`、会话 `failed`，继续下发 `session` 与 `done/error` 并 ACK。
 - 用户终止：`cancelTask(sessionId)` 置 `RunContext.cancelled` → 中断生成线程 → 取消 shell 进程；重试循环检测到取消立即退出（用户终止不计失败终态），只把消息状态置 `aborted`、会话置 `aborted` 并下发 `session/done`（不写终止提示事件、不回写指标）。本节点无在途生成（排队中 / 跨节点）时，`cancelTask` 兜底把该会话 running 消息置 `aborted` 并补发 `session/done`，避免排队任务继续生成、前端等满超时；跨节点的在途生成由执行节点的终止感知线程（`checkCancelled`，5s）比对 DB 状态后终止。
+- 终止写结果流：生成线程被中断后，回调写 Redis 结果流前由 `ChatSseMessageQueueTool#writeMessage` 临时清除中断标记并在完成后恢复；写入过程中因终止而中断失败则跳过该条中间事件，避免 Lettuce 抛 `RedisSystemException: Redis command interrupted` 并触发 Spring AI `MessageAggregator` 聚合错误日志；`ChatTool` 捕获终止异常后先清除中断标记再执行失败收尾与写库，终态 `session/done` 在清理后正常补发。
 - `finishReason` 分类：`COMPLETED/TRUNCATED` 为终止边界，`TOOL_CALL` 为正常中间结束，`FILTERED` 与供应商原始 `error/failed` 转异常重试，`OTHER/UNSPECIFIED` 放过；已收到终止边界后的流尾异常只记 `warn` 忽略，未完成前的异常才进入重试。
 - 启动不做全量恢复：集群部署下逐节点启动会把其它节点的在途生成误判为失败；遗留运行态由 `reclaimTasks`（未 ACK 回收，仅认领无活动心跳任务）与 `timeoutProcess`（SSE/续传时超时收尾，需无活动心跳）处理。
 
@@ -209,7 +214,7 @@ business/harness
 - 上下文已用：每次请求先按「系统提示词 + 工具定义 + 会话消息」估算写入，模型返回后再与供应商提示词 Token（input + cacheRead + cacheWrite）取较大值；供应商未上报用量（失败 / 中断）时保留估算，重建时也按模型事件取较大值，避免占用被清零。
 - 由 `SessionTool` 按事件增量投影；`lastEventId` 与事件最大 ID 不一致时按事件全量重建。
 - 模型事件在步骤开始时创建，ID 可能小于本轮工具事件；工具先结束会推进 `lastEventId`，因此 `applySessionModelEvent` **不得**按 `lastEventId` 跳过模型统计，否则 steps/Token 会丢失。
-- 会话观测读取前调用 `ensureMetrics`，校验 `steps` 与 model 事件数、`turns` 与用户消息数、`lastEventId` 与最大事件 ID，不一致时全量重建。
+- 会话观测读取前调用 `ensureMetrics`，校验 `steps` 与 model 事件数、`turns` 与用户消息数、`lastEventId` 与最大事件 ID，不一致时全量重建；全量重建使用 `listMetricsBySessionId` 只查指标列（`id/event_type/duration_ms/token_data`），不读取 `llm_data / tool_data` 大字段。
 - 模型步骤/工具结束回写事件；正文与步骤按 3s 节流回写快照。
 
 ### 4.7 SSE 协议与事件约定
@@ -265,7 +270,8 @@ business/harness
 - **提示分层**：`notice / retry / error` 事件映射为过程片段，与 Desk 一致只用文字颜色区分：`retry` 警告色、`error` 红色、`notice` 普通文字；不设独立提示行、图标行或整块底色。人工终止 / 截断提示已落正文或 `error` 字段时，过程里不重复展示。
 - **实时流**：`thinking` 按 `eventId`（model 事件）归并、`notice`/`retry` 按事件独立成段、工具事件按 `stepNo` 归属并按 `toolCallId` 跨步骤 upsert；正文增量进入当前步骤并作为最终正文，工具开始时降级为过程。`done/error` 后统一回读数据库重建。
 - **渲染**：`chat/components/MessageTimeline.vue` 渲染过程（思考 / 工具 / 过程正文 / 提示）折叠区 + 最终正文 + 失败 / 截断提示；`chat/composables/useToolView.ts` 只解析 args 并委托注册表；思考 / 工具折叠，完成后过程默认折叠，同一轮共用一个展开槽位；思考区生成中与完成后展开时均吸底（展开后直接看最新内容），用户上翻后暂停跟随。
-- **会话轨迹**：`chat/components/SessionTrace.vue` 复用同一 `buildMessageSteps` 与 `stepView` 注册表，管理端会话明细按「消息 → 步骤 → 事件」三层树 + 右侧详情（正文 / 模型请求 / Token / 上下文 / 工具参数结果）展示；正文支持「正文 / 预览」切换（预览复用 `MarkdownView`，由 `SessionDTO.agentUuid + visitorId` 提供 `fileLinkBase`，文件卡片与聊天区一致），步骤节点不展示图标，窄屏由底部横向滚动条左右拖动；不再单独维护时间线渲染。
+- **会话轨迹**：`chat/components/SessionTrace.vue` 复用同一 `buildMessageSteps` 与 `stepView` 注册表，管理端会话明细按「消息 → 步骤 → 事件」三层树 + 右侧详情（正文 / 模型请求 / Token / 上下文 / 工具参数结果）展示；进入明细只加载正文，未加载事件的助手消息节点挂加载占位子节点，展开消息节点时按 messageId 异步拉取事件并缓存（`eventsByMessage` 有键即已加载，占位节点点击不进入详情）；树数据重建后按 `expandedKeys` 恢复用户展开态并关闭展开/折叠动画，避免加载后闪开又折叠；切换会话清理事件缓存与展开态，切页清理失效消息缓存。正文支持「正文 / 预览」切换（预览复用 `MarkdownView`，由 `SessionDTO.agentUuid + visitorId` 提供 `fileLinkBase`，文件卡片与聊天区一致），步骤节点不展示图标，窄屏由底部横向滚动条左右拖动；不再单独维护时间线渲染。
+- **轨迹文本块**：`chat/components/TraceText.vue` 统一承载会话明细的正文、错误、请求、响应、参数、结果、结构化详情；悬停显示浮动「复制 / 已复制」按钮（复用 `utils/clipboard#copyText`），错误态仅改变文字颜色，正文类不限高随详情区滚动。
 - 思考统一显示「推理思考」，运行中仅切换图标为加载态并展示 `ThinkingTicker` 跑马灯（尾部 120 字、26px/s、双份无缝、减少动效静态）。
 - 工具成功态使用 `.step-tool.success`；Markdown 正文 `14px / 1.75`，表格 `13px`，字体栈与 Desk 一致。
 
@@ -277,13 +283,15 @@ business/harness
 - 未指定有效会话（无合法路径/查询 sessionId）时进入新建会话首页，不自动跳转运行中旧会话；进入带 sessionId 的会话（含刷新）若存在 `running` 助手消息则 `resumeGenerating` 自动续传。
 - 离开会话只断前台流并递增 token，后端继续生成；切换 / 卸载时清理对账定时器。
 - 页面状态按职责收敛到 composable：`useSessionReconcile`（5s 兜底对账）、`useSessionStatusRefresh`（后台会话状态轮询）、`useMessageQueue`（发送队列）、`useChatDraft`（按会话草稿）、`useSessionTitle`（标题编辑）；`pages/index.vue` 只保留页面编排与模板，发送 / 流式回调仍在页面闭环。
-- 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。
+- 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。会话右侧轮次导航轨（`ConversationRail`）悬浮预览 `pointer-events: none`，但轨道热区位于右侧；`.chat-body` 右侧必须预留轨道宽度（`padding-right` 44px），避免消息操作按钮（如「编辑后重答」）落入轨道热区被预览卡与轨道抢走点击。
 - 管理端会话明细固定使用 `SessionTrace`（消息 → 步骤 → 事件三层树 + 右侧详情），正文、模型请求、Token、上下文与工具参数结果都在右侧查看；聊天区不再为管理端提供折叠态变体。管理端消息分页按时间正序（从早到晚），后端直接按 id 正序取页，前端不得再对页内结果排序。
 
 ## 5. 会话文件与工具面板
 
 - 工作区：`{xxl-ai.runtime.root}/space_{spaceId}/projects/agent_{agentId}/user_{visitorId}/`；会话上传固定落 `<workspace>/tmp`。
-- 消息附件：`xxl_ai_session_message.attachments_json` 只存 `name/path/size/kind`，`path` 为工作区相对路径（如 `tmp/报表.xlsx`），禁止存服务器绝对路径；模型上下文路径块由 `ContentTool#buildUserContent` 统一生成，不写回消息正文。
+- 消息附件：`xxl_ai_session_message.attachments_json` 只存 `name/path/size/kind`，`path` 为工作区相对路径（如 `tmp/报表.xlsx`），禁止存服务器绝对路径；消息正文只存用户原始输入。**只有 `attachments_json` 中的上传附件参与模型输入装配；正文里手写的相对路径只作为普通文本，不会自动识别为图片附件（与 Desk 一致）。**
+- 多模态附件装配（`AttachmentContentTool`，当前轮与历史共用唯一入口）：当前模型 `ModelTagEnum#isMultimodal(runtime.getTags())` 为 true 时，附件若在工作区内为真实图片（`ChatFileKindEnum#imageMimeOf` 判定，范围对齐 Desk）且 ≤10MB，则读取字节包装为 Spring AI `Media` 直传 LLM，且不重复附带该图片路径块；非图片、非多模态、超限、越界、软链逃逸、文件缺失或读取失败统一回退为工作区相对路径块（文案 `harness_file_attachments_title/hint`），由 LLM 用文件工具读取。
+- 当前轮与历史装配：`ChatServiceImpl#send` 队列只投递原始正文（不预拼附件路径，也不投递图片数据）；worker `ChatTool#llmChat` 按助手 `parent_message_id` 读取用户消息正文与 `attachments_json`，经 `ContentTool#buildUserPrompt` 构建当前轮；历史由 `ContentTool#loadHistory(sessionId,msgId,workspace,multimodal)` 按当前模型多模态能力重建（助手消息不带图片）；每次重试从 DB / 工作区重新构建；图片 Base64 不进入 Redis 任务、SSE、`llm_data` 与 `requestTrace`；LLM 请求经 `LlmChatTool#buildMessages` 用 `UserMessage` + `Media` 下发（`Media` 使用字节数组，由 Spring AI 生成 data URL）。
 - 文件接口：`ChatFileController` 只保留 `/chat/file/upload|list|delete`；文件内容由 `business/chat/config/WorkspaceFileResourceConfig` 挂载 `/chat/file/{uuid}/{visitorId}/{path}`（`ResourceHttpRequestHandler` + 自定义 `PathResourceResolver`），Range / ETag / MIME / 缓存交给框架。
 - 挂载层职责：resolver 只拆 URL 段，工作区边界与真实文件校验调 `ChatFileService#resolve`，禁止自拼路径；文本类（html/css/js/json/xml 之外）统一 `text/plain`，HTML / SVG 追加 `CSP: sandbox`，所有响应带 `nosniff` 与 `ACAO: *`。
 - 前端地址：`chatApi.workspaceFileBase / workspaceFileUrl` 统一拼挂载地址；Markdown 只认固定前缀 `xxl-ai-desk-file://`，由 `utils/markdown.ts` 替换为挂载地址，覆盖 `image` / `link` 与原始 HTML 的 `src/href/poster/srcset`。
@@ -293,6 +301,7 @@ business/harness
 - 工具面板位于会话页右侧：顶部栏横跨对话区与工具面板，左侧会话列表保持整页 100% 高度；面板默认 50% 宽，支持拖拽、双击间隔栏还原、放大 / 还原；文件树与右侧预览的间隔条双击还原默认 240px。
 - 文件 Tab 顶部工具栏占据整行：文件树展开 / 折叠（方框 + 分隔线 + 左右箭头）、相对路径面包屑、文件体积、新页面打开、下载；文件树默认展开，折叠时开关图标保留浅色背景。
 - 文件 Tab 激活时每 3s 静默刷新根目录、已展开目录与当前文件内容；切到其它 Tab / 关闭面板 / 组件卸载立即停止；音视频播放不得被轮询强制重置。
+- 文件树右键菜单在「删除」上方提供「复制」：复制目标节点的工作区相对路径（文件夹同理），菜单展示平台快捷键（macOS `⌘C` / 其它 `Ctrl+C`）；`Cmd/Ctrl + C` 优先复制右键菜单目标，否则复制当前选中文件，输入框 / 可编辑区域 / 文本选区保留浏览器默认复制行为。
 
 ## 6. 会话观测
 
@@ -303,11 +312,14 @@ business/harness
 - 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionTool#applySessionContextBreakdown` 与 `applySessionModelEvent` 维护（消息分项 = 已用 - 系统提示词 - 工具定义），已用取请求组成估算与供应商提示词 Token 的较大值。
 - 观测 Tab 激活时 3s 轮询，切换 Tab / 关闭面板停止；无会话时显示「请选择会话」。
 
-## 7. 供应商模型上下文窗口
+## 7. 供应商模型上下文窗口与标签
 
-- `xxl_ai_supplier_model.context_window` 默认 `1000000`；空值 / 非法值保存时回退默认值，后端以 `SupplierModelConstant#contextWindowOrDefault` 为单一来源。
-- 模型类型编码保持历史兼容：`0-对话、1-嵌入`，扩展 `2-通用、3-文生图`；会话 / Agent 可选类型为 `0/2`，由 `ModelTypeEnum#isChat` 判断。
-- 前端 `SupplierModel` 维护 `contextWindow`；表格展示上下文窗口，编辑表单留空即使用默认值并展示默认值提示。
+- `xxl_ai_supplier_model.context_window` 默认 `1000000`；空值 / 非法值保存时回退默认值，后端以 `SupplierModelConstant#contextWindowOrDefault` 为单一来源；前端编辑表单上下文窗口输入宽度 50%，留空使用默认值并展示提示。
+- 模型表字段：`model`（模型标识，展示与搜索唯一来源）、`type`、`tags`（逗号分隔）、`context_window`；模型不再有 `name`（模型展示名称）与 `status`（模型状态）字段，状态统一由供应商 `xxl_ai_supplier.status` 维护（0-正常 / 1-停用），运行时加载与 Agent / 知识库关联校验只判供应商状态；供应商模型分页搜索按 `model` 模糊匹配。
+- 模型类型：`ModelTypeEnum` 声明顺序 `CHAT(0, "会话模型") / EMBEDDING(1, "嵌入模型") / TEXT_TO_IMAGE(2, "文生图模型")`，编码连续；`ModelTypeEnum#isChat` 仅 code 0，前端 `isChatModelType` 同步；模型类型下拉按枚举顺序展示，新增模型默认选中第一个会话模型。
+- 模型标签：`ModelTagEnum` 声明 `REASONING("reasoning", "推理", {CHAT})` 与 `MULTIMODAL("multimodal", "多模态", {CHAT, EMBEDDING, TEXT_TO_IMAGE})`（字符串编码不实现 `EnumTool.IEnum`），统一提供 `normalize / parse / format / isMultimodal / isApplicable`；`tags` 在库内与 `SupplierRuntime` 存逗号字符串、DTO 为 `List<String>`，切换模型类型移除不适用标签；`SupplierModelConstant` 只保留上下文窗口默认值/归一。前端把 `MODEL_TAGS / MODEL_TAG_TYPES / isModelTagApplicable / normalizeModelTags` 收敛在 `supplier/types/supplierModel.ts`（对齐 Desk `common/shared/model.ts`），`model.vue` 复用共享定义与 i18n 文案。云版 `multimodal` 决定图片附件是否直传（`AttachmentContentTool`），`reasoning` 目前仅作元数据展示与归一，不注入 Spring AI 请求参数。
+- 业务关联下拉过滤：`SupplierController#listBySpace` 增加可选 `modelType`，只返回 `status=0` 的正常供应商，`modelType>=0` 时还要求其下存在该类型模型；`SupplierModelController#listBySupplier` 增加可选 `type` 过滤模型；Agent 使用会话模型（`listBySpace(0)` + `listBySupplier(supplierId, 0)`，默认选第一个会话模型），知识库使用嵌入模型（`listBySpace(1)` + `listBySupplier(supplierId, 1)`）。
+- 预设模型 `deepseek-v4.1-flash` 标签为 `reasoning,multimodal`；前端模型列表展示模型标签列，编辑弹窗使用按模型类型过滤的多选标签。
 
 ## 8. 需求落盘（xxl-ai-spec）
 
@@ -709,7 +721,7 @@ if (role == ADMIN) {
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
 - [ ] 资源权限：`read-only` 仅装配 `Read`，`workspace-write` 按 `tool_types`（`fileTerminal`）装配 `Read/Write/Edit/Bash`，`full-access` 保持预留；系统指令按权限注入。
 - [ ] 会话状态实时落 `xxl_ai_session.status`；消息状态由 `xxl_ai_session_message.status` 表达；前端忙碌态由 `pending = status === 'running'` 派生，无并行发送/运行标记。
-- [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；`model.llm_data.response` 含思考 / 正文 / `toolCall` 块，`source=rag` 的检索事件按模型步骤归属且不作为轮次分界；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
+- [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；`model.llm_data.response` 含思考 / 正文 / `toolCall` 块，`source=rag` 的检索事件按模型步骤归属且不作为轮次分界；`model.llm_data.request` 由 `ModelRequestAdvisor` 每次真实模型请求前抓取，只含 `messages`（system 首条、RAG 注入、历史、`toolCall` 与 `tool` 结果），每步固定各自快照不被后续请求覆盖；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
 - [ ] SSE 终态不丢失：终态写入分段容错并保证下发 `session/done`；前端生成中兜底对账，后端已终态时回读并断开残留流。
 - [ ] 生成失败展示可读原因：error 事件补充供应商 / 模型上下文，前端 error 始终可见，事件缺失时回退 `message.error`；未产生正文的异常统一重试，连续失败达到 5 次才终止；已产生正文的传输中断按 `truncated` 收敛。
 - [ ] 重试计数为单轮连续失败：成功即结束本轮并清零，下一轮重新计数；用户终止不计失败终态。
@@ -718,13 +730,15 @@ if (role == ADMIN) {
 - [ ] 超时矩阵生效：模型请求建连 1min / 空闲读 5min / 整轮 10min、Spring AI 工具上限单工具 500 / 单轮 2000、SSE 连接 180s（前端自动续传）、结果流 TTL 600s、生成超时结算 30min 且无活动心跳、任务回收 31min 且无活动心跳、前端无限续传（退避封顶 3s） / 对账 5s。
 - [ ] 模型流尾部异常与真实失败区分：已到终止边界只记 `warn`，未完成才进入重试；失败步骤保留已收到的用量与耗时。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
-- [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离。
+- [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离；仅 `attachments_json` 中的上传附件参与装配，正文手写路径不自动识别为图片；多模态图片（真实文件、工作区内、≤10MB、图片扩展名）直传 `Media` 且不重复附路径块，其余统一回退路径块；历史按当前模型多模态能力重建，Base64 不进队列 / SSE / 事件 / 请求快照；正文手写路径与上传附件行为与 Desk 一致。
 - [ ] 文件内容只用挂载路由输出：resolver 调 `ChatFileService#resolve`，不自拼路径；文本类 `text/plain`，HTML / SVG 带 `CSP: sandbox`。
 - [ ] Markdown 只认固定前缀 `xxl-ai-desk-file://`（链接 / 图片 / 原始 HTML 属性），由前端替换为挂载地址；卡片给预览与下载两个入口。
 - [ ] `ContentTool#fileDeliveryPrompt` 使用固定前缀，不注入真实域名；路径式地址逐段编码。
 - [ ] 工具面板顶部栏横跨对话区，左侧会话列表整页高度；文件树默认展开、3s 刷新仅在文件 Tab 激活时运行。
 - [ ] 会话观测读取 `metrics/context`，展示 TPS、缓存命中与上下文分项；轮询仅观测 Tab 激活时运行。
-- [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型 `0/2` 可用于会话，嵌入仍为 `1`。
+- [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型仅 `0-会话 / 1-嵌入 / 2-文生图`（编码连续，默认首个会话模型）；模型无 `name` / `status`（供应商状态为准）；模型标签由 `ModelTagEnum` 管理（`reasoning` 仅会话、`multimodal` 全类型），前端标签共享定义收敛在 `supplier/types/supplierModel.ts`；Agent 仅展示含会话模型的正常供应商及其会话模型，知识库仅展示含嵌入模型的正常供应商及其嵌入模型；模型标签 `multimodal` 直传图片，`reasoning` 仅元数据。
+- [ ] 会话读取按需：进入会话只查正文，展开过程时才查该消息事件；同一会话不重复加载、切页/切会话清理缓存与过期响应；会话明细长文本（正文/请求/响应/参数/结果/详情）悬停显示浮动复制按钮。
+- [ ] 管理端会话支持单条/批量删除，后端校验空间归属并事务级联清理「事件 → 消息 → 会话」，删除后回退/关闭受影响页与抽屉；全量指标重建只查指标列不读大字段。
 - [ ] 管理端会话明细使用会话轨迹（消息 → 步骤 → 事件），按时间正序（从早到晚）分页，模型请求 / Token / 上下文与工具明细可在右侧查看。
 
 ### 15.7 联调与交付
@@ -739,11 +753,12 @@ if (role == ADMIN) {
 - API / 类型样例：`xxl-ai-ui/src/modules/framework/system/config/{api,types}/index.ts`
 - 枚举与文案：`xxl-ai-ui/src/composables/useEnumOption.ts`、`xxl-ai-ui/src/i18n/locales/{zh,en}.json`
 - 菜单 / 权限注册：`xxl-ai-api/.../framework/constant/enums/XxlRoleEnum.java`
-- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/{types/step.ts,config/stepView.ts,composables/useToolView.ts,utils/turnSteps.ts,components/MessageTimeline.vue}`
-- 对话运行时拆分：`xxl-ai-api/.../harness/loop/{ChatTool,ChatTaskQueueTool,ChatSseMessageQueueTool,ChatAliveTool,ChatEventCodec,ChatEventEnum}.java`
+- 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/{types/step.ts,config/stepView.ts,composables/useToolView.ts,utils/turnSteps.ts,components/MessageTimeline.vue,components/SessionTrace.vue,components/TraceText.vue}`
+- 对话运行时拆分：`xxl-ai-api/.../harness/loop/{ChatTool,ChatTaskQueueTool,ChatSseMessageQueueTool,ChatAliveTool,ChatEventCodec,ChatEventEnum}.java`、`xxl-ai-api/.../harness/model/{LlmChatTool,ModelRequestAdvisor,ModelStepListener}.java`
+- 会话按需加载与删除：`xxl-ai-ui/src/modules/business/session/{api/index.ts,types/index.ts,pages/index.vue}`、`xxl-ai-ui/src/modules/business/chat/{api/index.ts,components/MessageTimeline.vue,components/SessionTrace.vue}`、`xxl-ai-api/.../business/session/{controller/SessionController.java,service/impl/SessionServiceImpl.java}`、`xxl-ai-api/.../business/chat/controller/ChatSessionController.java`
 - 对话流式与前端的续传：`xxl-ai-ui/src/modules/business/chat/composables/useChatStream.ts`、`config/streamEvent.ts`、`pages/index.vue#init/resumeGenerating/dispatchRound`
 - 知识库检索事件：`xxl-ai-api/.../harness/rag/{RagTool,RagTraceAdvisor}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/.../business/chat/{config/stepView.ts,utils/turnSteps.ts}`
 - 对话页面状态：`xxl-ai-ui/src/modules/business/chat/composables/{useSessionReconcile,useSessionStatusRefresh,useMessageQueue,useChatDraft,useSessionTitle}.ts`
 - SKILL 压缩包解析：`xxl-ai-api/.../business/skill/service/impl/SkillArchiveParser.java`
 - 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,config/WorkspaceFileResourceConfig,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`xxl-ai-ui/src/utils/{fileTypes,markdown}.ts`
-- 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionTool.java`、`xxl-ai-api/.../business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum}.java`
+- 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionTool.java`、`xxl-ai-api/.../business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum,enums/ModelTagEnum}.java`

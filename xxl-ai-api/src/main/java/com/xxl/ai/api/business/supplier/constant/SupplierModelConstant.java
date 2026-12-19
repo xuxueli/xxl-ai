@@ -1,7 +1,7 @@
 package com.xxl.ai.api.business.supplier.constant;
 
 /**
- * 供应商模型常量
+ * 供应商模型常量（上下文窗口默认值）
  *
  * @author xxl-ai 2026-12-06
  */

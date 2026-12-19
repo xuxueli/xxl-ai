@@ -29,16 +29,17 @@ export const supplierModelApi = {
   },
 
   /**
-   * 查询供应商下模型列表（下拉选择）
+   * 查询供应商下模型列表（下拉选择，可按模型类型过滤）
    *
    * @param supplierId 供应商主键
+   * @param type 模型类型（0-会话、1-嵌入、2-文生图），不传返回全部
    * @returns 模型列表
    */
-  listBySupplier(supplierId: number): Promise<Response<SupplierModel[]>> {
+  listBySupplier(supplierId: number, type?: number): Promise<Response<SupplierModel[]>> {
     return request({
       url: '/supplier/model/listBySupplier',
       method: 'get',
-      params: { supplierId }
+      params: { supplierId, type }
     })
   },
 

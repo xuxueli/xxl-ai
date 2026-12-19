@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.session.controller;
 
 import com.xxl.ai.api.business.session.model.dto.SessionDTO;
+import com.xxl.ai.api.business.session.model.dto.SessionEventDTO;
 import com.xxl.ai.api.business.session.model.dto.SessionMessageDTO;
 import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.ai.api.business.space.model.SpaceContext;
@@ -10,10 +11,13 @@ import com.xxl.tool.response.PageModel;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 对话 Controller（B端管理）：按业务空间查看访客对话列表与消息明细（对话管理菜单）
@@ -67,6 +71,38 @@ public class SessionController {
             return Response.ofFail(spaceResp.getMsg());
         }
         return sessionService.pageMsgList(spaceResp.getData().getSpaceId(), agentId, sessionId, offset, pagesize);
+    }
+
+    /**
+     * 单条消息的执行事件（管理端，展开会话过程时按需加载）
+     */
+    @RequestMapping("/msgEvents")
+    @XxlSso(permission = "session:default")
+    public Response<List<SessionEventDTO>> msgEvents(HttpServletRequest request,
+                                                     @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                                     @RequestParam(required = false, defaultValue = "0") long agentId,
+                                                     @RequestParam("sessionId") long sessionId,
+                                                     @RequestParam("messageId") long messageId) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            return Response.ofFail(spaceResp.getMsg());
+        }
+        return sessionService.messageEvents(spaceResp.getData().getSpaceId(), agentId, sessionId, messageId);
+    }
+
+    /**
+     * 批量删除会话（连带消息与事件）
+     */
+    @RequestMapping("/delete")
+    @XxlSso(permission = "session:default")
+    public Response<String> delete(HttpServletRequest request,
+                                   @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                   @RequestBody List<Long> ids) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            return Response.ofFail(spaceResp.getMsg());
+        }
+        return sessionService.delete(spaceResp.getData().getSpaceId(), ids);
     }
 
 }

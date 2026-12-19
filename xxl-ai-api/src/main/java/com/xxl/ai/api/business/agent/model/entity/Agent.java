@@ -16,7 +16,7 @@ public class Agent {
     private long modelSupplierId;   /* 模型供应商ID */
     private String modelSupplierName;   /* 模型供应商名称 */
     private long modelId;           /* 模型ID */
-    private String modelName;       /* 模型名称（联查展示） */
+    private String modelName;       /* 模型标识（联查展示） */
     private String systemPrompt;    /* 系统指令 */
     private String kbIds;           /* 知识库ID集合(逗号分隔) */
     private String mcpIds;          /* MCP ID集合(逗号分隔) */

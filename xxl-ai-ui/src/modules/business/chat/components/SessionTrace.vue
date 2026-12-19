@@ -6,23 +6,30 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElTree } from 'element-plus'
 import { t } from '@/i18n'
+import modal from '@/utils/modal'
 import MarkdownView from './MarkdownView.vue'
+import TraceText from './TraceText.vue'
 import { stepIcon, stepTitle } from '../config/stepView'
 import { toolArgsText, toolView } from '../composables/useToolView'
 import { buildMessageSteps } from '../utils/turnSteps'
 import { isToolKind } from '../types/step'
+import { sessionApi } from '@/modules/business/session/api'
 import type { Step, StepItem } from '../types'
 import type { SessionEvent, SessionMessage } from '@/modules/business/session/types'
 
 const props = defineProps<{
-  /** 当前页消息（含 events） */
+  /** 当前页消息（仅正文，执行事件展开消息节点时按需加载） */
   messages: SessionMessage[]
+  /** 会话主键：按需加载消息执行事件 */
+  sessionId?: number
+  /** Agent 主键：管理端事件接口归属校验 */
+  agentId?: number
   /** 工作区文件地址前缀：Markdown 预览中的文件卡片与聊天区一致 */
   fileLinkBase?: string
 }>()
 
-/** 轨迹节点类型：消息 / 步骤 / 事件 */
-type TraceNodeKind = 'message' | 'step' | 'item'
+/** 轨迹节点类型：消息 / 步骤 / 事件 / 事件加载占位 */
+type TraceNodeKind = 'message' | 'step' | 'item' | 'loading'
 
 /** 轨迹节点 */
 interface TraceNode {
@@ -39,6 +46,14 @@ interface TraceNode {
 
 /** 当前选中节点 */
 const selectedKey = ref('')
+
+/** 用户展开的节点 key：树数据重建后据此恢复展开态，避免加载事件后闪开又折叠 */
+const expandedKeys = ref<string[]>([])
+
+/** 按消息缓存执行事件：有键即表示已加载，仅展开消息节点时才查询该消息的事件 */
+const eventsByMessage = ref<Record<number, SessionEvent[]>>({})
+/** 正在加载事件的消息（非响应式，仅做并发去重） */
+const loadingEventIds = new Set<number>()
 
 /** 消息正文展示方式：正文（原文）/ 预览（Markdown 渲染） */
 const contentMode = ref<'text' | 'preview'>('text')
@@ -79,12 +94,28 @@ function messageNode(message: SessionMessage, children?: TraceNode[]): TraceNode
   }
 }
 
-/** 构建消息 → 步骤 → 事件树 */
+/** 未加载事件时的占位子节点：保留可展开入口，展开后异步加载该消息的事件 */
+function loadingNode(messageId: number): TraceNode {
+  return {
+    key: `loading:${messageId}`,
+    kind: 'loading',
+    label: t('business.chat.trace.loadingEvents'),
+    meta: '',
+    status: ''
+  }
+}
+
+/** 构建消息 → 步骤 → 事件树：助手消息按需加载事件后才生成步骤 */
 const tree = computed<TraceNode[]>(() => props.messages.map((message) => {
   if (message.role !== 'assistant') {
     return messageNode(message)
   }
-  const steps = buildMessageSteps(message, message.events)
+  const messageId = message.id ?? 0
+  const events = eventsByMessage.value[messageId]
+  if (events === undefined) {
+    return messageNode(message, [loadingNode(messageId)])
+  }
+  const steps = buildMessageSteps(message, events)
   const stepNodes = steps.map((step) => ({
     key: `s:${step.id}`,
     kind: 'step' as const,
@@ -104,6 +135,78 @@ const tree = computed<TraceNode[]>(() => props.messages.map((message) => {
   }))
   return messageNode(message, stepNodes)
 }))
+
+/** 记录展开 / 收起状态 */
+function setExpanded(key: string, expanded: boolean): void {
+  const keys = expandedKeys.value.filter((item) => item !== key)
+  if (expanded) {
+    keys.push(key)
+  }
+  expandedKeys.value = keys
+}
+
+/** 展开消息节点：记录展开态并异步加载该消息的步骤事件 */
+function onNodeExpand(node: TraceNode): void {
+  setExpanded(node.key, true)
+  if (node.kind !== 'message' || node.message?.role !== 'assistant' || node.message.id == null) {
+    return
+  }
+  void loadMessageEvents(node.message.id)
+}
+
+/** 收起消息节点：同步展开态记录 */
+function onNodeCollapse(node: TraceNode): void {
+  setExpanded(node.key, false)
+}
+
+/** 按消息异步加载步骤事件：仅展开的消息才查询该消息的事件 */
+async function loadMessageEvents(messageId: number): Promise<void> {
+  const sessionId = Number(props.sessionId) || 0
+  if (!sessionId || loadingEventIds.has(messageId) || eventsByMessage.value[messageId] !== undefined) {
+    return
+  }
+  loadingEventIds.add(messageId)
+  try {
+    const res = await sessionApi.msgEvents(sessionId, messageId, props.agentId)
+    /* 读取期间已切换会话：丢弃结果，避免旧会话事件覆盖当前轨迹 */
+    if ((Number(props.sessionId) || 0) !== sessionId) {
+      return
+    }
+    eventsByMessage.value = {
+      ...eventsByMessage.value,
+      [messageId]: [...(res.data ?? [])].sort((a, b) => a.id - b.id)
+    }
+    /* 树数据从加载占位节点切换为步骤节点后，按用户展开记录恢复展开态 */
+    await nextTick()
+    if (expandedKeys.value.length > 0) {
+      expandedKeys.value = [...expandedKeys.value]
+    }
+  } catch (cause) {
+    modal.msgError(t('business.chat.trace.loadEventsFailed', [(cause as Error).message]))
+  } finally {
+    loadingEventIds.delete(messageId)
+  }
+}
+
+/** 清理已不在当前页的事件缓存（分页切换 / 刷新） */
+watch(() => props.messages, (items) => {
+  const valid = new Set<number>()
+  for (const item of items) {
+    if (item.id != null) valid.add(item.id)
+  }
+  const next: Record<number, SessionEvent[]> = {}
+  for (const [key, records] of Object.entries(eventsByMessage.value)) {
+    const messageId = Number(key)
+    if (valid.has(messageId)) next[messageId] = records
+  }
+  eventsByMessage.value = next
+})
+
+/** 切换会话：清空按消息缓存的事件与展开态 */
+watch(() => props.sessionId, () => {
+  eventsByMessage.value = {}
+  expandedKeys.value = []
+})
 
 /** 选中节点 */
 const selected = computed(() => {
@@ -171,8 +274,9 @@ const breakdownEntries = computed(() => numericEntries(telemetry.value?.contextB
   ['messageTokens', 'business.chat.observation.messageTokens']
 ]))
 
-/** 选中节点 */
+/** 选中节点：加载占位节点只用于触发加载，不进入详情 */
 function onNodeClick(node: TraceNode) {
+  if (node.kind === 'loading') return
   selectedKey.value = node.key
   treeRef.value?.setCurrentKey(node.key)
 }
@@ -194,9 +298,13 @@ function textOrEmpty(value?: string): string {
         :data="tree"
         node-key="key"
         :current-node-key="selectedKey"
+        :default-expanded-keys="expandedKeys"
+        :auto-expand-parent="false"
         :expand-on-click-node="false"
         highlight-current
         @node-click="onNodeClick"
+        @node-expand="onNodeExpand"
+        @node-collapse="onNodeCollapse"
       >
         <template #default="{ data }">
           <span class="trace-node">
@@ -244,14 +352,14 @@ function textOrEmpty(value?: string): string {
               <el-radio-button value="preview">{{ t('business.chat.trace.preview') }}</el-radio-button>
             </el-radio-group>
           </div>
-          <pre v-if="contentMode === 'text'" class="trace-text is-content">{{ textOrEmpty(selected.message.content) }}</pre>
+          <TraceText v-if="contentMode === 'text'" :text="textOrEmpty(selected.message.content)" content />
           <div v-else class="trace-preview">
             <MarkdownView :content="selected.message.content" :file-link-base="fileLinkBase" />
           </div>
         </div>
         <div v-if="selected.message.error" class="trace-block">
           <div class="trace-block-title">{{ t('business.chat.trace.error') }}</div>
-          <pre class="trace-text is-error">{{ selected.message.error }}</pre>
+          <TraceText :text="selected.message.error" error />
         </div>
       </template>
 
@@ -288,11 +396,11 @@ function textOrEmpty(value?: string): string {
           </div>
           <div v-if="telemetry.request" class="trace-block">
             <div class="trace-block-title">{{ t('business.chat.trace.request') }}</div>
-            <pre class="trace-text">{{ toolArgsText(telemetry.request) }}</pre>
+            <TraceText :text="toolArgsText(telemetry.request)" />
           </div>
           <div v-if="telemetry.response" class="trace-block">
             <div class="trace-block-title">{{ t('business.chat.trace.response') }}</div>
-            <pre class="trace-text">{{ toolArgsText(telemetry.response) }}</pre>
+            <TraceText :text="toolArgsText(telemetry.response)" />
           </div>
           <div v-if="tokenEntries.length" class="trace-block">
             <div class="trace-block-title">{{ t('business.chat.trace.tokens') }}</div>
@@ -330,15 +438,15 @@ function textOrEmpty(value?: string): string {
         </div>
         <div v-if="selected.item.args" class="trace-block">
           <div class="trace-block-title">{{ t('business.chat.trace.args') }}</div>
-          <pre class="trace-text">{{ toolArgsText(selected.item.args) }}</pre>
+          <TraceText :text="toolArgsText(selected.item.args)" />
         </div>
         <div v-if="selected.item.result || isToolKind(selected.item.kind)" class="trace-block">
           <div class="trace-block-title">{{ t('business.chat.trace.result') }}</div>
-          <pre class="trace-text" :class="{ 'is-error': selected.item.error || selected.item.status === 'error' }">{{ textOrEmpty(selected.item.result) }}</pre>
+          <TraceText :text="textOrEmpty(selected.item.result)" :error="Boolean(selected.item.error || selected.item.status === 'error')" />
         </div>
         <div v-if="selected.item.details" class="trace-block">
           <div class="trace-block-title">{{ t('business.chat.trace.details') }}</div>
-          <pre class="trace-text">{{ toolArgsText(selected.item.details) }}</pre>
+          <TraceText :text="toolArgsText(selected.item.details)" />
         </div>
       </template>
     </div>
@@ -480,12 +588,6 @@ function textOrEmpty(value?: string): string {
   margin-bottom: 0;
 }
 
-/* 消息正文：高度随内容自适应，由右侧详情区统一滚动，避免出现嵌套滚动条 */
-.trace-text.is-content {
-  max-height: none;
-  overflow: visible;
-}
-
 /* Markdown 预览：与原文块保持同一容器观感 */
 .trace-preview {
   padding: 8px 10px;
@@ -494,22 +596,10 @@ function textOrEmpty(value?: string): string {
   font-size: 13px;
 }
 
-.trace-text {
-  margin: 0;
-  padding: 8px 10px;
-  max-height: 320px;
-  overflow: auto;
-  background: var(--el-fill-color-light);
-  border-radius: 6px;
-  font-family: 'SFMono-Regular', ui-monospace, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--el-text-color-primary);
-  white-space: pre-wrap;
-  word-break: break-word;
-
-  &.is-error {
-    color: var(--el-color-danger);
-  }
+/* 展开 / 折叠不做动画，避免操作迟滞 */
+.trace-side :deep(.el-tree-node__expand-icon),
+.trace-side :deep(.el-collapse-transition-enter-active),
+.trace-side :deep(.el-collapse-transition-leave-active) {
+  transition: none !important;
 }
 </style>

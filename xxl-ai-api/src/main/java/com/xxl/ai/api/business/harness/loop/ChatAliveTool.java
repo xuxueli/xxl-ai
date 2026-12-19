@@ -6,9 +6,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 对话生成活动心跳工具（harness 运行时）
@@ -94,7 +94,7 @@ public class ChatAliveTool {
      */
     private boolean writeAlive(long msgId) {
         try {
-            stringRedisTemplate.opsForValue().set(buildAliveKey(msgId), "1", ALIVE_TTL_SECONDS, TimeUnit.SECONDS);
+            stringRedisTemplate.opsForValue().set(buildAliveKey(msgId), "1", Duration.ofSeconds(ALIVE_TTL_SECONDS));
             return true;
         } catch (Exception e) {
             logger.warn("生成活动心跳写入失败, msgId={}, err={}", msgId, e.getMessage());

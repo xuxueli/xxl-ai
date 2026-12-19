@@ -1,6 +1,7 @@
 package com.xxl.ai.api.business.supplier.model.adaptor;
 
 import com.xxl.ai.api.business.supplier.constant.SupplierModelConstant;
+import com.xxl.ai.api.business.supplier.enums.ModelTagEnum;
 import com.xxl.ai.api.business.supplier.model.dto.SupplierModelDTO;
 import com.xxl.ai.api.business.supplier.model.entity.SupplierModel;
 
@@ -24,11 +25,10 @@ public class SupplierModelAdaptor {
         SupplierModel supplierModel = new SupplierModel();
         supplierModel.setId(dto.getId());
         supplierModel.setSupplierId(dto.getSupplierId());
-        supplierModel.setName(dto.getName());
         supplierModel.setModel(dto.getModel());
         supplierModel.setType(dto.getType());
+        supplierModel.setTags(ModelTagEnum.format(dto.getTags(), dto.getType()));
         supplierModel.setContextWindow(dto.getContextWindow() == null ? 0 : dto.getContextWindow());
-        supplierModel.setStatus(dto.getStatus());
         return supplierModel;
     }
 
@@ -42,11 +42,10 @@ public class SupplierModelAdaptor {
         SupplierModelDTO dto = new SupplierModelDTO();
         dto.setId(supplierModel.getId());
         dto.setSupplierId(supplierModel.getSupplierId());
-        dto.setName(supplierModel.getName());
         dto.setModel(supplierModel.getModel());
         dto.setType(supplierModel.getType());
+        dto.setTags(ModelTagEnum.parse(supplierModel.getTags(), supplierModel.getType()));
         dto.setContextWindow(SupplierModelConstant.contextWindowOrDefault(supplierModel.getContextWindow()));
-        dto.setStatus(supplierModel.getStatus());
         return dto;
     }
 

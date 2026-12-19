@@ -17,7 +17,7 @@ public interface SupplierModelService {
     /**
      * 分页查询模型列表
      */
-    PageModel<SupplierModelDTO> pageList(long supplierId, int offset, int pagesize, String name, int type);
+    PageModel<SupplierModelDTO> pageList(long supplierId, int offset, int pagesize, String model, int type);
 
     /**
      * 按ID查询模型
@@ -40,9 +40,9 @@ public interface SupplierModelService {
     Response<String> update(SupplierModelDTO dto);
 
     /**
-     * 查询供应商下模型列表（下拉等场景）
+     * 查询供应商下模型列表（下拉等场景；type=-1 返回全部，否则按模型类型过滤）
      */
-    List<SupplierModel> listBySupplier(long supplierId);
+    List<SupplierModel> listBySupplier(long supplierId, int type);
 
     /**
      * 批量导入远程模型（跳过已存在项）

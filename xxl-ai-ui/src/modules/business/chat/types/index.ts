@@ -3,7 +3,7 @@
  * 会话/消息/事件数据模型见 session 模块类型；此处补充执行过程（Message → Step → Event）与工作区文件类型。
  */
 
-import type { SessionAttachment, SessionMessageStatus } from '@/modules/business/session/types'
+import type { SessionAttachment, SessionMessage, SessionMessageStatus } from '@/modules/business/session/types'
 import type { Step, ToolSource } from './step'
 
 export type { Step, StepItem } from './step'
@@ -96,4 +96,10 @@ export interface ChatMessage {
   startedAt?: number
   /** 本轮结束时间戳（毫秒） */
   endedAt?: number
+  /** 已落库消息原始记录：展开会话过程时按需补载事件并重建步骤 */
+  record?: SessionMessage
+  /** 执行事件是否已加载（false 表示仅加载正文，展开时再异步补载） */
+  processLoaded?: boolean
+  /** 执行事件加载中 */
+  processLoading?: boolean
 }

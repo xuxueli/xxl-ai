@@ -47,13 +47,13 @@ public class SupplierModelController {
                                                           @RequestParam("supplierId") long supplierId,
                                                           @RequestParam(required = false, defaultValue = "0") int offset,
                                                           @RequestParam(required = false, defaultValue = "10") int pagesize,
-                                                          String name,
+                                                          String model,
                                                           @RequestParam(required = false, defaultValue = "-1") int type) {
         Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
         if (!spaceResp.isSuccess()) {
             return Response.ofFail(spaceResp.getMsg());
         }
-        PageModel<SupplierModelDTO> pageModel = supplierModelService.pageList(supplierId, offset, pagesize, name, type);
+        PageModel<SupplierModelDTO> pageModel = supplierModelService.pageList(supplierId, offset, pagesize, model, type);
         return Response.ofSuccess(pageModel);
     }
 
@@ -103,18 +103,19 @@ public class SupplierModelController {
     }
 
     /**
-     * 查询供应商下模型列表（下拉选择：Agent模型 / 知识库向量化模型）
+     * 查询供应商下模型列表（下拉选择：可按模型类型过滤，Agent 会话模型 / 知识库嵌入模型）
      */
     @RequestMapping("/listBySupplier")
     @XxlSso
     public Response<List<SupplierModel>> listBySupplier(HttpServletRequest request,
                                                         @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
-                                                        @RequestParam("supplierId") long supplierId) {
+                                                        @RequestParam("supplierId") long supplierId,
+                                                        @RequestParam(required = false, defaultValue = "-1") int type) {
         Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
         if (!spaceResp.isSuccess()) {
             return Response.ofFail(spaceResp.getMsg());
         }
-        List<SupplierModel> list = supplierModelService.listBySupplier(supplierId);
+        List<SupplierModel> list = supplierModelService.listBySupplier(supplierId, type);
         return Response.ofSuccess(list);
     }
 

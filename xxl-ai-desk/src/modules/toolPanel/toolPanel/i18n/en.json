@@ -54,6 +54,7 @@
       "contextMessage": "Messages",
       "request": "Request",
       "response": "Response",
+      "contentChars": "{0} chars",
       "toolArgs": "Arguments",
       "toolDetails": "Structured Result",
       "statusSuccess": "Success",

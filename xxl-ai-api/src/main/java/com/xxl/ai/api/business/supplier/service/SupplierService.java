@@ -47,7 +47,7 @@ public interface SupplierService {
     /**
      * 查询空间内供应商列表（下拉等场景）
      */
-    List<Supplier> listBySpace(long spaceId);
+    List<Supplier> listBySpace(long spaceId, int modelType);
 
     /**
      * 解析模型运行时配置（供应商 BaseURL/Key/模型标识），供对话、向量化使用

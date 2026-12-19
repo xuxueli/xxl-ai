@@ -1,6 +1,6 @@
 <!--
   文件 Tab：左侧工作区文件树 + 右侧只读预览；目录懒加载，文件选中后按类型取内容；
-  文件树支持右键删除文件或目录。
+  文件树支持右键复制相对路径、删除文件或目录。
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -71,10 +71,10 @@ function downloadSelected(): void {
   void downloadChatFile(url, selected.value.name)
 }
 
-/** 复制当前选中文件的工作区相对路径 */
-async function copySelectedPath(): Promise<void> {
-  if (!selected.value) return
-  const copied = await copyText(selected.value.path)
+/** 复制工作区相对路径并提示结果；closeMenu 用于右键菜单项点击后先收起菜单 */
+async function copyPath(path: string, closeMenu = false): Promise<void> {
+  if (closeMenu) closeContextMenu()
+  const copied = await copyText(path)
   if (copied) {
     modal.msgSuccess(t('business.chat.copySuccess'))
   } else {
@@ -82,7 +82,7 @@ async function copySelectedPath(): Promise<void> {
   }
 }
 
-/** 快捷键复制：Cmd/Ctrl + C 复制选中文件的工作区相对路径，输入框与文本选区交回浏览器 */
+/** 快捷键复制：Cmd/Ctrl + C 复制右键目标或选中文件的工作区相对路径，输入框与文本选区交回浏览器 */
 function handleKeydown(event: KeyboardEvent): void {
   if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
   if (event.key.toLowerCase() !== 'c') return
@@ -90,9 +90,12 @@ function handleKeydown(event: KeyboardEvent): void {
   if (target instanceof HTMLElement && target.closest('input, textarea, [contenteditable="true"]')) return
   // 存在文本选区时保留浏览器默认复制行为
   if (window.getSelection()?.toString()) return
-  if (!selected.value) return
+  const path = contextMenu.value.visible && contextMenu.value.entry
+    ? contextMenu.value.entry.path
+    : selected.value?.path
+  if (!path) return
   event.preventDefault()
-  void copySelectedPath()
+  void copyPath(path, contextMenu.value.visible)
 }
 
 /** 根目录与子目录缓存 */
@@ -117,8 +120,10 @@ const contextMenu = ref<{ visible: boolean; x: number; y: number; entry?: Worksp
   y: 0
 })
 /** 右键菜单估算尺寸：用于贴近视口边缘时向内收拢 */
-const CONTEXT_MENU_WIDTH = 152
-const CONTEXT_MENU_HEIGHT = 42
+const CONTEXT_MENU_WIDTH = 176
+const CONTEXT_MENU_HEIGHT = 74
+/** 当前平台复制快捷键文案（macOS 用 ⌘C，其余用 Ctrl+C） */
+const copyShortcut = /Mac|iPhone|iPad|iPod/i.test(navigator.platform) ? '⌘C' : 'Ctrl+C'
 
 /** 文件 Tab 定时刷新：仅文件 Tab 打开时运行，隐藏 / 卸载即停止 */
 const POLL_INTERVAL_MILLIS = 3000
@@ -344,6 +349,13 @@ function removeFromTree(entry: WorkspaceFileEntry): void {
   }
 }
 
+/** 右键复制当前目标的工作区相对路径 */
+async function copyEntryPath(): Promise<void> {
+  const entry = contextMenu.value.entry
+  if (!entry) return
+  await copyPath(entry.path, true)
+}
+
 /** 右键删除文件或目录：二次确认后调用接口，成功后同步清理文件树 */
 async function removeEntry(): Promise<void> {
   const entry = contextMenu.value.entry
@@ -548,7 +560,7 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- 右键菜单：跟随鼠标位置，删除当前文件或目录 -->
+    <!-- 右键菜单：跟随鼠标位置，复制相对路径 / 删除当前文件或目录 -->
     <Teleport to="body">
       <div
         v-if="contextMenu.visible"
@@ -557,6 +569,11 @@ onBeforeUnmount(() => {
         @click.stop
         @contextmenu.prevent
       >
+        <button type="button" class="file-context-item" @click="copyEntryPath">
+          <el-icon><CopyDocument /></el-icon>
+          <span>{{ t('common.copy') }}</span>
+          <span class="file-context-shortcut">{{ copyShortcut }}</span>
+        </button>
         <button type="button" class="file-context-item danger" @click="removeEntry">
           <el-icon><Delete /></el-icon>
           <span>{{ t('common.delete') }}</span>
@@ -717,7 +734,7 @@ onBeforeUnmount(() => {
 .file-context-menu {
   position: fixed;
   z-index: 4000;
-  min-width: 144px;
+  min-width: 176px;
   padding: 4px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
@@ -746,6 +763,12 @@ onBeforeUnmount(() => {
 .file-context-item:hover {
   background: var(--el-fill-color-light);
   color: var(--el-text-color-primary);
+}
+
+.file-context-shortcut {
+  margin-left: auto;
+  color: var(--el-text-color-placeholder);
+  font-size: 11px;
 }
 
 .file-context-item.danger {

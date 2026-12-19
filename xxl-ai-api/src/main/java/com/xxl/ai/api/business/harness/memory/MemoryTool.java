@@ -15,7 +15,6 @@ import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -120,18 +119,9 @@ public class MemoryTool {
         String userPrompt = buildUserPrompt(oldMemory, newMsgs);
 
         // 单轮流式对话聚合为完整文本（不注入工具/Advisor，不对外回调）
-        LlmChatTool.ChatText chatText = llmChatTool.chat(runtime,
-                systemPrompt,
-                new ArrayList<>(),
-                new ArrayList<>(),
-                userPrompt,
-                null,
-                null,
-                "xxl-ai-session-memory-" + agent.getId(),
-                null,
-                null,
-                null,
-                null);
+        LlmChatTool.ChatRequest request = LlmChatTool.ChatRequest.plain(
+                runtime, "xxl-ai-session-memory-" + agent.getId(), systemPrompt, userPrompt);
+        LlmChatTool.ChatText chatText = llmChatTool.chat(request, LlmChatTool.ChatCallbacks.NONE);
         String content = chatText == null ? null : chatText.content();
         return limitLength(normalizeMarkdown(content), limit);
     }

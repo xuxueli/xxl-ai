@@ -14,9 +14,7 @@ import com.xxl.tool.core.CollectionTool;
 import com.xxl.tool.core.DateTool;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * 公开会话适配器（实体 → DTO，时间字段统一格式化为字符串）
@@ -59,23 +57,15 @@ public class ChatSessionAdaptor {
     }
 
     /**
-     * 会话消息与事件转消息 DTO 列表（事件按消息分组内嵌）
+     * 公开会话消息与事件转消息 DTO 列表（只返回正文，事件展开时按需加载）
      */
     public static List<ChatSessionMessageDTO> adaptConversation(SessionConversation conversation) {
         if (conversation == null || CollectionTool.isEmpty(conversation.messages())) {
             return new ArrayList<>();
         }
-        Map<Long, List<ChatSessionEventDTO>> grouped = new HashMap<>();
-        if (CollectionTool.isNotEmpty(conversation.events())) {
-            for (SessionEvent event : conversation.events()) {
-                grouped.computeIfAbsent(event.getMessageId(), key -> new ArrayList<>()).add(adapt(event));
-            }
-        }
         List<ChatSessionMessageDTO> list = new ArrayList<>();
         for (SessionMessage message : conversation.messages()) {
-            ChatSessionMessageDTO dto = adapt(message);
-            dto.setEvents(grouped.getOrDefault(message.getId(), new ArrayList<>()));
-            list.add(dto);
+            list.add(adapt(message));
         }
         return list;
     }
@@ -101,6 +91,19 @@ public class ChatSessionAdaptor {
         dto.setAddTime(format(message.getAddTime()));
         dto.setUpdateTime(format(message.getUpdateTime()));
         return dto;
+    }
+
+    /**
+     * 事件实体集合转 DTO 集合
+     */
+    public static List<ChatSessionEventDTO> adaptEvents(List<SessionEvent> events) {
+        List<ChatSessionEventDTO> list = new ArrayList<>();
+        if (CollectionTool.isNotEmpty(events)) {
+            for (SessionEvent event : events) {
+                list.add(adapt(event));
+            }
+        }
+        return list;
     }
 
     /**

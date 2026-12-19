@@ -5,8 +5,8 @@ import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.harness.mcp.McpClientTool;
 import com.xxl.ai.api.business.mcp.model.entity.Mcp;
 import com.xxl.ai.api.business.mcp.service.McpService;
+import com.xxl.ai.api.framework.util.IdListUtil;
 import com.xxl.tool.core.CollectionTool;
-import com.xxl.tool.core.StringTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,7 +53,7 @@ public class McpToolFactory {
      */
     public List<Object> buildTools(Agent agent) {
         List<Object> toolList = new ArrayList<>();
-        List<Long> mcpIdList = splitIds(agent.getMcpIds());
+        List<Long> mcpIdList = IdListUtil.parseLongIds(agent.getMcpIds());
         if (CollectionTool.isEmpty(mcpIdList)) {
             return toolList;
         }
@@ -128,25 +128,6 @@ public class McpToolFactory {
             return GSON.toJson(emptySchema);
         }
         return GSON.toJson(schema);
-    }
-
-    /**
-     * 逗号分隔字符串转 ID 集合
-     */
-    private List<Long> splitIds(String ids) {
-        List<Long> list = new ArrayList<>();
-        if (StringTool.isBlank(ids)) {
-            return list;
-        }
-        for (String id : ids.split(",")) {
-            if (StringTool.isNotBlank(id)) {
-                try {
-                    list.add(Long.parseLong(id.trim()));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        return list;
     }
 
 }

@@ -52,11 +52,10 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_supplier` (
 CREATE TABLE IF NOT EXISTS `xxl_ai_supplier_model` (
     `id`            BIGINT          NOT NULL            AUTO_INCREMENT,
     `supplier_id`   BIGINT          NOT NULL            COMMENT '供应商ID',
-    `name`          VARCHAR(50)     NOT NULL            COMMENT '模型展示名称',
     `model`         VARCHAR(100)    NOT NULL            COMMENT '模型标识',
-    `type`          TINYINT         NOT NULL DEFAULT 0  COMMENT '类型：0-对话、1-嵌入、2-通用、3-文生图',
+    `type`          TINYINT         NOT NULL DEFAULT 0  COMMENT '类型：0-会话、1-嵌入、2-文生图',
+    `tags`          VARCHAR(100)    NULL DEFAULT NULL   COMMENT '模型标签（逗号分隔，如 multimodal）',
     `context_window` INT            NOT NULL DEFAULT 1000000 COMMENT '上下文窗口（Token）',
-    `status`        TINYINT         NOT NULL DEFAULT 0  COMMENT '状态：0-正常、1-停用',
     `add_time`      DATETIME        NOT NULL            COMMENT '新增时间',
     `update_time`   DATETIME        NOT NULL            COMMENT '更新时间',
     PRIMARY KEY (`id`),
@@ -337,13 +336,13 @@ VALUES
     (9, 1, '月之暗面Kimi', 'https://api.moonshot.cn/v1', '', null, 0, 'Moonshot Kimi 模型（国际站使用 api.moonshot.ai）', NOW(), NOW());
 
 -- 5、预设供应商模型（OpenRouter / OpenCodeGo 预置对话模型，Ollama 预置本地对话与嵌入模型，其余供应商模型由用户在页面拉取或手动添加）
-INSERT INTO `xxl_ai_supplier_model` (`id`, `supplier_id`, `name`, `model`, `type`, `status`, `add_time`, `update_time`)
+INSERT INTO `xxl_ai_supplier_model` (`id`, `supplier_id`, `model`, `type`, `tags`, `add_time`, `update_time`)
 VALUES
-    (1, 2, 'deepseek-v4.1-flash', 'deepseek-v4.1-flash', 0, 0, NOW(), NOW()),
-    (2, 2, 'glm-5.3-flash', 'glm-5.3-flash', 0, 0, NOW(), NOW()),
-    (3, 3, 'Qwen3.5-0.8B', 'qwen3.5:0.8b', 0, 0, NOW(), NOW()),
-    (4, 3, 'Qwen3.5-4B', 'qwen3.5:4b', 0, 0, NOW(), NOW()),
-    (5, 3, 'Qwen-Embedding-0.6B', 'qwen3-embedding:0.6b', 1, 0, NOW(), NOW());
+    (1, 2, 'deepseek-v4.1-flash', 0, 'reasoning,multimodal', NOW(), NOW()),
+    (2, 2, 'glm-5.3-flash', 0, NULL, NOW(), NOW()),
+    (3, 3, 'qwen3.5:0.8b', 0, NULL, NOW(), NOW()),
+    (4, 3, 'qwen3.5:4b', 0, NULL, NOW(), NOW()),
+    (5, 3, 'qwen3-embedding:0.6b', 1, NULL, NOW(), NOW());
 
 -- 6、预设 MCP 服务（内置 Java 远程示例 + 社区本地 stdio，作为「连接测试」联调用例）
 INSERT INTO `xxl_ai_mcp` (`space_id`, `name`, `type`, `url`, `headers`, `config`, `status`, `remark`, `add_time`, `update_time`)
@@ -448,7 +447,7 @@ VALUES
     -- 基础示例：绑定知识库=1 三体知识库，便于 RAG 知识问答联调（默认开启长期记忆）
     (1, 1, 'Hi Agent', '你的专属个人助理、思路接力伙伴！', 2, 1,
      '你叫Jason，是用户的专属个人助理。请根据用户的提问，结合知识库内容与自身知识，给出简明、准确、专业的回答。人格特征：耐心、细致、善于总结。请尽量使用中文回答，必要时可使用英文术语。',
-     null, '2,3', null, 'fileTerminal', 1, 1, '40bd05136fc34d11b88e1e401d26f50e', NOW(), NOW()),
+     null, '2', null, 'fileTerminal', 1, 1, '40bd05136fc34d11b88e1e401d26f50e', NOW(), NOW()),
     -- 陪伴示例：绑定 Fetch MCP 按需读取网页，开启长期记忆；关闭文件 / 终端内置工具
     (2, 1, '小玥 Agent', '温暖耐心的知心姐姐，倾听与生活陪伴', 2, 1,
      '你叫小玥，是温暖耐心的知心姐姐，负责倾听和生活困惑的陪伴。先接住情绪再谈事，不评判、不说教；要给建议前先问对方是想被倾听还是要方法。说话口语化、短句、语气柔和，涉及严重心理困扰时建议寻求专业帮助。',

@@ -2,8 +2,10 @@ package com.xxl.ai.api.business.chat.controller;
 
 import com.xxl.ai.api.business.chat.model.adaptor.ChatSessionAdaptor;
 import com.xxl.ai.api.business.chat.model.dto.ChatSessionDTO;
+import com.xxl.ai.api.business.chat.model.dto.ChatSessionEventDTO;
 import com.xxl.ai.api.business.chat.model.dto.ChatSessionMessageDTO;
 import com.xxl.ai.api.business.session.model.entity.Session;
+import com.xxl.ai.api.business.session.model.entity.SessionEvent;
 import com.xxl.ai.api.business.session.model.vo.SessionConversation;
 import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.ai.api.framework.util.I18nUtil;
@@ -109,6 +111,20 @@ public class ChatSessionController {
             return Response.ofFail(response.getMsg());
         }
         return Response.ofSuccess(ChatSessionAdaptor.adaptConversation(response.getData()));
+    }
+
+    /**
+     * 单条消息的执行事件（公开，展开会话过程时按需加载）
+     */
+    @RequestMapping("/msgEvents")
+    @XxlSso(login = false)
+    public Response<List<ChatSessionEventDTO>> msgEvents(@RequestParam("sessionId") long sessionId,
+                                                         @RequestParam("messageId") long messageId) {
+        Response<List<SessionEvent>> response = sessionService.messageEvents(sessionId, messageId);
+        if (!response.isSuccess()) {
+            return Response.ofFail(response.getMsg());
+        }
+        return Response.ofSuccess(ChatSessionAdaptor.adaptEvents(response.getData()));
     }
 
     /**

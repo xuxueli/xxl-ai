@@ -43,8 +43,19 @@
         </el-form-item>
       </el-form>
 
+      <!-- 操作按钮 -->
+      <el-row :gutter="10" class="mb8">
+        <el-col :span="1.5">
+          <el-button type="danger" plain icon="Delete" :disabled="table.multiple" @click="removeSession()" v-hasPermi="['session:default']">
+            {{ t('common.delete') }}
+          </el-button>
+        </el-col>
+        <RightToolbar v-model:showSearch="table.showSearch" @queryTable="getList" />
+      </el-row>
+
       <!-- 对话列表：仅点击「查看明细」查看，行点击不触发 -->
-      <el-table v-loading="table.loading" :data="table.list">
+      <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
+        <el-table-column type="selection" width="45" align="center" />
         <el-table-column :label="t('common.id')" align="center" prop="id" min-width="80" />
         <el-table-column :label="t('business.session.agent')" align="left" prop="agentName" min-width="160" :show-overflow-tooltip="true" />
         <el-table-column :label="t('business.session.sessionTitle')" align="left" prop="title" min-width="220" :show-overflow-tooltip="true" />
@@ -57,10 +68,13 @@
         />
         <el-table-column :label="t('common.addTime')" align="center" prop="addTime" min-width="180" />
         <el-table-column :label="t('common.updateTime')" align="center" prop="updateTime" min-width="180" />
-        <el-table-column :label="t('common.operation')" align="center" min-width="120" class-name="small-padding fixed-width">
+        <el-table-column :label="t('common.operation')" align="center" min-width="180" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-button link type="primary" icon="View" @click="openDetail(scope.row as SessionDTO)" v-hasPermi="['session:default']">{{
               t('business.session.viewDetail')
+            }}</el-button>
+            <el-button link type="primary" icon="Delete" @click="removeSession(scope.row as SessionDTO)" v-hasPermi="['session:default']">{{
+              t('common.delete')
             }}</el-button>
           </template>
         </el-table-column>
@@ -103,7 +117,12 @@
 
         <!-- 会话轨迹：消息 → 步骤 → 事件，与聊天过程共用步骤模型 -->
         <div class="session-detail-trace">
-          <SessionTrace :messages="drawer.messages" :file-link-base="traceFileLinkBase" />
+          <SessionTrace
+            :messages="drawer.messages"
+            :session-id="Number(drawer.session.id) || 0"
+            :agent-id="drawer.session.agentId"
+            :file-link-base="traceFileLinkBase"
+          />
         </div>
       </div>
       <template #footer>
@@ -124,7 +143,8 @@ defineOptions({ name: 'Session' })
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { t } from '@/i18n'
-import { Pagination } from '@/components'
+import { Pagination, RightToolbar } from '@/components'
+import modal from '@/utils/modal'
 import { sessionApi } from '../api'
 import { chatApi } from '@/modules/business/chat/api'
 import { useAgentOptions } from '@/modules/business/agent/composables/useAgentOptions'
@@ -153,7 +173,7 @@ const queryParams = ref<SessionQuery>({
 /** Agent 下拉选项（空间内全部 Agent，与长期记忆页共用同一取数逻辑） */
 const { agentOptions, loadAgentOptions } = useAgentOptions()
 
-const table = ref<TableState<SessionDTO>>({ list: [], total: 0, loading: true, showSearch: true, ids: [] })
+const table = ref<TableState<SessionDTO>>({ list: [], total: 0, loading: true, showSearch: true, ids: [], multiple: true })
 
 /** 工作区文件地址前缀：会话明细中的文件卡片与聊天区共用同一挂载地址 */
 const traceFileLinkBase = computed(() => {
@@ -201,6 +221,34 @@ function resetQuery() {
 }
 
 // ---------------------- 数据操作（增删改） ----------------------
+
+function syncSelection(selection: SessionDTO[]) {
+  table.value.ids = selection.map((item) => item.id as number)
+  table.value.multiple = !selection.length
+}
+
+/** 删除会话：单条或批量，后端连带删除消息与执行事件 */
+function removeSession(row?: SessionDTO) {
+  const ids = row ? (row.id != null ? [row.id] : []) : table.value.ids
+  if (ids.length === 0) return
+  const confirmText = row
+    ? t('business.session.confirmDelete', [row.title || String(row.id)])
+    : t('business.session.confirmBatchDelete', [ids.length])
+  modal
+    .confirm(confirmText)
+    .then(() => sessionApi.delete(ids))
+    .then(() => {
+      if (drawer.value.visible && drawer.value.session.id != null && ids.includes(drawer.value.session.id)) {
+        drawer.value.visible = false
+      }
+      if (table.value.list.length === ids.length && queryParams.value.pageNum > 1) {
+        queryParams.value.pageNum -= 1
+      }
+      getList()
+      modal.msgSuccess(t('common.deleteSuccess'))
+    })
+    .catch(() => {})
+}
 
 /** 打开对话明细抽屉：重置分页并加载消息 */
 function openDetail(row: SessionDTO) {

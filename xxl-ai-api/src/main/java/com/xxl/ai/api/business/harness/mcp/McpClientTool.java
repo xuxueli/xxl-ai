@@ -94,7 +94,9 @@ public class McpClientTool {
         McpSyncClient sync = client(mcp);
         Map<String, Object> arguments = parseArguments(argumentsJson);
         synchronized (sync) {
-            McpSchema.CallToolRequest request = new McpSchema.CallToolRequest(toolName, arguments);
+            McpSchema.CallToolRequest request = McpSchema.CallToolRequest.builder(toolName)
+                    .arguments(arguments)
+                    .build();
             McpSchema.CallToolResult result = sync.callTool(request);
             return readText(result);
         }
@@ -226,7 +228,7 @@ public class McpClientTool {
                 .endpoint(endpoint)
                 .customizeClient(clientBuilder -> clientBuilder.connectTimeout(Duration.ofSeconds(10)));
         if (config.headers != null && !config.headers.isEmpty()) {
-            builder.httpRequestCustomizer(headerCustomizer(config.headers));
+            builder.addHttpRequestCustomizer(headerCustomizer(config.headers));
         }
         return builder.build();
     }

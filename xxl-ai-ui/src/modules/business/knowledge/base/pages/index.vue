@@ -117,7 +117,7 @@
           <el-col :span="12">
             <el-form-item :label="t('business.knowledge.embedModel')" prop="embedModelId">
               <el-select v-model="formState.form.embedModelId" style="width: 100%">
-                <el-option v-for="item in embedModelOptions" :key="item.id" :label="item.name" :value="item.id as number" />
+                <el-option v-for="item in embedModelOptions" :key="item.id" :label="item.model || String(item.id)" :value="item.id as number" />
               </el-select>
             </el-form-item>
           </el-col>
@@ -214,7 +214,7 @@ function getList() {
 // ---------------------- 下拉选项 ----------------------
 
 function loadSupplierOptions() {
-  supplierApi.listBySpace().then((response) => {
+  supplierApi.listBySpace(1).then((response) => {
     supplierOptions.value = response.data
   })
 }
@@ -223,8 +223,8 @@ function handleSupplierChange(supplierId: number) {
   formState.value.form.embedModelId = undefined
   embedModelOptions.value = []
   if (!supplierId) return
-  supplierModelApi.listBySupplier(supplierId).then((response) => {
-    embedModelOptions.value = response.data.filter((item) => item.type === 1 && item.status === 0)
+  supplierModelApi.listBySupplier(supplierId, 1).then((response) => {
+    embedModelOptions.value = response.data.filter((item) => item.type === 1)
   })
 }
 // ---------------------- 数据操作（增删改） ----------------------
@@ -274,8 +274,8 @@ function openEditForm(row?: KnowledgeBase) {
   }
   // 回显选中供应商的嵌入模型
   if (current.embedSupplierId) {
-    supplierModelApi.listBySupplier(current.embedSupplierId).then((response) => {
-      embedModelOptions.value = response.data.filter((item) => item.type === 1 && item.status === 0)
+    supplierModelApi.listBySupplier(current.embedSupplierId, 1).then((response) => {
+      embedModelOptions.value = response.data.filter((item) => item.type === 1)
     })
   }
   formState.value.visible = true

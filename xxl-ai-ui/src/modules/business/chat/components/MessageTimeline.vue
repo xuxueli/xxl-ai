@@ -17,6 +17,8 @@ import type { ChatMessage, StepItem } from '../types'
 const props = defineProps<{
   message: ChatMessage
   fileLinkBase?: string
+  /* 按需加载执行事件：展开历史过程时由父组件异步补载步骤数据 */
+  loadEvents?: (message: ChatMessage) => Promise<void>
 }>()
 
 /** 生成中：共享秒级时钟，实时刷新耗时展示 */
@@ -39,8 +41,16 @@ const processItems = computed(() => {
   })
 })
 
-/** 是否存在执行过程（思考 / 工具 / 过程正文 / 提示）；仅有最终正文时无需折叠 */
-const hasProcess = computed(() => processItems.value.length > 0)
+/*
+ * 是否存在执行过程（思考 / 工具 / 过程正文 / 提示）；仅有最终正文时无需折叠。
+ * 进入会话只加载正文，事件尚未加载时先提供展开入口，点击后异步补载步骤数据。
+ */
+const hasProcess = computed(() => {
+  if (props.message.processLoaded === false) {
+    return !props.message.pending
+  }
+  return processItems.value.length > 0
+})
 
 /** 工具展示视图：每次过程变化只解析一次参数，供模板重复读取 */
 const toolViews = computed(() => {
@@ -105,8 +115,18 @@ const turnSummary = computed(() => {
   return duration ? t('business.chat.turnDone', [duration]) : t('business.chat.turnDoneNoTime')
 })
 
-/** 切换过程明细的展开/收起 */
-function toggleProcess() {
+/** 切换过程明细的展开/收起：首次展开时异步加载该条消息的步骤事件 */
+async function toggleProcess(): Promise<void> {
+  if (props.message.processLoading) {
+    return
+  }
+  if (!processOpen.value && props.message.processLoaded === false) {
+    await props.loadEvents?.(props.message)
+    /* 加载失败保持收起，避免展开空白过程区 */
+    if (props.message.processLoaded === false) {
+      return
+    }
+  }
   processOpen.value = !processOpen.value
   /* 过程展开时，已展开的思考区同步吸底 */
   if (processOpen.value) {
@@ -207,9 +227,10 @@ function toolDuration(item: StepItem): string {
   <div class="timeline">
     <!-- 轮次完成：过程明细折叠为摘要行；有过程时可点击展开 -->
     <div v-if="!message.pending" class="turn-summary-row" :class="{ 'with-divider': !hasProcess || !processOpen }">
-      <button v-if="hasProcess" class="turn-summary" @click="toggleProcess">
+      <button v-if="hasProcess" class="turn-summary" :disabled="message.processLoading" @click="toggleProcess">
         <span>{{ turnSummary }}</span>
-        <el-icon class="step-chevron" :class="{ open: processOpen }"><ArrowDown /></el-icon>
+        <el-icon v-if="message.processLoading" class="spin"><Loading /></el-icon>
+        <el-icon v-else class="step-chevron" :class="{ open: processOpen }"><ArrowDown /></el-icon>
       </button>
       <span v-else class="turn-summary is-static">{{ turnSummary }}</span>
     </div>

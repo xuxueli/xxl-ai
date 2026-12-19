@@ -117,8 +117,7 @@ public class ChatTaskQueueTool {
                                 "content", content))
                         .withStreamKey(AI_CHAT_TASK_TOPIC),
                 RedisStreamCommands.XAddOptions
-                        .maxlen(TASK_STREAM_MAXLEN)
-                        .approximateTrimming(true)
+                        .trim(RedisStreamCommands.TrimOptions.maxLen(TASK_STREAM_MAXLEN).approximate())
         );
     }
 

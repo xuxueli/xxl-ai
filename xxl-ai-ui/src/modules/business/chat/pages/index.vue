@@ -121,7 +121,12 @@
               <div class="msg-body">
                 <div class="msg-bubble">
                   <!-- 助手消息：执行过程时间线（思考/工具/正文 + 轮次状态） -->
-                  <MessageTimeline v-if="msg.role === 'assistant'" :message="msg" :file-link-base="fileLinkBase" />
+                  <MessageTimeline
+                    v-if="msg.role === 'assistant'"
+                    :message="msg"
+                    :file-link-base="fileLinkBase"
+                    :load-events="loadMessageEvents"
+                  />
                   <!-- 访客输入：文本 + 附件卡片 -->
                   <div v-else class="user-message">
                     <span v-if="msg.content" class="user-text">{{ msg.content }}</span>
@@ -677,7 +682,7 @@ async function loadMessages(sessionId: number) {
   messages.value = res.data.map(toChatMessage)
 }
 
-/** 会话消息 → 渲染消息：由事件按步骤模型重建执行过程，正文只取落库最终正文 */
+/** 会话消息 → 渲染消息：进入会话只加载正文，执行过程展开时再异步补载事件 */
 function toChatMessage(msg: SessionMessage): ChatMessage {
   const running = msg.status === 'running'
   return {
@@ -689,12 +694,38 @@ function toChatMessage(msg: SessionMessage): ChatMessage {
     content: msg.content,
     attachments: msg.attachments ?? [],
     error: msg.error,
-    steps: buildMessageSteps(msg, msg.events),
+    steps: [],
     addTime: msg.addTime,
     updateTime: msg.updateTime,
     pending: running,
     startedAt: parseTimeValue(msg.startedAt ?? msg.addTime),
-    endedAt: running ? undefined : parseTimeValue(msg.endedAt ?? msg.updateTime)
+    endedAt: running ? undefined : parseTimeValue(msg.endedAt ?? msg.updateTime),
+    record: msg,
+    processLoaded: false,
+    processLoading: false
+  }
+}
+
+/** 按消息异步加载执行事件：展开会话过程时调用，只补载该条消息的步骤数据 */
+async function loadMessageEvents(msg: ChatMessage): Promise<void> {
+  const sessionId = msg.sessionId ?? currentSessionId.value
+  if (!sessionId || msg.id == null || msg.processLoaded || msg.processLoading) return
+  const list = messages.value
+  msg.processLoading = true
+  try {
+    const res = await chatApi.listMsgEvents(sessionId, msg.id)
+    /* 请求期间已切换会话：丢弃旧消息结果，避免串写 */
+    if (messages.value !== list || !msg.record) return
+    msg.steps = buildMessageSteps(msg.record, res.data ?? [])
+    msg.processLoaded = true
+  } catch (e) {
+    if (messages.value === list) {
+      modal.msgError(t('business.chat.loadProcessFailed', [(e as Error).message]))
+    }
+  } finally {
+    if (messages.value === list) {
+      msg.processLoading = false
+    }
   }
 }
 
@@ -750,6 +781,7 @@ async function resumeGenerating(msg: ChatMessage) {
   // 占位消息未落库思考/正文，先清空步骤后按重放事件重建；最终状态统一以回读数据库为准
   resetLiveTurn(msg)
   msg.pending = true
+  msg.processLoaded = true
   const token = ++activeToken
   if (sessionId != null) startReconcile(sessionId, token)
   try {
@@ -894,6 +926,8 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     steps: [],
     status: 'running',
     pending: true,
+    processLoaded: true,
+    processLoading: false,
     startedAt: Date.now(),
     addTime: now
   }
@@ -1664,7 +1698,8 @@ onBeforeUnmount(() => {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 24px;
+  /* 右侧为会话导航轨预留宽度，避免消息操作按钮被轨道悬停区覆盖 */
+  padding: 24px 44px 24px 24px;
   background: var(--ac-surface);
 }
 

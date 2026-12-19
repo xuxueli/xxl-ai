@@ -252,6 +252,7 @@ modules/{module}/
 - 附件存 `desk_message.attachments_json`；消息正文保持用户原始输入，模型输入只在 `common/main/utils/attachmentContent.ts#buildAttachmentPrompt` 单点生成。
 - 多模态会话模型（标签含 `multimodal`）：工作区内真实图片且 ≤10MB 时读取为 base64 `image` 内容块直传 LLM；非图片、非多模态、超限 / 读取失败 / 越界一律回退为工作区相对路径块，由 LLM 用工具读取；多模态图片不重复附带路径块。
 - 当前轮由 `harness/main/loop/turn.ts` 调 `buildAttachmentPrompt` 组装 `RunAgentInput.text/images`；历史由 `chat/main/sessionService.ts#buildHistory` 按当前模型 `multimodal` 还原（`listHistoryMessagesAfter(sessionId, afterId, multimodal)`）；摘要 / 记忆历史默认不内联图片。
+- 只有 `attachments_json` 中的上传附件参与模型输入装配（多模态直传 / 路径块）；正文中手写的相对路径只作为普通文本，不会自动识别为图片内联（与云版一致）。
 - 发送前 `chat/main/sessionService.ts#validateSessionAttachments` 校验位于会话项目根内且为真实文件，`kind` 在主进程按扩展名重算，不信任渲染层。
 - IPC 传附件前必须转普通对象，禁止 Vue 响应式代理（否则报 `An object could not be cloned`）；`dispatchRound / dispatchBackground` 统一转换。
 - 输入框移除附件时同步回收刚上传的 tmp 副本；重复选择同名且同体积文件时提示并回收新副本；待发送附件与草稿属于会话级 UI 状态（`chat/renderer/store/ui.ts`），切换会话保留、发送成功清空。

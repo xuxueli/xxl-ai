@@ -14,6 +14,7 @@ import {
   toUnifiedText,
   type DiffResult
 } from '../../utils/diff'
+import { textStats } from '../../utils/text'
 import { toolboxState } from '../../store'
 import CopyButton from '../CopyButton.vue'
 import SegmentedControl from '../SegmentedControl.vue'
@@ -48,6 +49,15 @@ const unifiedText = computed(() => (result.value ? toUnifiedText(result.value.li
 
 /* 并排展示行 */
 const pairs = computed(() => (result.value ? pairDiff(result.value.lines) : []))
+
+/* 单侧统计：字符数与行数 */
+function statsText(text: string): string {
+  const stats = textStats(text)
+  return t('toolbox.common.stats', [String(stats.chars), String(stats.lines)])
+}
+
+const originalStatsText = computed(() => statsText(original.value))
+const changedStatsText = computed(() => statsText(changed.value))
 
 /* 重新对比 */
 function recompute(): void {
@@ -108,20 +118,26 @@ onBeforeUnmount(() => window.clearTimeout(diffTimer))
 
     <div class="diff-inputs">
       <ToolPane :title="t('toolbox.diff.original')">
-        <textarea
-          v-model="original"
-          class="toolbox-textarea"
-          spellcheck="false"
-          :placeholder="t('toolbox.diff.placeholder')"
-        ></textarea>
+        <div class="diff-input">
+          <textarea
+            v-model="original"
+            class="toolbox-textarea"
+            spellcheck="false"
+            :placeholder="t('toolbox.diff.placeholder')"
+          ></textarea>
+          <div class="toolbox-stats">{{ originalStatsText }}</div>
+        </div>
       </ToolPane>
       <ToolPane :title="t('toolbox.diff.changed')">
-        <textarea
-          v-model="changed"
-          class="toolbox-textarea"
-          spellcheck="false"
-          :placeholder="t('toolbox.diff.placeholder')"
-        ></textarea>
+        <div class="diff-input">
+          <textarea
+            v-model="changed"
+            class="toolbox-textarea"
+            spellcheck="false"
+            :placeholder="t('toolbox.diff.placeholder')"
+          ></textarea>
+          <div class="toolbox-stats">{{ changedStatsText }}</div>
+        </div>
       </ToolPane>
     </div>
 
@@ -182,6 +198,20 @@ onBeforeUnmount(() => window.clearTimeout(diffTimer))
 .diff-result-pane {
   flex: 1;
   min-height: 0;
+}
+
+/* 单侧输入容器：文本区占满剩余高度，底部保留统计条 */
+.diff-input {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.diff-input .toolbox-textarea {
+  flex: 1;
+  min-height: 0;
+  height: auto;
 }
 
 .diff-stat {

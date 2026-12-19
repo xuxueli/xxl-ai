@@ -303,7 +303,7 @@ function syncSelection(selection: Agent[]) {
 /** 加载绑定资源选项（供应商 / 知识库 / MCP / SKILL） */
 async function loadBindOptions() {
   const [supplierResp, kbResp, mcpResp, skillResp] = await Promise.all([
-    supplierApi.listBySpace().catch(() => null),
+    supplierApi.listBySpace(0).catch(() => null),
     knowledgeBaseApi.listBySpace().catch(() => null),
     mcpApi.listBySpace().catch(() => null),
     skillApi.listBySpace().catch(() => null)
@@ -323,30 +323,28 @@ async function loadBindOptions() {
 async function loadChatModels(supplierId?: number, currentModelId?: number) {
   chatModelOptions.value = []
   if (!supplierId) return
-  const response = await supplierModelApi.listBySupplier(supplierId).catch(() => null)
+  const response = await supplierModelApi.listBySupplier(supplierId, 0).catch(() => null)
   const models = (response?.data || []).filter((item) => isChatModelType(item.type))
-  chatModelOptions.value = models.filter((item) => item.status === 0 || item.id === currentModelId)
+  chatModelOptions.value = models
   if (currentModelId && !chatModelOptions.value.some((item) => item.id === currentModelId)) {
     chatModelOptions.value.unshift({
       id: currentModelId,
-      name: t('business.agent.modelInvalid', [String(currentModelId)]),
-      type: 0,
-      status: 0
+      model: t('business.agent.modelInvalid', [String(currentModelId)]),
+      type: 0
     })
   }
 }
 
 /** 对话模型下拉文案：停用模型追加提示，避免与正常模型混淆 */
 function modelLabel(item: SupplierModel) {
-  const name = item.name || item.model || String(item.id)
-  return item.status === 1 ? t('business.agent.modelDisabled', [name]) : name
+  return item.model || String(item.id)
 }
 
 /** 供应商切换：重载对话模型并默认选中首个可用模型 */
 async function handleSupplierChange(supplierId: number) {
   formState.value.form.modelId = undefined
   await loadChatModels(supplierId)
-  const first = chatModelOptions.value.find((item) => item.status === 0)
+  const first = chatModelOptions.value[0]
   if (first) formState.value.form.modelId = first.id
 }
 
@@ -367,7 +365,7 @@ function resetForm() {
 async function selectDefaultModel() {
   for (const supplier of supplierOptions.value.filter((item) => item.status === 0)) {
     await loadChatModels(supplier.id)
-    const first = chatModelOptions.value.find((item) => item.status === 0)
+    const first = chatModelOptions.value[0]
     if (first) {
       formState.value.form.modelSupplierId = supplier.id
       formState.value.form.modelId = first.id

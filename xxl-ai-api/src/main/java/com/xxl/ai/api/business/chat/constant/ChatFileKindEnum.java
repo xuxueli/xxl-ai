@@ -2,6 +2,7 @@ package com.xxl.ai.api.business.chat.constant;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * 会话文件分类（扩展名、上传白名单与 MIME 单一来源）
@@ -24,6 +25,20 @@ public enum ChatFileKindEnum {
     EXCEL("excel", List.of(".xls", ".xlsx", ".ods")),
     PPT("ppt", List.of(".ppt", ".pptx", ".odp")),
     OTHER("other", List.of());
+
+    /** 图片扩展名 → MIME（与 Desk 对齐） */
+    private static final Map<String, String> IMAGE_MIME_TYPES = Map.of(
+            ".png", "image/png",
+            ".apng", "image/apng",
+            ".jpg", "image/jpeg",
+            ".jpeg", "image/jpeg",
+            ".gif", "image/gif",
+            ".webp", "image/webp",
+            ".avif", "image/avif",
+            ".bmp", "image/bmp",
+            ".ico", "image/x-icon",
+            ".svg", "image/svg+xml"
+    );
 
     private final String code;
     private final List<String> extensions;
@@ -59,6 +74,13 @@ public enum ChatFileKindEnum {
      */
     public boolean uploadable() {
         return this != OTHER;
+    }
+
+    /**
+     * 图片 MIME（非图片返回 null）
+     */
+    public static String imageMimeOf(String name) {
+        return IMAGE_MIME_TYPES.get(extensionOf(name));
     }
 
     /**

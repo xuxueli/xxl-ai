@@ -269,6 +269,18 @@
     color: var(--desk-text-tertiary);
   }
 
+  /* 文本统计条：贴在输入区底部，展示字符数与行数 */
+  .toolbox-stats {
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border-top: 1px solid var(--desk-border);
+    color: var(--desk-text-tertiary);
+    font-size: var(--desk-font-2xs);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* 字段与输入框 */
   .toolbox-input {
     width: 100%;

@@ -447,6 +447,8 @@ const selectedItem = computed(() => selected.value?.item ?? null)
 
 /* 模型请求信息属于步骤：只在步骤详情展示一次，事件详情不再重复 */
 const telemetry = computed(() => selectedStep.value?.telemetry ?? null)
+const requestText = computed(() => prettyJson(telemetry.value?.request))
+const responseText = computed(() => prettyJson(telemetry.value?.response))
 
 /* 有值的属性才展示 */
 const telemetryTokens = computed(() => tokenEntries(telemetry.value?.tokens))
@@ -585,12 +587,18 @@ const hasTelemetry = computed(() => {
               </template>
             </div>
             <div v-if="telemetry?.request" class="detail-block">
-              <div class="detail-label">{{ t('toolPanel.observation.request') }}</div>
-              <ObservationText :value="prettyJson(telemetry.request)" :min-rows="6" :max-rows="40" />
+              <div class="detail-label detail-label-row">
+                <span>{{ t('toolPanel.observation.request') }}</span>
+                <span class="detail-length">{{ t('toolPanel.observation.contentChars', [requestText.length]) }}</span>
+              </div>
+              <ObservationText :value="requestText" :min-rows="6" :max-rows="40" />
             </div>
             <div v-if="telemetry?.response" class="detail-block">
-              <div class="detail-label">{{ t('toolPanel.observation.response') }}</div>
-              <ObservationText :value="prettyJson(telemetry.response)" :min-rows="6" :max-rows="40" />
+              <div class="detail-label detail-label-row">
+                <span>{{ t('toolPanel.observation.response') }}</span>
+                <span class="detail-length">{{ t('toolPanel.observation.contentChars', [responseText.length]) }}</span>
+              </div>
+              <ObservationText :value="responseText" :min-rows="6" :max-rows="40" />
             </div>
             <div v-if="telemetryTokens.length" class="detail-block">
               <div class="detail-label telemetry-title">{{ t('toolPanel.observation.tokens') }}</div>
@@ -811,6 +819,19 @@ const hasTelemetry = computed(() => {
   margin-bottom: 6px;
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-xs);
+}
+
+/* 区块标题行：左侧标题，右上角展示内容长度 */
+.detail-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.detail-length {
+  color: var(--desk-text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 .telemetry-title {

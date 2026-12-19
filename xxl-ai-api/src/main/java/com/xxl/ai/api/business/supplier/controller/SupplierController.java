@@ -108,17 +108,18 @@ public class SupplierController {
     }
 
     /**
-     * 查询当前空间供应商列表（下拉选择：Agent模型 / 知识库向量化模型）
+     * 查询当前空间正常状态供应商列表（下拉选择：可按模型类型过滤，Agent 会话模型 / 知识库嵌入模型）
      */
     @RequestMapping("/listBySpace")
     @XxlSso
     public Response<List<Supplier>> listBySpace(HttpServletRequest request,
-                                                @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId) {
+                                                @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                                @RequestParam(required = false, defaultValue = "-1") int modelType) {
         Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
         if (!spaceResp.isSuccess()) {
             return Response.ofFail(spaceResp.getMsg());
         }
-        List<Supplier> list = supplierService.listBySpace(spaceResp.getData().getSpaceId());
+        List<Supplier> list = supplierService.listBySpace(spaceResp.getData().getSpaceId(), modelType);
         return Response.ofSuccess(list);
     }
 

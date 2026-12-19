@@ -411,7 +411,8 @@ public class SessionTool {
         context.setWindow(previousContext.getWindow());
         context.setBreakdown(previousContext.getBreakdown());
         context.setUsed(previousContext.getUsed());
-        List<SessionEvent> events = sessionEventMapper.listBySessionId(sessionId);
+        /* 聚合只取指标列，不读取 llm_data / tool_data 大字段 */
+        List<SessionEvent> events = sessionEventMapper.listMetricsBySessionId(sessionId);
         for (SessionEvent event : events) {
             if (SessionEventTypeEnum.MODEL.getCode().equals(event.getEventType())) {
                 long[] tokens = parseTokens(event.getTokenData());

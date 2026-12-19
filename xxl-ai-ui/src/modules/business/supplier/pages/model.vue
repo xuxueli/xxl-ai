@@ -10,10 +10,10 @@
         <el-form-item :label="t('business.supplier.name')">
           <el-input :model-value="supplierName" readonly style="width: 200px" />
         </el-form-item>
-        <el-form-item :label="t('business.supplier.modelName')">
+        <el-form-item :label="t('business.supplier.modelCode')">
           <el-input
-            v-model="queryParams.name"
-            :placeholder="t('common.inputPlaceholder', [t('business.supplier.modelName')])"
+            v-model="queryParams.model"
+            :placeholder="t('common.inputPlaceholder', [t('business.supplier.modelCode')])"
             clearable
             style="width: 200px"
             @keyup.enter="handleQuery"
@@ -57,24 +57,26 @@
       <!-- 模型列表 -->
       <el-table v-loading="table.loading" :data="table.list" @selection-change="syncSelection">
         <el-table-column type="selection" width="45" align="center" />
-        <el-table-column :label="t('business.supplier.modelName')" align="left" prop="name" min-width="110" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.supplier.modelCode')" align="left" prop="model" min-width="120" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.supplier.modelType')" align="center" width="130">
+        <el-table-column :label="t('business.supplier.modelCode')" align="left" prop="model" min-width="140" :show-overflow-tooltip="true" />
+        <el-table-column :label="t('business.supplier.modelType')" align="center" min-width="110">
           <template #default="scope">
             <el-tag>{{ enumTitle(modelTypeOptions, scope.row.type) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('business.supplier.contextWindow')" align="center" width="140">
-          <template #default="scope">{{ formatContextWindow(scope.row.contextWindow) }}</template>
-        </el-table-column>
-        <el-table-column :label="t('common.status')" align="center" width="110">
+        <el-table-column :label="t('business.supplier.modelTags')" align="center" min-width="100">
           <template #default="scope">
-            <el-tag :type="scope.row.status === 0 ? 'success' : 'danger'">
-              {{ scope.row.status === 0 ? t('common.normal') : t('common.disabled') }}
-            </el-tag>
+            <template v-if="scope.row.tags?.length">
+              <el-tag v-for="tag in scope.row.tags" :key="tag" :type="tag === 'reasoning' ? 'info' : 'success'" class="model-tag">
+                {{ modelTagLabel(tag) }}
+              </el-tag>
+            </template>
+            <span v-else>-</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.operation')" align="center" width="150" class-name="small-padding fixed-width">
+        <el-table-column :label="t('business.supplier.contextWindow')" align="center" min-width="110">
+          <template #default="scope">{{ formatContextWindow(scope.row.contextWindow) }}</template>
+        </el-table-column>
+        <el-table-column :label="t('common.operation')" align="center" min-width="130" class-name="small-padding fixed-width">
           <template #default="scope">
             <el-button link type="primary" icon="Edit" @click="openEditForm(scope.row)" v-hasPermi="['supplier:default']">{{
               t('common.modify')
@@ -99,15 +101,24 @@
     <!-- 添加或修改模型对话框 -->
     <el-dialog :title="formState.title" v-model="formState.visible" width="560px" append-to-body :close-on-click-modal="false" @closed="resetForm">
       <el-form ref="formRef" :model="formState.form" :rules="formState.rules" label-width="90px">
-        <el-form-item :label="t('business.supplier.modelName')" prop="name">
-          <el-input v-model="formState.form.name" maxlength="50" />
-        </el-form-item>
         <el-form-item :label="t('business.supplier.modelCode')" prop="model">
           <el-input v-model="formState.form.model" maxlength="100" />
         </el-form-item>
         <el-form-item :label="t('business.supplier.modelType')" prop="type">
-          <el-select v-model="formState.form.type" style="width: 100%">
+          <el-select v-model="formState.form.type" style="width: 100%" @change="handleModelTypeChange">
             <el-option v-for="item in modelTypeOptions" :key="item.code" :label="item.title" :value="item.code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="t('business.supplier.modelTags')" prop="tags">
+          <el-select
+            v-model="formState.form.tags"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            :placeholder="t('business.supplier.modelTagsPlaceholder')"
+            style="width: 100%"
+          >
+            <el-option v-for="tag in modelTagOptions(formState.form.type)" :key="tag" :label="modelTagLabel(tag)" :value="tag" />
           </el-select>
         </el-form-item>
         <el-form-item :label="t('business.supplier.contextWindow')" prop="contextWindow">
@@ -118,15 +129,9 @@
             :controls="false"
             :value-on-clear="undefined"
             :placeholder="t('business.supplier.contextWindowPlaceholder')"
-            style="width: 100%"
+            style="width: 50%"
           />
           <div class="form-tip">{{ t('business.supplier.contextWindowHint', [CONTEXT_WINDOW_DEFAULT.toLocaleString('en-US')]) }}</div>
-        </el-form-item>
-        <el-form-item :label="t('common.status')">
-          <el-radio-group v-model="formState.form.status">
-            <el-radio :value="0">{{ t('common.normal') }}</el-radio>
-            <el-radio :value="1">{{ t('common.disabled') }}</el-radio>
-          </el-radio-group>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -194,8 +199,8 @@ import { Pagination, RightToolbar } from '@/components'
 import { enumTitle, useEnumOption } from '@/composables/useEnumOption'
 import modal from '@/utils/modal'
 import { supplierApi, supplierModelApi } from '../api'
-import { CONTEXT_WINDOW_DEFAULT } from '../types'
-import type { RemoteModel, SupplierModel, SupplierModelForm, SupplierModelQuery } from '../types'
+import { CONTEXT_WINDOW_DEFAULT, MODEL_TAGS, isModelTagApplicable, normalizeModelTags } from '../types'
+import type { ModelTag, RemoteModel, SupplierModel, SupplierModelForm, SupplierModelQuery } from '../types'
 import type { FormInstance, TableInstance } from 'element-plus'
 import type { FormState, TableState } from '@/types'
 
@@ -213,12 +218,31 @@ const supplierName = ref('') /* 当前供应商名称（只读展示，按 suppl
 // 模型类型枚举选项（ModelTypeEnum，来自后端）
 const { ModelTypeEnum: modelTypeOptions } = useEnumOption('ModelTypeEnum')
 
-const queryParams = ref<SupplierModelQuery>({ pageNum: 1, pageSize: 10, supplierId, name: undefined, type: -1 })
+/** 模型标签文案 key */
+const MODEL_TAG_LABELS = {
+  reasoning: 'business.supplier.modelTagReasoning',
+  multimodal: 'business.supplier.modelTagMultimodal'
+} as const satisfies Record<ModelTag, string>
+
+/** 当前模型类型下可选的标签 */
+function modelTagOptions(type?: number): ModelTag[] {
+  return MODEL_TAGS.filter((tag) => isModelTagApplicable(tag, type))
+}
+
+/** 标签文案 */
+function modelTagLabel(tag: string): string {
+  if (tag === 'reasoning' || tag === 'multimodal') {
+    return t(MODEL_TAG_LABELS[tag])
+  }
+  return tag
+}
+
+const queryParams = ref<SupplierModelQuery>({ pageNum: 1, pageSize: 10, supplierId, model: undefined, type: -1 })
 
 const table = ref<TableState<SupplierModel>>({ list: [], total: 0, loading: true, showSearch: true, ids: [], single: true, multiple: true })
 
 // 编辑表单默认值：新增初始值与每次重置共用；上下文窗口留空由后端回退默认值
-const FORM_DEFAULTS: Readonly<SupplierModelForm> = { supplierId, type: 0, contextWindow: undefined, status: 0 }
+const FORM_DEFAULTS: Readonly<SupplierModelForm> = { supplierId, type: 0, tags: [], contextWindow: undefined }
 
 /** 上下文窗口展示：空值按默认值展示 */
 function formatContextWindow(value?: number): string {
@@ -231,7 +255,6 @@ const formState = ref<FormState<SupplierModelForm>>({
   title: '',
   form: { ...FORM_DEFAULTS },
   rules: {
-    name: [{ required: true, message: t('common.requiredMsg', [t('business.supplier.modelName')]), trigger: 'blur' }],
     model: [{ required: true, message: t('common.requiredMsg', [t('business.supplier.modelCode')]), trigger: 'blur' }]
   }
 })
@@ -278,7 +301,7 @@ function getList() {
 
 /** 重置编辑表单：重置表单数据为默认值 + 清除校验状态 */
 function resetForm() {
-  formState.value.form = { ...FORM_DEFAULTS }
+  formState.value.form = { ...FORM_DEFAULTS, tags: [] }
   formRef.value?.clearValidate()
 }
 function handleQuery() {
@@ -288,6 +311,10 @@ function handleQuery() {
 function resetQuery() {
   queryRef.value?.resetFields()
   handleQuery()
+}
+/** 切换模型类型：移除不再适用的标签 */
+function handleModelTypeChange() {
+  formState.value.form.tags = normalizeModelTags(formState.value.form.tags, formState.value.form.type)
 }
 function syncSelection(selection: SupplierModel[]) {
   table.value.ids = selection.map((i) => i.id as number)
@@ -308,11 +335,10 @@ function openEditForm(row?: SupplierModel) {
   formState.value.form = {
     id: current.id,
     supplierId,
-    name: current.name,
     model: current.model,
     type: current.type ?? 0,
-    contextWindow: current.contextWindow,
-    status: current.status ?? 0
+    tags: normalizeModelTags(current.tags, current.type ?? 0),
+    contextWindow: current.contextWindow
   }
   formState.value.visible = true
   formState.value.title = t('common.titleEdit', [t('business.supplier.model')])
@@ -321,7 +347,7 @@ function removeModel(row?: SupplierModel) {
   const ids = row ? (row.id != null ? [row.id] : []) : table.value.ids
   if (ids.length === 0) return
   const confirmText = row
-    ? t('business.supplier.confirmDeleteModel', [row.name ?? String(row.id)])
+    ? t('business.supplier.confirmDeleteModel', [row.model ?? String(row.id)])
     : t('business.supplier.confirmBatchDeleteModel', [ids.length])
   modal
     .confirm(confirmText)
@@ -339,6 +365,7 @@ function saveForm() {
   formRef.value?.validate((valid) => {
     if (!valid) return
     const isEdit = formState.value.form.id != null
+    formState.value.form.tags = normalizeModelTags(formState.value.form.tags, formState.value.form.type)
     const request = isEdit ? supplierModelApi.update(formState.value.form) : supplierModelApi.insert(formState.value.form)
     request
       .then(() => {
@@ -425,6 +452,11 @@ loadSupplier()
 /* 导入弹框：模型标识列左对齐时增加左侧留白，避免贴边且右侧过空 */
 :deep(.import-model-id .cell) {
   padding-left: 40px;
+}
+
+/* 表格模型标签：多个标签之间留间距 */
+.model-tag + .model-tag {
+  margin-left: 4px;
 }
 
 /* 上下文窗口输入提示：默认值说明 */
