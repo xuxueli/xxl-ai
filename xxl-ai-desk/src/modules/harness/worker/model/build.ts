@@ -5,7 +5,13 @@
  * @author xuxueli 2026-11-29
  */
 
-import type { Model, MutableModels, ProviderStreams } from '@earendil-works/pi-ai'
+import type {
+  Api,
+  Model,
+  MutableModels,
+  ProviderStreams,
+  StreamOptions
+} from '@earendil-works/pi-ai'
 import { normalizeBaseUrl, USER_AGENT } from '@modules/common/shared/providerUrl'
 import { CONTEXT_WINDOW_DEFAULT, isMultimodalModel, isReasoningModel } from '@modules/common/shared/model'
 import type { ProviderModelConfig } from '../../shared/provider'
@@ -19,14 +25,84 @@ const DEFAULT_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 /* 默认请求超时：统一 2 分钟，覆盖 Pi / OpenAI Node SDK 的 10 分钟默认值 */
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000
 
-/* 给 Pi API 注入默认超时：调用方显式传入时以调用方为准 */
-function withDefaultTimeout(api: ProviderStreams): ProviderStreams {
+/* 移除 Pi 在未开启推理时强行注入的关闭思考字段（遵循 thinkingLevelMap.off = null 约定） */
+function stripForcedThinkingOff(payload: unknown): unknown {
+  /* 非对象请求体直接透传 */
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return payload
+  }
+  const body = { ...(payload as Record<string, unknown>) }
+  /* zai 风格：thinking: { type: 'disabled' } */
+  const thinking = body.thinking
+  if (
+    thinking &&
+    typeof thinking === 'object' &&
+    (thinking as { type?: unknown }).type === 'disabled'
+  ) {
+    delete body.thinking
+  }
+  /* qwen 风格：enable_thinking: false */
+  if (body.enable_thinking === false) {
+    delete body.enable_thinking
+  }
+  /* qwen-chat-template 风格：chat_template_kwargs.enable_thinking: false */
+  const chatTemplate = body.chat_template_kwargs
+  if (
+    chatTemplate &&
+    typeof chatTemplate === 'object' &&
+    (chatTemplate as { enable_thinking?: unknown }).enable_thinking === false
+  ) {
+    delete body.chat_template_kwargs
+  }
+  /* together 风格：reasoning: { enabled: false } */
+  const reasoning = body.reasoning
+  if (
+    reasoning &&
+    typeof reasoning === 'object' &&
+    (reasoning as { enabled?: unknown }).enabled === false
+  ) {
+    delete body.reasoning
+  }
+  return body
+}
+
+/* 注入默认超时，并保证 thinkingLevelMap.off = null 时不发送关闭思考参数 */
+function wrapProviderApi(api: ProviderStreams): ProviderStreams {
+  const decorate = <T extends StreamOptions>(
+    model: Model<Api>,
+    options: T | undefined,
+    thinkingOff: boolean
+  ): T => {
+    const base = { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options } as T
+    /* 显式开启推理或模型未声明 off: null 时不干预请求体 */
+    if (!thinkingOff || model.thinkingLevelMap?.off !== null) {
+      return base
+    }
+    const prev = options?.onPayload
+    return {
+      ...base,
+      onPayload: async (payload, targetModel) => {
+        const cleaned = stripForcedThinkingOff(payload)
+        return prev ? await prev(cleaned, targetModel) : cleaned
+      }
+    }
+  }
   return {
     ...api,
-    stream: (model, context, options) =>
-      api.stream(model, context, { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options }),
-    streamSimple: (model, context, options) =>
-      api.streamSimple(model, context, { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options })
+    stream: (model, context, options) => {
+      const effort = (options as { reasoningEffort?: unknown } | undefined)?.reasoningEffort
+      return api.stream(model, context, decorate(model, options, !effort || effort === 'off'))
+    },
+    streamSimple: (model, context, options) => {
+      const reasoning = options?.reasoning as unknown
+      const thinkingOff = !reasoning || reasoning === 'off'
+      /* off: null 时 pi-ai 会把显式 'off' 向上夹取为开启思考；归一为 undefined 后交由剥离逻辑处理 */
+      const normalized =
+        reasoning === 'off' && model.thinkingLevelMap?.off === null
+          ? ({ ...options, reasoning: undefined } as typeof options)
+          : options
+      return api.streamSimple(model, context, decorate(model, normalized, thinkingOff))
+    }
   }
 }
 
@@ -138,7 +214,7 @@ export async function buildModels(configs: ProviderModelConfig[]): Promise<Mutab
           }
         },
         models: list,
-        api: withDefaultTimeout(openAICompletionsApi())
+        api: wrapProviderApi(openAICompletionsApi())
       })
     )
   }

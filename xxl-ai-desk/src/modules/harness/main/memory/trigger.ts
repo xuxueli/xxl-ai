@@ -188,7 +188,7 @@ export async function maybeGenerateMemory(
     log.info(`[memory] 项目 ${project.id} 记忆已更新（${transcript.count} 条消息）`)
   } catch (error) {
     /* 失败隔离：保留旧记忆，下一轮继续尝试 */
-    log.warn(`[memory] 生成失败 project=${project.id}`, error)
+    log.warn(`[memory] 生成失败 project=${project.id} model=${target.modelId}`, error)
   } finally {
     generatingProjects.delete(project.id)
   }

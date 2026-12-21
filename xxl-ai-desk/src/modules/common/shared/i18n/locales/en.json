@@ -176,6 +176,7 @@
       "memoryGenerateTimeout": "Memory generation timed out",
       "summaryGenerateFailed": "Session summary generation failed",
       "summaryGenerateTimeout": "Session summary generation timed out",
+      "completionTruncatedEmpty": "Model output reached the length limit without returning text (output {0} / reasoning {1} tokens; reasoning may have exhausted the output budget)",
       "versionInfoMissing": "No version information was returned",
       "responseParseFailed": "Failed to parse the response",
       "gitCommandFailed": "Git command failed",

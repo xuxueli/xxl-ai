@@ -64,7 +64,6 @@ export async function maybeCompactMemory(): Promise<void> {
       userContent: buildMemoryUserPrompt(bot.memory, text),
       language: getSettings().language,
       temperature: 0.2,
-      maxTokens: 3000,
       timeoutMs: 120_000
     })
     if (content.trim()) {
