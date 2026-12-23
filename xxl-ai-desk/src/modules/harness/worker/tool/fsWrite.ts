@@ -90,6 +90,10 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
       if (!checked.ok) {
         return checked.result
       }
+      /* 禁止空 old_string：避免 content.includes('') 恒真导致按字符间插入破坏文件 */
+      if (!old_string) {
+        return toolError(tr(context, 'runtime.tool.editEmptyOldString'))
+      }
       if (old_string === new_string) {
         return toolError(tr(context, 'runtime.tool.editSame'))
       }
@@ -99,9 +103,10 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
           return toolError(tr(context, 'runtime.tool.editNotFound'))
         }
         const count = replace_all ? content.split(old_string).length - 1 : 1
+        /* 函数式替换：防止 new_string 中的 $$ / $& / $` / $' 被解释为特殊替换模式 */
         const updated = replace_all
           ? content.split(old_string).join(new_string)
-          : content.replace(old_string, new_string)
+          : content.replace(old_string, () => new_string)
         await fs.writeFile(checked.abs, updated, 'utf-8')
         return text(
           tr(context, 'runtime.tool.editedFile', [

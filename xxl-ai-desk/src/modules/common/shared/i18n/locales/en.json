@@ -278,6 +278,7 @@
       "imageRead": "Read image: {0} ({1} bytes)",
       "wroteFile": "Wrote {0} ({1} characters)",
       "writeFailed": "Failed to write file: {0}",
+      "editEmptyOldString": "old_string cannot be empty; replacement failed",
       "editSame": "old_string and new_string are identical; nothing to replace",
       "editNotFound": "old_string not found; replacement failed",
       "editedFile": "Updated {0} ({1} replacements)",
