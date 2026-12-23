@@ -397,7 +397,8 @@ export async function runTurn(
       persistFailureTip(sessionId, turnId, tip, Date.now())
       committed = true
     }
-    emitEvent({ type: 'error', message: tip })
+    /* emitEvent 在 contextReady 时会经 describeError 包装，这里传原始文案避免二次嵌套 */
+    emitEvent({ type: 'error', message: raw })
   }
 
   try {
@@ -482,9 +483,9 @@ export async function runTurn(
       tools: agent.tools
     })
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
-    /* 模型上下文与完整历史分离：历史只取本轮开始前的消息，当前提问由 prompt 单独下发，避免重复 */
-    const historyAfterId = Math.max(summary.lastMessageId, turnId)
-    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId, multimodal)
+    /* 模型上下文与完整历史分离：有摘要时取摘要游标之后，且只取本轮开始前的消息（排除本轮提问与占位），避免重复 */
+    const historyAfterId = summary.summary ? summary.lastMessageId : 0
+    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId, multimodal, turnId)
     const history = buildHistory(historyRows, language, Boolean(summary.summary))
 
     /*
@@ -562,6 +563,15 @@ export async function runTurn(
         committed = true
         return
       }
+      /* 用户主动终止期间产生的运行时异常：不落失败终态与错误提示，交由 finally 按 aborted 结算 */
+      if (abortRequested.has(sessionId)) {
+        if (draftParts.length > 0) {
+          persistRound()
+        }
+        committed = true
+        emitEvent({ type: 'done' })
+        return
+      }
       /* 运行时构建/执行异常（如模型未找到）：先落日志，再以错误消息回给用户 */
       log.error(
         `[chat] 运行时执行失败 session=${sessionId} provider=${providerName} model=${modelId}`,
@@ -581,8 +591,12 @@ export async function runTurn(
       turnId,
       serializeRuntimeMessages(result.messages, true)
     )
-    setStatus('completed')
     committed = true
+    /* 用户已主动终止：交由 finally 统一按 aborted 结算，不写 completed，也不触发摘要与记忆 */
+    if (abortRequested.has(sessionId)) {
+      return
+    }
+    setStatus('completed')
     /* 会话压缩异步执行：满足无摘要 / 上下文 ≥80% / 摘要后轮次 ≥20 才真正压缩，失败不阻断对话 */
     void maybeCompressSession({ sessionId, usage: roundUsage }).catch((error) => {
       log.warn(`[chat] 会话摘要生成异常 session=${sessionId}`, error)

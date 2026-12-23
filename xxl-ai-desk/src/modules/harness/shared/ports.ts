@@ -173,7 +173,12 @@ export interface HarnessSessionStore {
   ): void
   getSessionSummary(sessionId: number): HarnessSummary
   listHistoryMessages(sessionId: number): HistoryMessage[]
-  listHistoryMessagesAfter(sessionId: number, afterId: number, multimodal?: boolean): HistoryMessage[]
+  listHistoryMessagesAfter(
+    sessionId: number,
+    afterId: number,
+    multimodal?: boolean,
+    beforeId?: number
+  ): HistoryMessage[]
   countTurnsAfter(sessionId: number, afterId: number): number
   saveSessionSummary(sessionId: number, summary: string, lastMessageId: number): void
   listNewProjectMessages(projectId: number, since: string): ProjectMessages
