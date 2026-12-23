@@ -6,7 +6,7 @@
  * @author xuxueli 2026-12-05
  */
 
-import { and, asc, count, desc, eq, gt, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray, lt } from 'drizzle-orm'
 import { stat } from 'fs/promises'
 import { basename, relative, resolve } from 'path'
 import { getDb, reclaimDatabaseSpaceIfNeeded } from '@modules/common/main/db'
@@ -483,7 +483,8 @@ function historyOfEvent(event: HistoryEventRow, messageId: number): HistoryMessa
 function buildHistory(
   sessionId: number,
   afterMessageId: number,
-  multimodal = false
+  multimodal = false,
+  beforeMessageId = 0
 ): HistoryMessage[] {
   if (!sessionId) {
     return []
@@ -491,14 +492,17 @@ function buildHistory(
   const db = getDb()
   const session = db.select().from(sessionTable).where(eq(sessionTable.id, sessionId)).get()
   const projectRoot = session ? getProject(session.projectId)?.path ?? '' : ''
+  const conditions = [eq(messageTable.sessionId, sessionId)]
+  if (afterMessageId > 0) {
+    conditions.push(gt(messageTable.id, afterMessageId))
+  }
+  if (beforeMessageId > 0) {
+    conditions.push(lt(messageTable.id, beforeMessageId))
+  }
   const messages = db
     .select()
     .from(messageTable)
-    .where(
-      afterMessageId > 0
-        ? and(eq(messageTable.sessionId, sessionId), gt(messageTable.id, afterMessageId))
-        : eq(messageTable.sessionId, sessionId)
-    )
+    .where(conditions.length === 1 ? conditions[0] : and(...conditions))
     .orderBy(asc(messageTable.id))
     .all()
   const result: HistoryMessage[] = []
@@ -559,13 +563,14 @@ export function listHistoryMessages(sessionId: number): HistoryMessage[] {
   return buildHistory(sessionId, 0)
 }
 
-/* 摘要之后的历史：multimodal=true 时将图片附件转为 image 内容块 */
+/* 摘要之后的历史：multimodal=true 时将图片附件转为 image 内容块；beforeId 用于排除本轮及之后的消息 */
 export function listHistoryMessagesAfter(
   sessionId: number,
   afterId: number,
-  multimodal = false
+  multimodal = false,
+  beforeId = 0
 ): HistoryMessage[] {
-  return buildHistory(sessionId, afterId, multimodal)
+  return buildHistory(sessionId, afterId, multimodal, beforeId)
 }
 
 /* 会话摘要状态 */
