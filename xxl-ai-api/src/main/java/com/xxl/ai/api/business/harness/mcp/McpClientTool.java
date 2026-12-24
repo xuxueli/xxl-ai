@@ -12,6 +12,7 @@ import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.spec.McpClientTransport;
 import io.modelcontextprotocol.spec.McpSchema;
+import io.modelcontextprotocol.spec.ProtocolVersions;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -252,6 +253,12 @@ public class McpClientTool {
         HttpClientStreamableHttpTransport.Builder builder = HttpClientStreamableHttpTransport
                 .builder(baseUri)
                 .endpoint(endpoint)
+                /* SDK 默认仅声明 2025 系列协议，兼容仍协商 2024-11-05 的服务端（如 Dify 代理），避免 initialize 报 Unsupported protocol version */
+                .supportedProtocolVersions(List.of(
+                        ProtocolVersions.MCP_2024_11_05,
+                        ProtocolVersions.MCP_2025_03_26,
+                        ProtocolVersions.MCP_2025_06_18,
+                        ProtocolVersions.MCP_2025_11_25))
                 .customizeClient(clientBuilder -> clientBuilder.connectTimeout(Duration.ofSeconds(10)));
 
         /* 配置了自定义请求头才注册注入器，避免无意义的自定义处理 */
