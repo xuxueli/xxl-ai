@@ -285,16 +285,17 @@ export function applyReplan(id: number, newSteps: BotTaskPlanStep[]): number {
   }
   const plan = normalizePlan(parseJson(row.planJson, []))
   const progress = normalizeProgress(parseJson(row.progressJson, []))
-  const keptPlan = plan.filter(
-    (step) => progress.find((item) => item.no === step.no)?.status === 'success'
-  )
-  const mergedPlan = normalizePlan([...keptPlan, ...newSteps])
-  const mergedProgress: BotTaskStepProgress[] = mergedPlan.map((step) => {
-    const previous = progress.find(
-      (item) =>
-        item.status === 'success' &&
-        keptPlan.some((kept) => kept.projectId === step.projectId && kept.title === step.title)
-    )
+  const kept: Array<{ plan: BotTaskPlanStep; state: BotTaskStepProgress }> = []
+  for (const step of plan) {
+    const state = progress.find((item) => item.no === step.no)
+    if (state?.status === 'success') {
+      kept.push({ plan: step, state })
+    }
+  }
+  const mergedPlan = normalizePlan([...kept.map((item) => item.plan), ...newSteps])
+  const mergedProgress: BotTaskStepProgress[] = mergedPlan.map((step, index) => {
+    /* 前段按原序一一继承已成功步骤的进度与会话，后段重规划追加步骤一律从 pending 开始 */
+    const previous = kept[index]?.state
     return previous
       ? { ...previous, no: step.no }
       : { no: step.no, status: 'pending', progress: '', attempts: 0, sessionId: 0 }
