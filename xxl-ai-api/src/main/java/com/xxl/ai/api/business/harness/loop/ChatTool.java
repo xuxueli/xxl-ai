@@ -212,7 +212,14 @@ public class ChatTool implements SmartLifecycle {
      *
      */
     public void submit(long msgId, long agentId, long sessionId, String content) {
-        chatTaskQueueTool.addTask(msgId, agentId, sessionId, content);
+        // 投递前预写存活心跳：保证 happens-before Worker 消费与 SSE 转发首检，消除排队期/并发抢跑误杀窗口
+        chatAliveTool.markAlive(msgId);
+        try {
+            chatTaskQueueTool.addTask(msgId, agentId, sessionId, content);
+        } catch (RuntimeException e) {
+            chatAliveTool.clearAlive(msgId);
+            throw e;
+        }
     }
 
     /**

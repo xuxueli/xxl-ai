@@ -386,7 +386,7 @@ public class ChatSseMessageQueueTool {
      * @param cancelled  连接取消标志
      * @return 是否已收尾（true 表示调用方应结束转发）
      */
-    private boolean processIfFinished(SseEmitter emitter, long msgId, AtomicBoolean cancelled) {
+    boolean processIfFinished(SseEmitter emitter, long msgId, AtomicBoolean cancelled) {
         SessionMessage msg = sessionMessageMapper.load(msgId);
         // 1、已终态或超时（结果流可能已过期/丢失）：补发会话状态与 done，前端回读 DB 渲染
         if (msg == null || !SessionMessageStatusEnum.RUNNING.getCode().equals(msg.getStatus())) {
@@ -396,9 +396,7 @@ public class ChatSseMessageQueueTool {
             return true;
         }
         // 2、超时未收尾：超过阈值且无活动心跳（worker 已失联）才置消息失败，运行中长任务由心跳持续续期
-        if (msg.getAddTime() != null
-                && System.currentTimeMillis() - msg.getAddTime().getTime() >= ChatAliveTool.STALE_GENERATION_MILLIS
-                && !chatAliveTool.isAlive(msgId)) {
+        if (isStale(msg, System.currentTimeMillis()) && !chatAliveTool.isAlive(msgId)) {
             if (timeoutProcess(msg)) {
                 sendEvent(emitter, ChatEventEnum.SESSION.getCode(), sessionDataByMessage(msgId), null, cancelled);
                 sendEvent(emitter, ChatEventEnum.ERROR.getCode(), I18nUtil.getString("chat_timeout_resend"), null, cancelled);
@@ -406,6 +404,21 @@ public class ChatSseMessageQueueTool {
             }
         }
         return false;
+    }
+
+    /**
+     * 判定运行中消息是否超过生成超时阈值
+     *
+     * 优先使用应用侧写入的 startedAt（经同一 JDBC serverTimezone 往返，与 JVM 同源时钟，
+     * 避免 MySQL 服务端时区与 JDBC serverTimezone 不一致导致 addTime(NOW()) 产生时差误判），
+     * 历史记录缺失 startedAt 时回退 addTime。
+     */
+    boolean isStale(SessionMessage msg, long nowMillis) {
+        if (msg == null) {
+            return false;
+        }
+        Date anchor = msg.getStartedAt() != null ? msg.getStartedAt() : msg.getAddTime();
+        return anchor != null && nowMillis - anchor.getTime() >= ChatAliveTool.STALE_GENERATION_MILLIS;
     }
 
     /**
