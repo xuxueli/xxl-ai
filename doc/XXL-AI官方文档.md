@@ -2224,13 +2224,13 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 **【本地版（Desk 桌面端）】**
 
 - 1、【优化】客户端更新检测调整：改为请求 GitHub Release Atom Feed 检测版本，避免 GitHub REST API 限流导致的更新检测失败问题；
-- 2、【ING】会话边界问题修复：修复多轮历史上下文丢失、错误提示二次包裹及中止轮次误置完成状态问题；
+- 2、【修复】会话问题修复：修复 xxl-ai-desk 多轮对话历史上下文丢失问题，并修正错误提示重复包装与中止轮次状态误置的问题。ISSUE-21；
 
 
 **【云版（Web 服务端）】**
 
-- 1、【兼容】MCP协议兼容性增强：Streamable HTTP默认沿用 SDK 默认协议版本，主动补全 MCP_2024_11_05 兼容遗留服务端；
-- 2、【兼容】Shell工具兼容：Window系统 Shell 工具优先使用 Git Bash 替代 cmd.exe，提升命令兼容性；
+- 1、【兼容】MCP协议兼容性增强：Streamable HTTP默认沿用 SDK 默认协议版本，主动补全 MCP_2024_11_05 兼容遗留服务端；合并PR-22；
+- 2、【兼容】Shell工具兼容：Window系统 Shell 工具优先使用 Git Bash 替代 cmd.exe，提升命令兼容性；ISSUE-23；
 - 3、【修复】知识库分批处理：修复文档向量化因嵌入服务单批条数限制而失败的问题，支持嵌入批量上限配置 xxl-ai.rag.embedding.max-batch-size（默认 10）。
 - 4、【重构】Loop代码重构：提升代码可维护性和可扩展性；解决因应用与DB时区误差和心跳竞争导致的小概率中断问题； 
 - 5、【体验】交互体验优化：工具栏展开时全屏展开，避免与会话区操作重叠；会话交互时，会话名称不修改。

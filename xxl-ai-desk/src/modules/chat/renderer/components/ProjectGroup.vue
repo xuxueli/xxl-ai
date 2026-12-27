@@ -11,6 +11,7 @@ import { useProjectStore } from '@modules/plugin/project/renderer'
 import SidebarRow from '@renderer/shell/layout/components/Sidebar/SidebarRow.vue'
 import { DeskTooltip } from '@modules/common/renderer/components'
 import { t } from '@modules/common/renderer/i18n'
+import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import type { ProjectDTO } from '@modules/plugin/project/shared'
 import type { SessionDTO, SessionStatus } from '@modules/chat/shared'
 
@@ -28,8 +29,7 @@ const emit = defineEmits<{ toggle: []; select: [sessionId: number] }>()
 const chat = useChatStore()
 const projectStore = useProjectStore()
 
-/* 会话状态点：仅展示需要用户关注的运行态 / 异常态 */
-/* 仅运行中 / 待确认 / 失败展示提示：进行中给反馈，需要用户时才常驻 */
+/* 仅运行中 / 待确认 / 失败展示状态点：进行中给反馈，需要用户处理时常驻 */
 function statusVisible(status: SessionStatus): boolean {
   return status === 'running' || status === 'waiting-confirm' || status === 'failed'
 }
@@ -49,12 +49,13 @@ function openProjectMenu(): void {
   projectMenu.value?.handleOpen()
 }
 
-/* 绑定 / 解绑会话下拉实例 */
+/* 绑定 / 解绑会话下拉实例；卸载时同步清理 ref 缓存，避免已删除会话长期驻留 */
 function bindSessionMenu(id: number, el: unknown): void {
   if (el) {
     sessionMenus.set(id, el as DropdownInstance)
   } else {
     sessionMenus.delete(id)
+    sessionMenuRefs.delete(id)
   }
 }
 
@@ -75,40 +76,60 @@ function openSessionMenu(id: number): void {
 }
 
 /* 会话操作下拉：重命名 / 删除 */
-function onSessionCommand(session: SessionDTO, command: string): void {
+async function onSessionCommand(session: SessionDTO, command: string): Promise<void> {
   if (command === 'rename') {
-    void onRenameSession(session)
+    await onRenameSession(session)
   } else if (command === 'delete') {
-    void onDeleteSession(session.id)
+    await onDeleteSession(session.id)
   }
 }
 
 /* 项目操作下拉：重命名 / 删除 / 打开所在文件夹 */
-function onProjectCommand(command: string): void {
+async function onProjectCommand(command: string): Promise<void> {
   if (command === 'rename') {
-    void onRenameProject()
+    await onRenameProject()
   } else if (command === 'reveal') {
-    void projectStore.revealProject(props.project.id)
+    await onRevealProject()
   } else if (command === 'delete') {
-    void onDeleteProject()
+    await onDeleteProject()
+  }
+}
+
+/* 输入弹框：取消返回 null，输入值统一去首尾空白 */
+async function promptName(title: string, value: string): Promise<string | null> {
+  try {
+    const result = await ElMessageBox.prompt('', title, {
+      inputValue: value,
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel')
+    })
+    return result.value?.trim() || null
+  } catch {
+    /* 取消 */
+    return null
   }
 }
 
 /* 重命名项目 */
 async function onRenameProject(): Promise<void> {
+  const name = await promptName(t('project.rename'), props.project.name)
+  if (!name || name === props.project.name) {
+    return
+  }
   try {
-    const { value } = await ElMessageBox.prompt('', t('project.rename'), {
-      inputValue: props.project.name,
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    })
-    const name = value?.trim()
-    if (name && name !== props.project.name) {
-      await projectStore.renameProject(props.project.id, name)
-      ElMessage.success(t('project.renamed'))
-    }
-  } catch {
-    /* 取消 */
+    await projectStore.renameProject(props.project.id, name)
+    ElMessage.success(t('project.renamed'))
+  } catch (error) {
+    ElMessage.error(ipcErrorMessage(error))
+  }
+}
+
+/* 在系统文件管理器中展示项目目录 */
+async function onRevealProject(): Promise<void> {
+  try {
+    await projectStore.revealProject(props.project.id)
+  } catch (error) {
+    ElMessage.error(ipcErrorMessage(error))
   }
 }
 
@@ -133,21 +154,20 @@ async function onDeleteProject(): Promise<void> {
     await chat.reloadSessions()
     ElMessage.success(t('project.deleted'))
   } catch (error) {
-    ElMessage.error(t('common.deleteFailed', [(error as Error).message]))
+    ElMessage.error(t('common.deleteFailed', [ipcErrorMessage(error)]))
   }
 }
 
-/* 重命名会话：弹框输入，取消或未改动则保持原值 */
+/* 重命名会话：弹框输入，取消、空值或未改动时保持原值 */
 async function onRenameSession(session: SessionDTO): Promise<void> {
+  const title = await promptName(t('chat.renameSession'), session.title)
+  if (!title || title === session.title) {
+    return
+  }
   try {
-    const { value } = await ElMessageBox.prompt('', t('chat.renameSession'), {
-      inputValue: session.title,
-      confirmButtonText: t('common.confirm'),
-      cancelButtonText: t('common.cancel')
-    })
-    await chat.renameSession(session.id, value || session.title)
-  } catch {
-    /* 取消 */
+    await chat.renameSession(session.id, title)
+  } catch (error) {
+    ElMessage.error(ipcErrorMessage(error))
   }
 }
 
@@ -171,7 +191,7 @@ async function onDeleteSession(id: number): Promise<void> {
     await chat.removeSession(id)
     ElMessage.success(t('common.deleted'))
   } catch (error) {
-    ElMessage.error(t('common.deleteFailed', [(error as Error).message]))
+    ElMessage.error(t('common.deleteFailed', [ipcErrorMessage(error)]))
   }
 }
 </script>
@@ -189,7 +209,7 @@ async function onDeleteSession(id: number): Promise<void> {
           <FolderAdd v-else />
         </el-icon>
       </template>
-      {{ project.name }}
+      <template #default>{{ project.name }}</template>
       <template #actions>
         <span class="project-actions" @click.stop>
           <DeskTooltip :content="t('common.actions')">
@@ -224,46 +244,54 @@ async function onDeleteSession(id: number): Promise<void> {
         @click="emit('select', session.id)"
         @contextmenu.prevent="openSessionMenu(session.id)"
       >
-        <span class="session-label">
-          <span class="session-title">{{ session.title || t('chat.newChat') }}</span>
-          <el-icon
-            v-if="session.triggerType === 'schedule'"
-            class="schedule-session-icon"
-            :title="t('schedule.sessionBadge')"
-          >
-            <AlarmClock />
-          </el-icon>
-        </span>
+        <template #default>{{ session.title || t('chat.newChat') }}</template>
         <template #actions>
-          <span class="session-actions" @click.stop>
-            <DeskTooltip :content="t('common.actions')">
-              <el-dropdown
-                :ref="sessionMenuRef(session.id)"
-                trigger="click"
-                @command="(command: string) => onSessionCommand(session, command)"
+          <span class="session-trailing">
+            <!-- 元信息区：状态点 + 闹钟（定时触发），固定顺序与图标盒尺寸 -->
+            <span class="session-meta">
+              <DeskTooltip
+                v-if="statusVisible(session.status)"
+                :content="statusLabel(session.status)"
               >
-                <el-icon class="op"><MoreFilled /></el-icon>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item command="rename">
-                      <el-icon><EditPen /></el-icon>{{ t('chat.renameSession') }}
-                    </el-dropdown-item>
-                    <el-dropdown-item command="delete">
-                      <el-icon><Delete /></el-icon>{{ t('chat.deleteSession') }}
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </DeskTooltip>
-            <span
-              v-if="statusVisible(session.status)"
-              class="session-status"
-              :class="`session-status--${session.status}`"
-              role="img"
-              :title="statusLabel(session.status)"
-              :aria-label="statusLabel(session.status)"
-            >
-              <span class="session-status-dot" />
+                <span
+                  class="session-status"
+                  :class="`session-status--${session.status}`"
+                  role="img"
+                  :aria-label="statusLabel(session.status)"
+                >
+                  <span class="session-status-dot" />
+                </span>
+              </DeskTooltip>
+              <DeskTooltip
+                v-if="session.triggerType === 'schedule'"
+                :content="t('schedule.sessionBadge')"
+              >
+                <el-icon class="schedule-session-icon">
+                  <AlarmClock />
+                </el-icon>
+              </DeskTooltip>
+            </span>
+            <!-- 操作区：悬浮显隐但始终占位，保证最右侧为「更多」且元信息不抖动 -->
+            <span class="session-actions" @click.stop>
+              <DeskTooltip :content="t('common.actions')">
+                <el-dropdown
+                  :ref="sessionMenuRef(session.id)"
+                  trigger="click"
+                  @command="(command: string) => onSessionCommand(session, command)"
+                >
+                  <el-icon class="op"><MoreFilled /></el-icon>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="rename">
+                        <el-icon><EditPen /></el-icon>{{ t('chat.renameSession') }}
+                      </el-dropdown-item>
+                      <el-dropdown-item command="delete">
+                        <el-icon><Delete /></el-icon>{{ t('chat.deleteSession') }}
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </DeskTooltip>
             </span>
           </span>
         </template>
@@ -294,12 +322,36 @@ async function onDeleteSession(id: number): Promise<void> {
   gap: 6px;
 }
 
+/* 会话行尾：元信息在前、「更多」操作在最后，槽位固定避免悬浮闪烁抖动 */
+.session-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 元信息区始终可见；内部图标盒统一 14px，闹钟与状态点垂直居中 */
+.session-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+  visibility: visible;
+}
+
+.schedule-session-icon {
+  flex-shrink: 0;
+  font-size: var(--desk-icon-sm);
+  color: var(--desk-text-tertiary);
+}
+
 /* 会话行状态点：运行中单点闪烁，待确认 / 失败单点常驻，完成与终止不打扰 */
-/* 状态点位于行尾操作区：操作图标隐藏时仍保持可见，靠右对齐 */
 .session-status {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: var(--desk-icon-sm);
+  height: var(--desk-icon-sm);
   visibility: visible;
 }
 
@@ -350,29 +402,6 @@ async function onDeleteSession(id: number): Promise<void> {
   /* 与二级会话标题左对齐（10px 列表内边距 + 16px 缩进 + 6px 行内边距） */
   padding: 6px 12px 6px 32px;
   font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
-}
-
-/* 会话标题与定时标记：标题过长时省略，闹钟始终可见 */
-.session-label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-
-.session-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 定时任务会话标记：标题后追加闹钟，不改变行高 */
-.schedule-session-icon {
-  flex-shrink: 0;
-  font-size: var(--desk-icon-sm);
   color: var(--desk-text-tertiary);
 }
 
