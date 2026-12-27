@@ -385,6 +385,19 @@ export async function runTurn(
     setSessionStatus(sessionId, status)
   }
 
+  /* 中止收尾：保留草稿并通知结束，终态与事件统一交由 finally 结算；返回 true 表示本轮已中止 */
+  const settleAborted = (): boolean => {
+    if (!abortRequested.has(sessionId)) {
+      return false
+    }
+    if (draftParts.length > 0) {
+      persistRound()
+    }
+    committed = true
+    emitEvent({ type: 'done' })
+    return true
+  }
+
   /* 失败兜底：把可读错误提示落到本轮并下发，避免重载/切换会话后提示丢失 */
   const fail = (raw: string): void => {
     const tip = contextReady ? describeError(raw, providerName, modelId, language) : raw
@@ -397,7 +410,8 @@ export async function runTurn(
       persistFailureTip(sessionId, turnId, tip, Date.now())
       committed = true
     }
-    emitEvent({ type: 'error', message: tip })
+    /* emitEvent 在 contextReady 时会经 describeError 包装，这里传原始文案避免二次嵌套 */
+    emitEvent({ type: 'error', message: raw })
   }
 
   try {
@@ -482,9 +496,9 @@ export async function runTurn(
       tools: agent.tools
     })
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
-    /* 模型上下文与完整历史分离：历史只取本轮开始前的消息，当前提问由 prompt 单独下发，避免重复 */
-    const historyAfterId = Math.max(summary.lastMessageId, turnId)
-    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId, multimodal)
+    /* 模型上下文与完整历史分离：有摘要时取摘要游标之后，且只取本轮开始前的消息（排除本轮提问与占位），避免重复 */
+    const historyAfterId = summary.summary ? summary.lastMessageId : 0
+    const historyRows = store.listHistoryMessagesAfter(sessionId, historyAfterId, multimodal, turnId)
     const history = buildHistory(historyRows, language, Boolean(summary.summary))
 
     /*
@@ -562,6 +576,12 @@ export async function runTurn(
         committed = true
         return
       }
+
+      /* 用户主动终止期间产生的运行时异常：按中止收尾，不置 failed 也不落失败提示 */
+      if (settleAborted()) {
+        return
+      }
+
       /* 运行时构建/执行异常（如模型未找到）：先落日志，再以错误消息回给用户 */
       log.error(
         `[chat] 运行时执行失败 session=${sessionId} provider=${providerName} model=${modelId}`,
@@ -581,8 +601,14 @@ export async function runTurn(
       turnId,
       serializeRuntimeMessages(result.messages, true)
     )
-    setStatus('completed')
+
     committed = true
+    /* 用户已主动终止：交由 finally 统一按 aborted 结算，不写 completed 也不触发摘要与记忆 */
+    if (abortRequested.has(sessionId)) {
+      return
+    }
+
+    setStatus('completed')
     /* 会话压缩异步执行：满足无摘要 / 上下文 ≥80% / 摘要后轮次 ≥20 才真正压缩，失败不阻断对话 */
     void maybeCompressSession({ sessionId, usage: roundUsage }).catch((error) => {
       log.warn(`[chat] 会话摘要生成异常 session=${sessionId}`, error)
@@ -595,6 +621,11 @@ export async function runTurn(
     /* 主进程侧异常（读库/落库等）：记录堆栈、清理运行时缓存并落库错误提示 */
     log.error(`[chat] 本轮执行异常 session=${sessionId}`, error)
     evictAgent(sessionId)
+
+    /* 用户主动终止期间产生的异常：按中止收尾，不置 failed 也不落失败提示 */
+    if (settleAborted()) {
+      return
+    }
     fail((error as Error).message)
   } finally {
     /* 本轮结束：清理会话级标记与草稿定时器，避免长期累积 */
