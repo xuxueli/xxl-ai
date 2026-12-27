@@ -80,6 +80,25 @@
 		WHERE id = #{id}
 	</update>
 
+	<select id="countStale" resultType="int">
+		SELECT COUNT(1)
+		FROM xxl_ai_session_message AS t
+		WHERE t.id = #{id}
+		  AND t.status = 'running'
+		  AND t.add_time <![CDATA[ <= ]]> DATE_SUB(NOW(), INTERVAL #{timeoutSeconds} SECOND)
+	</select>
+
+	<update id="markTimeoutIfStale" parameterType="java.util.HashMap">
+		UPDATE xxl_ai_session_message
+		SET status = 'error',
+			error = #{error},
+			ended_at = NOW(),
+			update_time = NOW()
+		WHERE id = #{id}
+		  AND status = 'running'
+		  AND add_time <![CDATA[ <= ]]> DATE_SUB(NOW(), INTERVAL #{timeoutSeconds} SECOND)
+	</update>
+
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
 		DELETE FROM xxl_ai_session_message WHERE session_id = #{sessionId}
 	</delete>

@@ -60,7 +60,11 @@ final class ChatEventCodec {
     /**
      * 模型事件 llm_data：请求快照 + reasoning + 完整响应
      */
-    static String modelLlmData(String requestTrace, String reasoning, String response) {
+    static String modelLlmData(String requestTrace,
+                               String thinking,
+                               String content,
+                               List<ModelStepListener.ModelToolCall> toolCalls,
+                               String finishReason) {
         JsonObject data = new JsonObject();
         if (requestTrace != null && !requestTrace.isBlank()) {
             try {
@@ -69,8 +73,8 @@ final class ChatEventCodec {
                 // 请求快照异常时至少保留响应
             }
         }
-        data.addProperty("reasoning", reasoning == null ? "" : reasoning);
-        data.addProperty("response", response == null ? "" : response);
+        data.addProperty("reasoning", thinking == null ? "" : thinking);
+        data.addProperty("response", modelResponse(thinking, content, toolCalls, finishReason));
         return GSON.toJson(data);
     }
 

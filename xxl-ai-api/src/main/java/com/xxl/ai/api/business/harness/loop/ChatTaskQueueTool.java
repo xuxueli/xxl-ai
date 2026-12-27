@@ -43,7 +43,7 @@ import java.util.function.BooleanSupplier;
  *              - minIdle = {reclaimIdle}
  *          - 处理逻辑：【超时检测】
  *              - 作用：避免 worker 宕机导致的 PEL / Pending Entries List 消息永远不被消费；
- *              - 超时：过期 > STALE_GENERATION_MILLIS + 1min 且无活动心跳（在途长任务持续有心跳，不认领）；
+ *              - 超时：过期 > STALE_GENERATION_MILLIS + 1min 且无活动租约（在途长任务持续续期，不认领）；
  *      - 再 XREAD GROUP 阻塞拉取新任务，交给 handler 处理；
  *          - XREAD GROUP 拉取任务：
  *              - key = xxl:ai:chat:tasks
@@ -74,7 +74,7 @@ public class ChatTaskQueueTool {
     private static final long READ_BLOCK_MILLIS = 5000;
     /** 超时任务认领间隔（毫秒） */
     private static final long RECLAIM_INTERVAL_MILLIS = 60_000;
-    /** 未 ACK 任务认领空闲阈值：基于生成超时阈值 + 60s；仅认领无活动心跳的失联任务，避免误抢在途长任务 */
+    /** 未 ACK 任务认领空闲阈值：基于生成超时阈值 + 60s；仅认领无活动租约的失联任务，避免误抢在途长任务 */
     private static final Duration RECLAIM_IDLE = Duration.ofMillis(ChatAliveTool.STALE_GENERATION_MILLIS + 60_000);
 
     @Resource
@@ -216,7 +216,7 @@ public class ChatTaskQueueTool {
                 return Collections.emptyList();
             }
 
-            // 过滤候选：仍有活动心跳的任务为在途长任务，不认领；仅保留失联任务
+            // 过滤候选：仍有活动租约的任务为在途长任务，不认领；仅保留失联任务
             List<RecordId> claimableIds = new ArrayList<>();
             for (int i = 0; i < pending.size(); i++) {
                 RecordId id = pending.get(i).getId();

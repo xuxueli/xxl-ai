@@ -78,7 +78,7 @@ cd docker && docker compose up -d --build              # 或起 docker 栈
 
 ```text
 business/harness
-├── loop      ChatTool（生成编排 + 重试 + 终态）+ ChatTaskQueueTool（任务队列）+ ChatSseMessageQueueTool（结果流 + SSE）+ ChatAliveTool（生成活动心跳）+ ChatEventCodec（事件 JSON）
+├── loop      ChatTool（生成编排 + 重试 + 终态）+ ChatTaskQueueTool（任务队列）+ ChatSseMessageQueueTool（结果流 + SSE）+ ChatAliveTool（任务租约）+ ChatEventCodec（事件 JSON）
 ├── content   ContentTool（历史裁剪、系统指令 + 记忆、RAG Advisor 装配）
 ├── session   SessionTool（消息回写 + 事件写入 + 状态/指标，只做存储写入）
 ├── tool      ToolAssemblyTool（MCP + Skill + 运行时沙箱工具装配）+ BuiltinToolCatalog（内置工具目录）
@@ -160,7 +160,7 @@ business/harness
 | 事件 | `running/success/error/aborted` | 模型步骤/工具执行过程 |
 
 - 开轮置会话 `running`；终态按本轮结果落 `completed/failed/aborted`；仍存在 running 消息时保持 `running`。
-- 超时兜底：消息仍 `running`、创建超过阈值（30min）且无活动心跳 → 消息 `error`、会话 `failed`；有活动心跳的在途长任务不误杀；**不做启动全量恢复**（集群下会误伤其它节点在途生成）。
+- 超时兜底：消息仍 `running`、创建超过阈值（30min，DB `NOW()` 与 `add_time` 比较）且无活动租约 → 消息 `error`、会话 `failed`；有活动租约的在途长任务不误杀；**不做启动全量恢复**（集群下会误伤其它节点在途生成）。
 
 ### 4.3 写入链路
 
@@ -172,8 +172,8 @@ business/harness
 5. 知识库检索：`RagTraceAdvisor` 在每次模型请求前包装 `QuestionAnswerAdvisor`，把检索过程写为 `source=rag` 的 `tool` 事件（`running` 先开步骤、`success/error` 回填命中片段与耗时）。它发生在模型请求前、属于当前步骤：**不作为轮次分界**，也不截断步骤耗时；模型事件先于检索事件落库，前端展示时固定把 `ragSearch` 排到步骤最前。
 6. 终态：写消息终态 + `notice/retry/error` 事件；助手正文只取最后一个模型步骤（截断取最后一步半截正文），过程正文只留 `model` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
 
-> 运行时分工：`ChatTaskQueueTool` 只搬运任务队列（XADD/XREADGROUP/XACK/未 ACK 回收），`ChatSseMessageQueueTool` 只负责结果流读写、TTL 与 SSE 转发，`ChatAliveTool` 只负责生成活动心跳（Redis key + TTL、续期节流、终态清除），`ChatEventCodec` 只组装事件 JSON；`ChatTool` 保留编排、重试与终态收尾，禁止把队列 / 结果流 / 事件结构重新塞回编排类。
-> 活动心跳：worker 在 `ChatTool#handleTask` 开始 `markAlive(msgId)`（key `xxl:ai:chat:alive:{msgId}`，TTL 15min）；`ChatSseMessageQueueTool#writeMessage` 写非终态事件时按 60s 节流续期，写 `done/error` 终态清除；供超时收尾与任务认领判断 worker 是否仍存活。
+> 运行时分工：`ChatTaskQueueTool` 只搬运任务队列（XADD/XREADGROUP/XACK/未 ACK 回收），`ChatSseMessageQueueTool` 只负责结果流读写、TTL、SSE 转发与超时兜底入口，`ChatAliveTool` 只负责任务租约（Redis key + owner + TTL、续期节流、WATCH/MULTI/EXEC 校验 owner 后续期/释放），`ChatEventCodec` 只组装事件 JSON；`ChatTool` 保留编排、重试与终态收尾，内部以 `TurnExecution` 收敛单轮状态（回调 / `finishStep` / 重试 / 收尾），`llmChat` 只做运行时解析与模型调用、`buildChatRequest` 只做请求上下文装配，禁止把队列 / 结果流 / 事件结构重新塞回编排类。
+> 任务租约：worker 在 `ChatTool#handleTask` 获取租约（key `xxl:ai:chat:lease:{msgId}`，value 存 owner，TTL 15min），过程回调按 60s 节流续期，`finally` 按 owner 释放；本地 `renewAt` 仅做续期节流，不参与存活判断；Redis 查询异常按活跃处理避免误杀；供超时收尾与任务认领判断 worker 是否仍存活。
 
 ### 4.4 重试与终止判定
 
@@ -187,7 +187,7 @@ business/harness
 - 用户终止：`cancelTask(sessionId)` 置 `RunContext.cancelled` → 中断生成线程 → 取消 shell 进程；重试循环检测到取消立即退出（用户终止不计失败终态），只把消息状态置 `aborted`、会话置 `aborted` 并下发 `session/done`（不写终止提示事件、不回写指标）。本节点无在途生成（排队中 / 跨节点）时，`cancelTask` 兜底把该会话 running 消息置 `aborted` 并补发 `session/done`，避免排队任务继续生成、前端等满超时；跨节点的在途生成由执行节点的终止感知线程（`checkCancelled`，5s）比对 DB 状态后终止。
 - 终止写结果流：生成线程被中断后，回调写 Redis 结果流前由 `ChatSseMessageQueueTool#writeMessage` 临时清除中断标记并在完成后恢复；写入过程中因终止而中断失败则跳过该条中间事件，避免 Lettuce 抛 `RedisSystemException: Redis command interrupted` 并触发 Spring AI `MessageAggregator` 聚合错误日志；`ChatTool` 捕获终止异常后先清除中断标记再执行失败收尾与写库，终态 `session/done` 在清理后正常补发。
 - `finishReason` 分类：`COMPLETED/TRUNCATED` 为终止边界，`TOOL_CALL` 为正常中间结束，`FILTERED` 与供应商原始 `error/failed` 转异常重试，`OTHER/UNSPECIFIED` 放过；已收到终止边界后的流尾异常只记 `warn` 忽略，未完成前的异常才进入重试。
-- 启动不做全量恢复：集群部署下逐节点启动会把其它节点的在途生成误判为失败；遗留运行态由 `reclaimTasks`（未 ACK 回收，仅认领无活动心跳任务）与 `timeoutProcess`（SSE/续传时超时收尾，需无活动心跳）处理。
+- 启动不做全量恢复：集群部署下逐节点启动会把其它节点的在途生成误判为失败；遗留运行态由 `reclaimTasks`（未 ACK 回收，仅认领无活动租约任务）与 `SessionTool#timeoutIfStale`（SSE/续传时超时收尾，需无活动租约且 DB `NOW()` 判定超时）处理。
 
 ### 4.5 超时与兜底
 
@@ -197,11 +197,11 @@ business/harness
 | Spring AI 工具调用上限 | 单工具 500 / 单轮总 2000，`on-limit-exceeded=THROW` | `application.properties` + `LlmModelFactory`（注入 `ToolCallingManager` 并显式 `ToolCallingAdvisor`） | 手动构建 `ChatClient` 必须显式注入容器 `ToolCallingManager`，否则退回默认 40/150；保留兜底上限防死循环 |
 | SSE 连接 / 转发 | `xxl-ai.chat.stream.timeout=180000` | `ChatSseMessageQueueTool#monitorMessage` | `SseEmitter` 到点断开连接（不限制后端生成），前端自动续传；后端转发循环无固定 deadline，空轮询按 DB 终态/无心跳超时对账后补发终态结束 |
 | 结果流保留 | `xxl-ai.chat.stream.ttl=600s` | Redis 结果流 | 断线 / 刷新后的续传窗口 |
-| 生成活动心跳 | TTL 15min / 续期 60s | `ChatAliveTool`（`xxl:ai:chat:alive:{msgId}`） | worker 开始标记、过程事件节流续期、终态清除；Redis 查询异常按活跃处理避免误杀 |
-| 生成超时收尾 | 30min 且无活动心跳 | `ChatAliveTool#STALE_GENERATION_MILLIS` / `ChatSseMessageQueueTool#processIfFinished` | 消息仍 running 且超阈值且无心跳 → `error`「生成超时」、会话 `failed`（`timeoutProcess`） |
+| 任务租约 | TTL 15min / 续期 60s | `ChatAliveTool`（`xxl:ai:chat:lease:{msgId}`，value=owner） | worker 获取租约、过程回调节流续期、finally 按 owner 释放（WATCH/MULTI/EXEC 原子校验）；Redis 查询异常按活跃处理避免误杀 |
+| 生成超时收尾 | 30min 且无活动租约 | `ChatAliveTool#STALE_GENERATION_MILLIS` / `SessionTool#timeoutIfStale` | DB 内 `NOW()` 与 `add_time` 比较超阈值、无租约后条件更新 running→error 抢占唯一收尾权，写超时事件与会话 `failed` |
 | 跨节点终止感知 | 5s | `CANCEL_CHECK_MILLIS` / `checkCancelled` | 按本地运行上下文的 msgId 比对 DB 状态，非 running → 中断本地生成 |
 | 终态写入 | — | `SessionMessageMapper#updateAssistant` / `SessionTool#finishSession` | 消息与会话都只允许 `running → 终态` 迁移，避免收尾覆盖别处写入的 `aborted` |
-| 未 ACK 任务回收 | 生成超时阈值 + 60s（31min）且无活动心跳 | `ChatTaskQueueTool#RECLAIM_IDLE` / `reclaimTasks` | `XCLAIM` 前读取 msgId 过滤有心跳的在途任务，仅回收失联 worker 的未 ACK 任务，避免重复执行 |
+| 未 ACK 任务回收 | 生成超时阈值 + 60s（31min）且无活动租约 | `ChatTaskQueueTool#RECLAIM_IDLE` / `reclaimTasks` | `XCLAIM` 前读取 msgId 过滤有租约的在途任务，仅回收失联 worker 的未 ACK 任务，避免重复执行 |
 | 前端断点续传 | 无限自动续传，退避 500ms × attempt（封顶 3s） | `useChatStream#streamWithResume` | 无终态时携 `msgId + lastEventId` 持续续传；仅在未取得流标识时返回 `timeout`，不再请求 `/chat/stop` |
 | 前端兜底对账 | 5s | `useSessionReconcile#startReconcile` | 后端已无 running 消息即断流并回读，防止永久等待 |
 | 终止请求 | 3 次，300/600ms | `index.vue#requestStop` | 失败提示后延迟回读，避免前后端状态不一致 |
@@ -252,7 +252,7 @@ business/harness
 | 模型已产生正文、未收到结束原因 | 按 `truncated` 收敛，**不自动续写**，避免重复执行工具 / 重复下发 SSE；消息正文保留半截正文，`chat_truncated_notice` 落 `error` 字段并在正文尾部展示，用户可手动继续 |
 | 模型已收到结束原因后断 | 只记 `warn` 并忽略尾部异常，按完整响应处理 |
 | 前端 SSE 断开 | 后端继续生成，结果留 Redis 600s；前端携 `msgId + lastEventId` 持续自动续传（退避封顶 3s），不终止后端生成 |
-| 后端 worker 崩溃 / 任务未 ACK | `reclaimTasks` 按 idle(31min) + 无活动心跳回收；`timeoutProcess` 30min 且无心跳兜底（不做启动全量恢复） |
+| 后端 worker 崩溃 / 任务未 ACK | `reclaimTasks` 按 idle(31min) + 无活动租约回收；`SessionTool#timeoutIfStale` 按 30min 且无租约兜底（不做启动全量恢复） |
 | 服务端持续不响应 | 空闲读 5min / 整轮 10min 超时兜底 |
 
 - 当前不做「断流后续写」：已输出正文后断流只标记 `truncated`，不重新请求模型；若需要该能力，需单独设计「保留已完成步骤 + 续写」语义，不能简单重试整轮。
@@ -726,8 +726,8 @@ if (role == ADMIN) {
 - [ ] 生成失败展示可读原因：error 事件补充供应商 / 模型上下文，前端 error 始终可见，事件缺失时回退 `message.error`；未产生正文的异常统一重试，连续失败达到 5 次才终止；已产生正文的传输中断按 `truncated` 收敛。
 - [ ] 重试计数为单轮连续失败：成功即结束本轮并清零，下一轮重新计数；用户终止不计失败终态。
 - [ ] 终止链路完整：取消标记 → 中断生成线程 → 回收工具进程 → 消息/会话置 `aborted` 并下发 `session/done`；本节点无在途生成时同样置消息状态并补发 `session/done`；其它节点由 5s 状态感知线程按 DB 状态同步终止。
-- [ ] 长程任务心跳：worker `markAlive` + 非终态事件 60s 节流续期（TTL 15min）+ 终态清除；`processIfFinished` 与 `reclaimTasks` 均跳过有心跳的在途任务，避免 30min 误杀与 31min 重复认领。
-- [ ] 超时矩阵生效：模型请求建连 1min / 空闲读 5min / 整轮 10min、Spring AI 工具上限单工具 500 / 单轮 2000、SSE 连接 180s（前端自动续传）、结果流 TTL 600s、生成超时结算 30min 且无活动心跳、任务回收 31min 且无活动心跳、前端无限续传（退避封顶 3s） / 对账 5s。
+- [ ] 长程任务租约：worker 获取→过程回调 60s 节流续期（TTL 15min）→finally 按 owner 释放；`processIfFinished` 与 `reclaimTasks` 均跳过有租约的在途任务，避免 30min 误杀与 31min 重复认领。
+- [ ] 超时矩阵生效：模型请求建连 1min / 空闲读 5min / 整轮 10min、Spring AI 工具上限单工具 500 / 单轮 2000、SSE 连接 180s（前端自动续传）、结果流 TTL 600s、生成超时结算 30min 且无活动租约、任务回收 31min 且无活动租约、前端无限续传（退避封顶 3s） / 对账 5s。
 - [ ] 模型流尾部异常与真实失败区分：已到终止边界只记 `warn`，未完成才进入重试；失败步骤保留已收到的用量与耗时。
 - [ ] 步骤样式对齐 Desk：思考统一「推理思考」+ 跑马灯，工具成功态 `success`，Markdown 正文 14px/1.75、表格 13px。
 - [ ] 会话附件只存工作区相对路径；发送前服务端重校验；模型路径块与消息正文分离；仅 `attachments_json` 中的上传附件参与装配，正文手写路径不自动识别为图片；多模态图片（真实文件、工作区内、≤10MB、图片扩展名）直传 `Media` 且不重复附路径块，其余统一回退路径块；历史按当前模型多模态能力重建，Base64 不进队列 / SSE / 事件 / 请求快照；正文手写路径与上传附件行为与 Desk 一致。

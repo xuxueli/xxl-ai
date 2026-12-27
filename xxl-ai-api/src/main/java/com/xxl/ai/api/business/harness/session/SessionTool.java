@@ -13,6 +13,7 @@ import com.xxl.ai.api.business.session.mapper.SessionMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionEvent;
+import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.ai.api.business.session.model.vo.SessionContext;
 import com.xxl.ai.api.business.session.model.vo.SessionMetrics;
 import com.xxl.tool.core.StringTool;
@@ -54,18 +55,49 @@ public class SessionTool {
 
     /**
      * 回填助手消息终态（内容、失败原因、状态、结束时间）
+     *
+     * @return 受影响行数（0 表示消息已被其它路径收尾）
      */
-    public void saveMessage(long msgId, String content, String error, String status, Date endedAt) {
-        sessionMessageMapper.updateAssistant(msgId, content == null ? "" : content,
+    public int saveMessage(long msgId, String content, String error, String status, Date endedAt) {
+        return sessionMessageMapper.updateAssistant(msgId, content == null ? "" : content,
                 StringTool.isBlank(error) ? null : error, status,
                 endedAt == null ? new Date() : endedAt);
     }
 
     /**
      * 仅置消息状态（不改正文，用于用户主动终止）
+     *
+     * @return 受影响行数（0 表示消息已被其它路径收尾）
      */
-    public void updateMessageStatus(long msgId, String status, Date endedAt) {
-        sessionMessageMapper.updateStatus(msgId, status, endedAt == null ? new Date() : endedAt);
+    public int updateMessageStatus(long msgId, String status, Date endedAt) {
+        return sessionMessageMapper.updateStatus(msgId, status, endedAt == null ? new Date() : endedAt);
+    }
+
+    /**
+     * 运行中消息是否已超过任务总时长阈值（时间比较在 DB 内完成，避免跨时钟域偏差）
+     */
+    public boolean isStale(long msgId, long timeoutSeconds) {
+        return sessionMessageMapper.countStale(msgId, timeoutSeconds) > 0;
+    }
+
+    /**
+     * 超时收尾：以 DB 条件更新抢占唯一收尾权，成功后再补写超时事件与会话终态
+     *
+     * @return 是否由本次调用完成超时收尾
+     */
+    public boolean timeoutIfStale(SessionMessage msg, long timeoutSeconds, String notice) {
+        if (msg == null) {
+            return false;
+        }
+        int rows = sessionMessageMapper.markTimeoutIfStale(msg.getId(), notice, timeoutSeconds);
+        if (rows <= 0) {
+            return false;
+        }
+        finishEventsByMessageIds(List.of(msg.getId()), SessionEventStatusEnum.ABORTED.getCode());
+        long eventId = appendErrorEvent(msg.getSessionId(), msg.getId(), 0, notice);
+        applySessionWatermark(msg.getSessionId(), eventId);
+        finishSession(msg.getSessionId(), SessionStatusEnum.FAILED);
+        return true;
     }
 
     /**

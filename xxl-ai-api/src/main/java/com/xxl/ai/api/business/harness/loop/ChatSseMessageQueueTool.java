@@ -2,7 +2,6 @@ package com.xxl.ai.api.business.harness.loop;
 
 import com.google.gson.Gson;
 import com.xxl.ai.api.business.harness.session.SessionTool;
-import com.xxl.ai.api.business.session.constant.SessionEventStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
 import com.xxl.ai.api.framework.util.I18nUtil;
@@ -26,7 +25,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.Duration;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -56,7 +54,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *          - SSE 连接回调注册：连接完成/超时/异常时置取消标志，终止转发循环
  *          - 下发结果流标识事件：客户端可据此订阅后续事件，或在断线/刷新后续传
  *      - 超时/终止检测：【超时检测】
- *          - processIfFinished：已终态或超时（超过 STALE_GENERATION_MILLIS 且无活动心跳），直接补发终态并结束，前端以 DB 为准渲染
+ *          - processIfFinished：已终态或超时（超过 STALE_GENERATION_MILLIS 且无活动租约），直接补发终态并结束，前端以 DB 为准渲染
  *      - 循环读取结果流并转发 SSE：
  *          - Redis Stream 阻塞拉取结果流条目（XREAD）：
  *              - key = xxl:ai:chat:result:{msgId}，fromId = 上次接收的事件 ID
@@ -137,8 +135,8 @@ public class ChatSseMessageQueueTool {
      * 写入结果流条目：XADD 写入结果流
      *
      * 处理逻辑：
-     *  - 终态（done/error）写入时：直接设置 TTL 并清理续期记录与活动心跳；
-     *  - 非终态条目写入时：按半 TTL 续期（避免频繁续期），并续期活动心跳
+     *  - 终态（done/error）写入时：直接设置 TTL 并清理续期记录；
+     *  - 非终态条目写入时：按半 TTL 续期（避免频繁续期）
      *
      * @param msgId 助手消息主键（结果流标识）
      * @param type 事件类型（ChatEventEnum）
@@ -168,7 +166,7 @@ public class ChatSseMessageQueueTool {
     }
 
     /**
-     * 写入结果流条目（XADD + TTL 续期 + 活动心跳）
+     * 写入结果流条目（XADD + TTL 续期）
      */
     private void writeMessageInternal(long msgId, String type, String data) {
 
@@ -181,22 +179,20 @@ public class ChatSseMessageQueueTool {
                 ))
                 .withStreamKey(key));
 
-        // 2、完整终态（done/error）写入时：直接设置 TTL 并清理续期记录与活动心跳；
+        // 2、完整终态（done/error）写入时：直接设置 TTL 并清理续期记录；
         long now = System.currentTimeMillis();
         if (ChatEventEnum.DONE.getCode().equals(type) || ChatEventEnum.ERROR.getCode().equals(type)) {
             stringRedisTemplate.expire(key, Duration.ofSeconds(resultTtlSeconds));
             resultExpireAt.remove(msgId);
-            chatAliveTool.clearAlive(msgId);
             return;
         }
 
-        // 3、非终态条目写入时：按半 TTL 续期（避免频繁续期），保证断线/刷新可续传时间窗；同步续期活动心跳
+        // 3、非终态条目写入时：按半 TTL 续期（避免频繁续期），保证断线/刷新可续传时间窗
         Long last = resultExpireAt.get(msgId);
         if (last == null || now - last >= resultTtlSeconds * 1000 / 2) {
             stringRedisTemplate.expire(key, Duration.ofSeconds(resultTtlSeconds));
             resultExpireAt.put(msgId, now);
         }
-        chatAliveTool.touchAlive(msgId);
     }
 
     /**
@@ -386,48 +382,31 @@ public class ChatSseMessageQueueTool {
      * @param cancelled  连接取消标志
      * @return 是否已收尾（true 表示调用方应结束转发）
      */
-    private boolean processIfFinished(SseEmitter emitter, long msgId, AtomicBoolean cancelled) {
+    boolean processIfFinished(SseEmitter emitter, long msgId, AtomicBoolean cancelled) {
         SessionMessage msg = sessionMessageMapper.load(msgId);
         // 1、已终态或超时（结果流可能已过期/丢失）：补发会话状态与 done，前端回读 DB 渲染
         if (msg == null || !SessionMessageStatusEnum.RUNNING.getCode().equals(msg.getStatus())) {
             // 已终态或超时：直接补发终态并结束，前端以 DB 为准渲染
-            sendEvent(emitter, ChatEventEnum.SESSION.getCode(), sessionDataByMessage(msgId), null, cancelled);
+            String sessionData = msg == null ? null : sessionData(msg.getSessionId());
+            sendEvent(emitter, ChatEventEnum.SESSION.getCode(), sessionData, null, cancelled);
             sendEvent(emitter, ChatEventEnum.DONE.getCode(), "", null, cancelled);
             return true;
         }
-        // 2、超时未收尾：超过阈值且无活动心跳（worker 已失联）才置消息失败，运行中长任务由心跳持续续期
-        if (msg.getAddTime() != null
-                && System.currentTimeMillis() - msg.getAddTime().getTime() >= ChatAliveTool.STALE_GENERATION_MILLIS
-                && !chatAliveTool.isAlive(msgId)) {
-            if (timeoutProcess(msg)) {
-                sendEvent(emitter, ChatEventEnum.SESSION.getCode(), sessionDataByMessage(msgId), null, cancelled);
-                sendEvent(emitter, ChatEventEnum.ERROR.getCode(), I18nUtil.getString("chat_timeout_resend"), null, cancelled);
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * 生成超时收尾：消息置为 error、写入超时提示事件，会话置为 failed
-     */
-    private boolean timeoutProcess(SessionMessage msg) {
-        try {
-            long msgId = msg.getId();
-            long sessionId = msg.getSessionId();
-            String notice = I18nUtil.getString("chat_timeout_notice");
-            sessionTool.finishEventsByMessageIds(List.of(msgId), SessionEventStatusEnum.ABORTED.getCode());
-            long eventId = sessionTool.appendErrorEvent(sessionId, msgId, 0, notice);
-            sessionTool.applySessionWatermark(sessionId, eventId);
-            sessionTool.saveMessage(msgId, msg.getContent(), notice, SessionMessageStatusEnum.ERROR.getCode(), new Date());
-            sessionTool.finishSession(sessionId, SessionStatusEnum.FAILED);
-            logger.warn("生成超时收尾, msgId={}, sessionId={}", msgId, sessionId);
-            return true;
-        } catch (Exception e) {
-            // 兜底收尾失败不应阻断正常发送/续传
-            logger.warn("生成超时收尾失败, msgId={}, err={}", msg.getId(), e.getMessage());
+        // 2、超时未收尾：任务总时长超过阈值且无活动租约（worker 已失联）才置消息失败，由 SessionTool 以 DB 条件更新抢占唯一收尾权
+        if (chatAliveTool.isAlive(msgId)) {
             return false;
         }
+        long timeoutSeconds = ChatAliveTool.STALE_GENERATION_MILLIS / 1000;
+        if (!sessionTool.isStale(msgId, timeoutSeconds)) {
+            return false;
+        }
+        if (!sessionTool.timeoutIfStale(msg, timeoutSeconds, I18nUtil.getString("chat_timeout_notice"))) {
+            return false;
+        }
+        logger.warn("生成超时收尾, msgId={}, sessionId={}", msgId, msg.getSessionId());
+        sendEvent(emitter, ChatEventEnum.SESSION.getCode(), sessionData(msg.getSessionId()), null, cancelled);
+        sendEvent(emitter, ChatEventEnum.ERROR.getCode(), I18nUtil.getString("chat_timeout_resend"), null, cancelled);
+        return true;
     }
 
     /**

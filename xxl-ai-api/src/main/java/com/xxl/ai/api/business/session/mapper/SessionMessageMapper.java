@@ -34,6 +34,12 @@ public interface SessionMessageMapper {
     /** 仅置消息状态（不改正文） */
     int updateStatus(@Param("id") long id, @Param("status") String status, @Param("endedAt") java.util.Date endedAt);
 
+    /** 统计运行中消息是否已超过任务超时阈值（时间比较在 DB 内完成） */
+    int countStale(@Param("id") long id, @Param("timeoutSeconds") long timeoutSeconds);
+
+    /** 超时收尾：仅当消息仍为 running 且已超时时置为 error */
+    int markTimeoutIfStale(@Param("id") long id, @Param("error") String error, @Param("timeoutSeconds") long timeoutSeconds);
+
     int deleteBySessionId(@Param("sessionId") long sessionId);
 
     /** 按消息 ID 删除指定会话内的消息 */
