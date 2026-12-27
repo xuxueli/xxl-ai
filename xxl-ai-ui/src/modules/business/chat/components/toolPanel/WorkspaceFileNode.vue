@@ -1,8 +1,9 @@
 <!--
-  工作区文件树节点：目录点击展开 / 收起，文件点击选中，右键交给上层展示操作菜单。
+  工作区文件树节点：目录点击展开 / 收起，文件点击选中，右键或移动端「更多」按钮交给上层展示操作菜单。
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
+import { t } from '@/i18n'
 import type { WorkspaceFileEntry } from '../../types'
 
 defineOptions({ name: 'WorkspaceFileNode' })
@@ -44,30 +45,42 @@ function onContextMenu(event: MouseEvent): void {
 function onChildContext(entry: WorkspaceFileEntry, x: number, y: number): void {
   emit('context', entry, x, y)
 }
+
+/** 移动端「更多」按钮：按按钮位置打开同一操作菜单 */
+function onMoreClick(event: MouseEvent): void {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  emit('context', props.entry, rect.left, rect.bottom + 4)
+}
 </script>
 
 <template>
   <div class="tree-node">
-    <button
-      class="tree-row"
-      :class="{ selected: entry.path === selectedPath }"
-      :style="{ paddingLeft: `${8 + depth * 13}px` }"
-      :title="entry.path"
-      @click="onClick"
-      @contextmenu.prevent.stop="onContextMenu"
-    >
-      <el-icon v-if="entry.isDir" class="tree-caret" :class="{ open: expanded }">
-        <CaretRight />
-      </el-icon>
-      <span v-else class="tree-caret is-placeholder"></span>
-      <el-icon class="tree-icon">
-        <FolderOpened v-if="entry.isDir && expanded" />
-        <Folder v-else-if="entry.isDir" />
-        <Document v-else />
-      </el-icon>
-      <span class="tree-name">{{ entry.name }}</span>
-      <el-icon v-if="loadingMap[entry.path]" class="tree-loading spin"><Loading /></el-icon>
-    </button>
+    <div class="tree-item">
+      <button
+        class="tree-row"
+        :class="{ selected: entry.path === selectedPath }"
+        :style="{ paddingLeft: `${8 + depth * 13}px` }"
+        :title="entry.path"
+        @click="onClick"
+        @contextmenu.prevent.stop="onContextMenu"
+      >
+        <el-icon v-if="entry.isDir" class="tree-caret" :class="{ open: expanded }">
+          <CaretRight />
+        </el-icon>
+        <span v-else class="tree-caret is-placeholder"></span>
+        <el-icon class="tree-icon">
+          <FolderOpened v-if="entry.isDir && expanded" />
+          <Folder v-else-if="entry.isDir" />
+          <Document v-else />
+        </el-icon>
+        <span class="tree-name">{{ entry.name }}</span>
+        <el-icon v-if="loadingMap[entry.path]" class="tree-loading spin"><Loading /></el-icon>
+      </button>
+      <!-- 移动端操作入口：桌面端由 CSS 隐藏，复用右键菜单 -->
+      <button type="button" class="tree-more" :title="t('common.more')" @click.stop="onMoreClick">
+        <el-icon><MoreFilled /></el-icon>
+      </button>
+    </div>
 
     <div v-if="entry.isDir && expanded && children.length" class="tree-children">
       <WorkspaceFileNode
@@ -88,9 +101,17 @@ function onChildContext(entry: WorkspaceFileEntry, x: number, y: number): void {
 </template>
 
 <style scoped>
+.tree-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .tree-row {
   display: flex;
   align-items: center;
+  flex: 1;
+  min-width: 0;
   gap: 5px;
   width: 100%;
   padding: 4px 8px 4px 0;
@@ -144,6 +165,34 @@ function onChildContext(entry: WorkspaceFileEntry, x: number, y: number): void {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.tree-more {
+  display: none;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--el-text-color-placeholder);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.tree-more:active {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-regular);
+}
+
+/* 移动端（窄屏或触屏）：显示操作入口，替代不可用的右键菜单 */
+@media (max-width: 992px), (hover: none) {
+  .tree-more {
+    display: inline-flex;
+  }
 }
 
 .tree-loading {

@@ -122,3 +122,9 @@
 .el-range-separator {
   box-sizing: content-box;
 }
+
+/* 图片放大预览：限制默认最大展示尺寸，避免大图铺满整个视口 */
+.el-image-viewer__img {
+  max-width: 80vw !important;
+  max-height: 80vh !important;
+}

@@ -1,8 +1,9 @@
 <!--
-  工作区文件预览：文本 / Markdown / 图片只读展示，二进制与办公文档提供下载入口。
+  工作区文件预览：文本 / Markdown / 图片只读展示，音视频播放；图片点击弹层放大并支持左右切换，二进制与办公文档提供下载入口。
 -->
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { ElImageViewer } from 'element-plus'
 import { t } from '@/i18n'
 import { fileKindOf } from '@/utils/fileTypes'
 import MarkdownView from '../MarkdownView.vue'
@@ -18,7 +19,10 @@ const props = defineProps<{
   error: string
   /** 非文本预览版本号：定时刷新时递增，触发图片重新加载 */
   version?: number
+  /** 同目录图片路径：放大预览内左右切换 */
+  imagePaths: string[]
 }>()
+const emit = defineEmits<{ 'switch-image': [path: string] }>()
 
 /** 当前文件分类 */
 const kind = computed(() => (props.file ? fileKindOf(props.file.name) : 'other'))
@@ -38,6 +42,55 @@ const previewUrl = computed(() => {
   const url = chatApi.workspaceFileUrl(props.uuid, props.visitorId, props.file.path)
   return props.version ? `${url}?v=${props.version}` : url
 })
+
+/** 放大预览的图片列表（同目录图片），用于左右切换 */
+const imageUrls = computed(() => {
+  if (props.imagePaths.length > 0) {
+    return props.imagePaths.map((path) => {
+      const url = chatApi.workspaceFileUrl(props.uuid, props.visitorId, path)
+      return path === props.file?.path && props.version ? `${url}?v=${props.version}` : url
+    })
+  }
+  return previewUrl.value ? [previewUrl.value] : []
+})
+/** 当前图片在列表中的位置（不在列表中时退回首张） */
+const imageIndex = computed(() => {
+  const index = props.file ? props.imagePaths.indexOf(props.file.path) : -1
+  return index >= 0 ? index : 0
+})
+
+/** 音视频解码 / 图片加载失败提示（切换文件后复位） */
+const mediaError = ref('')
+const imageLoadError = ref('')
+/** 图片放大预览弹层可见态 */
+const imageViewerVisible = ref(false)
+/** 图片列表清空（文件被删除 / 目录切换）时关闭弹层，避免残留已失效图片 */
+watch(
+  () => imageUrls.value.length,
+  (length) => {
+    if (length === 0) imageViewerVisible.value = false
+  }
+)
+watch(
+  () => props.file?.path,
+  () => {
+    mediaError.value = ''
+    imageLoadError.value = ''
+  }
+)
+
+/** 打开图片放大预览：点击图片弹出遮罩，支持缩放与旋转 */
+function openImageViewer(): void {
+  if (previewUrl.value && !imageLoadError.value) {
+    imageViewerVisible.value = true
+  }
+}
+
+/** 弹层内左右切换：同步选中文件，关闭弹层时正文与面包屑保持一致 */
+function onImageViewerSwitch(index: number): void {
+  const path = props.imagePaths[index]
+  if (path) emit('switch-image', path)
+}
 </script>
 
 <template>
@@ -49,13 +102,36 @@ const previewUrl = computed(() => {
       </div>
       <div v-else-if="error" class="viewer-empty error">{{ error }}</div>
       <div v-else-if="isImage" class="viewer-image">
-        <img :src="previewUrl" :alt="file.name" />
+        <img
+          v-if="!imageLoadError"
+          :src="previewUrl"
+          :alt="file.name"
+          :title="t('business.chat.toolPanel.preview')"
+          @error="imageLoadError = t('business.chat.toolPanel.loadFail')"
+          @click="openImageViewer"
+        />
+        <div v-else class="viewer-empty error">{{ imageLoadError }}</div>
       </div>
       <div v-else-if="isVideo" class="viewer-media">
-        <video :src="previewUrl" controls playsinline preload="metadata"></video>
+        <video
+          v-if="!mediaError"
+          :src="previewUrl"
+          controls
+          playsinline
+          preload="metadata"
+          @error="mediaError = t('business.chat.toolPanel.mediaLoadFail')"
+        ></video>
+        <div v-else class="viewer-empty error">{{ mediaError }}</div>
       </div>
       <div v-else-if="isAudio" class="viewer-media">
-        <audio :src="previewUrl" controls preload="metadata"></audio>
+        <audio
+          v-if="!mediaError"
+          :src="previewUrl"
+          controls
+          preload="metadata"
+          @error="mediaError = t('business.chat.toolPanel.mediaLoadFail')"
+        ></audio>
+        <div v-else class="viewer-empty error">{{ mediaError }}</div>
       </div>
       <div v-else-if="isMarkdown && content" class="viewer-markdown">
         <div v-if="content.truncated" class="viewer-banner">{{ t('business.chat.toolPanel.truncated') }}</div>
@@ -70,6 +146,17 @@ const previewUrl = computed(() => {
         <p>{{ t('business.chat.toolPanel.unsupportedPreview', [kind]) }}</p>
       </div>
     </template>
+
+    <!-- 图片放大预览：独立于内容分支，切换图片 / 加载态变化时不卸载重挂，避免白屏闪烁 -->
+    <ElImageViewer
+      v-if="imageViewerVisible && imageUrls.length > 0"
+      :url-list="imageUrls"
+      :initial-index="imageIndex"
+      hide-on-click-modal
+      teleported
+      @switch="onImageViewerSwitch"
+      @close="imageViewerVisible = false"
+    />
   </div>
 </template>
 
@@ -122,6 +209,7 @@ const previewUrl = computed(() => {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
+  cursor: zoom-in;
 }
 
 .viewer-media {

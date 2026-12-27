@@ -148,7 +148,8 @@ business/harness
 - 知识库检索（RAG）复用 `tool` 事件：`source=rag`、`name=KnowledgeRetrieval`、`label=知识库名称`、`args={query}`、`result=命中段数与片段`、`details=[{id,score,text}]`，由 `RagTraceAdvisor` 在 `QuestionAnswerAdvisor` 检索前后写入；不新增事件类型、不建表。
 - 删除用户消息时按 `parent_message_id` 连带删除助手回复与全部事件，并重建指标。
 - **会话按需加载**：`conversation` / `pageMsgList` 只返回消息正文，不查询执行事件；展开某条消息过程时按 messageId 调 `messageEvents`（C 端 `GET /chat/session/msgEvents`、管理端 `GET /session/msgEvents`，管理端校验空间与 Agent 归属）补载。前端以 `ChatMessage.record / processLoaded / processLoading` 标记懒加载状态，`MessageTimeline` 与 `SessionTrace` 在展开时才异步拉事件。
-- **管理端会话删除**：`POST /session/delete` 接收会话 ID 集合（单条/批量），校验归属当前空间后在同一事务内级联删除「事件 → 消息 → 会话」；公开删除复用同一 `deleteCascade`。删除后当前页最后一条被删自动回退一页，被删会话的详情抽屉自动关闭。
+- **管理端会话删除**：`POST /session/delete` 接收会话 ID 集合（单条/批量），先一次查询校验会话归属当前空间，再逐个会话同步清理；事件与消息按 `LIMIT 1000` 分批删除（无外层大事务，最后删会话主记录），公开删除复用同一 `deleteCascade`。删除后当前页最后一条被删自动回退一页，被删会话的详情抽屉自动关闭。
+- **Agent 删除**：先清理运行时工作区、会话/消息/事件与长期记忆，再删除 Agent；清理异常时 Agent 仍在，重试可继续清理。
 
 ### 4.2 状态机
 
@@ -738,7 +739,7 @@ if (role == ADMIN) {
 - [ ] 会话观测读取 `metrics/context`，展示 TPS、缓存命中与上下文分项；轮询仅观测 Tab 激活时运行。
 - [ ] 供应商模型 `context_window` 空值回退 1,000,000；模型类型仅 `0-会话 / 1-嵌入 / 2-文生图`（编码连续，默认首个会话模型）；模型无 `name` / `status`（供应商状态为准）；模型标签由 `ModelTagEnum` 管理（`reasoning` 仅会话、`multimodal` 全类型），前端标签共享定义收敛在 `supplier/types/supplierModel.ts`；Agent 仅展示含会话模型的正常供应商及其会话模型，知识库仅展示含嵌入模型的正常供应商及其嵌入模型；模型标签 `multimodal` 直传图片，`reasoning` 仅元数据。
 - [ ] 会话读取按需：进入会话只查正文，展开过程时才查该消息事件；同一会话不重复加载、切页/切会话清理缓存与过期响应；会话明细长文本（正文/请求/响应/参数/结果/详情）悬停显示浮动复制按钮。
-- [ ] 管理端会话支持单条/批量删除，后端校验空间归属并事务级联清理「事件 → 消息 → 会话」，删除后回退/关闭受影响页与抽屉；全量指标重建只查指标列不读大字段。
+- [ ] 管理端会话支持单条/批量删除，后端批量校验空间归属后同步分批清理「事件 → 消息 → 会话」（避免大事务），删除后回退/关闭受影响页与抽屉；Agent 删除先清理级联数据再删 Agent；全量指标重建只查指标列不读大字段。
 - [ ] 管理端会话明细使用会话轨迹（消息 → 步骤 → 事件），按时间正序（从早到晚）分页，模型请求 / Token / 上下文与工具明细可在右侧查看。
 
 ### 15.7 联调与交付

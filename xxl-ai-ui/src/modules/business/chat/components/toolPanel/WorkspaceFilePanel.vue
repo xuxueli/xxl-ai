@@ -1,6 +1,6 @@
 <!--
   文件 Tab：左侧工作区文件树 + 右侧只读预览；目录懒加载，文件选中后按类型取内容；
-  文件树支持右键复制相对路径、删除文件或目录。
+  文件树支持右键复制相对路径、删除文件或目录，移动端通过节点「更多」按钮打开同一菜单。
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
@@ -8,7 +8,7 @@ import { t } from '@/i18n'
 import { chatApi } from '../../api'
 import { downloadChatFile } from '../../utils/file'
 import { copyText } from '@/utils/clipboard'
-import { formatFileSize, fileKindOf, isTextName } from '@/utils/fileTypes'
+import { fileKindOf, formatFileSize, isImageName, isTextName } from '@/utils/fileTypes'
 import modal from '@/utils/modal'
 import WorkspaceFileNode from './WorkspaceFileNode.vue'
 import WorkspaceFileViewer from './WorkspaceFileViewer.vue'
@@ -112,6 +112,9 @@ const contentLoading = ref(false)
 const contentError = ref('')
 /** 非文本预览版本号：定时刷新时让图片等重新加载 */
 const previewVersion = ref(0)
+/** 当前图片所在目录的同级图片：供放大预览左右切换 */
+const imageEntries = ref<WorkspaceFileEntry[]>([])
+const imagePaths = computed(() => imageEntries.value.map((entry) => entry.path))
 
 /** 右键菜单：目标节点与鼠标位置 */
 const contextMenu = ref<{ visible: boolean; x: number; y: number; entry?: WorkspaceFileEntry }>({
@@ -212,6 +215,13 @@ async function selectFile(entry: WorkspaceFileEntry): Promise<void> {
   } finally {
     contentLoading.value = false
   }
+}
+
+/** 图片放大预览内左右切换：仅替换当前选中文件，避免弹层闪烁 */
+function onSwitchImage(path: string): void {
+  const entry = imageEntries.value.find((item) => item.path === path)
+  if (!entry) return
+  void selectFile(entry)
 }
 
 /** 静默刷新：保留展开态与选中态，更新根目录、已展开目录与当前文件内容 */
@@ -418,6 +428,34 @@ function resetTreeWidth(): void {
   localStorage.setItem(TREE_WIDTH_KEY, String(TREE_DEFAULT_WIDTH))
 }
 
+/** 当前图片所在目录的同级图片：供放大预览左右切换 */
+let imageListSeq = 0
+watch(
+  [
+    () => {
+      if (!selected.value) return ''
+      const separator = selected.value.path.lastIndexOf('/')
+      return separator >= 0 ? selected.value.path.slice(0, separator) : ''
+    },
+    () => Boolean(selected.value && isImageName(selected.value.name))
+  ],
+  async ([dir, isImage]) => {
+    const seq = ++imageListSeq
+    imageEntries.value = []
+    if (!isImage || !props.uuid || !props.visitorId) {
+      return
+    }
+    try {
+      const response = await chatApi.listWorkspaceFiles(props.uuid, props.visitorId, dir)
+      // 快速切换目录时丢弃过期响应
+      if (seq !== imageListSeq) return
+      imageEntries.value = response.data.filter((entry) => !entry.isDir && isImageName(entry.name))
+    } catch {
+      if (seq === imageListSeq) imageEntries.value = []
+    }
+  }
+)
+
 /** 上传成功后刷新文件树 */
 watch(() => props.refreshToken, () => {
   void refresh()
@@ -557,6 +595,8 @@ onBeforeUnmount(() => {
         :loading="contentLoading"
         :error="contentError"
         :version="previewVersion"
+        :image-paths="imagePaths"
+        @switch-image="onSwitchImage"
       />
     </div>
 
@@ -728,6 +768,13 @@ onBeforeUnmount(() => {
 
 .tree-resizer:hover {
   background: var(--el-color-primary-light-7);
+}
+
+/* 移动端无键盘快捷键，隐藏菜单里的快捷键提示 */
+@media (max-width: 992px), (hover: none) {
+  .file-context-shortcut {
+    display: none;
+  }
 }
 
 /* 右键菜单：固定定位跟随鼠标，层级高于面板与弹层内容 */
