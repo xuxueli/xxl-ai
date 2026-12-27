@@ -69,6 +69,8 @@ public abstract class RagTool {
     protected KnowledgeBaseMapper knowledgeBaseMapper;
     @Resource
     protected KnowledgeDocMapper knowledgeDocMapper;
+    @Resource
+    protected EmbeddingBatchingStrategy embeddingBatchingStrategy; /* 嵌入批处理策略 */
 
     /** 向量存储缓存（baseId → 配置指纹 + VectorStore），5min 过期 */
     private final Cache<Long, VectorStoreEntry> vectorStoreCache = CacheTool.<Long, VectorStoreEntry>newLRUCache(CACHE_MAX)

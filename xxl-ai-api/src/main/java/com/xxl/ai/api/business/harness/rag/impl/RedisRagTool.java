@@ -62,6 +62,7 @@ public class RedisRagTool extends RagTool {
                 .vectorAlgorithm(Algorithm.FLAT)
                 .distanceMetric(DistanceMetric.COSINE)
                 .metadataFields(MetadataField.numeric(META_DOC_ID), MetadataField.numeric(META_CHUNK_INDEX))
+                .batchingStrategy(embeddingBatchingStrategy)
                 .initializeSchema(true)
                 .build();
         // 手动构建的实例不会触发 Spring 生命周期回调，需主动初始化（建索引）

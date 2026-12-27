@@ -87,7 +87,7 @@ business/harness
 ├── memory    MemoryTool、MemoryArchiveTool（长期记忆注入与归档）
 ├── mcp       McpClientTool、McpToolFactory
 ├── skill     SkillToolFactory、SkillSyncTool、SkillPathTool（技能物化、上传临时目录、共享目录与工具装配）
-└── rag       RagTool（云版扩展：向量化/检索/清理/Advisor）
+└── rag       RagTool（云版扩展：向量化/检索/清理/Advisor）+ EmbeddingBatchingStrategy（嵌入批处理策略）
 ```
 
 一句话判定：业务编排（校验归属、读写业务状态、组装返回）→ `business/{module}` 的 Service；只是它调用的底层能力（HTTP、SDK、模型、向量库、进程沙箱、SSE/队列）→ `harness`。
@@ -96,6 +96,7 @@ business/harness
 - **允许反向读元数据**：harness 可按 ID 经 business 的 Mapper/Service 读配置，但不把 CRUD 挪进 harness。
 - **禁止项**：`business/{module}` 不得新增 `client/rag/tool/stream` 等运行时子包，不得直接依赖 spring-ai / Milvus / MCP SDK / Redis；harness 不得新增 controller 与元数据表。
 - **命名**：harness 内新增能力优先 `XxxTool` / `XxxClient` / `XxxFactory`。
+- **RAG 嵌入批处理**：Milvus / Redis 向量存储构建必须统一设置 `.batchingStrategy(embeddingBatchingStrategy)`（`RagTool` 注入 `EmbeddingBatchingStrategy`）；策略先委托 `TokenCountBatchingStrategy` 保留 token 上限，再按 `xxl-ai.rag.embedding.max-batch-size`（默认 `10`，`<=0` 不限制条数）切分，兼容嵌入服务对单批 `input` 条数的硬限制，禁止在向量存储构建处硬编码批量条数。
 - **逗号 ID 解析单一来源**：Agent 绑定字段（`kbIds / mcpIds / skillIds`）等逗号分隔 ID 统一走 `framework/util/IdListUtil#parseLongIds`，不在各工具工厂重复私有解析。
 - **例外**：`harness/loop/ChatTool` 按 uuid 复校 Agent 并回填消息，属对话域运行时的既定行为。运行时接口 URL 保持不变，前端 `api/` 无需改动。
 
@@ -722,6 +723,7 @@ if (role == ADMIN) {
 
 - [ ] 业务模块功能完备，含全部 CRUD 与对外操作入口（controller 齐全）。
 - [ ] 运行时实现统一落 `business/harness`，harness 无 controller、只被上层调用；业务侧未新增运行时子包或直接依赖 SDK；运行时接口 URL 不变。
+- [ ] RAG 向量存储统一通过 `EmbeddingBatchingStrategy` 接入嵌入批量策略：保留 token 上限分批，并按 `xxl-ai.rag.embedding.max-batch-size`（默认 `10`）限制单批条数，Milvus / Redis 行为一致。
 - [ ] 资源权限：`read-only` 仅装配 `Read`，`workspace-write` 按 `tool_types`（`fileTerminal`）装配 `Read/Write/Edit/Bash`，`full-access` 保持预留；系统指令按权限注入。
 - [ ] 会话状态实时落 `xxl_ai_session.status`；消息状态由 `xxl_ai_session_message.status` 表达；前端忙碌态由 `pending = status === 'running'` 派生，无并行发送/运行标记。
 - [ ] 执行过程落 `xxl_ai_session_event`（model/tool/notice/retry/error）；`model.llm_data.response` 含思考 / 正文 / `toolCall` 块，`source=rag` 的检索事件按模型步骤归属且不作为轮次分界；`model.llm_data.request` 由 `ModelRequestAdvisor` 每次真实模型请求前抓取，只含 `messages`（system 首条、RAG 注入、历史、`toolCall` 与 `tool` 结果），每步固定各自快照不被后续请求覆盖；工具结束与模型步骤按 3s 节流回写快照；消息只存用户输入与助手最终输出。
@@ -760,7 +762,7 @@ if (role == ADMIN) {
 - 对话运行时拆分：`xxl-ai-api/.../harness/loop/{ChatTool,ChatTaskQueueTool,ChatSseMessageQueueTool,ChatAliveTool,ChatEventCodec,ChatEventEnum}.java`、`xxl-ai-api/.../harness/model/{LlmChatTool,ModelRequestAdvisor,ModelStepListener}.java`
 - 会话按需加载与删除：`xxl-ai-ui/src/modules/business/session/{api/index.ts,types/index.ts,pages/index.vue}`、`xxl-ai-ui/src/modules/business/chat/{api/index.ts,components/MessageTimeline.vue,components/SessionTrace.vue}`、`xxl-ai-api/.../business/session/{controller/SessionController.java,service/impl/SessionServiceImpl.java}`、`xxl-ai-api/.../business/chat/controller/ChatSessionController.java`
 - 对话流式与前端的续传：`xxl-ai-ui/src/modules/business/chat/composables/useChatStream.ts`、`config/streamEvent.ts`、`pages/index.vue#init/resumeGenerating/dispatchRound`
-- 知识库检索事件：`xxl-ai-api/.../harness/rag/{RagTool,RagTraceAdvisor}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/.../business/chat/{config/stepView.ts,utils/turnSteps.ts}`
+- 知识库检索事件：`xxl-ai-api/.../harness/rag/{RagTool,RagTraceAdvisor,EmbeddingBatchingStrategy}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/.../business/chat/{config/stepView.ts,utils/turnSteps.ts}`
 - 对话页面状态：`xxl-ai-ui/src/modules/business/chat/composables/{useSessionReconcile,useSessionStatusRefresh,useMessageQueue,useChatDraft,useSessionTitle,useChatScroll,useChatPanels,useTouchGestureGuard}.ts`
 - 对话页面组件：`xxl-ai-ui/src/modules/business/chat/components/{ChatSessionPanel,ChatHeader,ChatComposer,ChatMessageItem,ChatInfoDialogs,MessageTimeline,ConversationRail,ChatFileCard}.vue`
 - SKILL 压缩包解析：`xxl-ai-api/.../business/skill/service/impl/SkillArchiveParser.java`

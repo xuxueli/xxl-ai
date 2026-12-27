@@ -70,6 +70,7 @@ public class MilvusRagTool extends RagTool {
                 .embeddingDimension(dimensions)
                 .metricType(MetricType.COSINE)
                 .indexType(IndexType.FLAT)
+                .batchingStrategy(embeddingBatchingStrategy)
                 .initializeSchema(true)
                 .build();
         // 手动构建的实例不会触发 Spring 生命周期回调，需主动初始化（建集合 + 建索引 + 加载）
