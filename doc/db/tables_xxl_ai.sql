@@ -186,7 +186,7 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_session` (
     `id`            BIGINT          NOT NULL            AUTO_INCREMENT,
     `agent_id`      BIGINT          NOT NULL            COMMENT 'AgentID',
     `visitor_id`    VARCHAR(64)     NOT NULL            COMMENT '访客标识',
-    `title`         VARCHAR(100)    NOT NULL DEFAULT '新对话'  COMMENT '会话标题',
+    `title`         VARCHAR(100)    NOT NULL DEFAULT 'New Chat'  COMMENT '会话标题',
     `status`        VARCHAR(16)     NOT NULL DEFAULT 'idle'   COMMENT '会话状态：idle-空闲、running-生成中、completed-完成、failed-失败、aborted-中断',
     `metrics_json`  LONGTEXT        NULL DEFAULT NULL   COMMENT '会话指标快照（JSON：turns/steps/modelMs/toolMs/*Tokens/lastEventId）',
     `context_json`  LONGTEXT        NULL DEFAULT NULL   COMMENT '最近上下文快照（JSON：used/window）',

@@ -898,6 +898,16 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     return false
   }
 
+  // 首条消息同步更新本地会话标题（与后端规则一致：仅按消息数量判断，后续消息不再修改）
+  const currentSession = sessionList.value.find((item) => item.id === sessionId)
+  const isFirstRound = messages.value.length === 0
+  if (isFirstRound && currentSession) {
+    const titleSource = content.trim() || files[0]?.name || ''
+    if (titleSource) {
+      currentSession.title = titleSource.length > 50 ? `${titleSource.slice(0, 47)}...` : titleSource
+    }
+  }
+
   // 本地追加用户消息与助手占位（running 即生成中，最终以回读数据库为准）
   const now = new Date().toISOString()
   const userMsg: ChatMessage = {
@@ -926,7 +936,6 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
   messages.value.push(assistantMsg)
   /* 取回列表中的响应式代理：流式增量必须写入代理，直接改原始对象不会触发渲染 */
   const liveAssistantMsg = messages.value[messages.value.length - 1]
-  const currentSession = sessionList.value.find((item) => item.id === sessionId)
   if (currentSession) currentSession.status = 'running'
   submitting.value = false
   startReconcile(sessionId, token)

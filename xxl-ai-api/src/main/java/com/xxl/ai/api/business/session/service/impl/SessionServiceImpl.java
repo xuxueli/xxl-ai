@@ -34,7 +34,6 @@ import com.xxl.tool.response.PageModel;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -90,7 +89,7 @@ public class SessionServiceImpl implements SessionService {
         Session session = new Session();
         session.setAgentId(agent.getId());
         session.setVisitorId(visitorId);
-        session.setTitle(StringTool.isBlank(title) ? "新对话" : title);
+        session.setTitle(StringTool.isBlank(title) ? I18nUtil.getString("session_default_title") : title);
         session.setStatus(SessionStatusEnum.IDLE.getCode());
         session.setMetricsJson(SessionMetrics.empty().toJson());
         // 上下文窗口取 Agent 绑定模型配置，缺失时回退默认值
@@ -200,7 +199,6 @@ public class SessionServiceImpl implements SessionService {
      * 删除单条消息（公开访问）：删除用户提问时连带其后的助手回复，避免留下孤立答复
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public Response<String> deleteMsg(long sessionId, List<Long> ids) {
         if (sessionId <= 0 || CollectionTool.isEmpty(ids)) {
             return Response.ofFail("参数无效");
@@ -324,12 +322,21 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * 开启一轮对话：落库用户消息与助手占位 → 会话置 running
+     * 开启一轮对话：首条消息自动生成标题 → 落库用户消息与助手占位 → 会话置 running
      */
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public long openRound(Session session, String content, List<SessionAttachmentDTO> attachments) {
         long sessionId = session.getId();
+
+        // 首条消息自动生成会话标题：正文优先，仅有附件时取首个文件名；后续消息不再修改
+        if (sessionMessageMapper.countBySessionId(sessionId) == 0) {
+            String titleSource = StringTool.isNotBlank(content)
+                    ? content.trim()
+                    : (CollectionTool.isNotEmpty(attachments)
+                            ? attachments.get(0).getName()
+                            : I18nUtil.getString("session_default_title"));
+            sessionMapper.updateTitle(sessionId, titleSource.length() > 50 ? titleSource.substring(0, 47) + "..." : titleSource);
+        }
         Date now = new Date();
 
         // 用户消息：落库即完成
