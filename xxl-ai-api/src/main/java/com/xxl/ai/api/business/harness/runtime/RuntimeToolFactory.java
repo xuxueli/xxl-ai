@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -112,8 +113,37 @@ public class RuntimeToolFactory {
      * 工作区目录由 buildExecutorTools 在启用文件/终端工具时创建，此处只解析路径。
      */
     public SkillShellTracker newShellTracker(Agent agent, String visitorId) {
+
+        // 工作区目录：限定 Agent×访客 工作区
         Path workspace = runtimePathTool.workspace(agent.getSpaceId(), agent.getId(), visitorId);
-        return new SkillShellTracker(LocalExecBackend.builder().workingDirectory(workspace).build());
+        LocalExecBackend.Builder builder = LocalExecBackend.builder().workingDirectory(workspace);
+
+        // Window兼容：Window 优先使用 Git Bash 替代 cmd.exe；
+        Path gitBash = isWindows() ? locateGitBash() : null;
+        if (gitBash != null) {
+            builder.shellCommand(gitBash.toString(), "-c");
+        }
+
+        return new SkillShellTracker(builder.build());
+    }
+
+    /**
+     * GitBash 安装检测：Windows 下 Git Bash 默认安装目录为 C:\Program Files\Git\bin\bash.exe
+     */
+    private static Path locateGitBash() {
+        String programFiles = System.getenv("ProgramFiles");
+        if (StringTool.isBlank(programFiles)) {
+            return null;
+        }
+        Path bash = Path.of(programFiles, "Git", "bin", "bash.exe");
+        return Files.isRegularFile(bash) ? bash : null;
+    }
+
+    /**
+     * 判定当前是否为 Windows 系统
+     */
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
     }
 
     /**
