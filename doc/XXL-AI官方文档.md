@@ -2219,7 +2219,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 11、【优化】MilvusVectorStore 构建优化：显示探测并指定嵌入模型维度，兜底指定默认维度，提升 MilvusVectorStore 构建健壮性；
 - 12、【修复】AI应用平台退登优化：解决服务端登出异常阻断前端退出问题；
 
-### v2.1.1 Release Notes[ING]
+### v2.1.1 Release Notes[2026-12-27]
 
 **【本地版（Desk 桌面端）】**
 
