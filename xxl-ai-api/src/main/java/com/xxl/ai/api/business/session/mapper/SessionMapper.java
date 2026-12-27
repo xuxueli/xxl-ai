@@ -32,10 +32,13 @@ public interface SessionMapper {
     /** 刷新会话更新时间（收到新消息 / 终态时调用） */
     int touch(@Param("id") long id);
 
-    /** 按 Agent ID 删除会话（Agent 删除时级联清理） */
-    int deleteByAgentId(@Param("agentId") long agentId);
-
     Session load(@Param("id") long id);
+
+    /** 查询属于指定空间的会话 ID（批量校验归属） */
+    List<Long> listIdsBySpaceAndIds(@Param("spaceId") long spaceId, @Param("ids") List<Long> ids);
+
+    /** 查询 Agent 下全部会话 ID（Agent 删除级联清理） */
+    List<Long> listIdsByAgentId(@Param("agentId") long agentId);
 
     List<Session> listByVisitor(@Param("agentId") long agentId, @Param("visitorId") String visitorId);
 

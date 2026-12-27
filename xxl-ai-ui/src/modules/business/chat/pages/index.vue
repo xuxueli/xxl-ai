@@ -459,8 +459,6 @@ const isMobile = ref(mobileMedia.matches)
 const isNarrow = ref(narrowMedia.matches)
 /** 左侧会话面板折叠状态（移动端初始折叠） */
 const collapsed = ref(isMobile.value)
-/** 窄屏互斥期间工作栏被临时收起：侧栏关闭后自动恢复 */
-let restoreToolPanelOnClose = false
 /** 对话标题编辑：编辑态与保存 */
 const { editingSessionId, editingTitle, startEditSessionTitle, saveSessionTitle, cancelSessionTitle } = useSessionTitle()
 
@@ -544,27 +542,22 @@ function handleRefresh() {
   window.location.reload()
 }
 
-/** 展开左侧对话面板：窄屏下与工作栏互斥，先收起工作栏并记录待恢复 */
+/** 展开左侧对话面板：与工具面板互斥，先收起工具面板 */
 function openSidebar() {
-  if (isNarrow.value && toolPanelVisible.value) {
-    toolPanelVisible.value = false
-    restoreToolPanelOnClose = true
-  }
+  toolPanelVisible.value = false
   collapsed.value = false
 }
 
-/** 收起左侧对话面板：窄屏互斥期间若工作栏被临时收起，关闭侧栏后自动恢复 */
+/** 收起左侧对话面板 */
 function collapseSidebar() {
   collapsed.value = true
-  if (isNarrow.value && restoreToolPanelOnClose) {
-    restoreToolPanelOnClose = false
-    toolPanelVisible.value = true
-  }
 }
 
-/** 折叠/展开左侧对话面板 */
+/** 折叠/展开左侧对话面板：工具面板打开时点击先收起工具面板并展开左侧菜单 */
 function togglePanel() {
-  if (collapsed.value) {
+  if (toolPanelVisible.value) {
+    openSidebar()
+  } else if (collapsed.value) {
     openSidebar()
   } else {
     collapseSidebar()
@@ -579,7 +572,6 @@ function closeMobilePanel() {
 /** 展开工具面板：窄屏下与菜单栏互斥，直接收起侧栏且不触发工作栏恢复 */
 function openToolPanel() {
   if (isNarrow.value && !collapsed.value) {
-    restoreToolPanelOnClose = false
     collapsed.value = true
   }
   toolPanelVisible.value = true
@@ -1228,16 +1220,13 @@ function handleViewportChange(event: MediaQueryListEvent) {
   isMobile.value = event.matches
   // 移动端默认折叠两侧面板：左侧会话滑出、右侧工具面板关闭，避免遮挡正文
   collapsed.value = event.matches
-  restoreToolPanelOnClose = false
   if (event.matches) toolPanelVisible.value = false
 }
 
 /** 视口跨窄屏断点：从平板缩到手机宽度且两栏同时打开时，收起侧栏只保留工作栏 */
 function handleNarrowChange(event: MediaQueryListEvent) {
   isNarrow.value = event.matches
-  if (!event.matches) {
-    restoreToolPanelOnClose = false
-  } else if (toolPanelVisible.value && !collapsed.value) {
+  if (event.matches && toolPanelVisible.value && !collapsed.value) {
     collapsed.value = true
   }
 }

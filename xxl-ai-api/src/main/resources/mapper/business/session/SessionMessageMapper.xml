@@ -100,7 +100,7 @@
 	</update>
 
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
-		DELETE FROM xxl_ai_session_message WHERE session_id = #{sessionId}
+		DELETE FROM xxl_ai_session_message WHERE session_id = #{sessionId} LIMIT #{limit}
 	</delete>
 
 	<delete id="deleteByIds" parameterType="java.util.HashMap">
@@ -118,11 +118,6 @@
 		  AND parent_message_id = #{parentMessageId}
 	</delete>
 
-	<delete id="deleteByAgentId" parameterType="java.util.HashMap">
-		DELETE t FROM xxl_ai_session_message AS t
-		JOIN xxl_ai_session AS c ON t.session_id = c.id
-		WHERE c.agent_id = #{agentId}
-	</delete>
 
 	<select id="load" parameterType="java.util.HashMap" resultMap="SessionMessage">
 		SELECT <include refid="Base_Column_List" />

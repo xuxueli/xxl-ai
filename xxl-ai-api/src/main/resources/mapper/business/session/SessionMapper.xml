@@ -81,9 +81,22 @@
 		WHERE id = #{id}
 	</update>
 
-	<delete id="deleteByAgentId" parameterType="java.util.HashMap">
-		DELETE FROM xxl_ai_session WHERE agent_id = #{agentId}
-	</delete>
+	<select id="listIdsBySpaceAndIds" parameterType="java.util.HashMap" resultType="java.lang.Long">
+		SELECT t.id
+		FROM xxl_ai_session AS t
+		JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE a.space_id = #{spaceId}
+		  AND t.id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">
+			#{id}
+		</foreach>
+	</select>
+
+	<select id="listIdsByAgentId" parameterType="java.util.HashMap" resultType="java.lang.Long">
+		SELECT t.id
+		FROM xxl_ai_session AS t
+		WHERE t.agent_id = #{agentId}
+	</select>
 
 	<select id="load" parameterType="java.util.HashMap" resultMap="Session">
 		SELECT <include refid="Base_Column_List" />

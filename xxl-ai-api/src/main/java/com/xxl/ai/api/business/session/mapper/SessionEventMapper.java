@@ -60,11 +60,9 @@ public interface SessionEventMapper {
     /** 会话内指定类型事件数（指标重建校验） */
     int countBySessionIdAndType(@Param("sessionId") long sessionId, @Param("eventType") String eventType);
 
-    int deleteBySessionId(@Param("sessionId") long sessionId);
+    /** 按会话分批删除事件（单批最多 limit 行） */
+    int deleteBySessionId(@Param("sessionId") long sessionId, @Param("limit") int limit);
 
     int deleteByMessageIds(@Param("messageIds") List<Long> messageIds);
-
-    /** 按 Agent ID 删除事件（Agent 删除时级联清理） */
-    int deleteByAgentId(@Param("agentId") long agentId);
 
 }

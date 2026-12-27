@@ -126,7 +126,7 @@
 	</select>
 
 	<delete id="deleteBySessionId" parameterType="java.util.HashMap">
-		DELETE FROM xxl_ai_session_event WHERE session_id = #{sessionId}
+		DELETE FROM xxl_ai_session_event WHERE session_id = #{sessionId} LIMIT #{limit}
 	</delete>
 
 	<delete id="deleteByMessageIds" parameterType="java.util.HashMap">
@@ -137,10 +137,5 @@
 		</foreach>
 	</delete>
 
-	<delete id="deleteByAgentId" parameterType="java.util.HashMap">
-		DELETE t FROM xxl_ai_session_event AS t
-		JOIN xxl_ai_session AS c ON t.session_id = c.id
-		WHERE c.agent_id = #{agentId}
-	</delete>
 
 </mapper>

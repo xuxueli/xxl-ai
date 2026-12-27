@@ -104,27 +104,22 @@ public class AgentServiceImpl implements AgentService {
     }
 
     /**
-     * 批量删除 Agent（同一事务内同步级联清理对话、消息与长期记忆）
+     * 批量删除 Agent
      */
     @Override
     public Response<String> deleteByIds(List<Long> ids) {
         if (CollectionTool.isEmpty(ids)) {
             return Response.ofFail("请选择要删除的 Agent");
         }
-        int ret = agentMapper.deleteByIds(ids);
-        if (ret <= 0) {
-            return Response.ofFail();
-        }
-        // 同步级联清理对话/消息与长期记忆（按 Agent ID），与 Agent 删除同事务，避免异步清理带来的不一致
-        sessionService.purgeByAgentIds(ids);
-        memoryService.purgeByAgentIds(ids);
-        // 清理已删除 Agent 的运行时工作区（技能目录空间共享，不随 Agent 删除）
+        // 先清理运行时与级联数据再删 Agent：中途异常时 Agent 仍在，重试删除还能继续清理
         for (Long id : ids) {
             if (id != null && id > 0) {
                 runtimeToolFactory.evictAgent(id);
             }
         }
-        return Response.ofSuccess();
+        sessionService.purgeByAgentIds(ids);
+        memoryService.purgeByAgentIds(ids);
+        return agentMapper.deleteByIds(ids) > 0 ? Response.ofSuccess() : Response.ofFail();
     }
 
     /**

@@ -40,16 +40,14 @@ public interface SessionMessageMapper {
     /** 超时收尾：仅当消息仍为 running 且已超时时置为 error */
     int markTimeoutIfStale(@Param("id") long id, @Param("error") String error, @Param("timeoutSeconds") long timeoutSeconds);
 
-    int deleteBySessionId(@Param("sessionId") long sessionId);
+    /** 按会话分批删除消息（单批最多 limit 行） */
+    int deleteBySessionId(@Param("sessionId") long sessionId, @Param("limit") int limit);
 
     /** 按消息 ID 删除指定会话内的消息 */
     int deleteByIds(@Param("sessionId") long sessionId, @Param("ids") List<Long> ids);
 
     /** 删除指定用户消息下的助手回复 */
     int deleteByParentMessageId(@Param("sessionId") long sessionId, @Param("parentMessageId") long parentMessageId);
-
-    /** 按 Agent ID 删除消息（Agent 删除时级联清理） */
-    int deleteByAgentId(@Param("agentId") long agentId);
 
     /** 统计会话消息数 */
     int countBySessionId(@Param("sessionId") long sessionId);
