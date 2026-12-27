@@ -176,6 +176,7 @@
       "memoryGenerateTimeout": "记忆生成超时",
       "summaryGenerateFailed": "会话摘要生成失败",
       "summaryGenerateTimeout": "会话摘要生成超时",
+      "completionTruncatedEmpty": "模型输出达到长度上限且未返回正文（输出 {0} / 思考 {1} tokens，思考过程可能耗尽了输出额度）",
       "versionInfoMissing": "未获取到版本信息",
       "responseParseFailed": "响应解析失败",
       "gitCommandFailed": "Git 命令执行失败",

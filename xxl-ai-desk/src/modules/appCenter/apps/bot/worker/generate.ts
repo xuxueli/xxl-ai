@@ -15,7 +15,7 @@ export async function runGenerate(input: BotGenerateInput): Promise<string> {
     systemPrompt: input.systemPrompt,
     userContent: input.userContent,
     temperature: input.temperature ?? 0.2,
-    maxTokens: input.maxTokens ?? 2000,
+    ...(input.maxTokens ? { maxTokens: input.maxTokens } : {}),
     timeoutMs: input.timeoutMs ?? 120_000
   })
   return textOf(message)

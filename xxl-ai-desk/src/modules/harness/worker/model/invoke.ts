@@ -19,7 +19,8 @@ export interface CompleteInput {
   systemPrompt: string
   userContent: string
   temperature: number
-  maxTokens: number
+  /* 输出 token 上限：缺省不发送，由供应商使用默认值（避免推理模型思考耗尽预算导致正文为空） */
+  maxTokens?: number
   timeoutMs: number
 }
 
@@ -42,10 +43,11 @@ export async function resolveModel(
   return { models, model }
 }
 
-/* 一次性补全：低温度、固定模板调用方负责，只返回消息 */
+/* 一次性补全：低温度、固定模板调用方负责，校验终态后返回消息 */
 export async function completeText(input: CompleteInput): Promise<Message> {
   const { models, model } = await resolveModel(input.provider, input.modelId, input.language)
-  return models.completeSimple(
+
+  const message = await models.completeSimple(
     model,
     {
       systemPrompt: input.systemPrompt,
@@ -59,10 +61,27 @@ export async function completeText(input: CompleteInput): Promise<Message> {
     },
     {
       temperature: input.temperature,
-      maxTokens: input.maxTokens,
+      /* 仅显式指定时传递；默认不设上限，避免推理模型思考耗尽预算导致正文为空 */
+      ...(input.maxTokens ? { maxTokens: input.maxTokens } : {}),
       timeoutMs: input.timeoutMs
     }
   )
+
+  /* pi-ai completeSimple 异常时以 stopReason=error/aborted 返回而非抛错，需显式抛出真实原因 */
+  if (message.stopReason === 'error' || message.stopReason === 'aborted') {
+    throw new Error(message.errorMessage?.trim() || translate(input.language, 'runtime.modelError'))
+  }
+
+  /* 输出达到长度上限且无正文（常见于思考耗尽预算）：透传用量并抛出明确错误，由主进程统一落盘 */
+  if (message.stopReason === 'length' && !textOf(message)) {
+    const output = message.usage?.output ?? 0
+    const reasoning = message.usage?.reasoning ?? 0
+    throw new Error(
+      translate(input.language, 'runtime.error.completionTruncatedEmpty', [output, reasoning])
+    )
+  }
+
+  return message
 }
 
 /* 只取文本块，作为生成正文 */

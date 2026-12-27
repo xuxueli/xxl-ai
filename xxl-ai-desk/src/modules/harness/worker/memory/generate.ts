@@ -32,7 +32,6 @@ export async function generateMemoryContent(input: MemoryGenerateInput): Promise
       input.transcript
     ]),
     temperature: 0.2,
-    maxTokens: 3000,
     timeoutMs: 120_000
   })
   return textOf(message).slice(0, MEMORY_MAX_CHARS)

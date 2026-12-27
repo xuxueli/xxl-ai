@@ -19,14 +19,41 @@ const DEFAULT_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
 /* 默认请求超时：统一 2 分钟，覆盖 Pi / OpenAI Node SDK 的 10 分钟默认值 */
 const DEFAULT_REQUEST_TIMEOUT_MS = 120_000
 
-/* 给 Pi API 注入默认超时：调用方显式传入时以调用方为准 */
-function withDefaultTimeout(api: ProviderStreams): ProviderStreams {
+/* 剥离 Pi 对默认关闭档（thinkingLevelMap.off = null）仍强塞的关闭思考字段 */
+function stripForcedThinkingOff(payload: unknown): unknown {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return payload
+  }
+  const body = { ...(payload as Record<string, unknown>) }
+  /* zai 格式：thinking: { type: 'disabled' } */
+  if ((body.thinking as { type?: unknown } | undefined)?.type === 'disabled') {
+    delete body.thinking
+  }
+  /* together 格式：reasoning: { enabled: false } */
+  if ((body.reasoning as { enabled?: unknown } | undefined)?.enabled === false) {
+    delete body.reasoning
+  }
+  return body
+}
+
+/* 注入默认超时，并在默认关闭档剥离 Pi 强塞的关闭思考字段 */
+function wrapProviderApi(api: ProviderStreams): ProviderStreams {
   return {
     ...api,
     stream: (model, context, options) =>
       api.stream(model, context, { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options }),
-    streamSimple: (model, context, options) =>
-      api.streamSimple(model, context, { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options })
+    streamSimple: (model, context, options) => {
+      const base = { timeoutMs: DEFAULT_REQUEST_TIMEOUT_MS, ...options }
+      /* 显式开启推理或模型未声明 off: null 时原样透传 */
+      if (options?.reasoning || model.thinkingLevelMap?.off !== null) {
+        return api.streamSimple(model, context, base)
+      }
+      /* 剥离 Pi 对默认关闭档（thinkingLevelMap.off = null）仍强塞的关闭思考字段 */
+      return api.streamSimple(model, context, {
+        ...base,
+        onPayload: async (payload) => stripForcedThinkingOff(payload)
+      })
+    }
   }
 }
 
@@ -138,7 +165,7 @@ export async function buildModels(configs: ProviderModelConfig[]): Promise<Mutab
           }
         },
         models: list,
-        api: withDefaultTimeout(openAICompletionsApi())
+        api: wrapProviderApi(openAICompletionsApi())
       })
     )
   }

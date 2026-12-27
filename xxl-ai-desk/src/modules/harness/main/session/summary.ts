@@ -212,7 +212,7 @@ export async function maybeCompressSession(context: SessionCompressionContext): 
     log.info(`[session-summary] 会话 ${sessionId} 摘要已更新（${turns} 轮增量）`)
   } catch (error) {
     /* 失败隔离：保留旧摘要与游标，下一轮继续尝试 */
-    log.warn(`[session-summary] 压缩失败 session=${sessionId}`, error)
+    log.warn(`[session-summary] 压缩失败 session=${sessionId} model=${target.modelId}`, error)
   } finally {
     compressingSessions.delete(sessionId)
   }

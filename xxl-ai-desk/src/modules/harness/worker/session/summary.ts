@@ -36,7 +36,6 @@ export async function generateSessionSummaryContent(
       input.transcript
     ]),
     temperature: 0.2,
-    maxTokens: 3000,
     timeoutMs: 120_000
   })
   return textOf(message).slice(0, SESSION_SUMMARY_MAX_CHARS)
