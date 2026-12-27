@@ -283,7 +283,9 @@ business/harness
 - 断线续传无次数上限：退避 `min(500ms × attempt, 3s)`，持续携带 `msgId + lastEventId` 自动续传；用户主动停止才调用 `/chat/stop`。
 - 未指定有效会话（无合法路径/查询 sessionId）时进入新建会话首页，不自动跳转运行中旧会话；进入带 sessionId 的会话（含刷新）若存在 `running` 助手消息则 `resumeGenerating` 自动续传。
 - 离开会话只断前台流并递增 token，后端继续生成；切换 / 卸载时清理对账定时器。
-- 页面状态按职责收敛到 composable：`useSessionReconcile`（5s 兜底对账）、`useSessionStatusRefresh`（后台会话状态轮询）、`useMessageQueue`（发送队列）、`useChatDraft`（按会话草稿）、`useSessionTitle`（标题编辑）；`pages/index.vue` 只保留页面编排与模板，发送 / 流式回调仍在页面闭环。
+- 页面状态按职责收敛到 composable：`useSessionReconcile`（5s 兜底对账）、`useSessionStatusRefresh`（后台会话状态轮询）、`useMessageQueue`（发送队列）、`useChatDraft`（按会话草稿）、`useSessionTitle`（标题编辑）、`useChatScroll`（底部距离判定 / 内容变化校准 / 平滑回底）、`useChatPanels`（断点监听与侧栏 / 工具面板开合）、`useTouchGestureGuard`（移动端触摸手势防护）；`pages/index.vue` 只保留页面编排与模板，发送 / 流式回调仍在页面闭环。
+- 页面 UI 按块拆分复用：`ChatSessionPanel`（会话列表与访客 / 主题 / 全屏入口）、`ChatHeader`（顶栏）、`ChatMessageItem`（单条消息）、`ChatInfoDialogs`（访客信息 / 关于弹框）、`ChatComposer`（新建与底部浮动输入共用，队列 / 附件 / 发送终止一体化）。
+- 回到底部按钮：`nearBottom` 同时控制按钮显隐与流式自动跟随；展开卡片、加载过程事件只改变内容高度不触发 `scroll`，需用 `MutationObserver` 监听内容变化并在下一帧校准（流式追加先由 `followBottom` 吸底再判定，避免误显按钮）。
 - 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。会话右侧轮次导航轨（`ConversationRail`）悬浮预览 `pointer-events: none`，但轨道热区位于右侧；`.chat-body` 右侧必须预留轨道宽度（`padding-right` 44px），避免消息操作按钮（如「编辑后重答」）落入轨道热区被预览卡与轨道抢走点击。
 - 管理端会话明细固定使用 `SessionTrace`（消息 → 步骤 → 事件三层树 + 右侧详情），正文、模型请求、Token、上下文与工具参数结果都在右侧查看；聊天区不再为管理端提供折叠态变体。管理端消息分页按时间正序（从早到晚），后端直接按 id 正序取页，前端不得再对页内结果排序。
 
@@ -759,7 +761,8 @@ if (role == ADMIN) {
 - 会话按需加载与删除：`xxl-ai-ui/src/modules/business/session/{api/index.ts,types/index.ts,pages/index.vue}`、`xxl-ai-ui/src/modules/business/chat/{api/index.ts,components/MessageTimeline.vue,components/SessionTrace.vue}`、`xxl-ai-api/.../business/session/{controller/SessionController.java,service/impl/SessionServiceImpl.java}`、`xxl-ai-api/.../business/chat/controller/ChatSessionController.java`
 - 对话流式与前端的续传：`xxl-ai-ui/src/modules/business/chat/composables/useChatStream.ts`、`config/streamEvent.ts`、`pages/index.vue#init/resumeGenerating/dispatchRound`
 - 知识库检索事件：`xxl-ai-api/.../harness/rag/{RagTool,RagTraceAdvisor}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/.../business/chat/{config/stepView.ts,utils/turnSteps.ts}`
-- 对话页面状态：`xxl-ai-ui/src/modules/business/chat/composables/{useSessionReconcile,useSessionStatusRefresh,useMessageQueue,useChatDraft,useSessionTitle}.ts`
+- 对话页面状态：`xxl-ai-ui/src/modules/business/chat/composables/{useSessionReconcile,useSessionStatusRefresh,useMessageQueue,useChatDraft,useSessionTitle,useChatScroll,useChatPanels,useTouchGestureGuard}.ts`
+- 对话页面组件：`xxl-ai-ui/src/modules/business/chat/components/{ChatSessionPanel,ChatHeader,ChatComposer,ChatMessageItem,ChatInfoDialogs,MessageTimeline,ConversationRail,ChatFileCard}.vue`
 - SKILL 压缩包解析：`xxl-ai-api/.../business/skill/service/impl/SkillArchiveParser.java`
 - 会话文件 / 工具面板：`xxl-ai-api/.../business/chat/{controller/ChatFileController,config/WorkspaceFileResourceConfig,service/ChatFileService,constant/ChatFileKindEnum}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/src/modules/business/chat/{components/ChatFileCard.vue,components/toolPanel,composables/useChatAttachments.ts}`、`xxl-ai-ui/src/utils/{fileTypes,markdown}.ts`
 - 会话观测 / 上下文窗口：`xxl-ai-ui/src/modules/business/chat/components/toolPanel/SessionObservationPanel.vue`、`xxl-ai-api/.../harness/session/SessionTool.java`、`xxl-ai-api/.../business/supplier/{constant/SupplierModelConstant,enums/ModelTypeEnum,enums/ModelTagEnum}.java`
