@@ -354,31 +354,22 @@ VALUES
     (1, 'Filesystem 文件系统', 1, null, null, '{"transport":"stdio","command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","/tmp"],"env":{}}', 0, '本地文件系统读写（请按需调整授权目录参数）', NOW(), NOW()),
     (1, 'Playwright 浏览器工具', 1, null, null, '{"transport":"stdio","command":"npx","args":["@playwright/mcp@latest","--headless","--isolated"]}', 0, '浏览器操作工具', NOW(), NOW());
 
--- 7、预设 SKILL（开箱即用：sql-optimizer 慢SQL优化、ppt 演示文稿生成）
+-- 7、预设 SKILL（开箱即用：ppt 演示文稿生成）
 INSERT INTO `xxl_ai_skill` (`id`, `space_id`, `name`, `description`, `version`, `status`, `add_time`, `update_time`)
 VALUES
-    (1, 1, 'sql-optimizer', 'SQL 优化 Skill：基于 EXPLAIN 执行计划分析慢查询，输出索引优化与 SQL 改写建议（全表扫描/低效索引/深分页等）', '1.0', 0, NOW(), NOW()),
-    (2, 1, 'ppt', '演示文稿生成 Skill：基于 python-pptx 将结构化内容输出为排版规范的 .pptx 演示文稿，供汇报演示使用', '1.0', 0, NOW(), NOW());
+    (1, 1, 'ppt', '演示文稿生成 Skill：基于 python-pptx 将结构化内容输出为排版规范的 .pptx 演示文稿，供汇报演示使用', '1.0', 0, NOW(), NOW());
 
 -- 7-1、预设 SKILL 固定文件树（SKILL.md + scripts/ + reference/ 为锁定骨架，与新增播种结构一致）
 INSERT INTO `xxl_ai_skill_file` (`skill_id`, `parent_id`, `name`, `type`, `file_type`, `content`, `locked`, `sort`, `add_time`, `update_time`)
 VALUES
-    -- sql-optimizer：骨架（锁定）
-    (1, 0, 'SKILL.md', 1, 'md', CONCAT('---\n', 'name: sql-optimizer\n', 'description: SQL 优化，基于 EXPLAIN 执行计划分析慢查询，输出索引与改写建议\n', '---\n', '\n', '# sql-optimizer\n', '\n', '对慢查询执行结构化分析：借助 EXPLAIN 执行计划定位全表扫描、低效索引与深分页等问题，输出分级优化建议。\n', '\n', '## 使用方式\n', '1. 获取待分析 SQL 与其 EXPLAIN 执行计划（含 type/key/rows/Extra 字段）。\n', '2. 查阅 reference/explain-guide.md 解读执行计划关键字段。\n', '3. 按 reference/optimization-strategy.md 的索引与改写策略逐条核对。\n', '4. 汇总输出优化报告，可借助 scripts/plan-summary.py 生成 Markdown 报告。\n', '\n', '## 目录说明\n', '- SKILL.md：入口与流程说明\n', '- scripts/：执行计划分析脚本\n', '- reference/：执行计划解读与优化策略'), 1, 1, NOW(), NOW()),
+    -- ppt：骨架（锁定）
+    (1, 0, 'SKILL.md', 1, 'md', CONCAT('---\n', 'name: ppt\n', 'description: 演示文稿生成，基于 python-pptx 一键生成排版规范的 .pptx 演示文稿\n', '---\n', '\n', '# ppt\n', '\n', '生成 PowerPoint 演示文稿：内容结构化输入，输出排版规范（标题/要点/表格）的 .pptx 文件。\n', '\n', '## 使用方式\n', '1. 在 scripts/ 目录安装依赖：pip install -r requirements.txt。\n', '2. 参照 scripts/ppt.py 提供的辅助函数组织幻灯片内容（标题/要点/表格）。\n', '3. 生成结果以 .pptx 落盘，供汇报与演示使用。\n', '\n', '## 目录说明\n', '- SKILL.md：入口与使用说明\n', '- scripts/：python-pptx 封装脚本与依赖清单\n', '- reference/：排版与配色参考'), 1, 1, NOW(), NOW()),
     (1, 0, 'scripts', 0, NULL, NULL, 1, 2, NOW(), NOW()),
     (1, 0, 'reference', 0, NULL, NULL, 1, 3, NOW(), NOW()),
-    -- sql-optimizer：子级
-    ( 1, 2, 'plan-summary.py', 1, 'py', CONCAT('#!/usr/bin/env python3\n', '"""基于 JSON 输入的问题列表生成 SQL 优化建议报告（Markdown）。"""\n', 'import json\n', 'import sys\n', '\n', 'def main():\n', '    items = json.load(sys.stdin)\n', '    for item in items:\n', '        level = item.get("level", "P2")\n', '        print("- [{}] {}: {}".format(level, item.get("table", ""), item.get("msg", "")))\n', '\n', 'if __name__ == "__main__":\n', '    main()'), 0, 1, NOW(), NOW()),
-    ( 1, 3, 'explain-guide.md', 1, 'md', CONCAT('# EXPLAIN 执行计划解读\n', '\n', '- type（访问类型，性能从优到劣）：system/const/eq_ref > ref/range > index/ALL，ALL 全表扫描需重点排查\n', '- key：实际命中的索引，NULL 表示未使用索引\n', '- rows：预估扫描行数，与 type 结合判断是否选错索引\n', '- Extra 高频项：\n', '  - Using filesort：结果排序未走索引，需增加排序列索引\n', '  - Using temporary：group by/order by 与 where 字段不一致产生临时表\n', '  - Using index：覆盖索引扫描，理想状态'), 0, 1, NOW(), NOW()),
-    ( 1, 3, 'optimization-strategy.md', 1, 'md', CONCAT('# SQL 优化策略\n', '\n', '## 索引\n', '- WHERE 等值/范围条件字段优先建索引，多条件按最左前缀原则组合\n', '- ORDER BY / GROUP BY 字段并入索引，消除 filesort / temporary\n', '- 低基数字段（状态/性别）慎建独立索引，组合索引时置于右侧\n', '- 避免在索引列上做函数运算或隐式类型转换，防止索引失效\n', '\n', '## SQL 改写\n', '- 深分页改为键集分页：WHERE id > 上一页最大值 替代 LIMIT 大偏移\n', '- 大 IN 子句用 EXISTS 替换，关联子查询可改 JOIN\n', '- 避免 SELECT *，只取所需列以利用覆盖索引\n', '- 大批量更新/删除分批执行，缩短事务与锁持有时间'), 0, 2, NOW(), NOW()),
-    -- ppt：骨架（锁定）
-    (2, 0, 'SKILL.md', 1, 'md', CONCAT('---\n', 'name: ppt\n', 'description: 演示文稿生成，基于 python-pptx 一键生成排版规范的 .pptx 演示文稿\n', '---\n', '\n', '# ppt\n', '\n', '生成 PowerPoint 演示文稿：内容结构化输入，输出排版规范（标题/要点/表格）的 .pptx 文件。\n', '\n', '## 使用方式\n', '1. 在 scripts/ 目录安装依赖：pip install -r requirements.txt。\n', '2. 参照 scripts/ppt.py 提供的辅助函数组织幻灯片内容（标题/要点/表格）。\n', '3. 生成结果以 .pptx 落盘，供汇报与演示使用。\n', '\n', '## 目录说明\n', '- SKILL.md：入口与使用说明\n', '- scripts/：python-pptx 封装脚本与依赖清单\n', '- reference/：排版与配色参考'), 1, 1, NOW(), NOW()),
-    (2, 0, 'scripts', 0, NULL, NULL, 1, 2, NOW(), NOW()),
-    (2, 0, 'reference', 0, NULL, NULL, 1, 3, NOW(), NOW()),
     -- ppt：子级
-    ( 2, 8, 'ppt.py', 1, 'py', CONCAT('"""python-pptx 演示文稿生成封装：标题/要点/表格统一样式。"""\n', 'from pptx import Presentation\n', '\n', 'def build(slide_titles, bullets=None):\n', '    prs = Presentation()\n', '    for title, items in zip(slide_titles, bullets or []):\n', '        slide = prs.slides.add_slide(prs.slide_layouts[1])\n', '        slide.shapes.title.text = title\n', '        body = slide.placeholders[1].text_frame\n', '        for i, text in enumerate(items):\n', '            para = body.paragraphs[0] if i == 0 else body.add_paragraph()\n', '            para.text = text\n', '    return prs\n', '\n', 'def save(prs, path):\n', '    prs.save(path)'), 0, 1, NOW(), NOW()),
-    ( 2, 8, 'requirements.txt', 1, 'txt', 'python-pptx>=0.6.21', 0, 2, NOW(), NOW()),
-    ( 2, 9, 'style-guide.md', 1, 'md', CONCAT('# 排版规范参考\n', '\n', '- 封面页用布局 0，内容页用标题+要点布局（每页要点不超过 6 条）\n', '- 表格页表头加粗、列宽自适应，避免单元格文字溢出\n', '- 配色统一使用主题色，装饰克制，聚焦内容\n', '- 文件命名：{主题}-{yyyyMMdd}.pptx'), 0, 1, NOW(), NOW());
+    ( 1, 2, 'ppt.py', 1, 'py', CONCAT('"""python-pptx 演示文稿生成封装：标题/要点/表格统一样式。"""\n', 'from pptx import Presentation\n', '\n', 'def build(slide_titles, bullets=None):\n', '    prs = Presentation()\n', '    for title, items in zip(slide_titles, bullets or []):\n', '        slide = prs.slides.add_slide(prs.slide_layouts[1])\n', '        slide.shapes.title.text = title\n', '        body = slide.placeholders[1].text_frame\n', '        for i, text in enumerate(items):\n', '            para = body.paragraphs[0] if i == 0 else body.add_paragraph()\n', '            para.text = text\n', '    return prs\n', '\n', 'def save(prs, path):\n', '    prs.save(path)'), 0, 1, NOW(), NOW()),
+    ( 1, 2, 'requirements.txt', 1, 'txt', 'python-pptx>=0.6.21', 0, 2, NOW(), NOW()),
+    ( 1, 3, 'style-guide.md', 1, 'md', CONCAT('# 排版规范参考\n', '\n', '- 封面页用布局 0，内容页用标题+要点布局（每页要点不超过 6 条）\n', '- 表格页表头加粗、列宽自适应，避免单元格文字溢出\n', '- 配色统一使用主题色，装饰克制，聚焦内容\n', '- 文件命名：{主题}-{yyyyMMdd}.pptx'), 0, 1, NOW(), NOW());
 
 
 -- 8、预设知识库与知识文档（RAG 测试数据：《三体》主题，嵌入模型使用本地 Ollama qwen3-embedding，开箱即可向量化/检索）
@@ -459,7 +450,7 @@ VALUES
     -- Skill 示例：绑定 ppt 技能 + 文件与终端内置工具（模型：OpenCodeGo / deepseek v4.1 flash）
     (4, 1, 'PPT专家Agent', '基于 ppt Skill 的演示文稿生成助手，输出排版规范的 .pptx 文件', 2, 1,
      '你是资深演示文稿设计专家。根据用户提供的主题与要点，先梳理清晰的汇报结构，再结合 ppt 技能的排版规范与 python-pptx 脚本生成 .pptx 演示文稿，确保标题、要点与表格层次分明、简洁专业。',
-     null, null, '2', 'fileTerminal', 0, 0, NULL, NOW(), NOW()),
+     null, null, '1', 'fileTerminal', 0, 0, NULL, NOW(), NOW()),
     -- MCP 示例：绑定 Fetch 网页抓取 MCP（模型：OpenCodeGo / deepseek v4.1 flash）
     (5, 1, '热点新闻Agent', '基于 Fetch MCP 抓取新闻网页并汇总热点资讯', 2, 1,
      '你是热点新闻助手。根据用户关注的领域或关键词，调用网页抓取工具获取权威媒体与聚合平台的新闻内容，按热度或时间梳理重要事件，提炼核心信息与影响，输出结构清晰的中文新闻摘要，并附上来源链接。',
