@@ -22,8 +22,6 @@ const MIN_WIDTH = 320
 const savedWidth = Number(localStorage.getItem(WIDTH_KEY))
 const panelWidth = ref(Number.isFinite(savedWidth) && savedWidth > 0 ? savedWidth : 0)
 const panelRef = ref<HTMLElement>()
-/** 放大模式：面板占满对话工作区 */
-const focus = ref(false)
 const activeTab = ref<ToolTab>((localStorage.getItem('xxl-ai-chat-tool-panel-tab') === 'observation' ? 'observation' : 'files'))
 
 /** 0 宽度交由 CSS 按 50% 布局 */
@@ -70,11 +68,6 @@ function resetWidth(): void {
   localStorage.removeItem(WIDTH_KEY)
 }
 
-/** 放大 / 还原工具面板 */
-function toggleFocus(): void {
-  focus.value = !focus.value
-}
-
 onBeforeUnmount(() => {
   document.removeEventListener('mousemove', handleResize)
   document.removeEventListener('mouseup', stopResize)
@@ -82,7 +75,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <aside ref="panelRef" class="tool-panel" :class="{ 'is-focus': focus }" :style="panelStyle">
+  <aside ref="panelRef" class="tool-panel" :style="panelStyle">
     <div
       class="tool-resizer"
       :title="t('business.chat.toolPanel.resetWidth')"
@@ -100,17 +93,6 @@ onBeforeUnmount(() => {
           <el-icon><Document /></el-icon>
           <span>{{ t('business.chat.toolPanel.observation') }}</span>
         </button>
-      </div>
-      <div class="tool-actions">
-        <el-button
-          text
-          circle
-          size="small"
-          :title="focus ? t('business.chat.toolPanel.restore') : t('business.chat.toolPanel.maximize')"
-          @click="toggleFocus"
-        >
-          <el-icon><ScaleToOriginal v-if="focus" /><FullScreen v-else /></el-icon>
-        </el-button>
       </div>
     </div>
 
@@ -144,20 +126,6 @@ onBeforeUnmount(() => {
   background: var(--el-bg-color);
 }
 
-/* 放大：占满对话工作区（顶部栏保持横跨整行） */
-.tool-panel.is-focus {
-  position: absolute;
-  inset: 0;
-  z-index: 30;
-  width: 100% !important;
-  min-width: 0;
-  border-left: none;
-}
-
-.tool-panel.is-focus .tool-resizer {
-  display: none;
-}
-
 .tool-resizer {
   position: absolute;
   top: 0;
@@ -187,13 +155,6 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   min-width: 0;
-}
-
-.tool-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  flex-shrink: 0;
 }
 
 .tool-tab {
@@ -232,7 +193,7 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
-/* 移动端：工作栏铺满侧栏之外的对话工作区，侧栏占位时自动缩放到剩余宽度 */
+/* 移动端：工作栏全屏占满整页，隐藏放大按钮并展示关闭按钮 */
 @media (max-width: 992px) {
   .tool-panel {
     position: absolute;

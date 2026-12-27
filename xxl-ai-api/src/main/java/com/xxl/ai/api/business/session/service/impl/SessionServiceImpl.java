@@ -335,20 +335,12 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * 开启一轮对话：首条消息自动生成标题 → 落库用户消息与助手占位 → 会话置 running
+     * 开启一轮对话：落库用户消息与助手占位 → 会话置 running
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public long openRound(Session session, String content, List<SessionAttachmentDTO> attachments) {
         long sessionId = session.getId();
-        // 首条消息自动生成会话标题：正文优先，仅有附件时取首个文件名
-        if (sessionMessageMapper.countBySessionId(sessionId) == 0
-                && (StringTool.isBlank(session.getTitle()) || "新对话".equals(session.getTitle()))) {
-            String titleSource = StringTool.isNotBlank(content)
-                    ? content.trim()
-                    : (CollectionTool.isNotEmpty(attachments) ? attachments.get(0).getName() : "新对话");
-            sessionMapper.updateTitle(sessionId, titleSource.length() > 50 ? titleSource.substring(0, 47) + "..." : titleSource);
-        }
         Date now = new Date();
 
         // 用户消息：落库即完成

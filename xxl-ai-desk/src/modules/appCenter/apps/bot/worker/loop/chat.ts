@@ -4,7 +4,7 @@
  */
 
 import type { AssistantMessage, Message, Tool } from '@earendil-works/pi-ai'
-import { resolveModel } from '@modules/harness/worker'
+import { resolveModel, textOf } from '@modules/harness/worker'
 import type { BotChatInput, BotToolCall } from '../../shared/protocol'
 import { BOT_TOOL_DEFINITIONS } from '../../shared/tools'
 
@@ -83,14 +83,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/* 提取助手文本 */
-function textOfMessage(message: AssistantMessage): string {
-  return message.content
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text ?? '')
-    .join('')
-}
-
 /* 提取助手工具调用 */
 function toolCallsOfMessage(message: AssistantMessage): BotToolCall[] {
   return message.content
@@ -150,7 +142,7 @@ export async function runChat(
             content += event.delta
             onDelta(event.delta)
           } else if (event.type === 'done') {
-            const finalText = textOfMessage(event.message)
+            const finalText = textOf(event.message)
             /* 有些供应商只在 done 中给出完整文本：补齐未流式输出的部分 */
             if (finalText && finalText.startsWith(content) && finalText.length > content.length) {
               const rest = finalText.slice(content.length)

@@ -100,7 +100,7 @@ public interface SessionService {
     Session require(long agentId, long sessionId);
 
     /**
-     * 开启一轮对话：首条消息自动生成标题 → 落库用户消息与助手占位 → 会话置 running
+     * 开启一轮对话：落库用户消息与助手占位 → 会话置 running
      *
      * @param session 已校验归属的会话
      * @param content 用户提问内容（可为空，仅发送附件时）

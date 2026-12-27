@@ -587,8 +587,6 @@
         "title": "工具面板",
         "files": "文件",
         "observation": "会话观测",
-        "maximize": "放大面板",
-        "restore": "还原面板",
         "resetWidth": "双击还原 50% 宽度",
         "resetTreeWidth": "双击还原默认宽度",
         "selectFile": "选择左侧文件查看内容",

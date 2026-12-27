@@ -51,7 +51,7 @@ public interface SessionMessageMapper {
     /** 按 Agent ID 删除消息（Agent 删除时级联清理） */
     int deleteByAgentId(@Param("agentId") long agentId);
 
-    /** 统计会话消息数（用于判断是否首条消息、可自动生成标题） */
+    /** 统计会话消息数 */
     int countBySessionId(@Param("sessionId") long sessionId);
 
     /** 统计指定状态的消息数（会话状态结算） */

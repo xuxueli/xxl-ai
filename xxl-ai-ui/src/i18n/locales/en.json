@@ -587,8 +587,6 @@
         "title": "Tool Panel",
         "files": "Files",
         "observation": "Observation",
-        "maximize": "Maximize panel",
-        "restore": "Restore panel",
         "resetWidth": "Double-click to reset to 50% width",
         "resetTreeWidth": "Double-click to reset to default width",
         "selectFile": "Select a file on the left to preview",

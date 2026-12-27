@@ -3,8 +3,7 @@
  * @author xuxueli 2026-12-19
  */
 
-import type { Message } from '@earendil-works/pi-ai'
-import { resolveModel } from '@modules/harness/worker'
+import { resolveModel, textOf } from '@modules/harness/worker'
 import type { TranslateWorkerInput } from '../shared'
 
 /* 最大尝试次数与重试间隔 */
@@ -17,17 +16,6 @@ const controllers = new Map<string, AbortController>()
 /* 空重试间隔 */
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-/* 提取助手文本 */
-function textOf(message: Message): string {
-  if (typeof message.content === 'string') {
-    return message.content
-  }
-  return message.content
-    .filter((block) => block.type === 'text')
-    .map((block) => block.text ?? '')
-    .join('')
 }
 
 /* 中止指定翻译请求 */

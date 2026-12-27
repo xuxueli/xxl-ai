@@ -123,7 +123,7 @@ modules/{module}/
 | `*/shared` | `common/shared` | 进程实现、Vue、Node、其它模块内部文件 |
 | `*/main` | `common/{shared,main}`、本模块 `shared/main`、其它模块 `shared/main` 公共面 | `renderer`、`common/renderer`、其它模块内部文件 |
 | `*/preload` | `common/shared`、本模块 `shared` | 业务逻辑、任意 Node 能力 |
-| `*/worker` | `common/shared`、本模块 `shared/worker`、其它模块 `shared/worker` 公共面、Pi SDK | DB、`main`、`renderer` |
+| `*/worker` | `common/shared`、`common/main/utils` 中的无状态 Node 工具（如 `pathGuard`，禁止引入 Electron / DB / 主进程状态）、本模块 `shared/worker`、其它模块 `shared/worker` 公共面、Pi SDK | DB、主进程 `main`（`common/main/utils` 无状态工具除外）、`renderer` |
 | `*/renderer` | `common/{shared,renderer}`、本模块与其它模块 renderer 公共面 | `main`、`worker`、`common/main`、其它模块内部文件 |
 | 入口壳 | 各模块公共面（只装配） | 领域规则、SQL、状态机 |
 
@@ -329,7 +329,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - Chat / Schedule 只经 `@modules/harness` 公共出口驱动，不持有 Loop 状态；配置模块禁止调用 `runTurn / abortTurn / evictAgent`、读写会话状态或决定 Loop 分支。
 - 配置只落数据；装配指纹覆盖 Agent 指令、记忆、摘要、SKILL、MCP、资源权限、工具开关、模型与供应商；固定 9 组件，禁止新增第 10 个业务组件。
-- Pi 模型适配唯一归属 `harness/worker/model/{build,invoke}.ts`：模型构建、请求头（`{session}` / UA / 本地免 Key / 默认 2min 超时）、模型解析与一次补全只实现一份，经 `harness/worker/index.ts` 公共出口提供给 Bot / Translate Worker；禁止在业务 Worker 复制 `buildModels / resolveModel / completeText` 或另建供应商配置类型。
+- Pi 模型适配唯一归属 `harness/worker/model/{build,invoke}.ts`：模型构建、请求头（`{session}` / UA / 本地免 Key / 默认 2min 超时）、模型解析、一次补全与响应文本提取（`textOf`）只实现一份，经 `harness/worker/index.ts` 公共出口提供给 Bot / Translate Worker；禁止在业务 Worker 复制 `buildModels / resolveModel / completeText / textOf` 或另建供应商配置类型。
 
 | 组件 | main | worker | 职责 |
 |---|---|---|---|

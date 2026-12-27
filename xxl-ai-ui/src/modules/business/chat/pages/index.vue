@@ -585,7 +585,7 @@ function openToolPanel() {
   toolPanelVisible.value = true
 }
 
-/** 切换右侧工具面板 */
+/** 切换右侧工具面板：顶部开关控制展开 / 折叠 */
 function toggleToolPanel() {
   if (toolPanelVisible.value) {
     toolPanelVisible.value = false
@@ -965,14 +965,6 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     }
   } finally {
     stopReconcile(sessionId)
-    // 首条消息后后端自动生成了对话标题（首次提问内容，超50字截断补"..."），本地同步刷新左侧标题
-    const session = sessionList.value.find((c) => c.id === sessionId)
-    if (session) {
-      const title = content.trim() || files[0]?.name || ''
-      if (title) {
-        session.title = title.length > 50 ? title.slice(0, 47) + '...' : title
-      }
-    }
     // 本轮结束：成功则继续消费队列，失败则清空，避免自动续跑
     if (ok) void drainQueue(sessionId)
     else clearQueue(sessionId)
@@ -2122,28 +2114,12 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 平板 / 手机横屏（600~992px）：工作栏展开时侧栏改为流式占位，二者并排互不遮挡 */
-@media (min-width: 600px) and (max-width: 992px) {
-  .agent-chat-page.tool-open .session-panel {
-    position: relative;
-    top: auto;
-    bottom: auto;
-    left: auto;
-    z-index: auto;
-    width: clamp(160px, 40vw, 220px);
-    transform: none;
-    transition:
-      width 0.25s ease,
-      border-right-color 0.25s ease;
-    box-shadow: none;
-    pointer-events: auto;
-
-    &.collapsed {
-      width: 0;
-      transform: none;
-      border-right-color: transparent;
-      box-shadow: none;
-      pointer-events: none;
+/* 手机 / 窄屏（缩放）：工作栏展开时正文区全屏展示，隐藏会话列表与对话正文/输入框；顶部栏与 PC 一致 */
+@media (max-width: 992px) {
+  .agent-chat-page.tool-open {
+    .session-panel,
+    .chat-panel {
+      display: none;
     }
   }
 }
