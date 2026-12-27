@@ -23,6 +23,9 @@ export interface HistoryEntry {
   source: MessageSource | null
 }
 
+/* 已排除空消息的历史条目 */
+type ValidHistoryEntry = HistoryEntry & { message: HistoryMessage }
+
 /* 运行期消息最小结构 */
 interface HistoryMessage {
   role?: string
@@ -75,21 +78,20 @@ function stripThinking(message: HistoryMessage, language: string): HistoryMessag
   return kept.length === blocks.length ? message : { ...message, content: kept }
 }
 
-/*
- * 断点恢复保护：剔除没有对应工具结果的工具调用。
+/* 断点恢复保护：剔除没有对应工具结果的工具调用。
  * 进程异常中断时可能只落了工具调用、还没落工具结果，直接回传会被供应商拒绝。
  */
-function stripUnpairedToolCalls(input: HistoryEntry[]): HistoryEntry[] {
+function stripUnpairedToolCalls(input: ValidHistoryEntry[]): ValidHistoryEntry[] {
   const resolved = new Set<string>()
   for (const entry of input) {
     const message = entry.message
-    if (message?.role === 'toolResult' && typeof message.toolCallId === 'string') {
+    if (message.role === 'toolResult' && typeof message.toolCallId === 'string') {
       resolved.add(message.toolCallId)
     }
   }
   return input.flatMap((entry) => {
     const message = entry.message
-    if (!message || message.role !== 'assistant' || !Array.isArray(message.content)) {
+    if (message.role !== 'assistant' || !Array.isArray(message.content)) {
       return [entry]
     }
     const blocks = message.content as Array<{ type?: string; id?: string }>
@@ -107,6 +109,26 @@ function stripUnpairedToolCalls(input: HistoryEntry[]): HistoryEntry[] {
   })
 }
 
+/* 裁剪窗口保护：剔除因前置 assistant(toolCall) 被截断而失去配对的孤立 toolResult */
+function stripOrphanedToolResults(entries: ValidHistoryEntry[]): ValidHistoryEntry[] {
+  const seenToolCalls = new Set<string>()
+  return entries.filter((entry) => {
+    const message = entry.message
+    if (message.role === 'assistant' && Array.isArray(message.content)) {
+      for (const block of message.content as Array<{ type?: string; id?: string }>) {
+        if (block.type === 'toolCall' && typeof block.id === 'string') {
+          seenToolCalls.add(block.id)
+        }
+      }
+      return true
+    }
+    if (message.role === 'toolResult') {
+      return typeof message.toolCallId === 'string' && seenToolCalls.has(message.toolCallId)
+    }
+    return true
+  })
+}
+
 /* 历史体积估算：忽略 image 内容块的 base64 数据，避免单张图片挤掉全部历史 */
 function historySize(entries: HistoryEntry[]): number {
   return JSON.stringify(
@@ -119,12 +141,14 @@ function historySize(entries: HistoryEntry[]): number {
 
 /* 按消息条数与字符上限裁剪历史；keepAll=true 时跳过窗口限制（摘要后的全部增量） */
 export function trimHistory(input: HistoryEntry[], language: string, keepAll: boolean): unknown[] {
-  const cleaned = stripUnpairedToolCalls(input)
+  /* 先过滤损坏 JSON / system 等空消息，避免后续访问 message.role 崩溃 */
+  const valid = input.filter((entry): entry is ValidHistoryEntry => entry.message !== null)
+  const cleaned = stripUnpairedToolCalls(valid)
     .map((entry) => ({
-      message: stripThinking(entry.message as HistoryMessage, language),
+      message: stripThinking(entry.message, language),
       source: entry.source
     }))
-    .filter((entry): entry is HistoryEntry & { message: HistoryMessage } => entry.message !== null)
+    .filter((entry): entry is ValidHistoryEntry => entry.message !== null)
 
   /* 最近 50 条；若起点在半轮中间，向后对齐到真实用户消息 */
   let result = keepAll ? cleaned : cleaned.slice(-HISTORY_MAX_MESSAGES)
@@ -140,5 +164,7 @@ export function trimHistory(input: HistoryEntry[], language: string, keepAll: bo
       result = result.slice(nextTurn > 0 ? nextTurn : 1)
     }
   }
+  /* 裁剪可能切断前置 assistant(toolCall)，统一清除失去配对的孤立 toolResult */
+  result = stripOrphanedToolResults(result)
   return result.map((entry) => entry.message)
 }
