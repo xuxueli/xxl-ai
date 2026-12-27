@@ -1,16 +1,22 @@
 <!--
   组件：Navbar（顶部导航栏）
-  功能：根据 navType 切换不同导航模式（左侧菜单/混合菜单/顶部菜单），
-        右侧渲染搜索、全屏、主题切换、布局尺寸、通知、用户菜单等操作项
+  功能：根据 navType 切换不同导航模式（side=面包屑 / mix=MixTopBar / top=TopBar），
+        右侧渲染搜索、全屏、业务空间切换、用户菜单等操作项
 -->
 <template>
   <div class="navbar" :class="'nav-' + settingsStore.navType">
-    <!-- 侧边栏折叠按钮 -->
-    <Hamburger id="hamburger-container" :is-active="appStore.sidebar.opened" class="hamburger-container" @toggleClick="toggleSideBar" />
+    <!-- 侧边栏折叠按钮：顶部菜单模式无侧栏，不渲染 -->
+    <Hamburger
+      v-if="settingsStore.navType !== 'top'"
+      id="hamburger-container"
+      :is-active="appStore.sidebar.opened"
+      class="hamburger-container"
+      @toggleClick="toggleSideBar"
+    />
 
     <!-- 面包屑导航：导航模式：
         side=左侧菜单（显示面包屑）
-        mix=混合模式（显示 TopBarMix）
+        mix=混合模式（显示 MixTopBar）
         top=顶部菜单模式（显示 SidebarLogo + TopBar）
     -->
 
@@ -18,32 +24,23 @@
     <Breadcrumb v-if="settingsStore.navType === 'side'" id="breadcrumb-container" class="breadcrumb-container" />
 
     <!-- 顶部导航（混合模式） -->
-    <TopBarMix v-if="settingsStore.navType === 'mix'" id="topmenu-container" class="topmenu-container" />
+    <MixTopBar v-if="settingsStore.navType === 'mix'" id="topmenu-container" class="topmenu-container" />
 
     <!-- 顶部导航+Logo（顶部菜单模式） -->
     <template v-if="settingsStore.navType === 'top'">
       <!-- 侧边栏 Logo -->
-      <SidebarLogo v-show="settingsStore.sidebarLogo" :collapse="false"></SidebarLogo>
-      <!-- 顶部菜单栏（顶部菜单模式-3） -->
+      <SidebarLogo v-show="settingsStore.sidebarLogo" class="navbar-logo" :collapse="false"></SidebarLogo>
+      <!-- 顶部菜单栏 -->
       <TopBar id="topbar-container" class="topbar-container" />
     </template>
 
     <!-- 右侧操作区 -->
     <div class="right-menu">
       <template v-if="appStore.device !== 'mobile'">
+        <!-- 搜索 -->
+        <HeaderSearch id="header-search" class="right-menu-item" />
         <!-- 全屏 -->
         <Screenfull id="screenfull" class="right-menu-item hover-effect" />
-        <!-- 主题 -->
-        <el-tooltip :content="t('layout.nav.themeMode')" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect theme-switch-wrapper" @click="toggleTheme">
-            <SvgIcon v-if="settingsStore.isDark" icon-class="sunny" />
-            <SvgIcon v-if="!settingsStore.isDark" icon-class="moon" />
-          </div>
-        </el-tooltip>
-        <!-- 布局尺寸 -->
-        <el-tooltip :content="t('layout.nav.layoutSize')" effect="dark" placement="bottom">
-          <SizeSelect id="size-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
       </template>
 
       <!-- 业务空间切换 -->
@@ -88,19 +85,17 @@
 
 <script setup lang="ts">
 import Breadcrumb from './Breadcrumb.vue'
-import TopBarMix from './TopBarMix.vue'
+import MixTopBar from './MixTopBar.vue'
 import TopBar from './TopBar.vue'
 import SidebarLogo from '../Sidebar/SidebarLogo.vue'
 import Hamburger from './Hamburger.vue'
 import Screenfull from './Screenfull.vue'
-import SizeSelect from './SizeSelect.vue'
+import HeaderSearch from './HeaderSearch.vue'
 import SpaceSelect from './SpaceSelect.vue'
 import { useAppStore, useUserStore, useSettingsStore } from '@/store'
 import defaultSettings from '@/default-settings'
-import { nextTick } from 'vue'
 import { t } from '@/i18n'
 import modal from '@/utils/modal'
-import { SvgIcon } from '@/components'
 
 const appStore = useAppStore()
 const userStore = useUserStore()
@@ -150,62 +145,14 @@ const emits = defineEmits(['setLayout'])
 function setLayout() {
   emits('setLayout')
 }
-
-/*
- * 主题切换：浅色、暗色
- *   - 支持 View Transition API 实现圆形扩散动画
- *   - fallback 分支（无 API / 减少动效模式）：直接切换
- *   - animation 分支：startViewTransition + clipPath 圆形过渡，固定从左上角扩散
- */
-async function toggleTheme() {
-  const wasDark = settingsStore.isDark
-
-  const isReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const isSupported = document.startViewTransition && !isReducedMotion
-
-  /* fallback：降级到直接切换 */
-  if (!isSupported) {
-    settingsStore.toggleTheme()
-    return
-  }
-
-  /* animation：圆形扩散过渡动画 */
-  try {
-    const transition = document.startViewTransition!(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-      settingsStore.toggleTheme()
-      await nextTick()
-    })
-    await transition.ready
-
-    /* 固定起点：左上角，向外扩散的 clipPath 动画 */
-    const x = 0
-    const y = 0
-    const endRadius = Math.hypot(window.innerWidth, window.innerHeight)
-    const clipPath = [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`]
-    document.documentElement.animate(
-      {
-        clipPath: !wasDark ? [...clipPath].reverse() : clipPath
-      },
-      {
-        duration: 650,
-        easing: 'cubic-bezier(0.4, 0, 0.2, 1)',
-        fill: 'forwards',
-        pseudoElement: !wasDark ? '::view-transition-old(root)' : '::view-transition-new(root)'
-      }
-    )
-    await transition.finished
-  } catch (error) {
-    console.warn('View transition failed, falling back to immediate toggle:', error)
-    settingsStore.toggleTheme()
-  }
-}
 </script>
 
 <style lang="scss" scoped>
 .navbar.nav-top {
-  .hamburger-container {
-    display: none !important;
+  /* 顶部菜单模式：Logo 与项目名增加左侧留白，避免紧贴视口边缘 */
+  .navbar-logo {
+    flex-shrink: 0;
+    padding: 0 8px 0 16px;
   }
 }
 
@@ -266,12 +213,29 @@ async function toggleTheme() {
     }
 
     .right-menu-item {
-      display: inline-block;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
       color: #5a5e66;
-      vertical-align: text-bottom;
+
+      // 统一右侧操作区图标尺寸与基线，避免各组件 SVG 大小不一致
+      :deep(.svg-icon) {
+        display: block;
+        width: 1em;
+        height: 1em;
+        vertical-align: middle;
+      }
+
+      // 搜索与全屏图标图形占满整个 viewBox，视觉上偏大，按比例缩小以对齐铃铛/用户图标
+      &#header-search :deep(.svg-icon),
+      &#screenfull :deep(.svg-icon) {
+        width: 0.85em;
+        height: 0.85em;
+      }
 
       &.hover-effect {
         cursor: pointer;
@@ -279,19 +243,6 @@ async function toggleTheme() {
 
         &:hover {
           background: rgba(0, 0, 0, 0.025);
-        }
-      }
-
-      &.theme-switch-wrapper {
-        display: flex;
-        align-items: center;
-
-        svg {
-          transition: transform 0.3s;
-
-          &:hover {
-            transform: scale(1.15);
-          }
         }
       }
     }

@@ -31,11 +31,11 @@ export interface PageModel<T> {
   total: number
 }
 
-// ---------------------- 枚举数据（loadEnumItem） ----------------------
+// ---------------------- 枚举数据（loadEnum） ----------------------
 
 /**
  * 枚举项统一结构
- * 对应 loadEnumItem 接口返回项（如 PublishStatusEnum、McpTypeEnum）
+ * 对应 loadEnum 接口返回项（如 PublishStatusEnum、McpTypeEnum）
  */
 export interface EnumOption {
   /** 枚举编码 */
@@ -93,6 +93,14 @@ export interface MenuNode {
   /** 子菜单 */
   children?: MenuNode[]
 }
+
+// ---------------------- 布局与导航 ----------------------
+
+/** 菜单导航模式：side=左侧、mix=混合、top=顶部 */
+export type NavType = 'side' | 'mix' | 'top'
+
+/** 组件尺寸（Element Plus 组件全局尺寸）：large=较大、default=默认、small=稍小 */
+export type AppSize = 'large' | 'default' | 'small'
 
 // ---------------------- 页面 UI 状态（列表页通用） ----------------------
 

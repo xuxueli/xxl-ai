@@ -111,7 +111,7 @@ const RENDER_CACHE = new Map<string, string>()
 /**
  * 转义 HTML 特殊字符（代码块内容/语言标签注入 HTML 前，防止被解释为标签）
  */
-export function escapeHtml(text: string): string {
+function escapeHtml(text: string): string {
   return (text ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -123,7 +123,7 @@ export function escapeHtml(text: string): string {
 /**
  * 语言标识归一：别名声明转为 highlight.js 可识别标识，未知标识原样返回（高亮时回退纯文本）
  */
-export function normalizeLanguage(language: string): string {
+function normalizeLanguage(language: string): string {
   const lower = (language ?? '').toLowerCase()
   const aliased = LANGUAGE_ALIAS[lower]
   return aliased === undefined ? lower : aliased

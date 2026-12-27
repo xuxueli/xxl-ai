@@ -8,6 +8,7 @@
     v-if="spaceStore.spaces.length > 0"
     class="right-menu-item hover-effect space-select-wrapper"
     trigger="hover"
+    popper-class="space-select-popper"
     @command="handleCommand"
   >
     <div class="space-wrapper">
@@ -21,7 +22,7 @@
           v-for="space in spaceStore.spaces"
           :key="space.id"
           :command="space.id"
-          :disabled="space.id === spaceStore.currentSpaceId"
+          :class="{ 'is-current': space.id === spaceStore.currentSpaceId }"
         >
           {{ space.name }}
           <el-icon v-if="space.id === spaceStore.currentSpaceId" class="selected-icon"><Check /></el-icon>
@@ -107,8 +108,29 @@ function handleCommand(command: string | number | object) {
   }
 }
 
-.selected-icon {
-  margin-left: 6px;
+/* 空间下拉菜单：固定最小宽度，避免随空间名称/选中加粗变化而跳动（下拉层 teleport 到 body，经 popper-class 限定作用域） */
+:global(.space-select-popper .el-dropdown-menu) {
+  min-width: 100px;
+  box-sizing: border-box;
+}
+
+/* 空间下拉项：对勾右对齐并收紧左右留白 */
+:global(.space-select-popper .el-dropdown-menu__item) {
+  display: flex;
+  align-items: center;
+  padding: 5px 8px 5px 12px;
+}
+
+/* 当前空间项：加粗高亮而非禁用置灰 */
+:global(.space-select-popper .el-dropdown-menu__item.is-current) {
+  color: var(--el-color-primary);
+  font-weight: 600;
+  cursor: default;
+}
+
+:global(.space-select-popper .selected-icon) {
+  margin-left: auto;
+  padding-left: 6px;
   font-size: 14px;
 }
 </style>

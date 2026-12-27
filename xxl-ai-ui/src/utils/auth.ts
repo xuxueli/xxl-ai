@@ -10,8 +10,8 @@
  *   - js-cookie：轻量级 Cookie 读写库。
  *
  * 典型用法：
- *   import { getToken, setToken, removeToken } from '@/utils/auth'
- *   setToken(res.token)        // 登录成功后保存 token
+ *   import { getToken, setTokenWithAge, removeToken } from '@/utils/auth'
+ *   setTokenWithAge(res.token, 2)   // 登录成功后保存 token
  *   getToken()                 // 请求拦截器中读取 token
  *   removeToken()              // 退出登录时清除 token
  */
@@ -49,18 +49,6 @@ export function getTokenKeyHeader(): string {
  */
 export function getAuthHeaders(): Record<string, string | undefined> {
   return { [getTokenKeyHeader()]: getToken() }
-}
-
-/**
- * 写入认证令牌
- *
- * 登录成功后由用户 store 调用，将服务端下发的 token 持久化到 Cookie，
- * 后续请求拦截器会自动从 Cookie 中读取并附加到请求头。
- *
- * @param token 服务端下发的认证令牌字符串
- */
-export function setToken(token: string): string | undefined {
-  return Cookies.set(TOKEN_KEY_LOCAL, token)
 }
 
 /**

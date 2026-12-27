@@ -1,6 +1,7 @@
 <!--
   组件：SidebarItem（递归菜单项）
-  功能：递归渲染侧边栏菜单树，目录统一渲染为 el-sub-menu；根级菜单包装节点提升其唯一子路由。
+  功能：递归渲染菜单树，目录统一渲染为 el-sub-menu；根级菜单包装节点提升其唯一子路由
+  @author xuxueli 2026-12-27
 -->
 <template>
   <div v-if="!item.hidden">
@@ -16,20 +17,20 @@
         disabled
         :class="{ 'submenu-title-noDropdown': !isNest }"
       >
-        <SvgIcon :icon-class="singleLeafChild.meta?.icon || (item.meta && item.meta.icon)" />
-        <template #title
-          ><span class="menu-title" :title="hasTitle(singleLeafChild.meta?.title)">{{ singleLeafChild.meta?.title }}</span></template
-        >
+        <SvgIcon :icon-class="singleLeafChild.meta?.icon || item.meta?.icon" />
+        <template #title>
+          <span class="menu-title" :title="hasTitle(singleLeafChild.meta?.title)">{{ singleLeafChild.meta?.title }}</span>
+        </template>
       </el-menu-item>
 
       <!-- 菜单链接：内部路由渲染 router-link，外部链接渲染 a（新窗口打开） -->
       <component v-else-if="singleLeafChild.meta" :is="linkType" v-bind="linkAttrs">
         <el-menu-item :index="resolvePath(singleLeafChild.path)" :class="{ 'submenu-title-noDropdown': !isNest }">
           <!-- 图标：优先取子菜单自身的 icon，没有则继承父级 -->
-          <SvgIcon :icon-class="singleLeafChild.meta.icon || (item.meta && item.meta.icon)" />
-          <template #title
-            ><span class="menu-title" :title="hasTitle(singleLeafChild.meta.title)">{{ singleLeafChild.meta.title }}</span></template
-          >
+          <SvgIcon :icon-class="singleLeafChild.meta.icon || item.meta?.icon" />
+          <template #title>
+            <span class="menu-title" :title="hasTitle(singleLeafChild.meta.title)">{{ singleLeafChild.meta.title }}</span>
+          </template>
         </el-menu-item>
       </component>
     </template>
@@ -40,7 +41,7 @@
     <el-sub-menu v-else ref="subMenu" :index="resolvePath(item.path)" teleported>
       <!-- 父菜单 -->
       <template v-if="item.meta" #title>
-        <SvgIcon :icon-class="item.meta && item.meta.icon" />
+        <SvgIcon :icon-class="item.meta.icon" />
         <span class="menu-title" :title="hasTitle(item.meta.title)">{{ item.meta.title }}</span>
       </template>
       <!-- 子菜单列表 -->
@@ -97,7 +98,7 @@ const visibleChildren = computed<RouteData[]>(() => {
  * 渲染为叶子菜单的节点（满足时用 el-menu-item 展示，否则走 el-sub-menu）：
  *   1）根级菜单包装节点（meta 为空）仅含 1 个模拟子路由 → 提升该子路由为叶子菜单，避免多一层无效层级；
  *   2）0 个可见子菜单 → 父级自身作为叶子节点展示（目录仅展示不可跳转，菜单按 basePath 跳转）；
- *   3）目录含子菜单（1 个或多个）→ 返回 null，保留目录层级渲染 el-sub-menu。
+ *   3）目录含子菜单（1 个或多个）→ 返回 null，保留目录层级渲染 el-sub-menu，与 React 端保持一致。
  */
 const singleLeafChild = computed<RouteData | null>(() => {
   if (!props.item.meta && visibleChildren.value.length === 1) {
@@ -166,12 +167,8 @@ const linkAttrs = computed<Record<string, unknown>>(() => {
 /*
  * 标题超长时显示 tooltip
  */
-function hasTitle(title: string | undefined) {
-  if (title && title.length > 5) {
-    return title
-  } else {
-    return ''
-  }
+function hasTitle(title?: string) {
+  return title && title.length > 5 ? title : ''
 }
 </script>
 
@@ -194,11 +191,6 @@ html:not(.dark) .theme-light .catalog-menu-item.is-disabled:hover {
 
 html:not(.dark) .theme-light .el-sub-menu .catalog-menu-item.is-disabled:hover {
   background-color: #f0f5ff !important;
-}
-
-/* 暗色侧边栏：与菜单 hover 背景一致 */
-html.dark .sidebar-container .catalog-menu-item.is-disabled:hover {
-  background-color: var(--menu-hover) !important;
 }
 
 /* 暗色顶栏：与顶部菜单 hover 背景一致 */

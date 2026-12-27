@@ -57,6 +57,11 @@ export default {
   theme: '#778289',
 
   /**
+   * 暗黑模式：true=深色、false=浅色
+   */
+  isDark: false,
+
+  /**
    * 页签/tagsView：是否启用
    */
   tagsView: true,
@@ -78,6 +83,11 @@ export default {
    * 2、谷歌浏览器风格：chrome
    */
   tagsViewStyle: 'chrome',
+
+  /**
+   * 组件尺寸（Element Plus 全局尺寸）：large / default / small
+   */
+  size: 'default',
 
   /**
    * 是否固定头部

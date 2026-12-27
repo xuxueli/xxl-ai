@@ -389,13 +389,10 @@ function removeUser(row?: User) {
 /** 重置密码：通过 update 接口写入，需带上其余字段避免覆盖为空 */
 function resetPassword(row: User) {
   modal
-    .prompt(t('system.user.resetPwdPrompt', [row.username as string]), {
-      closeOnClickModal: false,
-      inputValidator: (value) => {
-        if (!value) return t('common.requiredMsg', [t('auth.login.password')])
-        if (value.length < 6 || value.length > 20) return t('system.user.passwordLength')
-        return true
-      }
+    .prompt(t('system.user.resetPwdPrompt', [row.username as string]), (value) => {
+      if (!value) return t('common.requiredMsg', [t('auth.login.password')])
+      if (value.length < 6 || value.length > 20) return t('system.user.passwordLength')
+      return true
     })
     .then(({ value }) => {
       const data: UserForm = { ...row, password: value }

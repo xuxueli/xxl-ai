@@ -349,7 +349,6 @@ business/harness
 | 模块/业务命名 | `{module}`（同名业务一级化；多业务模块为 `{module}/{business}`），包 `com.xxl.ai.api.business.{module}` |
 | 核心字段与业务规则 | 字段清单 + 必填/唯一/模糊搜索规则 |
 | 状态/枚举下拉 | 无 / 枚举 `{XxxEnum}`（business/{module}/{business}/enums） |
-| 特殊组件 | 无 / Editor 富文本 / ImageUpload 图片上传 |
 | 页面形态 | 标准 CRUD / 详情页 / 多页签 |
 | 出码方式 | AI 按模板直生等价代码 |
 | 验证范围 | 编译验证 or 起 api+vue 联调 |
@@ -523,7 +522,7 @@ export const demoApi = {
 - 删除入口 `removeXxx(row?)`：单条确认展示业务名称（回退主键），批量展示条数；删完当前页最后一条先回退一页。
 - 枚举文案统一 `enumTitle(statusOptions, code)`，禁止页面内重复写 `statusText`。
 - 少写桥接：`defineModel('visible')` + 模板 `v-model` 直连；模板直接用 `props.row`，不建冗余 computed 别名。
-- 通用能力复用 `@/composables/*`、`@/components`、`@/utils/modal`，禁止重复造轮子。
+- 通用能力复用 `@/composables/*`、`@/components`（当前提供 `SvgIcon`、`RightToolbar`、`Pagination`）、`@/utils/modal`，禁止重复造轮子。
 
 标准范本：`src/modules/framework/system/config/{types,api,pages}`；用户页 `src/modules/framework/system/user/pages/index.vue` 覆盖状态切换、重置密码、空间授权等扩展场景。
 
@@ -652,7 +651,7 @@ getList()
 </script>
 ```
 
-- 模板：搜索表单（`queryParams`）、`<el-table>` + 操作列用 `v-hasPermi="['demo:default']"`（多业务为 `['demo:demo']`）、`<Pagination>`、`<el-dialog :title="formState.title" v-model="formState.visible" :close-on-click-modal="false" @closed="resetForm">` + `@/components` 的 Editor/ImageUpload 等按需引入。
+- 模板：搜索表单（`queryParams`）、`<el-table>` + 操作列用 `v-hasPermi="['demo:default']"`（多业务为 `['demo:demo']`）、`<Pagination>`、`<el-dialog :title="formState.title" v-model="formState.visible" :close-on-click-modal="false" @closed="resetForm">` + 按需引入 `@/components`（当前仅 `SvgIcon`、`RightToolbar`、`Pagination`）。
 - 列表首列展示数据库主键，文案 `common.id`；只有真实行号列（拖拽排序、导入结果）才用 `common.serialNo`。
 - 从 `response.data.data / response.data.total` 取值；`finally` 复位 loading。
 

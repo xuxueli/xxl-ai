@@ -65,21 +65,6 @@ export function isImageName(value: string): boolean {
   return fileKindOf(value) === 'image'
 }
 
-/** 是否为音频 */
-export function isAudioName(value: string): boolean {
-  return fileKindOf(value) === 'audio'
-}
-
-/** 是否为视频 */
-export function isVideoName(value: string): boolean {
-  return fileKindOf(value) === 'video'
-}
-
-/** 是否为 Markdown */
-export function isMarkdownName(value: string): boolean {
-  return fileKindOf(value) === 'markdown'
-}
-
 /** 是否为文本类（可只读预览） */
 export function isTextName(value: string): boolean {
   const kind = fileKindOf(value)

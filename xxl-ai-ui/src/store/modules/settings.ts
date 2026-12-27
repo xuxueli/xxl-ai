@@ -8,23 +8,20 @@
 import { defineStore } from 'pinia'
 import { nextTick } from 'vue'
 import defaultSettings from '@/default-settings'
+import type { AppSize, NavType } from '@/types'
 import { t, setLang, getLang } from '@/i18n'
 import { applyThemeMode, handleThemeStyle } from '@/utils/theme'
 import { loadBaseConfig as fetchBaseConfig } from '@/modules/framework/auth/api'
-
-// 持久化存储Key：localStorage key constant （深色模式）
-const DARK_MODE_KEY = 'boot-layout-dark'
 
 // 持久化存储Key：localStorage key constant （部署设置）
 const LAYOUT_SETTING_KEY = 'boot-layout-setting'
 
 /**
- * 读取管理端深色模式初始值：本地已保存优先，否则跟随系统
+ * 应用主题模式与主题色到全局
  */
-function readDarkMode(): boolean {
-  const stored = localStorage.getItem(DARK_MODE_KEY)
-  if (stored != null) return stored === 'true'
-  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+function applyTheme(isDark: boolean, theme: string) {
+  applyThemeMode(isDark)
+  nextTick(() => handleThemeStyle(theme))
 }
 
 /** 系统设置状态 */
@@ -36,7 +33,7 @@ interface SettingsState {
   /** 布局配置：启用开关 */
   showSettings: boolean
   /** 菜单导航模式：side=左侧、mix=混合、top=顶部 */
-  navType: string
+  navType: NavType
   /** 侧边栏主题：theme-dark / theme-light */
   sideTheme: string
   /** 主题颜色 */
@@ -49,6 +46,8 @@ interface SettingsState {
   tagsIcon: boolean
   /** 标签页样式：card / chrome */
   tagsViewStyle: string
+  /** 组件尺寸：large / default / small */
+  size: AppSize
   /** 是否固定头部 */
   fixedHeader: boolean
   /** 是否显示logo */
@@ -71,10 +70,12 @@ const CONFIGURABLE_KEYS = [
   'navType',
   'sideTheme',
   'theme',
+  'isDark',
   'tagsView',
   'tagsViewPersist',
   'tagsIcon',
   'tagsViewStyle',
+  'size',
   'fixedHeader',
   'sidebarLogo',
   'dynamicTitle',
@@ -102,8 +103,6 @@ const useSettingsStore = defineStore('settings', {
   state: (): SettingsState => ({
     // 菜单标题
     menuTitle: '',
-    // 暗黑模式-是否
-    isDark: readDarkMode(),
     // 系统配置：用户已保存配置优先，否则使用默认配置
     ...pickConfigurable({ ...defaultSettings, ...storageSetting }),
     // 界面语言：默认 zh（i18n 兜底），启动后由后端基础配置同步
@@ -118,19 +117,16 @@ const useSettingsStore = defineStore('settings', {
    */
   actions: {
     /**
-     * 初始化：应用主题样式
+     * 初始化：应用主题模式与主题样式（首屏渲染前同步执行，避免闪烁）
      */
     initSetting() {
-      nextTick(() => {
-        this.applyTheme()
-      })
+      applyTheme(this.isDark, this.theme)
     },
     /**
-     * 应用：按当前状态刷新深浅模式与主题色（管理端主题入口，公开页离开时也用它还原）
+     * 应用：按当前状态刷新深浅模式与主题色（公开页离开时还原管理端主题）
      */
     applyTheme() {
-      applyThemeMode(this.isDark)
-      handleThemeStyle(this.theme)
+      applyTheme(this.isDark, this.theme)
     },
     /**
      * 持久化：将当前可配置项持久化到 localStorage
@@ -146,26 +142,16 @@ const useSettingsStore = defineStore('settings', {
 
       // 恢复到默认配置（$patch：合并状态变更）
       this.$patch(pickConfigurable(defaultSettings))
+      applyTheme(this.isDark, this.theme)
     },
     /**
-     * 切换：暗黑/明亮模式，重新应用主题样式以确保视觉效果正确更新
+     * 设置：暗黑/浅色模式
+     *
+     * @param val 是否深色模式
      */
-    toggleTheme() {
-      // 状态切换
-      this.isDark = !this.isDark
-      // 持久化：记录管理端深浅模式偏好
-      localStorage.setItem(DARK_MODE_KEY, String(this.isDark))
-      // 异步变更：等待 DOM 更新，重新应用主题样式
-      nextTick(() => {
-        // 主题样式设置：切换 DOM class + 主题色
-        this.applyTheme()
-      })
-    },
-    /**
-     * 设置：侧边主题（ 'theme-dark'/'theme-light'），集中处理更新逻辑
-     */
-    setSideTheme(val: string) {
-      this.sideTheme = val
+    setDark(val: boolean) {
+      this.isDark = val
+      applyTheme(val, this.theme)
     },
     /**
      * 设置：主题色
@@ -177,12 +163,6 @@ const useSettingsStore = defineStore('settings', {
       nextTick(() => {
         handleThemeStyle(this.theme)
       })
-    },
-    /**
-     * 设置：标签页持久化选项，并在关闭持久化时清理标签页缓存
-     */
-    setTagsViewPersist(val: boolean) {
-      this.tagsViewPersist = val
     },
     /**
      * 设置：动态标题开关
@@ -201,21 +181,12 @@ const useSettingsStore = defineStore('settings', {
     setMenuTitle(menuTitle: string) {
       this.menuTitle = menuTitle
 
-      // 联动变更：修改 document.title（品牌名｜系统标题）
-      const systemTitle = defaultSettings.brandName + '｜' + t('app.title')
+      // 联动变更：修改 document.title
       if (this.dynamicTitle) {
-        document.title = this.menuTitle + ' - ' + systemTitle
+        document.title = this.menuTitle + ' - ' + t('app.title')
       } else {
-        document.title = systemTitle
+        document.title = t('app.title')
       }
-    },
-    /**
-     * 设置：导航栏类型
-     *
-     * @param val - 导航栏类型（side / mix / top）
-     */
-    setNavType(val: string) {
-      this.navType = val
     },
     /**
      * 加载系统基础配置（界面语言、登录验证码开关）

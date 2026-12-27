@@ -14,7 +14,6 @@
     "id": "ID",
     "status": "Status",
     "remark": "Remark",
-    "content": "Content",
     "normal": "Normal",
     "disabled": "Disabled",
     "saveSuccess": "Saved successfully",
@@ -47,8 +46,7 @@
       "config": "Config",
       "iconName": "icon name",
       "name": "a name",
-      "user": "User",
-      "log": "Log"
+      "user": "User"
     }
   },
   "modal": {
@@ -70,8 +68,6 @@
   },
   "layout": {
     "nav": {
-      "themeMode": "Theme Mode",
-      "layoutSize": "Layout Size",
       "profile": "Profile",
       "layoutSetting": "Layout Settings",
       "logout": "Log Out",
@@ -80,8 +76,7 @@
     "size": {
       "large": "Large",
       "default": "Default",
-      "small": "Small",
-      "setting": "Setting layout size, please wait..."
+      "small": "Small"
     },
     "settings": {
       "navTitle": "Menu Navigation",
@@ -90,7 +85,6 @@
       "sideMenu": "Side Menu",
       "topMenu": "Top Menu",
       "mixMenu": "Mix Menu",
-      "iconCheck": "Icon: check",
       "themeColor": "Theme Color",
       "enableTags": "Enable Tabs",
       "persistTags": "Persist Tabs",
@@ -105,7 +99,14 @@
       "save": "Save Settings",
       "reset": "Reset Settings",
       "saving": "Saving to local, please wait...",
-      "resetting": "Clearing cached settings and refreshing, please wait..."
+      "resetting": "Clearing cached settings and refreshing, please wait...",
+      "themeMode": "Theme Mode",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "sidebarTheme": "Sidebar Theme",
+      "sidebarDark": "Dark Sidebar",
+      "sidebarLight": "Light Sidebar",
+      "componentSize": "Component Size"
     },
     "tags": {
       "closeCurrent": "Close Current",
@@ -120,6 +121,16 @@
     },
     "innerLink": {
       "loading": "Loading page, please wait!"
+    },
+    "search": {
+      "placeholder": "Search menu, fuzzy match by title and URL",
+      "found": "Found",
+      "results": "results",
+      "notFound": "No menu related to",
+      "relatedMenu": "was found",
+      "emptyTip": "Try other keywords or paths",
+      "switch": "Switch",
+      "select": "Select"
     }
   },
   "components": {
@@ -131,48 +142,6 @@
       "show": "Show",
       "hide": "Hide",
       "title": "Show/Hide Columns"
-    },
-    "upload": {
-      "prefix": "Please upload",
-      "size": "no larger than",
-      "type": "in format",
-      "suffix": "",
-      "commaError": "Invalid file name: must not contain English commas!",
-      "sizeError": "File size cannot exceed {0} MB!",
-      "imageSizeError": "Image size cannot exceed {0} MB!",
-      "limitError": "The number of uploaded files cannot exceed {0}!"
-    },
-    "fileUpload": {
-      "selectFile": "Select Files",
-      "typeError": "Incorrect file format, please upload a {0} file!",
-      "uploading": "Uploading file, please wait...",
-      "fail": "Failed to upload file"
-    },
-    "imageUpload": {
-      "typeError": "Incorrect file format, please upload a {0} image!",
-      "uploading": "Uploading image, please wait...",
-      "fail": "Failed to upload image"
-    },
-    "excelImport": {
-      "title": "Data Import",
-      "dragTip": "Drag a file here, or",
-      "clickUpload": "click to upload",
-      "formatTip": "Only xls and xlsx format files are allowed.",
-      "downloadTemplate": "Download Template",
-      "updateSupport": "Update existing data?",
-      "result": "Import Result",
-      "selectFile": "Please select a file with the extension \"xls\" or \"xlsx\"."
-    },
-    "treePanel": {
-      "title": "Tree View",
-      "expandAll": "Expand All",
-      "collapseAll": "Collapse All",
-      "expand": "Expand",
-      "collapse": "Collapse"
-    },
-    "editor": {
-      "imageTypeError": "Incorrect image format!",
-      "imageInsertFail": "Failed to insert image"
     }
   },
   "auth": {
@@ -291,7 +260,6 @@
       "code": "Space Code",
       "codePlaceholder": "lowercase letters/digits, starts with a letter",
       "codeFormat": "Code format: lowercase letter start, lowercase letters/digits only",
-      "id": "Space ID",
       "space": "Workspace",
       "selectPlaceholder": "Select Workspace",
       "noSpaceTip": "No Space Assigned",
@@ -300,7 +268,6 @@
     },
     "supplier": {
       "name": "Supplier Name",
-      "id": "ID",
       "baseUrl": "Base URL",
       "baseUrlPlaceholder": "Supports OpenAI-compatible API",
       "apiKey": "API Key",
@@ -640,7 +607,6 @@
         "empty": "No messages",
         "selectNode": "Select a node on the left to view details",
         "messageDetail": "Message Details",
-        "stepDetail": "Step Details",
         "itemDetail": "Event Details",
         "role": "Role",
         "type": "Type",
@@ -678,15 +644,7 @@
       "detail": "Session Detail",
       "viewDetail": "View Detail",
       "confirmDelete": "Delete session 「{0}」? Its messages and events will be removed too.",
-      "confirmBatchDelete": "Delete the {0} selected sessions? Their messages and events will be removed too.",
-      "turnDone": "Completed in {0}",
-      "turnDoneNoTime": "Completed",
-      "turnAborted": "Interrupted in {0}",
-      "turnAbortedNoTime": "Interrupted",
-      "turnTruncated": "Truncated in {0}",
-      "turnTruncatedNoTime": "Truncated",
-      "turnFailed": "Failed in {0}",
-      "turnFailedNoTime": "Failed"
+      "confirmBatchDelete": "Delete the {0} selected sessions? Their messages and events will be removed too."
     },
     "memory": {
       "agent": "Agent",

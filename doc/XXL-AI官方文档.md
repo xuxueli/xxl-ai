@@ -2245,9 +2245,11 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 ```
 
-### v2.1.2 Release Notes[ING]       
-- 1、【ING】容器加速：当前容器无Node环境，MCP加载慢，计划容器预装Node环境，提升MCP加载速度；
-- 2、【TODO】云版发布：支持多发布模式，匿名方式、账号密码方式；
+### v2.1.2 Release Notes[ING]
+
+- 1、【体验】云版UI升级：UI升级至XXL-BOOT最新版，提升云版UI操作体验；
+- 2、【ING】容器加速：当前容器无Node环境，MCP加载慢，计划容器预装Node环境，提升MCP加载速度；
+- 3、【TODO】云版发布：支持多发布模式，匿名方式、账号密码方式；
 
 
 ### TODO LIST

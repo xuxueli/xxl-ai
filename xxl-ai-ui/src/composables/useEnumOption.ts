@@ -1,8 +1,8 @@
 /**
  * @fileoverview useEnumOption - 批量加载枚举选项
  * @description
- *    封装 loadEnumItem 接口，为页面下拉/单选等选项提供响应式数据，
- *    避免各页面重复编写 "dictApi.loadEnumItem(...).then(res => options.value = res.data)"。
+ *    封装 loadEnum 接口，为页面下拉/单选等选项提供响应式数据，
+ *    避免各页面重复编写 "dictApi.loadEnum(...).then(res => options.value = res.data)"。
  *
  * 用法：
  *   1、const { PublishStatusEnum: statusOptions, McpTypeEnum: typeOptions } =
@@ -26,7 +26,7 @@ export function useEnumOption(...enumNames: string[]): Record<string, Ref<EnumOp
   enumNames.forEach((name) => {
     options[name] = ref<EnumOption[]>([])
     dictApi
-      .loadEnumItem(name)
+      .loadEnum(name)
       .then((res) => {
         options[name].value = res.data
       })

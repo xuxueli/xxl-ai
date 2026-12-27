@@ -1,80 +1,59 @@
 <!--
   组件：Settings（布局设置抽屉）
-  功能：菜单导航模式、主题风格、页签配置、固定 Header、Logo 显隐、动态标题、底部版权等布局偏好设置
+  功能：菜单导航模式、主题设置、标签页配置、组件尺寸、固定 Header、Logo 显隐、动态标题、底部版权等布局偏好设置
 -->
 <template>
   <el-drawer v-model="showSettingsRef" :withHeader="false" :lock-scroll="false" direction="rtl" size="300px">
-    <!-- 菜单导航设置 -->
+    <!-- 导航模式 -->
     <div class="setting-drawer-title">
       <h3 class="drawer-title">{{ t('layout.settings.navTitle') }}</h3>
     </div>
     <div class="nav-wrap">
       <el-tooltip :content="t('layout.settings.sideMenu')" placement="bottom">
-        <div class="item left" @click="handleNavType('side')" :class="{ activeItem: navType === 'side' }"><b></b><b></b></div>
+        <div class="item left" @click="handleNavType('side')" :class="{ activeItem: settingsStore.navType === 'side' }"><b></b><b></b></div>
       </el-tooltip>
       <el-tooltip :content="t('layout.settings.topMenu')" placement="bottom">
-        <div class="item top" @click="handleNavType('top')" :class="{ activeItem: navType === 'top' }"><b></b><b></b></div>
+        <div class="item top" @click="handleNavType('top')" :class="{ activeItem: settingsStore.navType === 'top' }"><b></b><b></b></div>
       </el-tooltip>
       <el-tooltip :content="t('layout.settings.mixMenu')" placement="bottom">
-        <div class="item mix" @click="handleNavType('mix')" :class="{ activeItem: navType === 'mix' }"><b></b><b></b></div>
+        <div class="item mix" @click="handleNavType('mix')" :class="{ activeItem: settingsStore.navType === 'mix' }"><b></b><b></b></div>
       </el-tooltip>
     </div>
 
-    <!-- 主题风格设置 -->
+    <!-- 主题设置 -->
     <div class="setting-drawer-title">
       <h3 class="drawer-title">{{ t('layout.settings.themeTitle') }}</h3>
     </div>
-    <div class="setting-drawer-block-checbox">
-      <div class="setting-drawer-block-checbox-item" @click="handleTheme('theme-dark')">
-        <img src="@/assets/images/dark.svg" alt="dark" />
-        <div v-if="sideTheme === 'theme-dark'" class="setting-drawer-block-checbox-selectIcon" style="display: block">
-          <i :aria-label="t('layout.settings.iconCheck')" class="anticon anticon-check">
-            <svg
-              viewBox="64 64 896 896"
-              data-icon="check"
-              width="1em"
-              height="1em"
-              :fill="theme"
-              aria-hidden="true"
-              focusable="false"
-              class=""
-            >
-              <path
-                d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474a32 32 0 0 0-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z"
-              />
-            </svg>
-          </i>
-        </div>
-      </div>
-      <div class="setting-drawer-block-checbox-item" @click="handleTheme('theme-light')">
-        <img src="@/assets/images/light.svg" alt="light" />
-        <div v-if="sideTheme === 'theme-light'" class="setting-drawer-block-checbox-selectIcon" style="display: block">
-          <i :aria-label="t('layout.settings.iconCheck')" class="anticon anticon-check">
-            <svg
-              viewBox="64 64 896 896"
-              data-icon="check"
-              width="1em"
-              height="1em"
-              :fill="theme"
-              aria-hidden="true"
-              focusable="false"
-              class=""
-            >
-              <path
-                d="M912 190h-69.9c-9.8 0-19.1 4.5-25.1 12.2L404.7 724.5 207 474a32 32 0 0 0-25.1-12.2H112c-6.7 0-10.4 7.7-6.3 12.9l273.9 347c12.8 16.2 37.4 16.2 50.3 0l488.4-618.9c4.1-5.1.4-12.8-6.3-12.8z"
-              />
-            </svg>
-          </i>
-        </div>
-      </div>
+    <div class="drawer-item">
+      <span>{{ t('layout.settings.themeMode') }}</span>
+      <span class="comp-style">
+        <el-radio-group v-model="themeMode" size="small">
+          <el-radio-button label="light">{{ t('layout.settings.themeLight') }}</el-radio-button>
+          <el-radio-button label="dark">{{ t('layout.settings.themeDark') }}</el-radio-button>
+        </el-radio-group>
+      </span>
     </div>
     <div class="drawer-item">
       <span>{{ t('layout.settings.themeColor') }}</span>
       <span class="comp-style">
-        <el-color-picker v-model="theme" :predefine="predefineColors" />
+        <el-color-picker v-model="theme" :predefine="PREDEFINE_COLORS" />
       </span>
     </div>
-    <el-divider />
+    <div class="drawer-item side-theme-item">
+      <span>{{ t('layout.settings.sidebarTheme') }}</span>
+      <div class="side-theme-options">
+        <el-tooltip v-for="item in sideThemeOptions" :key="item.value" :content="t(item.labelKey)" placement="bottom">
+          <div
+            class="side-theme-option"
+            :class="{ activeItem: settingsStore.sideTheme === item.value }"
+            @click="settingsStore.sideTheme = item.value"
+          >
+            <img :src="item.image" :alt="item.value" />
+          </div>
+        </el-tooltip>
+      </div>
+    </div>
+    <el-divider class="setting-divider" />
 
     <!-- 系统布局配置 -->
     <h3 class="drawer-title">{{ t('layout.settings.layoutTitle') }}</h3>
@@ -106,6 +85,17 @@
         <el-radio-group v-model="settingsStore.tagsViewStyle" :disabled="!settingsStore.tagsView" size="small">
           <el-radio-button label="card">{{ t('layout.settings.cardStyle') }}</el-radio-button>
           <el-radio-button label="chrome">{{ t('layout.settings.chromeStyle') }}</el-radio-button>
+        </el-radio-group>
+      </span>
+    </div>
+
+    <div class="drawer-item">
+      <span>{{ t('layout.settings.componentSize') }}</span>
+      <span class="comp-style">
+        <el-radio-group v-model="settingsStore.size" size="small">
+          <el-radio-button label="large">{{ t('layout.size.large') }}</el-radio-button>
+          <el-radio-button label="default">{{ t('layout.size.default') }}</el-radio-button>
+          <el-radio-button label="small">{{ t('layout.size.small') }}</el-radio-button>
         </el-radio-group>
       </span>
     </div>
@@ -146,23 +136,27 @@
 </template>
 
 <script setup lang="ts">
-import { useAppStore, useSettingsStore, useTagsViewStore } from '@/store'
+import { useAppStore, useMixMenuStore, useSettingsStore, useTagsViewStore } from '@/store'
+import type { NavType } from '@/types'
 import modal from '@/utils/modal'
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { t } from '@/i18n'
+import darkSidebarImg from '@/assets/images/dark.svg'
+import lightSidebarImg from '@/assets/images/light.svg'
 
 const appStore = useAppStore()
+const mixMenuStore = useMixMenuStore()
 const settingsStore = useSettingsStore()
 const tagsViewStore = useTagsViewStore()
 
 const showSettingsRef = ref(false)
 
 /*
- * 导航模式：side=左侧，mix=混合，top=顶部
+ * 主题模式：浅色 / 深色
  */
-const navType = computed({
-  get: () => settingsStore.navType,
-  set: (v) => settingsStore.setNavType(v)
+const themeMode = computed({
+  get: () => (settingsStore.isDark ? 'dark' : 'light'),
+  set: (v: string) => settingsStore.setDark(v === 'dark')
 })
 
 /*
@@ -173,7 +167,7 @@ const theme = computed({
   set: (v) => settingsStore.setTheme(v)
 })
 // 主题色：预设颜色（参考 Ant Design 主色板 + Tailwind 500 级调校色值；默认色置顶，其余按色相环冷→暖→冷完整一圈）
-const predefineColors = ref([
+const PREDEFINE_COLORS = [
   '#409EFF' /* 蓝 */,
   '#3c8dbc' /* 深蓝 */,
   '#8B5CF6' /* 紫 */,
@@ -184,15 +178,13 @@ const predefineColors = ref([
   '#F97316' /* 橙 */,
   '#EF4444' /* 红 */,
   '#EC4899' /* 玫红 */
-])
+]
 
-/*
- * 侧边栏主题：theme-dark / theme-light
- */
-const sideTheme = computed({
-  get: () => settingsStore.sideTheme,
-  set: (v) => settingsStore.setSideTheme(v)
-})
+/* 侧边栏主题选项 */
+const sideThemeOptions = [
+  { value: 'theme-dark', labelKey: 'layout.settings.sidebarDark', image: darkSidebarImg },
+  { value: 'theme-light', labelKey: 'layout.settings.sidebarLight', image: lightSidebarImg }
+] as const
 
 /*
  * 标签页持久化：关闭时清除已保存标签
@@ -200,7 +192,7 @@ const sideTheme = computed({
 const tagsViewPersist = computed({
   get: () => settingsStore.tagsViewPersist,
   set: function (val) {
-    settingsStore.setTagsViewPersist(val)
+    settingsStore.tagsViewPersist = val
 
     // 联动变更：若不保存标签页，主动清除 - 标签页缓存
     if (!val) {
@@ -218,42 +210,22 @@ const dynamicTitle = computed({
 })
 
 /**
- * 侧边主题样式-切换监听：刷新
+ * 切换菜单导航模式
+ *
+ * @param type 导航模式：side=左侧、mix=混合、top=顶部
  */
-function handleTheme(val: string) {
-  settingsStore.setSideTheme(val)
-}
+function handleNavType(type: NavType) {
+  // 模式未变化时直接返回，避免重复处理侧栏状态
+  if (type === settingsStore.navType) return
 
-/**
- * 菜单导航-切换监听：刷新
- */
-function handleNavType(type: string) {
-  settingsStore.setNavType(type)
-
-  // 菜单导航-级联变更：type = 左侧/混合
-  if (type === 'side' || type === 'mix') {
-    // 侧边/混合：取消隐藏并展开侧边栏
-    appStore.hideSideBar(false)
+  settingsStore.navType = type
+  // 每次切换模式重置混合菜单选中项，由 MixTopBar 按当前路由重新派生
+  mixMenuStore.reset()
+  // 非顶部模式均展示侧边栏，切换时展开保存的折叠状态
+  if (type !== 'top') {
     appStore.openSideBar({ withoutAnimation: true })
-  } else if (type === 'top') {
-    // 顶部：隐藏侧边栏（仅顶部菜单）
-    appStore.hideSideBar(true)
-  }
-
-  // 只有左侧/顶部需要清除 mix 作用域
-  if (type === 'side' || type === 'top') {
-    appStore.clearMixScope()
   }
 }
-
-/*
- * 页面初始化：顶部导航时，隐藏侧边栏（若其它模块直接修改 settingsStore.navType，建议改为 watch）
- * */
-onMounted(() => {
-  if (settingsStore.navType === 'top') {
-    appStore.hideSideBar(true)
-  }
-})
 
 /*
  * 保存设置到 localStorage
@@ -318,44 +290,49 @@ defineExpose({
 <style lang="scss" scoped>
 .setting-drawer-title {
   margin-bottom: 12px;
-  color: var(--el-text-color-primary, rgba(0, 0, 0, 0.85));
-  line-height: 22px;
-  font-weight: bold;
-
-  .drawer-title {
-    font-size: 14px;
-  }
 }
 
-.setting-drawer-block-checbox {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  margin-top: 10px;
-  margin-bottom: 20px;
+.drawer-title {
+  margin: 0;
+  color: var(--el-text-color-primary, rgba(0, 0, 0, 0.85));
+  font-size: 14px;
+  font-weight: bold;
+  line-height: 22px;
+}
 
-  .setting-drawer-block-checbox-item {
-    position: relative;
-    margin-right: 16px;
-    border-radius: 2px;
+// 分隔线：与上方内容间隔 10px，与下方标题间隔 20px
+.setting-divider {
+  margin: 0 0 20px;
+}
+
+// 侧边栏主题：标签与缩略图居中对齐
+.side-theme-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .side-theme-options {
+    display: flex;
+    gap: 12px;
+  }
+
+  .side-theme-option {
+    box-sizing: border-box;
+    width: 44px;
+    height: 44px;
+    border: 2px solid transparent;
+    border-radius: 4px;
     cursor: pointer;
 
-    img {
-      width: 48px;
-      height: 48px;
+    &.activeItem {
+      border-color: var(--el-color-primary);
     }
 
-    .setting-drawer-block-checbox-selectIcon {
-      position: absolute;
-      top: 0;
-      right: 0;
-      width: 100%;
-      height: 100%;
-      padding-top: 15px;
-      padding-left: 24px;
-      color: #1890ff;
-      font-weight: 700;
-      font-size: 14px;
+    img {
+      display: block;
+      width: 40px;
+      height: 40px;
+      border-radius: 2px;
     }
   }
 }

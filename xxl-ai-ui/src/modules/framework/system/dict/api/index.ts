@@ -6,7 +6,7 @@
 import { request } from '@/utils/request'
 import type { EnumOption, Response } from '@/types'
 
-/** 字典 / 枚举 API，调用方式：dictApi.loadEnumItem(...) */
+/** 字典 / 枚举 API，调用方式：dictApi.loadEnum(...) */
 export const dictApi = {
   /**
    * 查询枚举项列表
@@ -14,7 +14,7 @@ export const dictApi = {
    * @param enumName 枚举类名，如 PublishStatusEnum
    * @returns 枚举项列表（{ code, title }）
    */
-  loadEnumItem(enumName: string): Promise<Response<EnumOption[]>> {
+  loadEnum(enumName: string): Promise<Response<EnumOption[]>> {
     return request({
       url: '/system/dict/loadEnumItem',
       method: 'get',
