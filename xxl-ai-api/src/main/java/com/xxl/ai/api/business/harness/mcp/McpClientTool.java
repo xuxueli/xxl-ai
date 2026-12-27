@@ -8,6 +8,7 @@ import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.client.transport.StdioClientTransport;
+import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
 import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.spec.McpClientTransport;
@@ -23,6 +24,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -222,11 +225,12 @@ public class McpClientTool {
      *  </pre>
      */
     private McpClientTransport buildHttpTransport(McpConfig config) {
-        /* 未配置地址无法构建 HTTP 传输，返回 null 由调用方按无传输处理 */
+        // 未配置地址无法构建 HTTP 传输，返回 null 由调用方按无传输处理
         if (config.url == null || config.url.isEmpty()) {
             return null;
         }
-        /* 默认原样透传 url 与 /mcp，解析成功后再按 base + endpoint 拆分 */
+
+        // 默认原样透传 url 与 /mcp，解析成功后再按 base + endpoint 拆分
         String baseUri = config.url;
         String endpoint = "/mcp";
         try {
@@ -253,20 +257,25 @@ public class McpClientTool {
         HttpClientStreamableHttpTransport.Builder builder = HttpClientStreamableHttpTransport
                 .builder(baseUri)
                 .endpoint(endpoint)
-                /* SDK 默认仅声明 2025 系列协议，兼容仍协商 2024-11-05 的服务端（如 Dify 代理），避免 initialize 报 Unsupported protocol version */
-                .supportedProtocolVersions(List.of(
-                        ProtocolVersions.MCP_2024_11_05,
-                        ProtocolVersions.MCP_2025_03_26,
-                        ProtocolVersions.MCP_2025_06_18,
-                        ProtocolVersions.MCP_2025_11_25))
                 .customizeClient(clientBuilder -> clientBuilder.connectTimeout(Duration.ofSeconds(10)));
 
-        /* 配置了自定义请求头才注册注入器，避免无意义的自定义处理 */
+        // 配置了自定义请求头才注册注入器，避免无意义的自定义处理
         if (config.headers != null && !config.headers.isEmpty()) {
             builder.addHttpRequestCustomizer(headerCustomizer(config.headers));
         }
 
-        return builder.build();
+        // 构建传输层
+        HttpClientStreamableHttpTransport transport = builder.build();
+
+        // 协议兼容：SDK 默认协议版本不含 2024-11-05，缺失时补上（升序，最新在末尾）以兼容遗留服务端（如 Dify 代理）
+        if (!transport.protocolVersions().contains(ProtocolVersions.MCP_2024_11_05)) {
+            Set<String> versions = new TreeSet<>(transport.protocolVersions());
+            versions.add(ProtocolVersions.MCP_2024_11_05);
+            builder.supportedProtocolVersions(new ArrayList<>(versions));
+            transport = builder.build();
+        }
+
+        return transport;
     }
 
     /**
@@ -290,7 +299,7 @@ public class McpClientTool {
     /**
      * 请求头自定义器：为 MCP HTTP 请求统一追加 headers
      */
-    private io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer headerCustomizer(Map<String, String> headers) {
+    private McpSyncHttpClientRequestCustomizer headerCustomizer(Map<String, String> headers) {
         return (builder, method, uri, protocolVersion, context) -> {
             for (Map.Entry<String, String> entry : headers.entrySet()) {
                 if (entry.getKey() != null && entry.getValue() != null && !entry.getKey().isEmpty()) {

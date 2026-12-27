@@ -2219,19 +2219,34 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 11、【优化】MilvusVectorStore 构建优化：显示探测并指定嵌入模型维度，兜底指定默认维度，提升 MilvusVectorStore 构建健壮性；
 - 12、【修复】AI应用平台退登优化：解决服务端登出异常阻断前端退出问题；
 
+
+
+### v2.1.1 Release Notes[ING]
+
+**【本地版（Desk 桌面端）】**
+
+- 1、【优化】客户端更新检测调整：改为请求 GitHub Release Atom Feed 检测版本，避免 GitHub REST API 限流导致的更新检测失败问题；
+
+**【云版（Web 服务端）】**
+
+- 1、【兼容】MCP 协议兼容性增强：Streamable HTTP默认沿用 SDK 默认协议版本，主动补全 MCP_2024_11_05 兼容遗留服务端；
+
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```
 sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 ```
 
-### v2.1.1 Release Notes[ING]
 
-- 1、【优化】客户端更新检测调整：改为请求 GitHub Release Atom Feed 检测版本，避免 GitHub REST API 限流导致的更新检测失败问题；
+
+
 - 2、【ING】云版发布：支持多发布模式，匿名方式、账号密码方式；
 - 3、【ING】容器加速：当前容器无Node环境，MCP加载慢，计划容器预装Node环境，提升MCP加载速度；
 - 4、【ING】Bot能力增强：
   - 主动巡检保活强化：避免Bot任务非预期，主动推动任务朝着目标执行；同时会检测并避免死循环；
   - Bot过程信息丰富：展示Bot任务分配操作步骤；
+- 1、 工具栏，全屏展开。会话，名称不改。
+- 2、删除，性能差。
+
 
 
 ### TODO LIST
