@@ -50,7 +50,7 @@ function isTurnStart(entry: HistoryEntry): boolean {
  *   - 有正文/工具调用：只剔除 thinking；
  *   - 只有 thinking：不静默丢弃，转为 error + 正文异常说明。
  */
-function stripThinking(message: HistoryMessage, language: string): HistoryMessage | null {
+function stripThinking(message: HistoryMessage, language: string): HistoryMessage {
   if (message.role !== 'assistant') {
     return message
   }
@@ -78,7 +78,8 @@ function stripThinking(message: HistoryMessage, language: string): HistoryMessag
   return kept.length === blocks.length ? message : { ...message, content: kept }
 }
 
-/* 断点恢复保护：剔除没有对应工具结果的工具调用。
+/*
+ * 断点恢复保护：剔除没有对应工具结果的工具调用。
  * 进程异常中断时可能只落了工具调用、还没落工具结果，直接回传会被供应商拒绝。
  */
 function stripUnpairedToolCalls(input: ValidHistoryEntry[]): ValidHistoryEntry[] {
@@ -142,13 +143,11 @@ function historySize(entries: HistoryEntry[]): number {
 /* 按消息条数与字符上限裁剪历史；keepAll=true 时跳过窗口限制（摘要后的全部增量） */
 export function trimHistory(input: HistoryEntry[], language: string, keepAll: boolean): unknown[] {
   /* 先过滤损坏 JSON / system 等空消息，避免后续访问 message.role 崩溃 */
-  const valid = input.filter((entry): entry is ValidHistoryEntry => entry.message !== null)
-  const cleaned = stripUnpairedToolCalls(valid)
-    .map((entry) => ({
-      message: stripThinking(entry.message, language),
-      source: entry.source
-    }))
-    .filter((entry): entry is ValidHistoryEntry => entry.message !== null)
+  const valid = input.filter((entry): entry is ValidHistoryEntry => entry.message != null)
+  const cleaned = stripUnpairedToolCalls(valid).map((entry) => ({
+    message: stripThinking(entry.message, language),
+    source: entry.source
+  }))
 
   /* 最近 50 条；若起点在半轮中间，向后对齐到真实用户消息 */
   let result = keepAll ? cleaned : cleaned.slice(-HISTORY_MAX_MESSAGES)

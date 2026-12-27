@@ -86,27 +86,32 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
         new_string: string
         replace_all?: boolean
       }
-      const checked = await guard(path, 'write', 'edit')
-      if (!checked.ok) {
-        return checked.result
-      }
-      /* 禁止空 old_string：避免 content.includes('') 恒真导致按字符间插入破坏文件 */
+      /* 禁止空 old_string：includes('') 恒真，replace_all 会按字符间插入破坏文件；参数校验前置避免非法调用触发审批 */
       if (!old_string) {
         return toolError(tr(context, 'runtime.tool.editEmptyOldString'))
       }
       if (old_string === new_string) {
         return toolError(tr(context, 'runtime.tool.editSame'))
       }
+      const checked = await guard(path, 'write', 'edit')
+      if (!checked.ok) {
+        return checked.result
+      }
       try {
         const content = await fs.readFile(checked.abs, 'utf-8')
         if (!content.includes(old_string)) {
           return toolError(tr(context, 'runtime.tool.editNotFound'))
         }
-        const count = replace_all ? content.split(old_string).length - 1 : 1
         /* 函数式替换：防止 new_string 中的 $$ / $& / $` / $' 被解释为特殊替换模式 */
-        const updated = replace_all
-          ? content.split(old_string).join(new_string)
-          : content.replace(old_string, () => new_string)
+        let count = 1
+        let updated: string
+        if (replace_all) {
+          const parts = content.split(old_string)
+          count = parts.length - 1
+          updated = parts.join(new_string)
+        } else {
+          updated = content.replace(old_string, () => new_string)
+        }
         await fs.writeFile(checked.abs, updated, 'utf-8')
         return text(
           tr(context, 'runtime.tool.editedFile', [
