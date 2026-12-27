@@ -22,6 +22,7 @@ import {
 import { botTaskTable } from './schema'
 
 type BotTaskRow = typeof botTaskTable.$inferSelect
+type BotTaskPatch = Partial<Omit<BotTaskRow, 'id' | 'addTime' | 'updateTime'>>
 
 /* JSON 解析：失败回退 */
 function parseJson<T>(raw: string, fallback: T): T {
@@ -30,6 +31,26 @@ function parseJson<T>(raw: string, fallback: T): T {
   } catch {
     return fallback
   }
+}
+
+/* 读取任务计划 */
+function readPlan(row: BotTaskRow): BotTaskPlanStep[] {
+  return normalizePlan(parseJson(row.planJson, []))
+}
+
+/* 读取步骤进度 */
+function readProgress(row: BotTaskRow): BotTaskStepProgress[] {
+  return normalizeProgress(parseJson(row.progressJson, []))
+}
+
+/* 新建步骤进度：新步骤一律从 pending 开始 */
+function pendingProgress(no: number): BotTaskStepProgress {
+  return { no, status: 'pending', progress: '', attempts: 0, sessionId: 0 }
+}
+
+/* 按计划生成全量待执行进度 */
+function pendingProgressOf(plan: BotTaskPlanStep[]): BotTaskStepProgress[] {
+  return plan.map((step) => pendingProgress(step.no))
 }
 
 /* 归一计划 */
@@ -91,8 +112,8 @@ function normalizeStatus(raw: string): BotTaskStatus {
 
 /* 行 → DTO（派生当前步骤 / 百分比 / 摘要 / 会话 / 项目） */
 export function toTaskDTO(row: BotTaskRow): BotTaskDTO {
-  const plan = normalizePlan(parseJson(row.planJson, []))
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const plan = readPlan(row)
+  const progress = readProgress(row)
   const total = plan.length
   const success = progress.filter((item) => item.status === 'success').length
   const pending = plan.find((step) => {
@@ -141,6 +162,15 @@ export function toTaskDTO(row: BotTaskRow): BotTaskDTO {
 /* 读取任务行 */
 function loadRow(id: number): BotTaskRow | null {
   return getDb().select().from(botTaskTable).where(eq(botTaskTable.id, id)).get() ?? null
+}
+
+/* 更新任务行：统一刷新 updateTime */
+function updateTaskRow(id: number, patch: BotTaskPatch): void {
+  getDb()
+    .update(botTaskTable)
+    .set({ ...patch, updateTime: new Date().toISOString() })
+    .where(eq(botTaskTable.id, id))
+    .run()
 }
 
 /* 读取任务 */
@@ -218,16 +248,17 @@ export function saveTaskState(
     endedAt?: string
   }
 ): void {
-  getDb()
-    .update(botTaskTable)
-    .set({
-      ...(patch.status ? { status: patch.status } : {}),
-      ...(patch.startedAt !== undefined ? { startedAt: patch.startedAt } : {}),
-      ...(patch.endedAt !== undefined ? { endedAt: patch.endedAt } : {}),
-      updateTime: new Date().toISOString()
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  const next: BotTaskPatch = {}
+  if (patch.status) {
+    next.status = patch.status
+  }
+  if (patch.startedAt !== undefined) {
+    next.startedAt = patch.startedAt
+  }
+  if (patch.endedAt !== undefined) {
+    next.endedAt = patch.endedAt
+  }
+  updateTaskRow(id, next)
 }
 
 /* 保存步骤进度（可选同步计数） */
@@ -236,45 +267,28 @@ function saveProgress(
   progress: BotTaskStepProgress[],
   counters: { progressFailCount?: number; replanCount?: number } = {}
 ): void {
-  getDb()
-    .update(botTaskTable)
-    .set({
-      progressJson: JSON.stringify(progress),
-      ...(counters.progressFailCount !== undefined
-        ? { progressFailCount: counters.progressFailCount }
-        : {}),
-      ...(counters.replanCount !== undefined ? { replanCount: counters.replanCount } : {}),
-      updateTime: new Date().toISOString()
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, {
+    progressJson: JSON.stringify(progress),
+    ...(counters.progressFailCount !== undefined
+      ? { progressFailCount: counters.progressFailCount }
+      : {}),
+    ...(counters.replanCount !== undefined ? { replanCount: counters.replanCount } : {})
+  })
 }
 
 /* 首次规划 */
 export function initPlan(id: number, steps: BotTaskPlanStep[]): void {
   const plan = normalizePlan(steps)
-  const progress: BotTaskStepProgress[] = plan.map((step) => ({
-    no: step.no,
-    status: 'pending',
-    progress: '',
-    attempts: 0,
-    sessionId: 0
-  }))
   const now = new Date().toISOString()
-  getDb()
-    .update(botTaskTable)
-    .set({
-      planJson: JSON.stringify(plan),
-      progressJson: JSON.stringify(progress),
-      progressFailCount: 0,
-      replanCount: 0,
-      status: 'running',
-      startedAt: now,
-      endedAt: '',
-      updateTime: now
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, {
+    planJson: JSON.stringify(plan),
+    progressJson: JSON.stringify(pendingProgressOf(plan)),
+    progressFailCount: 0,
+    replanCount: 0,
+    status: 'running',
+    startedAt: now,
+    endedAt: ''
+  })
 }
 
 /* 重规划：保留已成功步骤，新步骤从当前之后追加；返回累计连续重规划次数 */
@@ -283,8 +297,8 @@ export function applyReplan(id: number, newSteps: BotTaskPlanStep[]): number {
   if (!row) {
     return 0
   }
-  const plan = normalizePlan(parseJson(row.planJson, []))
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const plan = readPlan(row)
+  const progress = readProgress(row)
   const kept: Array<{ plan: BotTaskPlanStep; state: BotTaskStepProgress }> = []
   for (const step of plan) {
     const state = progress.find((item) => item.no === step.no)
@@ -293,25 +307,18 @@ export function applyReplan(id: number, newSteps: BotTaskPlanStep[]): number {
     }
   }
   const mergedPlan = normalizePlan([...kept.map((item) => item.plan), ...newSteps])
-  const mergedProgress: BotTaskStepProgress[] = mergedPlan.map((step, index) => {
-    /* 前段按原序一一继承已成功步骤的进度与会话，后段重规划追加步骤一律从 pending 开始 */
+  const mergedProgress = mergedPlan.map((step, index) => {
+    /* kept 按原序位于 mergedPlan 前段：一一继承已成功步骤的进度与会话，新步骤一律 pending */
     const previous = kept[index]?.state
-    return previous
-      ? { ...previous, no: step.no }
-      : { no: step.no, status: 'pending', progress: '', attempts: 0, sessionId: 0 }
+    return previous ? { ...previous, no: step.no } : pendingProgress(step.no)
   })
   const replanCount = row.replanCount + 1
-  getDb()
-    .update(botTaskTable)
-    .set({
-      planJson: JSON.stringify(mergedPlan),
-      progressJson: JSON.stringify(mergedProgress),
-      progressFailCount: 0,
-      replanCount,
-      updateTime: new Date().toISOString()
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, {
+    planJson: JSON.stringify(mergedPlan),
+    progressJson: JSON.stringify(mergedProgress),
+    progressFailCount: 0,
+    replanCount
+  })
   return replanCount
 }
 
@@ -335,7 +342,7 @@ export function startAttempt(id: number, stepNo: number, sessionId: number): voi
   if (!row) {
     return
   }
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const progress = readProgress(row)
   const step = progress.find((item) => item.no === stepNo)
   if (!step) {
     return
@@ -343,18 +350,12 @@ export function startAttempt(id: number, stepNo: number, sessionId: number): voi
   step.status = 'running'
   step.attempts += 1
   step.sessionId = sessionId
-  const now = new Date().toISOString()
-  getDb()
-    .update(botTaskTable)
-    .set({
-      progressJson: JSON.stringify(progress),
-      progressFailCount: 0,
-      status: 'running',
-      startedAt: row.startedAt || now,
-      updateTime: now
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, {
+    progressJson: JSON.stringify(progress),
+    progressFailCount: 0,
+    status: 'running',
+    startedAt: row.startedAt || new Date().toISOString()
+  })
 }
 
 /* 步骤通过；replanned 为重规划触发的通过，保留连续重规划计数 */
@@ -363,7 +364,7 @@ export function settlePass(id: number, stepNo: number, text: string, replanned =
   if (!row) {
     return
   }
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const progress = readProgress(row)
   const step = progress.find((item) => item.no === stepNo)
   if (!step) {
     return
@@ -382,7 +383,7 @@ export function settleRetry(id: number, stepNo: number, feedback: string): void 
   if (!row) {
     return
   }
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const progress = readProgress(row)
   const step = progress.find((item) => item.no === stepNo)
   if (!step) {
     return
@@ -398,7 +399,7 @@ export function failTask(id: number, stepNo: number | null, reason: string): voi
   if (!row) {
     return
   }
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const progress = readProgress(row)
   if (stepNo !== null) {
     const step = progress.find((item) => item.no === stepNo)
     if (step) {
@@ -406,26 +407,16 @@ export function failTask(id: number, stepNo: number | null, reason: string): voi
       step.progress = reason
     }
   }
-  getDb()
-    .update(botTaskTable)
-    .set({
-      progressJson: JSON.stringify(progress),
-      status: 'failed',
-      endedAt: new Date().toISOString(),
-      updateTime: new Date().toISOString()
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, {
+    progressJson: JSON.stringify(progress),
+    status: 'failed',
+    endedAt: new Date().toISOString()
+  })
 }
 
 /* 完成 */
 export function completeTask(id: number): void {
-  const now = new Date().toISOString()
-  getDb()
-    .update(botTaskTable)
-    .set({ status: 'completed', endedAt: now, updateTime: now })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, { status: 'completed', endedAt: new Date().toISOString() })
 }
 
 /* 连续处理失败累计；返回累计值 */
@@ -435,11 +426,7 @@ export function countProgressFail(id: number): number {
     return 0
   }
   const progressFailCount = row.progressFailCount + 1
-  getDb()
-    .update(botTaskTable)
-    .set({ progressFailCount, updateTime: new Date().toISOString() })
-    .where(eq(botTaskTable.id, id))
-    .run()
+  updateTaskRow(id, { progressFailCount })
   return progressFailCount
 }
 
@@ -449,7 +436,7 @@ export function deleteTask(id: number): number {
   if (!row) {
     return 0
   }
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const progress = readProgress(row)
   const current = progress.find((item) => item.status !== 'success')
   const running = row.status === 'pending' || row.status === 'running'
   getDb().delete(botTaskTable).where(eq(botTaskTable.id, id)).run()
@@ -462,11 +449,10 @@ export function taskCommand(id: number, command: BotTaskCommand): number {
   if (!row) {
     throw new Error(t('bot.error.taskMissing'))
   }
-  const progress = normalizeProgress(parseJson(row.progressJson, []))
+  const progress = readProgress(row)
   const current = progress.find((item) => item.status !== 'success')
   const now = new Date().toISOString()
   if (command === 'cancel') {
-    const current = progress.find((item) => item.status !== 'success')
     if (current && current.status === 'running') {
       current.status = 'failed'
       saveProgress(id, progress)
@@ -475,25 +461,14 @@ export function taskCommand(id: number, command: BotTaskCommand): number {
     return current?.sessionId ?? 0
   }
   /* retry：重置执行进度与连续计数，保留计划 */
-  const reset: BotTaskStepProgress[] = normalizePlan(parseJson(row.planJson, [])).map((step) => ({
-    no: step.no,
+  const reset = pendingProgressOf(readPlan(row))
+  updateTaskRow(id, {
+    progressJson: JSON.stringify(reset),
+    progressFailCount: 0,
+    replanCount: 0,
     status: 'pending',
-    progress: '',
-    attempts: 0,
-    sessionId: 0
-  }))
-  getDb()
-    .update(botTaskTable)
-    .set({
-      progressJson: JSON.stringify(reset),
-      progressFailCount: 0,
-      replanCount: 0,
-      status: 'pending',
-      startedAt: now,
-      endedAt: '',
-      updateTime: now
-    })
-    .where(eq(botTaskTable.id, id))
-    .run()
+    startedAt: now,
+    endedAt: ''
+  })
   return 0
 }

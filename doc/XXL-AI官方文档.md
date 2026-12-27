@@ -2225,7 +2225,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 - 1、【优化】客户端更新检测调整：改为请求 GitHub Release Atom Feed 检测版本，避免 GitHub REST API 限流导致的更新检测失败问题；
 - 2、【修复】会话问题修复：修复 xxl-ai-desk 多轮对话历史上下文丢失问题，并修正错误提示重复包装与中止轮次状态误置的问题。ISSUE-21；
-
+- 3、【修复】Bot问题修复：修复 Bot 任务重规划进度与会话串写及同名新步骤跳过执行问题；合并PR-20；
 
 **【云版（Web 服务端）】**
 
