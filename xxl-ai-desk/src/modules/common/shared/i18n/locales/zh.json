@@ -278,6 +278,7 @@
       "imageRead": "已读取图片：{0}（{1} 字节）",
       "wroteFile": "已写入 {0}（{1} 字符）",
       "writeFailed": "写入文件失败：{0}",
+      "editEmptyOldString": "old_string 不能为空，无法执行替换",
       "editSame": "old_string 与 new_string 相同，无需替换",
       "editNotFound": "未找到 old_string，替换失败",
       "editedFile": "已更新 {0}（替换 {1} 处）",
