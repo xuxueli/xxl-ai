@@ -436,12 +436,12 @@ body.resizing-vertical {
 
 /*
  * 图片预览（ElImageViewer 传送到 body，只能全局命中）：
- * contain 模式只限制上限、不设固定宽高 —— 大图缩到舒适尺寸、小图保持原始像素不失真。
- * Element Plus 以行内 max-width/max-height:100% 撑满画布，需用 !important 覆盖。
+ * 尺寸由 ImageViewer 组件按图片原始比例与视口上限计算，经 CSS 变量写入；
+ * 切到「原始尺寸」后 Element Plus 不再写行内 max-width，本规则失效，恢复 1:1 像素。
  */
 .el-image-viewer__img[style*='max-width'] {
-  max-width: 85vw !important;
-  max-height: 85vh !important;
+  width: var(--desk-image-viewer-width, auto) !important;
+  height: var(--desk-image-viewer-height, auto) !important;
   border-radius: var(--desk-radius-md);
 }
 

@@ -525,6 +525,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 基线：顶栏 38、面板标题 36、图标栏 44；子菜单 240/150；工具面板 50%/150；文件树 240/150；会话区最小 400；窗口最小 900；笔记目录树默认 240 / 最小 150，工具栏 < 880px 时低频动作收进「更多」。
 - 面板拖拽复用 `usePanelResize` + `PanelResizer`；折叠复用 `CollapseShell` + `useCollapseAnimation`。
 - 页面标题区按内容自适应（标题 20px + 说明 16px + 间距），`PageHeading` 分隔线与正文 28px 对齐；标题复用 `PageHeading`，工具条复用 `.desk-toolbar*`，顶栏按钮复用 `NavbarIconButton`，编辑器主题复用 `EditorThemeMenu`，空状态统一 `DeskEmpty`（`description / tip / size` + 默认插槽放操作，禁止散落 `el-empty`）。
+- 图片放大预览统一复用 `ImageViewer`（封装 `ElImageViewer`，`MarkdownBlock` / `FileViewer` 共用），按原图比例与 `LAYOUT.imageViewer`（宽 80vw / 高 85vh 上限）计算默认展示尺寸，切「原始尺寸」恢复 1:1；禁止各处直接挂 `ElImageViewer` 或另写宽高规则。
 - 面板标题栏一行承载「标题 + 操作」，禁止在其下再叠一条只放同组按钮的工具条；操作区 `flex: 1` 并允许换行。
 - 工具面板 Tab 固定顺序：文件 → 浏览器 → Git → 终端 →（开发者模式）会话观测；关闭回退文件；面板按会话常驻并支持 `dock | focus` 布局（见 §2.7）。
 - 弹层 `append-to-body` 并处理拖拽区；日期 / 时间统一 `el-date-picker`；控件高度取 `--desk-control-xs/sm/md`（24 / 28 / 32px，Element Plus 全局映射 32 / 24px，紧凑工具条用 28px），teleport 弹层用 `popper-class` + `:global()` 限定。
@@ -661,7 +662,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ## 8. 参考实现
 
-- 架构 / 公共：`common/{main/utils/directoryWatcher,main/db/index,shared/fileTypes,renderer/config/storageKeys,renderer/utils/clipboard}.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty,MarkdownBlock}`
+- 架构 / 公共：`common/{main/utils/directoryWatcher,main/db/index,shared/fileTypes,renderer/config/storageKeys,renderer/utils/clipboard}.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty,ImageViewer,MarkdownBlock}`
 - Harness：`harness/main/{loop/turn,session/status,runtime/host,content/prompt}.ts`、`harness/worker/{entry,index,loop/index,model/{build,invoke},tool/registry}.ts`、`harness/shared/{event,protocol,provider,ports,messageStatus}.ts`、`settings/provider/main/sessionTarget.ts`（Bot / Translate 共用会话模型目标解析）
 - 会话 / 步骤 / 观测：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/renderer/{store/{index,stream},pages/index.vue,utils/turnSteps.ts,config/stepView.ts,components/FileCard.vue}`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
 - 模型 / 附件：`common/shared/model.ts`、`common/main/utils/attachmentContent.ts`、`settings/provider/{main/providerService.ts,renderer/components/ProviderEditDrawer.vue}`、`harness/worker/{index,model/{build,invoke}}.ts`（Harness / Bot / Translate 共用 Pi 模型适配）

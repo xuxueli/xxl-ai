@@ -9,8 +9,14 @@
  * elevated 为悬浮层，浅色下略暗于 content、不低于 sidebar。
  *
  * 14 套预设按色相分组：中性 2 → 冷蓝 3 → 青绿 3 → 暖色 3 → 紫粉 3。
- * 中性底色保持清透，深色表面整体抬亮；相邻表面保持清晰层次（ΔE00 约 1.4~4.4），
- * 正文对比度 ≥ 8:1，次级文本 ≥ 6:1，三级文本 ≥ 4.5:1，浅色主色配白字 ≥ 4.5:1。
+ * 配色基线：采用业界成熟流行色板并做 UI 可读性校正（Tailwind Slate / Stone / Teal、
+ * Nord、Atom One、Tokyo Night Day / Night、Catppuccin Latte / Mocha、Dracula / Alucard、
+ * Rosé Pine Dawn / Main、Everforest、Gruvbox、Solarized、Kanagawa Lotus / Wave）。
+ * 浅色用通透中性底承托高纯度签名色，深色用有色黑与宝石调承托发光主色，兼顾时尚感与长时间阅读。
+ *
+ * 可读性基线：表面层次清晰（ΔE00 约 2~4.8），浅色正/次级/三级文本 ≥ 9:1 / 6:1 / 4.5:1，
+ * 浅色主色配白字及浅底选中态 ≥ 4.5:1；深色正文/次级/三级 ≥ 7:1 / 6:1 / 4.5:1，
+ * 深色品牌色在内容区 ≥ 5:1。
  *
  * 新增主题：在此追加浅色 / 深色两组种子，并在 settings/shared/contracts.ts 的 THEME_PRESETS 登记。
  *
@@ -20,264 +26,264 @@
 /* ============ 浅色 ============ */
 
 /* ============================================================
- * 极简灰（Minimal Grey）· 清透冷调中性灰白 + 蓝灰主色，保持中性底且层次分明
+ * 极简灰（Minimal Grey）· Tailwind Slate 冷灰白 + 深石板主色，极简高级感
  * ============================================================ */
 :root,
 [data-palette='minimal'] {
-  /* 默认浅色：干净的冷灰白层次 + 清晰文字，避免纯灰发闷 */
-  --theme-brand: #5f6b7a;
-  --theme-brand-strong: #4a5563;
+  /* 默认浅色：Slate 冷灰白层次 + 墨色文字，清洁利落 */
+  --theme-brand: #334155;
+  --theme-brand-strong: #0f172a;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eef1f4;
-  --theme-sidebar: #f7f9fb;
+  --theme-chrome: #eaf0f6;
+  --theme-sidebar: #f6f9fc;
   --theme-content: #ffffff;
-  --theme-elevated: #fafbfd;
-  --theme-border: #dde2e8;
-  --theme-text: #2a3038;
-  --theme-text-secondary: #525c69;
-  --theme-text-tertiary: #66707d;
-  --theme-success: #107c10;
-  --theme-warning: #9a6700;
-  --theme-danger: #d13438;
-  --theme-info: #71717a;
+  --theme-elevated: #f8fafc;
+  --theme-border: #e2e8f0;
+  --theme-text: #0f172a;
+  --theme-text-secondary: #475569;
+  --theme-text-tertiary: #64748b;
+  --theme-success: #15803d;
+  --theme-warning: #a16207;
+  --theme-danger: #dc2626;
+  --theme-info: #2563eb;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 石墨灰（Graphite）· 冷中性石墨灰，三档表面同为中性色温
+ * 石墨灰（Graphite）· Tailwind Stone 暖石灰 + 炭黑主色，温润高级中性灰
  * ============================================================ */
 [data-palette='classic'] {
-  --theme-brand: #4f5d73;
-  --theme-brand-strong: #3b4759;
+  --theme-brand: #44403c;
+  --theme-brand-strong: #1c1917;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eceff3;
-  --theme-sidebar: #f5f7fa;
-  --theme-content: #fcfdfe;
-  --theme-elevated: #f7f9fb;
-  --theme-border: #d7dfe6;
-  --theme-text: #1f2a37;
-  --theme-text-secondary: #4b5969;
-  --theme-text-tertiary: #627081;
-  --theme-success: #1f7a4d;
-  --theme-warning: #8a6a16;
-  --theme-danger: #d93025;
-  --theme-info: #3f5f8a;
+  --theme-chrome: #e5e1dd;
+  --theme-sidebar: #f1efed;
+  --theme-content: #fdfcfa;
+  --theme-elevated: #f6f4f2;
+  --theme-border: #d8d4d0;
+  --theme-text: #1c1917;
+  --theme-text-secondary: #57534e;
+  --theme-text-tertiary: #78716c;
+  --theme-success: #15803d;
+  --theme-warning: #b45309;
+  --theme-danger: #c81e1e;
+  --theme-info: #2563eb;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #1f2328;
 }
 
 /* ============================================================
- * 冰蓝（Ice Blue）· 清透钢蓝，冷调提神
+ * 冰蓝（Ice Blue）· Nord 雪白冷灰 + 冰蓝主色，北欧清冷
  * ============================================================ */
 [data-palette='nord'] {
-  --theme-brand: #3f74a8;
-  --theme-brand-strong: #2e5f8f;
+  --theme-brand: #41618b;
+  --theme-brand-strong: #334e70;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eaf1f8;
-  --theme-sidebar: #f5f9fd;
-  --theme-content: #fcfdff;
-  --theme-elevated: #f6fafe;
-  --theme-border: #d5e1ed;
-  --theme-text: #273545;
-  --theme-text-secondary: #485b6f;
-  --theme-text-tertiary: #5d7186;
+  --theme-chrome: #dfe5ee;
+  --theme-sidebar: #eceff4;
+  --theme-content: #fbfcfe;
+  --theme-elevated: #f3f6fa;
+  --theme-border: #cfd8e3;
+  --theme-text: #2e3440;
+  --theme-text-secondary: #4c566a;
+  --theme-text-tertiary: #617089;
   --theme-success: #3f7d4e;
-  --theme-warning: #9b6c1b;
-  --theme-danger: #b25a63;
-  --theme-info: #4a6f92;
+  --theme-warning: #9a6b1a;
+  --theme-danger: #b04650;
+  --theme-info: #4c6f99;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #2e3440;
 }
 
 /* ============================================================
- * 湖蓝（Lake Blue）· 清澈天青蓝点缀，中性冷灰底
+ * 湖蓝（Lake Blue）· Atom One Light 中性底 + 湖蓝主色，经典耐看
  * ============================================================ */
 [data-palette='onedark'] {
-  --theme-brand: #2563d9;
-  --theme-brand-strong: #1c4eb8;
+  --theme-brand: #2559c0;
+  --theme-brand-strong: #1b489e;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #ecf2fa;
-  --theme-sidebar: #f6f9fe;
-  --theme-content: #fdfeff;
-  --theme-elevated: #f7faff;
-  --theme-border: #d7e3f2;
-  --theme-text: #28313f;
-  --theme-text-secondary: #4a576b;
-  --theme-text-tertiary: #606d82;
-  --theme-success: #40803f;
-  --theme-warning: #9a6901;
-  --theme-danger: #c44a3f;
-  --theme-info: #2f63c8;
+  --theme-chrome: #e9edf3;
+  --theme-sidebar: #f4f6f9;
+  --theme-content: #fafafa;
+  --theme-elevated: #f5f7fa;
+  --theme-border: #d9dfe7;
+  --theme-text: #2f313a;
+  --theme-text-secondary: #565d6a;
+  --theme-text-tertiary: #646c7a;
+  --theme-success: #3d7f3c;
+  --theme-warning: #986801;
+  --theme-danger: #c43c32;
+  --theme-info: #3f6fd1;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #383a42;
 }
 
 /* ============================================================
- * 东京靛蓝（Tokyo Indigo）· 夜幕靛紫蓝，彩度更高
+ * 东京靛蓝（Tokyo Indigo）· Tokyo Night Day 灰紫底 + 东京靛蓝主色，清冷赛博感
  * ============================================================ */
 [data-palette='tokyo-night'] {
-  --theme-brand: #5b55d1;
-  --theme-brand-strong: #463fb5;
+  --theme-brand: #3553c8;
+  --theme-brand-strong: #243ca3;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eeeffa;
-  --theme-sidebar: #f7f8fd;
-  --theme-content: #fdfdff;
-  --theme-elevated: #f8f9fe;
-  --theme-border: #daddf0;
-  --theme-text: #242a48;
-  --theme-text-secondary: #485078;
-  --theme-text-tertiary: #5f6790;
-  --theme-success: #587539;
-  --theme-warning: #8c6c3e;
-  --theme-danger: #c93f63;
-  --theme-info: #4a3fc4;
+  --theme-chrome: #e7e9f4;
+  --theme-sidebar: #f2f3fb;
+  --theme-content: #fbfbff;
+  --theme-elevated: #f4f5fc;
+  --theme-border: #cfd2e6;
+  --theme-text: #1b1f3f;
+  --theme-text-secondary: #444a78;
+  --theme-text-tertiary: #5d638f;
+  --theme-success: #4f7a2f;
+  --theme-warning: #9a6400;
+  --theme-danger: #c93a5b;
+  --theme-info: #2e6bd6;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #2f3556;
 }
 
 /* ============================================================
- * 松石青（Turquoise）· 青绿主色，冷调清新
+ * 松石青（Turquoise）· Tailwind Teal 薄荷底 + 松石青主色，清爽通透
  * ============================================================ */
 [data-palette='mint'] {
-  --theme-brand: #0a7f71;
-  --theme-brand-strong: #05685d;
+  --theme-brand: #0d6e66;
+  --theme-brand-strong: #0b5953;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eaf6f4;
-  --theme-sidebar: #f5fbfa;
-  --theme-content: #fcfffe;
-  --theme-elevated: #f6fcfb;
-  --theme-border: #d2e8e4;
-  --theme-text: #1a3834;
-  --theme-text-secondary: #40605b;
-  --theme-text-tertiary: #567872;
-  --theme-success: #0c855c;
-  --theme-warning: #9f6a13;
-  --theme-danger: #cd4548;
-  --theme-info: #0d7fa0;
+  --theme-chrome: #e2f5f1;
+  --theme-sidebar: #effbf8;
+  --theme-content: #fbfffe;
+  --theme-elevated: #f3fcf9;
+  --theme-border: #c7e8e2;
+  --theme-text: #103534;
+  --theme-text-secondary: #375d5b;
+  --theme-text-tertiary: #4c7370;
+  --theme-success: #15803d;
+  --theme-warning: #b45309;
+  --theme-danger: #dc2626;
+  --theme-info: #0e7490;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #102a28;
 }
 
 /* ============================================================
- * 林间绿（Forest Green）· 森林绿点缀，柔和的米白底
+ * 林间绿（Forest Green）· Everforest 暖纸底 + 森林翡翠绿主色，自然治愈
  * ============================================================ */
 [data-palette='everforest'] {
-  --theme-brand: #3f7d3b;
-  --theme-brand-strong: #2f632d;
+  --theme-brand: #1c6a42;
+  --theme-brand-strong: #135232;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eef4eb;
-  --theme-sidebar: #f7faf4;
-  --theme-content: #fcfefb;
-  --theme-elevated: #f8fbf5;
-  --theme-border: #dae5d5;
-  --theme-text: #253421;
-  --theme-text-secondary: #4b5f45;
-  --theme-text-tertiary: #61765a;
-  --theme-success: #3f7d4e;
-  --theme-warning: #9a6a12;
-  --theme-danger: #c4443d;
-  --theme-info: #4b7a8c;
+  --theme-chrome: #ede7d4;
+  --theme-sidebar: #f5f0e0;
+  --theme-content: #fdfbf2;
+  --theme-elevated: #f8f4e5;
+  --theme-border: #e0dac4;
+  --theme-text: #2f3b36;
+  --theme-text-secondary: #4d5c64;
+  --theme-text-tertiary: #5f6f68;
+  --theme-success: #4f7a1f;
+  --theme-warning: #b07400;
+  --theme-danger: #c8433c;
+  --theme-info: #3a7b8c;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #2f3a2a;
 }
 
 /* ============================================================
- * 抹茶绿（Matcha）· 黄绿主色，暖白底带一点茶感
+ * 抹茶绿（Matcha）· 抹茶奶油底 + 橄榄绿主色，年轻清新
  * ============================================================ */
 [data-palette='matcha'] {
-  --theme-brand: #5c7a12;
-  --theme-brand-strong: #48620b;
+  --theme-brand: #526d12;
+  --theme-brand-strong: #3f540c;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #f2f6e8;
-  --theme-sidebar: #f9fbf3;
+  --theme-chrome: #eef3e1;
+  --theme-sidebar: #f7faf0;
   --theme-content: #fdfef9;
-  --theme-elevated: #fafcf4;
-  --theme-border: #e1e8d0;
-  --theme-text: #2c331a;
-  --theme-text-secondary: #545e3d;
-  --theme-text-tertiary: #66714c;
-  --theme-success: #4a7c1f;
-  --theme-warning: #8a6a16;
-  --theme-danger: #c04a3a;
-  --theme-info: #4e7a63;
+  --theme-elevated: #f9fbf3;
+  --theme-border: #dde5ca;
+  --theme-text: #262c17;
+  --theme-text-secondary: #4e5838;
+  --theme-text-tertiary: #65704d;
+  --theme-success: #3f7d2e;
+  --theme-warning: #b26a00;
+  --theme-danger: #c93d3d;
+  --theme-info: #2e7f86;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #30351f;
 }
 
 /* ============================================================
- * 和纸黄（Washi Yellow）· 浮世绘和纸米黄表面 + 茶金主色
+ * 和纸黄（Washi Yellow）· Kanagawa Lotus 和纸底 + 茶金主色与墨蓝文字，日式雅致
  * ============================================================ */
 [data-palette='kanagawa'] {
-  --theme-brand: #7f6c14;
-  --theme-brand-strong: #66560b;
+  --theme-brand: #735a14;
+  --theme-brand-strong: #58440a;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #f6f2e4;
-  --theme-sidebar: #fbf9f0;
-  --theme-content: #fdfcf6;
-  --theme-elevated: #faf8ee;
-  --theme-border: #e7e0cc;
-  --theme-text: #2c2c44;
-  --theme-text-secondary: #535268;
-  --theme-text-tertiary: #6c6b7c;
-  --theme-success: #607643;
-  --theme-warning: #a95b00;
-  --theme-danger: #c43f52;
-  --theme-info: #4d699b;
+  --theme-chrome: #f0ead6;
+  --theme-sidebar: #f8f4e4;
+  --theme-content: #fdfbf3;
+  --theme-elevated: #faf7ea;
+  --theme-border: #e2dac0;
+  --theme-text: #2e2e40;
+  --theme-text-secondary: #52526a;
+  --theme-text-tertiary: #696980;
+  --theme-success: #5e7a3a;
+  --theme-warning: #a36300;
+  --theme-danger: #c24a4a;
+  --theme-info: #4e6f9a;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #43435a;
 }
 
 /* ============================================================
- * 沙丘金（Dune Gold）· Solarized 奶油底 + 沙金主色
+ * 沙丘金（Dune Gold）· Solarized Light 奶油底 + 琥珀金主色，暖阳复古
  * ============================================================ */
 [data-palette='solarized'] {
-  --theme-brand: #8a6500;
-  --theme-brand-strong: #705100;
+  --theme-brand: #755700;
+  --theme-brand-strong: #5b4300;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #f5f1e5;
-  --theme-sidebar: #fbf8ee;
-  --theme-content: #fdfbf4;
-  --theme-elevated: #faf7ec;
-  --theme-border: #e8e1cf;
-  --theme-text: #263632;
-  --theme-text-secondary: #495d57;
-  --theme-text-tertiary: #5e716a;
-  --theme-success: #5f7300;
-  --theme-warning: #a06a00;
-  --theme-danger: #bf3a2b;
-  --theme-info: #2e6f9e;
+  --theme-chrome: #ece5d0;
+  --theme-sidebar: #f5efe0;
+  --theme-content: #fdf6e3;
+  --theme-elevated: #f7f2e2;
+  --theme-border: #d6cfb8;
+  --theme-text: #2f4650;
+  --theme-text-secondary: #4a6068;
+  --theme-text-tertiary: #5b7078;
+  --theme-success: #6f7f00;
+  --theme-warning: #a15c00;
+  --theme-danger: #c0342e;
+  --theme-info: #2a7d9e;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #33403c;
 }
 
 /* ============================================================
- * 焦糖橙（Caramel）· 复古暖褐底 + 琥珀橙主色
+ * 焦糖橙（Caramel）· Gruvbox Light 暖杏底 + 赤陶橙主色，复古温暖
  * ============================================================ */
 [data-palette='gruvbox'] {
-  --theme-brand: #c2410c;
-  --theme-brand-strong: #a23305;
+  --theme-brand: #9e3302;
+  --theme-brand-strong: #7c2700;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #f6eedf;
-  --theme-sidebar: #fbf5e7;
-  --theme-content: #fdf9ee;
-  --theme-elevated: #faf4e3;
-  --theme-border: #e9dec8;
-  --theme-text: #302925;
-  --theme-text-secondary: #5b4e43;
-  --theme-text-tertiary: #6f6153;
-  --theme-success: #746f0d;
-  --theme-warning: #966111;
+  --theme-chrome: #f1e8d2;
+  --theme-sidebar: #f7f0dc;
+  --theme-content: #fbf5e6;
+  --theme-elevated: #f5eedb;
+  --theme-border: #e0d5ba;
+  --theme-text: #373331;
+  --theme-text-secondary: #574f47;
+  --theme-text-tertiary: #766b5f;
+  --theme-success: #6f7a0d;
+  --theme-warning: #b57614;
   --theme-danger: #9d0006;
   --theme-info: #076678;
   --theme-mix-base: #ffffff;
@@ -286,72 +292,72 @@
 }
 
 /* ============================================================
- * 薰衣草紫（Lavender）· Catppuccin 拿铁冷灰底 + 薰衣草紫
+ * 薰衣草紫（Lavender）· Catppuccin Latte 雾紫底 + 玛瑙紫主色，柔感高级
  * ============================================================ */
 [data-palette='catppuccin'] {
-  --theme-brand: #6a58d3;
-  --theme-brand-strong: #5543b8;
+  --theme-brand: #6d26cc;
+  --theme-brand-strong: #571caa;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #eef0f9;
-  --theme-sidebar: #f7f8fc;
-  --theme-content: #fdfdff;
-  --theme-elevated: #f8f9fd;
-  --theme-border: #dbdef0;
-  --theme-text: #2a2d45;
-  --theme-text-secondary: #4e526f;
-  --theme-text-tertiary: #626683;
-  --theme-success: #358524;
-  --theme-warning: #a36815;
-  --theme-danger: #d20f39;
-  --theme-info: #1e66f5;
+  --theme-chrome: #dce0e8;
+  --theme-sidebar: #e6e9ef;
+  --theme-content: #eff1f5;
+  --theme-elevated: #e9ecf3;
+  --theme-border: #c5cade;
+  --theme-text: #34374f;
+  --theme-text-secondary: #555872;
+  --theme-text-tertiary: #5d6079;
+  --theme-success: #2f7d1f;
+  --theme-warning: #b06f0e;
+  --theme-danger: #c91538;
+  --theme-info: #1e5fd8;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #4c4f69;
 }
 
 /* ============================================================
- * 葡萄紫（Grape）· 淡紫白底 + 葡萄紫主色
+ * 葡萄紫（Grape）· Dracula Alucard 暖白底 + 德古拉紫主色，复古前卫
  * ============================================================ */
 [data-palette='dracula'] {
-  --theme-brand: #b336c7;
-  --theme-brand-strong: #9627aa;
+  --theme-brand: #644ac9;
+  --theme-brand-strong: #4b35a5;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #f2eef8;
-  --theme-sidebar: #faf8fd;
-  --theme-content: #fefdff;
-  --theme-elevated: #faf8fd;
-  --theme-border: #e2d8ef;
-  --theme-text: #2e2945;
-  --theme-text-secondary: #544d6e;
-  --theme-text-tertiary: #696282;
-  --theme-success: #2f7d4f;
-  --theme-warning: #9a6a12;
-  --theme-danger: #c4364f;
-  --theme-info: #5b54c9;
+  --theme-chrome: #efe6d2;
+  --theme-sidebar: #f8f2e2;
+  --theme-content: #fffbeb;
+  --theme-elevated: #f5efde;
+  --theme-border: #ded5c0;
+  --theme-text: #1f1f1f;
+  --theme-text-secondary: #4d4d4d;
+  --theme-text-tertiary: #6c664b;
+  --theme-success: #14710a;
+  --theme-warning: #846e15;
+  --theme-danger: #cb3a2a;
+  --theme-info: #036a96;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #38354a;
 }
 
 /* ============================================================
- * 玫瑰粉（Dusty Rose）· Rosé Pine Dawn 暖粉底 + 玫瑰主色
+ * 玫瑰粉（Dusty Rose）· Rosé Pine Dawn 奶油玫瑰底 + 莓果玫瑰主色，温柔高级
  * ============================================================ */
 [data-palette='rose-pine'] {
-  --theme-brand: #b04466;
-  --theme-brand-strong: #93324f;
+  --theme-brand: #8f465e;
+  --theme-brand-strong: #733249;
   --theme-brand-contrast: #ffffff;
-  --theme-chrome: #f7efeb;
-  --theme-sidebar: #fcf7f4;
-  --theme-content: #fffdfc;
-  --theme-elevated: #fcf8f6;
-  --theme-border: #ecdad3;
-  --theme-text: #392a32;
-  --theme-text-secondary: #614d57;
-  --theme-text-tertiary: #76636e;
-  --theme-success: #2f7d5e;
-  --theme-warning: #9a6822;
-  --theme-danger: #c4364f;
-  --theme-info: #7a6391;
+  --theme-chrome: #f2e9e1;
+  --theme-sidebar: #f8f1e8;
+  --theme-content: #fffaf3;
+  --theme-elevated: #f4ede8;
+  --theme-border: #dfdad9;
+  --theme-text: #403d63;
+  --theme-text-secondary: #5f5b7a;
+  --theme-text-tertiary: #6b6786;
+  --theme-success: #286983;
+  --theme-warning: #a96a10;
+  --theme-danger: #b4637a;
+  --theme-info: #286983;
   --theme-mix-base: #ffffff;
   --theme-mix-strong: #000000;
   --theme-shadow: #4f4048;
@@ -360,96 +366,96 @@
 /* ============ 深色 ============ */
 
 /* ============================================================
- * 极简灰（Minimal Grey）· 深色
+ * 极简灰（Minimal Grey）· Tailwind Slate 深空蓝黑 + 银灰主色
  * ============================================================ */
 :root.dark,
 .dark[data-palette='minimal'] {
-  --theme-brand: #c6cbd4;
-  --theme-brand-strong: #e0e5ed;
-  --theme-brand-contrast: #1f1f1f;
-  --theme-chrome: #1b1e23;
-  --theme-sidebar: #23272d;
-  --theme-content: #2b3037;
-  --theme-elevated: #363c45;
-  --theme-border: #4c535e;
-  --theme-text: #eef1f5;
-  --theme-text-secondary: #c4cad3;
-  --theme-text-tertiary: #a3acb8;
-  --theme-success: #6ccb5f;
-  --theme-warning: #fce100;
-  --theme-danger: #ff99a4;
-  --theme-info: #bdbdbd;
+  --theme-brand: #e2e8f0;
+  --theme-brand-strong: #f8fafc;
+  --theme-brand-contrast: #0f172a;
+  --theme-chrome: #0b1120;
+  --theme-sidebar: #131b2b;
+  --theme-content: #1c2638;
+  --theme-elevated: #2a364a;
+  --theme-border: #3f4d63;
+  --theme-text: #f8fafc;
+  --theme-text-secondary: #cbd5e1;
+  --theme-text-tertiary: #94a3b8;
+  --theme-success: #4ade80;
+  --theme-warning: #fbbf24;
+  --theme-danger: #f87171;
+  --theme-info: #60a5fa;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 石墨灰（Graphite）· 深色
+ * 石墨灰（Graphite）· Tailwind Stone 暖炭黑 + 暖银主色
  * ============================================================ */
 .dark[data-palette='classic'] {
-  --theme-brand: #b0b6c4;
-  --theme-brand-strong: #ced4e0;
-  --theme-brand-contrast: #18181b;
-  --theme-chrome: #1c1f25;
-  --theme-sidebar: #24282f;
-  --theme-content: #2c313a;
-  --theme-elevated: #373d47;
-  --theme-border: #4d5561;
-  --theme-text: #eceff4;
-  --theme-text-secondary: #c0c7d0;
-  --theme-text-tertiary: #9fa8b4;
-  --theme-success: #4cc38a;
-  --theme-warning: #e5a54a;
-  --theme-danger: #f2555a;
-  --theme-info: #6ea8ff;
+  --theme-brand: #e7e5e4;
+  --theme-brand-strong: #fafaf9;
+  --theme-brand-contrast: #1c1917;
+  --theme-chrome: #141210;
+  --theme-sidebar: #1c1917;
+  --theme-content: #292524;
+  --theme-elevated: #44403c;
+  --theme-border: #57534e;
+  --theme-text: #fafaf9;
+  --theme-text-secondary: #d6d3d1;
+  --theme-text-tertiary: #a8a29e;
+  --theme-success: #4ade80;
+  --theme-warning: #fbbf24;
+  --theme-danger: #f87171;
+  --theme-info: #60a5fa;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 冰蓝（Ice Blue）· 深色
+ * 冰蓝（Ice Blue）· Nord Polar Night 极夜蓝灰 + 冰蓝主色
  * ============================================================ */
 .dark[data-palette='nord'] {
-  --theme-brand: #88c9dc;
-  --theme-brand-strong: #a6dbea;
+  --theme-brand: #93ccdc;
+  --theme-brand-strong: #b0ddea;
   --theme-brand-contrast: #242a34;
-  --theme-chrome: #222a34;
-  --theme-sidebar: #2a3440;
-  --theme-content: #34404d;
-  --theme-elevated: #404d5c;
-  --theme-border: #556575;
-  --theme-text: #edf3f9;
-  --theme-text-secondary: #c5d1de;
-  --theme-text-tertiary: #a3b5c7;
+  --theme-chrome: #252b35;
+  --theme-sidebar: #2f3642;
+  --theme-content: #3b4252;
+  --theme-elevated: #434c5e;
+  --theme-border: #56657f;
+  --theme-text: #eceff4;
+  --theme-text-secondary: #d8dee9;
+  --theme-text-tertiary: #aab6c9;
   --theme-success: #a3be8c;
   --theme-warning: #ebcb8b;
-  --theme-danger: #d39298;
-  --theme-info: #88a7c5;
+  --theme-danger: #d06c75;
+  --theme-info: #88c0d0;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 湖蓝（Lake Blue）· 深色
+ * 湖蓝（Lake Blue）· Atom One Dark 深灰蓝 + 湖蓝主色
  * ============================================================ */
 .dark[data-palette='onedark'] {
-  --theme-brand: #6bb8ff;
-  --theme-brand-strong: #94cbff;
-  --theme-brand-contrast: #1e2229;
-  --theme-chrome: #1d222b;
-  --theme-sidebar: #252b35;
-  --theme-content: #2f3642;
-  --theme-elevated: #3a424f;
-  --theme-border: #4e5968;
-  --theme-text: #eef1f5;
-  --theme-text-secondary: #bfc7d2;
-  --theme-text-tertiary: #9da7b5;
+  --theme-brand: #61afef;
+  --theme-brand-strong: #8cc8f7;
+  --theme-brand-contrast: #1f232b;
+  --theme-chrome: #171a20;
+  --theme-sidebar: #1e2128;
+  --theme-content: #282c34;
+  --theme-elevated: #333842;
+  --theme-border: #444b58;
+  --theme-text: #d7dae0;
+  --theme-text-secondary: #abb2bf;
+  --theme-text-tertiary: #8b94a5;
   --theme-success: #98c379;
   --theme-warning: #e5c07b;
-  --theme-danger: #e1737b;
+  --theme-danger: #e06c75;
   --theme-info: #61afef;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
@@ -457,71 +463,71 @@
 }
 
 /* ============================================================
- * 东京靛蓝（Tokyo Indigo）· 深色
+ * 东京靛蓝（Tokyo Indigo）· Tokyo Night Night 夜靛紫 + 霓虹矢车菊蓝主色
  * ============================================================ */
 .dark[data-palette='tokyo-night'] {
-  --theme-brand: #a9a2ff;
-  --theme-brand-strong: #c7c2ff;
-  --theme-brand-contrast: #1a1b26;
-  --theme-chrome: #181a2a;
-  --theme-sidebar: #202234;
-  --theme-content: #292d43;
-  --theme-elevated: #343954;
-  --theme-border: #4c5175;
-  --theme-text: #e9ecff;
-  --theme-text-secondary: #bcc2e2;
-  --theme-text-tertiary: #9aa2c4;
+  --theme-brand: #7aa2f7;
+  --theme-brand-strong: #a9c1ff;
+  --theme-brand-contrast: #16161e;
+  --theme-chrome: #14141d;
+  --theme-sidebar: #1a1b27;
+  --theme-content: #1f2236;
+  --theme-elevated: #2b2f47;
+  --theme-border: #3f4462;
+  --theme-text: #c0caf5;
+  --theme-text-secondary: #a9b1d6;
+  --theme-text-tertiary: #8b93bd;
   --theme-success: #9ece6a;
   --theme-warning: #e0af68;
   --theme-danger: #f7768e;
-  --theme-info: #7aa2f7;
+  --theme-info: #7dcfff;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 松石青（Turquoise）· 深色
+ * 松石青（Turquoise）· 深海松石暗调 + 发光松石青主色
  * ============================================================ */
 .dark[data-palette='mint'] {
-  --theme-brand: #5fe0c9;
-  --theme-brand-strong: #8aecdc;
-  --theme-brand-contrast: #06201c;
-  --theme-chrome: #10241e;
-  --theme-sidebar: #183029;
-  --theme-content: #213d36;
-  --theme-elevated: #2b4b43;
-  --theme-border: #3c6258;
-  --theme-text: #e1f4f0;
-  --theme-text-secondary: #b2d1cb;
-  --theme-text-tertiary: #8fb2ab;
-  --theme-success: #4cc38a;
-  --theme-warning: #e5a54a;
-  --theme-danger: #f0656a;
-  --theme-info: #66c7e0;
+  --theme-brand: #5eead4;
+  --theme-brand-strong: #99f6e4;
+  --theme-brand-contrast: #082825;
+  --theme-chrome: #0b2725;
+  --theme-sidebar: #123330;
+  --theme-content: #1a423e;
+  --theme-elevated: #24534e;
+  --theme-border: #36716a;
+  --theme-text: #e6faf7;
+  --theme-text-secondary: #b2ddd8;
+  --theme-text-tertiary: #8bbab4;
+  --theme-success: #4ade80;
+  --theme-warning: #fbbf24;
+  --theme-danger: #f87171;
+  --theme-info: #67e8f9;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 林间绿（Forest Green）· 深色
+ * 林间绿（Forest Green）· Everforest Dark 森夜深绿 + 苔藓绿主色
  * ============================================================ */
 .dark[data-palette='everforest'] {
-  --theme-brand: #aecb84;
-  --theme-brand-strong: #c6dda2;
+  --theme-brand: #a7c080;
+  --theme-brand-strong: #c5daa4;
   --theme-brand-contrast: #232a2e;
-  --theme-chrome: #222b2a;
-  --theme-sidebar: #2b3433;
-  --theme-content: #353f3c;
-  --theme-elevated: #414e49;
-  --theme-border: #54635c;
-  --theme-text: #ede6d4;
-  --theme-text-secondary: #c9c6b8;
-  --theme-text-tertiary: #a7b3a8;
+  --theme-chrome: #232a2e;
+  --theme-sidebar: #2d353b;
+  --theme-content: #374145;
+  --theme-elevated: #3d484d;
+  --theme-border: #4f585e;
+  --theme-text: #e2d7bd;
+  --theme-text-secondary: #cfc5ad;
+  --theme-text-tertiary: #abb7ad;
   --theme-success: #a7c080;
   --theme-warning: #dbbc7f;
-  --theme-danger: #ef8a8c;
+  --theme-danger: #e67e80;
   --theme-info: #7fbbb3;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
@@ -529,95 +535,95 @@
 }
 
 /* ============================================================
- * 抹茶绿（Matcha）· 深色
+ * 抹茶绿（Matcha）· 深橄榄黑夜 + 酸感青柠主色
  * ============================================================ */
 .dark[data-palette='matcha'] {
-  --theme-brand: #cfe56b;
-  --theme-brand-strong: #e0ef93;
-  --theme-brand-contrast: #161a0f;
-  --theme-chrome: #1d2316;
-  --theme-sidebar: #252c1b;
-  --theme-content: #2f3821;
-  --theme-elevated: #3b462b;
-  --theme-border: #4f5d3a;
-  --theme-text: #eef2da;
-  --theme-text-secondary: #c5cba8;
-  --theme-text-tertiary: #a7af8e;
-  --theme-success: #b5cc6a;
-  --theme-warning: #d9b45a;
-  --theme-danger: #e08070;
-  --theme-info: #7fc4a5;
+  --theme-brand: #c6e460;
+  --theme-brand-strong: #daf27f;
+  --theme-brand-contrast: #181e12;
+  --theme-chrome: #181e12;
+  --theme-sidebar: #202817;
+  --theme-content: #2a341f;
+  --theme-elevated: #364327;
+  --theme-border: #4a5a38;
+  --theme-text: #eef3dc;
+  --theme-text-secondary: #c8d0a8;
+  --theme-text-tertiary: #a3ad85;
+  --theme-success: #9ad66e;
+  --theme-warning: #f2c35a;
+  --theme-danger: #ff7a80;
+  --theme-info: #7fd4dc;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 和纸黄（Washi Yellow）· 深色
+ * 和纸黄（Washi Yellow）· Kanagawa Wave 墨夜 + 金箔主色
  * ============================================================ */
 .dark[data-palette='kanagawa'] {
-  --theme-brand: #e8d273;
-  --theme-brand-strong: #f5e49d;
+  --theme-brand: #e6c384;
+  --theme-brand-strong: #f2d8a4;
   --theme-brand-contrast: #1f1f28;
-  --theme-chrome: #1b1b27;
-  --theme-sidebar: #242534;
-  --theme-content: #2e3045;
-  --theme-elevated: #3b3e56;
-  --theme-border: #535873;
-  --theme-text: #f0e9d2;
-  --theme-text-secondary: #cbc5b0;
-  --theme-text-tertiary: #aaa79e;
+  --theme-chrome: #16161d;
+  --theme-sidebar: #1f1f28;
+  --theme-content: #2a2a37;
+  --theme-elevated: #363646;
+  --theme-border: #4c4c63;
+  --theme-text: #dcd7ba;
+  --theme-text-secondary: #c4bfa5;
+  --theme-text-tertiary: #a09d95;
   --theme-success: #98bb6c;
   --theme-warning: #e6c384;
-  --theme-danger: #ef6868;
-  --theme-info: #7e9cd8;
+  --theme-danger: #e46876;
+  --theme-info: #7fb4ca;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 沙丘金（Dune Gold）· 深色
+ * 沙丘金（Dune Gold）· Solarized Dark 深青蓝 + 琥珀金主色
  * ============================================================ */
 .dark[data-palette='solarized'] {
-  --theme-brand: #e7b32a;
-  --theme-brand-strong: #f4cb5c;
-  --theme-brand-contrast: #002b36;
-  --theme-chrome: #1c2b31;
-  --theme-sidebar: #24353c;
-  --theme-content: #2e424a;
-  --theme-elevated: #394f58;
-  --theme-border: #4c6771;
-  --theme-text: #eef3ec;
-  --theme-text-secondary: #c8d3ce;
-  --theme-text-tertiary: #a6b8b3;
-  --theme-success: #9bbf3a;
-  --theme-warning: #d9a521;
-  --theme-danger: #ef8271;
-  --theme-info: #5aa9d6;
+  --theme-brand: #f2c14e;
+  --theme-brand-strong: #ffd978;
+  --theme-brand-contrast: #0a2a33;
+  --theme-chrome: #0a2a33;
+  --theme-sidebar: #103640;
+  --theme-content: #17434f;
+  --theme-elevated: #21535e;
+  --theme-border: #356c78;
+  --theme-text: #eee8d5;
+  --theme-text-secondary: #d0d3c8;
+  --theme-text-tertiary: #a9b8b4;
+  --theme-success: #9fb55a;
+  --theme-warning: #f2c14e;
+  --theme-danger: #ef7a70;
+  --theme-info: #6fc3df;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
 /* ============================================================
- * 焦糖橙（Caramel）· 深色
+ * 焦糖橙（Caramel）· Gruvbox Dark 暖炭棕 + 橘橙主色
  * ============================================================ */
 .dark[data-palette='gruvbox'] {
-  --theme-brand: #ff9040;
-  --theme-brand-strong: #ffb06b;
-  --theme-brand-contrast: #282828;
-  --theme-chrome: #232220;
-  --theme-sidebar: #2c2a27;
-  --theme-content: #363330;
-  --theme-elevated: #423e39;
-  --theme-border: #58524b;
-  --theme-text: #f5ead2;
-  --theme-text-secondary: #cec0a8;
-  --theme-text-tertiary: #afa394;
+  --theme-brand: #fe8019;
+  --theme-brand-strong: #ffa04d;
+  --theme-brand-contrast: #1d2021;
+  --theme-chrome: #1d2021;
+  --theme-sidebar: #282828;
+  --theme-content: #32302f;
+  --theme-elevated: #3c3836;
+  --theme-border: #504945;
+  --theme-text: #ebdbb2;
+  --theme-text-secondary: #d5c4a1;
+  --theme-text-tertiary: #a89984;
   --theme-success: #b8bb26;
   --theme-warning: #fabd2f;
-  --theme-danger: #fc6b59;
+  --theme-danger: #fb4934;
   --theme-info: #83a598;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
@@ -625,20 +631,20 @@
 }
 
 /* ============================================================
- * 薰衣草紫（Lavender）· 深色
+ * 薰衣草紫（Lavender）· Catppuccin Mocha 深紫夜 + 薰衣草紫主色
  * ============================================================ */
 .dark[data-palette='catppuccin'] {
-  --theme-brand: #c8bcff;
-  --theme-brand-strong: #ddd5ff;
+  --theme-brand: #cba6f7;
+  --theme-brand-strong: #ddc7ff;
   --theme-brand-contrast: #1e1e2e;
-  --theme-chrome: #1a1a29;
-  --theme-sidebar: #222334;
-  --theme-content: #2b2d41;
-  --theme-elevated: #373a52;
-  --theme-border: #4e5271;
-  --theme-text: #eef0fb;
-  --theme-text-secondary: #c3c7de;
-  --theme-text-tertiary: #a2a7c2;
+  --theme-chrome: #11111b;
+  --theme-sidebar: #181825;
+  --theme-content: #1e1e2e;
+  --theme-elevated: #313244;
+  --theme-border: #45475a;
+  --theme-text: #cdd6f4;
+  --theme-text-secondary: #bac2de;
+  --theme-text-tertiary: #a6adc8;
   --theme-success: #a6e3a1;
   --theme-warning: #f9e2af;
   --theme-danger: #f38ba8;
@@ -649,23 +655,23 @@
 }
 
 /* ============================================================
- * 葡萄紫（Grape）· 深色
+ * 葡萄紫（Grape）· Dracula 经典暗夜 + 兰紫主色
  * ============================================================ */
 .dark[data-palette='dracula'] {
-  --theme-brand: #eaaefb;
-  --theme-brand-strong: #f4c8ff;
-  --theme-brand-contrast: #282a36;
-  --theme-chrome: #1e202c;
-  --theme-sidebar: #272a38;
-  --theme-content: #313546;
-  --theme-elevated: #3d4256;
-  --theme-border: #53596e;
-  --theme-text: #f2f1e8;
-  --theme-text-secondary: #cbcbd8;
-  --theme-text-tertiary: #a8adc0;
-  --theme-success: #8bd97f;
-  --theme-warning: #f1d27a;
-  --theme-danger: #ff7a8a;
+  --theme-brand: #bd93f9;
+  --theme-brand-strong: #d7b8ff;
+  --theme-brand-contrast: #1e1f29;
+  --theme-chrome: #16171f;
+  --theme-sidebar: #1d1e27;
+  --theme-content: #282a36;
+  --theme-elevated: #343746;
+  --theme-border: #44475a;
+  --theme-text: #f8f8f2;
+  --theme-text-secondary: #d0d3e0;
+  --theme-text-tertiary: #a9aec9;
+  --theme-success: #50fa7b;
+  --theme-warning: #f1fa8c;
+  --theme-danger: #ff5555;
   --theme-info: #8be9fd;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;
@@ -673,23 +679,23 @@
 }
 
 /* ============================================================
- * 玫瑰粉（Dusty Rose）· 深色
+ * 玫瑰粉（Dusty Rose）· Rosé Pine Main 暗玫瑰夜 + 玫瑰粉主色
  * ============================================================ */
 .dark[data-palette='rose-pine'] {
-  --theme-brand: #f780a1;
-  --theme-brand-strong: #ffa0b9;
-  --theme-brand-contrast: #191724;
-  --theme-chrome: #1a182c;
-  --theme-sidebar: #232035;
-  --theme-content: #2c2942;
-  --theme-elevated: #383451;
-  --theme-border: #4f4a69;
-  --theme-text: #edebf7;
-  --theme-text-secondary: #c5c0d6;
-  --theme-text-tertiary: #a49fb8;
+  --theme-brand: #eb6f92;
+  --theme-brand-strong: #f6a8bd;
+  --theme-brand-contrast: #15131f;
+  --theme-chrome: #13111c;
+  --theme-sidebar: #191724;
+  --theme-content: #1f1d2e;
+  --theme-elevated: #26233a;
+  --theme-border: #3d3a54;
+  --theme-text: #e0def4;
+  --theme-text-secondary: #c2bedc;
+  --theme-text-tertiary: #9d99b8;
   --theme-success: #9ccfd8;
   --theme-warning: #f6c177;
-  --theme-danger: #f05d5e;
+  --theme-danger: #eb6f92;
   --theme-info: #c4a7e7;
   --theme-mix-base: #000000;
   --theme-mix-strong: #ffffff;

@@ -9,3 +9,4 @@ export { default as CodeEditor } from '@modules/common/renderer/components/CodeE
 export { default as DeskTooltip } from '@modules/common/renderer/components/DeskTooltip/index.vue'
 export { default as DeskEmpty } from '@modules/common/renderer/components/DeskEmpty/index.vue'
 export { default as PageHeading } from '@modules/common/renderer/components/PageHeading/index.vue'
+export { default as ImageViewer } from '@modules/common/renderer/components/ImageViewer/index.vue'

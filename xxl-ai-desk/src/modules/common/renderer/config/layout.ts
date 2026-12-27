@@ -28,7 +28,9 @@ export const LAYOUT = {
   /* 浏览器工具：截图舞台兜底区域（面板锚点缺失时使用） */
   browser: {
     captureStage: { top: 60, left: 60, width: 800, height: 600 }
-  }
+  },
+  /* 图片放大预览：按视口比例等比缩放，默认宽高上限 */
+  imageViewer: { maxWidthRatio: 0.8, maxHeightRatio: 0.85 }
 } as const
 
 /* 左侧子菜单栏最大宽度：为工具面板当前宽度与会话区最小宽度预留 */

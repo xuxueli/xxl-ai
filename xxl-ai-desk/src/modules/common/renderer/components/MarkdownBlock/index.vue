@@ -4,7 +4,8 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUpdate, onMounted, onUpdated, ref } from 'vue'
-import { ElImageViewer, ElMessage } from 'element-plus'
+import { ElMessage } from 'element-plus'
+import ImageViewer from '@modules/common/renderer/components/ImageViewer/index.vue'
 import { api } from '@modules/common/renderer/api'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { renderMarkdown } from '@modules/common/renderer/components/MarkdownBlock/useMarkdown'
@@ -150,12 +151,10 @@ function handleImageError(event: Event): void {
       @error.capture="handleImageError"
     ></div>
     <!-- 图片放大预览：点击遮罩关闭 -->
-    <ElImageViewer
+    <ImageViewer
       v-if="preview"
       :url-list="preview.urls"
       :initial-index="preview.index"
-      hide-on-click-modal
-      teleported
       @close="preview = null"
     />
   </div>

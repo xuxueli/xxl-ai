@@ -4,8 +4,7 @@
  * @author xuxueli 2026-10-25
  */
 import { computed, defineAsyncComponent, ref, watch } from 'vue'
-import { ElImageViewer } from 'element-plus'
-import { MarkdownBlock } from '@modules/common/renderer/components'
+import { ImageViewer, MarkdownBlock } from '@modules/common/renderer/components'
 import { toLocalFileUrl } from '@modules/common/renderer/utils/localFileUrl'
 import { parentDir } from '@modules/toolPanel/file/renderer/utils/path'
 import { t } from '@modules/common/renderer/i18n'
@@ -209,12 +208,10 @@ function onSave(): void {
       </div>
     </template>
     <!-- 图片放大预览：独立于内容分支，切换图片 / 加载态变化时不卸载重挂，避免白屏闪烁 -->
-    <ElImageViewer
+    <ImageViewer
       v-if="imageViewerVisible && imageUrls.length > 0"
       :url-list="imageUrls"
       :initial-index="imageIndex"
-      hide-on-click-modal
-      teleported
       @switch="onImageViewerSwitch"
       @close="imageViewerVisible = false"
     />
