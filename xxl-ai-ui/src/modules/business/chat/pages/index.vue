@@ -4,268 +4,112 @@
 -->
 <template>
   <div class="agent-chat-page" :class="{ 'theme-dark': chatThemeDark, 'tool-open': toolPanelVisible }">
-    <!-- 移动端遮罩：会话面板以覆盖抽屉展开时显示，点击关闭（工作栏展开时侧栏改为占位或互斥，无需遮罩） -->
+    <!-- 移动端遮罩：会话面板以覆盖抽屉展开时显示，点击关闭 -->
     <div v-if="isMobile && !collapsed && !toolPanelVisible" class="session-mask" @click="closeMobilePanel" />
-    <!-- 左侧：会话列表（100% 高度） -->
-    <aside class="session-panel" :class="{ collapsed }">
-      <div class="session-header">
-        <div class="agent-title" @click="handleRefresh" :title="t('business.chat.refresh')">
-          <img v-if="logo" :src="logo" class="agent-logo" alt="logo" />
-          <span class="agent-name">{{ agent?.name || 'Agent' }}</span>
-        </div>
-        <div class="session-actions">
-          <el-button class="new-chat-btn" type="primary" plain round icon="Plus" @click="handleNewChat">
-            {{ t('business.chat.newChat') }}
-          </el-button>
-        </div>
-      </div>
-      <div class="session-list" v-loading="sessionLoading">
-        <div
-          v-for="session in sessionList"
-          :key="session.id"
-          class="session-item"
-          :class="{ active: session.id === currentSessionId }"
-          @click="selectSession(session.id)"
-        >
-          <template v-if="editingSessionId === session.id">
-            <el-input
-              v-model="editingTitle"
-              class="session-title-input"
-              size="small"
-              maxlength="50"
-              @click.stop
-              @keyup.enter="saveSessionTitle(session)"
-              @keyup.esc="cancelSessionTitle"
-              @blur="saveSessionTitle(session)"
-            />
-          </template>
-          <template v-else>
-            <span class="session-title" :title="session.title">{{ session.title }}</span>
-            <el-icon class="session-edit" @click.stop="startEditSessionTitle(session)"><EditPen /></el-icon>
-          </template>
-          <el-icon class="session-del" @click.stop="deleteSession(session)"><Delete /></el-icon>
-          <span v-if="isSessionRunning(session)" class="session-running" :title="t('business.chat.sessionRunning')"></span>
-        </div>
-        <el-empty v-if="!sessionLoading && sessionList.length === 0" :description="t('business.chat.noSession')" :image-size="60" />
-      </div>
-      <!-- 底部：访客信息 + 主题切换 + 全屏切换 -->
-      <div class="session-footer">
-        <el-dropdown trigger="click" @command="handleVisitorCommand">
-          <span class="visitor-trigger" :title="visitorId">
-            <el-icon class="visitor-icon"><User /></el-icon>
-            <span class="visitor-label">{{ t('business.chat.visitor') }}</span>
-            <el-icon class="visitor-arrow"><ArrowDown /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item :command="'visitorInfo'" :disabled="!visitorId">
-                {{ t('business.chat.visitorInfo') }}
-              </el-dropdown-item>
-              <el-dropdown-item :command="'about'">
-                {{ t('business.chat.about') }}
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-        <div class="session-footer-actions">
-          <!-- 主题切换：公开页独立，不受管理端影响 -->
-          <SvgIcon
-            class="footer-theme"
-            :icon-class="chatThemeDark ? 'sunny' : 'moon'"
-            :title="t('business.chat.themeToggle')"
-            @click="toggleChatTheme"
-          />
-          <SvgIcon
-            class="footer-fullscreen"
-            :icon-class="isFullscreen ? 'exit-fullscreen' : 'fullscreen'"
-            :title="isFullscreen ? t('business.chat.exitFullscreen') : t('business.chat.fullscreen')"
-            @click="toggleFullscreen"
-          />
-        </div>
-      </div>
-    </aside>
+    <!-- 左侧：会话列表 -->
+    <ChatSessionPanel
+      v-model:editingTitle="editingTitle"
+      :agent="agent"
+      :sessions="sessionList"
+      :current-session-id="currentSessionId"
+      :loading="sessionLoading"
+      :collapsed="collapsed"
+      :editing-session-id="editingSessionId"
+      :is-running="isSessionRunning"
+      :visitor-id="visitorId"
+      :dark="chatThemeDark"
+      :fullscreen="isFullscreen"
+      @refresh="handleRefresh"
+      @create="handleNewChat"
+      @select="selectSession"
+      @delete="deleteSession"
+      @start-edit="startEditSessionTitle"
+      @save-title="saveSessionTitle"
+      @cancel-edit="cancelSessionTitle"
+      @visitor-command="handleVisitorCommand"
+      @toggle-theme="toggleChatTheme"
+      @toggle-fullscreen="toggleFullscreen"
+    />
 
     <!-- 右侧：顶部栏 + 对话正文 / 工具面板 -->
     <div class="chat-workspace">
-      <!-- 顶部栏：横跨对话区与工具面板 -->
-      <div class="chat-header">
-        <el-icon
-          class="panel-toggle"
-          :title="collapsed ? t('business.chat.expandMenu') : t('business.chat.collapseMenu')"
-          @click="togglePanel"
-        >
-          <Expand v-if="collapsed" />
-          <Fold v-else />
-        </el-icon>
-        <span class="chat-intro">{{ agent?.intro || '' }}</span>
-        <button
-          class="tool-toggle"
-          :class="{ active: toolPanelVisible }"
-          :title="t('business.chat.toolPanel.title')"
-          @click="toggleToolPanel"
-        >
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <rect x="2.5" y="3.5" width="15" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" />
-            <path d="M7 7.2 9.6 10 7 12.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-            <path d="M12.8 4.2v11.6" fill="none" stroke="currentColor" stroke-width="1.5" />
-          </svg>
-        </button>
-      </div>
+      <ChatHeader
+        :collapsed="collapsed"
+        :intro="agent?.intro || ''"
+        :tool-panel-visible="toolPanelVisible"
+        @toggle-panel="togglePanel"
+        @toggle-tool-panel="toggleToolPanel"
+      />
 
       <div class="chat-workspace-body">
         <main class="chat-panel">
           <div class="chat-main">
-        <div class="chat-body" :class="{ 'has-floating-input': !!currentSessionId }" ref="chatBodyRef" @scroll="handleScroll">
-          <template v-if="currentSessionId">
-            <div v-for="(msg, index) in messages" :key="index" class="msg-row" :class="msg.role" :data-message-id="msg.id">
-              <div class="msg-body">
-                <div class="msg-bubble">
-                  <!-- 助手消息：执行过程时间线（思考/工具/正文 + 轮次状态） -->
-                  <MessageTimeline
-                    v-if="msg.role === 'assistant'"
-                    :message="msg"
-                    :file-link-base="fileLinkBase"
-                    :load-events="loadMessageEvents"
-                  />
-                  <!-- 访客输入：文本 + 附件卡片 -->
-                  <div v-else class="user-message">
-                    <span v-if="msg.content" class="user-text">{{ msg.content }}</span>
-                    <div v-if="msg.attachments?.length" class="message-files">
-                      <ChatFileCard
-                        v-for="file in msg.attachments"
-                        :key="file.path"
-                        :file="file"
-                        :download-url="fileDownloadUrl(file)"
-                      />
-                    </div>
-                  </div>
-                </div>
-                <!-- 底部操作：发送时间 + 复制 / 删除 /（用户消息）编辑 -->
-                <div v-if="!msg.pending" class="message-actions">
-                  <span class="message-time">{{ timeText(msg) }}</span>
-                  <el-tooltip :content="t('common.copy')" placement="bottom">
-                    <el-icon class="action" @click="copyMessage(msg)"><CopyDocument /></el-icon>
-                  </el-tooltip>
-                  <el-tooltip :content="t('common.delete')" placement="bottom">
-                    <el-icon class="action" @click="removeMessage(msg)"><Delete /></el-icon>
-                  </el-tooltip>
-                  <el-tooltip v-if="msg.role === 'user'" :content="t('business.chat.editAndRetry')" placement="bottom">
-                    <el-icon class="action" @click="editMessage(msg)"><EditPen /></el-icon>
-                  </el-tooltip>
-                </div>
-              </div>
-            </div>
-          </template>
-          <!-- 新建对话：中间区域展示输入框，输入+发送后才生成对话 -->
-          <div v-else-if="newChat" class="chat-new">
-            <div class="chat-new-inner">
-              <div class="chat-new-title">{{ agent?.name || 'Agent' }}</div>
-              <div v-if="agent?.intro" class="chat-new-sub">{{ agent.intro }}</div>
-              <div class="chat-input-inner">
-                <div v-if="attachments.length" class="composer-files">
-                  <ChatFileCard
-                    v-for="file in attachments"
-                    :key="file.path"
-                    :file="file"
-                    removable
-                    :download-url="fileDownloadUrl(file)"
-                    @remove="removeAttachment(file)"
-                  />
-                </div>
-                <el-input
-                  ref="newChatInputRef"
-                  v-model="inputText"
-                  type="textarea"
-                  :autosize="{ minRows: 2, maxRows: 5 }"
-                  resize="none"
-                  :placeholder="t('business.chat.inputPlaceholder')"
-                  @keydown.enter.exact.prevent="handleSend"
+            <div class="chat-body" :class="{ 'has-floating-input': !!currentSessionId }" ref="chatBodyRef" @scroll="handleScroll">
+              <template v-if="currentSessionId">
+                <ChatMessageItem
+                  v-for="(msg, index) in messages"
+                  :key="index"
+                  :message="msg"
+                  :file-link-base="fileLinkBase"
+                  :download-url="fileDownloadUrl"
+                  :load-events="loadMessageEvents"
+                  @copy="copyMessage(msg)"
+                  @delete="removeMessage(msg)"
+                  @edit="editMessage(msg)"
                 />
-                <div class="input-footer">
-                  <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-                  <el-button text circle :loading="uploading" :title="t('business.chat.uploadFile')" @click="triggerFileUpload">
-                    <el-icon><Paperclip /></el-icon>
-                  </el-button>
-                  <el-button
-                    circle
-                    type="primary"
-                    :disabled="busy || uploading || (!inputText.trim() && attachments.length === 0)"
-                    :title="t('business.chat.send')"
-                    @click="handleSend"
-                  >
-                    <el-icon><Promotion /></el-icon>
-                  </el-button>
+              </template>
+              <!-- 新建对话：中间区域展示输入框，输入 + 发送后才生成对话 -->
+              <div v-else-if="newChat" class="chat-new">
+                <div class="chat-new-inner">
+                  <div class="chat-new-title">{{ agent?.name || 'Agent' }}</div>
+                  <div v-if="agent?.intro" class="chat-new-sub">{{ agent.intro }}</div>
+                  <ChatComposer
+                    ref="newChatInputRef"
+                    v-model="inputText"
+                    variant="new"
+                    :attachments="attachments"
+                    :generating="generating"
+                    :busy="busy"
+                    :uploading="uploading"
+                    :download-url="fileDownloadUrl"
+                    @send="handleSend"
+                    @upload="triggerFileUpload"
+                    @remove-attachment="removeAttachment"
+                  />
                 </div>
               </div>
+              <el-empty v-else :description="t('business.chat.selectSession')" :image-size="80" />
             </div>
+            <!-- 轮次导航轨：悬停预览、点击 / 拖动按轮次跳转 -->
+            <ConversationRail v-if="currentSessionId" :messages="messages" :scroll-el="chatBodyRef" :format-time="timeText" />
+            <!-- 回到底部按钮：用户上翻阅读时显示，点击平滑吸底并恢复自动跟随 -->
+            <button
+              v-if="currentSessionId && !nearBottom"
+              class="scroll-to-bottom"
+              :title="t('business.chat.scrollToBottom')"
+              @click="goBottom"
+            >
+              <el-icon><ArrowDown /></el-icon>
+            </button>
           </div>
-          <el-empty v-else :description="t('business.chat.selectSession')" :image-size="80" />
-        </div>
-        <!-- 轮次导航轨：悬停预览、点击 / 拖动按轮次跳转 -->
-        <ConversationRail v-if="currentSessionId" :messages="messages" :scroll-el="chatBodyRef" :format-time="timeText" />
-        <!-- 回到底部按钮：用户上翻阅读时显示，点击平滑吸底并恢复自动跟随 -->
-        <button
-          v-if="currentSessionId && !nearBottom"
-          class="scroll-to-bottom"
-          :title="t('business.chat.scrollToBottom')"
-          @click="goBottom"
-        >
-          <el-icon><ArrowDown /></el-icon>
-        </button>
-      </div>
-      <div class="chat-input" v-if="currentSessionId">
-        <div class="chat-input-inner">
-          <!-- 发送队列：生成中提交的内容排队，当前轮结束后自动发送 -->
-          <div v-if="currentQueue.length" class="chat-queue">
-            <div class="chat-queue-header">{{ t('business.chat.queueTitle') }} · {{ currentQueue.length }}</div>
-            <div v-for="(item, index) in currentQueue" :key="item.id" class="chat-queue-item">
-              <span class="chat-queue-index">{{ index + 1 }}</span>
-              <span class="chat-queue-text" :title="queueLabel(item)">{{ queueLabel(item) }}</span>
-              <button type="button" class="chat-queue-remove" :title="t('business.chat.queueRemove')" @click="removeQueuedMessage(item.id)">
-                <el-icon><Close /></el-icon>
-              </button>
-            </div>
-          </div>
-          <div v-if="attachments.length" class="composer-files">
-            <ChatFileCard
-              v-for="file in attachments"
-              :key="file.path"
-              :file="file"
-              removable
-              :download-url="fileDownloadUrl(file)"
-              @remove="removeAttachment(file)"
-            />
-          </div>
-          <el-input
+          <!-- 底部浮动输入框 -->
+          <ChatComposer
+            v-if="currentSessionId"
             ref="chatInputRef"
             v-model="inputText"
-            type="textarea"
-            :autosize="{ minRows: 1, maxRows: 5 }"
-            resize="none"
-            :placeholder="generating ? t('business.chat.queuePlaceholder') : t('business.chat.inputPlaceholder')"
-            @keydown.enter.exact.prevent="handleSend"
+            variant="docked"
+            :attachments="attachments"
+            :queue="currentQueue"
+            :generating="generating"
+            :busy="busy"
+            :uploading="uploading"
+            :download-url="fileDownloadUrl"
+            @send="handleSend"
+            @stop="handleStop"
+            @upload="triggerFileUpload"
+            @remove-attachment="removeAttachment"
+            @remove-queue="removeQueuedMessage"
           />
-          <div class="input-footer">
-            <span class="input-tip">{{ t('business.chat.enterTip') }}</span>
-            <el-button text circle :loading="uploading" :title="t('business.chat.uploadFile')" @click="triggerFileUpload">
-              <el-icon><Paperclip /></el-icon>
-            </el-button>
-            <el-button v-if="generating" circle type="danger" :title="t('business.chat.stop')" @click="handleStop">
-              <el-icon><VideoPause /></el-icon>
-            </el-button>
-            <el-button
-              v-else
-              circle
-              type="primary"
-              :disabled="(!inputText.trim() && attachments.length === 0) || submitting || uploading"
-              :title="t('business.chat.send')"
-              @click="handleSend"
-            >
-              <el-icon><Promotion /></el-icon>
-            </el-button>
-          </div>
-          </div>
-        </div>
         </main>
 
         <!-- 工具面板：文件 / 会话观测 -->
@@ -279,32 +123,12 @@
       </div>
     </div>
 
-    <!-- 访客信息弹框：展示当前访客标识 -->
-    <el-dialog v-model="visitorDialogVisible" :title="t('business.chat.visitorInfo')" width="min(520px, 92vw)" append-to-body>
-      <el-descriptions :column="1" border>
-        <el-descriptions-item :label="t('business.chat.visitorId')">
-          <span class="visitor-id">{{ visitorId }}</span>
-        </el-descriptions-item>
-      </el-descriptions>
-      <template #footer>
-        <el-button icon="CopyDocument" @click="copyVisitorId">{{ t('common.copy') }}</el-button>
-        <el-button type="primary" @click="visitorDialogVisible = false">{{ t('modal.confirmButton') }}</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 关于弹框：平台介绍（与管理端帮助中心一致） -->
-    <el-dialog v-model="aboutDialogVisible" :title="t('business.chat.about')" width="min(720px, 92vw)" append-to-body>
-      <div class="about-card">
-        <h2>{{ brandName }}｜{{ t('app.title') }}</h2>
-        <p>{{ t('help.intro') }}</p>
-        <div class="about-actions">
-          <el-button plain icon="Cloudy" @click="openExternal(GITHUB_URL)">{{ t('help.github') }}</el-button>
-          <el-button plain icon="HomeFilled" @click="openExternal(DOCS_URL)">{{ t('help.docs') }}</el-button>
-        </div>
-        <el-divider />
-        <p class="about-footer">Powered by <b>{{ brandName }}</b> v{{ version }}</p>
-      </div>
-    </el-dialog>
+    <!-- 访客信息 / 关于弹框 -->
+    <ChatInfoDialogs
+      v-model:visitorVisible="visitorDialogVisible"
+      v-model:aboutVisible="aboutDialogVisible"
+      :visitor-id="visitorId"
+    />
 
     <!-- 会话附件选择：支持多选，选择后立即上传到工作区 tmp -->
     <input
@@ -320,31 +144,34 @@
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import defaultSettings from '@/default-settings'
-import logo from '@/assets/images/logo.png'
 import { useRoute, useRouter } from 'vue-router'
 import { chatApi } from '../api'
 import { useChatStream } from '../composables/useChatStream'
 import { useChatTheme } from '../composables/useChatTheme'
 import { useChatAttachments } from '../composables/useChatAttachments'
 import { useChatDraft } from '../composables/useChatDraft'
+import { useChatScroll } from '../composables/useChatScroll'
+import { useChatPanels } from '../composables/useChatPanels'
+import { useTouchGestureGuard } from '../composables/useTouchGestureGuard'
 import { useMessageQueue } from '../composables/useMessageQueue'
 import { useSessionTitle } from '../composables/useSessionTitle'
 import { useSessionReconcile } from '../composables/useSessionReconcile'
 import { useSessionStatusRefresh } from '../composables/useSessionStatusRefresh'
 import { UPLOAD_ACCEPT } from '@/utils/fileTypes'
-import MessageTimeline from '../components/MessageTimeline.vue'
 import ConversationRail from '../components/ConversationRail.vue'
-import ChatFileCard from '../components/ChatFileCard.vue'
+import ChatSessionPanel from '../components/ChatSessionPanel.vue'
+import ChatHeader from '../components/ChatHeader.vue'
+import ChatComposer from '../components/ChatComposer.vue'
+import ChatMessageItem from '../components/ChatMessageItem.vue'
+import ChatInfoDialogs from '../components/ChatInfoDialogs.vue'
 import ChatToolPanel from '../components/toolPanel/ChatToolPanel.vue'
 import type { AgentChatInfo, ChatMessage } from '../types'
 import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
 import { appendContent, appendNotice, applyThinking, applyTool, buildMessageSteps, resetLiveTurn } from '../utils/turnSteps'
-import { parseTimeValue } from '../utils/time'
+import { formatMessageTime, parseTimeValue } from '../utils/time'
 import type { ChatStreamHandlers } from '../composables/useChatStream'
 import modal from '@/utils/modal'
 import { copyText } from '@/utils/clipboard'
-import { SvgIcon } from '@/components'
 import { useFullscreen } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
@@ -363,10 +190,6 @@ const uuid = ref<string>(String(route.params.uuid || ''))
 const visitorId = ref<string>('')
 const visitorDialogVisible = ref(false)
 const aboutDialogVisible = ref(false)
-/** 平台外链（与管理端帮助中心一致） */
-const GITHUB_URL = 'https://github.com/xuxueli/xxl-ai'
-const DOCS_URL = 'https://www.xuxueli.com/xxl-ai/'
-const { brandName, version } = defaultSettings
 const agent = ref<AgentChatInfo>()
 
 const sessionList = ref<Session[]>([])
@@ -381,8 +204,6 @@ const { attachments, uploading, addFiles, removeAttachment, clearAttachments } =
   () => uuid.value,
   () => visitorId.value
 )
-/** 右侧工具面板 */
-const toolPanelVisible = ref(false)
 /** 上传 / 工作区变化后递增，通知文件树刷新 */
 const fileRefreshToken = ref(0)
 /** 输入草稿按会话隔离：切换会话时保存旧草稿、载入目标草稿并清空附件 */
@@ -437,30 +258,21 @@ const { statusRefreshDisposed, isSessionRunning, applySessionStatus, syncStatusR
   fetchSessions: async () => (visitorId.value ? (await chatApi.listSession(uuid.value, visitorId.value)).data : null)
 })
 
-/** 是否贴近对话底部（控制「回到底部」按钮显隐与流式自动跟随） */
-const nearBottom = ref(true)
-/** 会话滚动位置：会话 id → scrollTop（切换会话后恢复阅读位置） */
-const scrollCache = new Map<number, number>()
 /** 发送队列：按会话维护待发送消息（纯状态操作，发送编排留在页面） */
-const { currentQueue, drainingSessions, enqueueMessage, queueLabel, shiftQueuedMessage, removeQueuedMessage, clearQueue } =
+const { currentQueue, drainingSessions, enqueueMessage, shiftQueuedMessage, removeQueuedMessage, clearQueue } =
   useMessageQueue(currentSessionId)
 /** 新建对话状态：未建会话，中间区域展示输入框 */
 const newChat = ref(false)
-const newChatInputRef = ref<any>()
+const newChatInputRef = ref<InstanceType<typeof ChatComposer>>()
 /** 底部输入框（编辑用户消息时回填并聚焦） */
-const chatInputRef = ref<any>()
-/** 移动端断点（与管理端布局一致） */
-const mobileMedia = window.matchMedia('(max-width: 992px)')
-/** 窄屏手机断点：低于 600px 时菜单栏与工作栏互斥，平板（600~992px）改为并排占位 */
-const narrowMedia = window.matchMedia('(max-width: 599px)')
-/** 是否移动端：用于遮罩与面板关闭交互 */
-const isMobile = ref(mobileMedia.matches)
-/** 是否窄屏手机：用于菜单栏与工作栏互斥联动 */
-const isNarrow = ref(narrowMedia.matches)
-/** 左侧会话面板折叠状态（移动端初始折叠） */
-const collapsed = ref(isMobile.value)
+const chatInputRef = ref<InstanceType<typeof ChatComposer>>()
 /** 对话标题编辑：编辑态与保存 */
 const { editingSessionId, editingTitle, startEditSessionTitle, saveSessionTitle, cancelSessionTitle } = useSessionTitle()
+/** 响应式布局、滚动与手势防护 */
+const { isMobile, collapsed, toolPanelVisible, closeMobilePanel, togglePanel, toggleToolPanel } = useChatPanels()
+const { nearBottom, saveScrollPosition, restoreScrollPosition, handleScroll, goBottom, followBottom, jumpToBottom, pinBottomAfterAssets } =
+  useChatScroll(chatBodyRef)
+useTouchGestureGuard()
 
 // ---------------------- 初始化逻辑 ----------------------
 
@@ -529,7 +341,7 @@ function handleNewChat() {
   }
   // 离开当前会话：断开前台流（后端继续生成，返回时续传）
   detachStream()
-  saveScrollPosition()
+  saveScrollPosition(currentSessionId.value)
   currentSessionId.value = undefined
   messages.value = []
   newChat.value = true
@@ -540,50 +352,6 @@ function handleNewChat() {
 /** 右上角 Agent 名称区域点击：整体刷新页面 */
 function handleRefresh() {
   window.location.reload()
-}
-
-/** 展开左侧对话面板：与工具面板互斥，先收起工具面板 */
-function openSidebar() {
-  toolPanelVisible.value = false
-  collapsed.value = false
-}
-
-/** 收起左侧对话面板 */
-function collapseSidebar() {
-  collapsed.value = true
-}
-
-/** 折叠/展开左侧对话面板：工具面板打开时点击先收起工具面板并展开左侧菜单 */
-function togglePanel() {
-  if (toolPanelVisible.value) {
-    openSidebar()
-  } else if (collapsed.value) {
-    openSidebar()
-  } else {
-    collapseSidebar()
-  }
-}
-
-/** 移动端关闭会话面板：遮罩点击 / 选中会话后调用 */
-function closeMobilePanel() {
-  if (isMobile.value) collapseSidebar()
-}
-
-/** 展开工具面板：窄屏下与菜单栏互斥，直接收起侧栏且不触发工作栏恢复 */
-function openToolPanel() {
-  if (isNarrow.value && !collapsed.value) {
-    collapsed.value = true
-  }
-  toolPanelVisible.value = true
-}
-
-/** 切换右侧工具面板：顶部开关控制展开 / 折叠 */
-function toggleToolPanel() {
-  if (toolPanelVisible.value) {
-    toolPanelVisible.value = false
-    return
-  }
-  openToolPanel()
 }
 
 /** 打开文件选择框 */
@@ -643,7 +411,7 @@ async function selectSession(sessionId: number) {
   if (sessionId === currentSessionId.value) return
   // 切换会话：断开上一个会话的前台流（后端继续生成，返回时续传）
   detachStream()
-  saveScrollPosition()
+  saveScrollPosition(currentSessionId.value)
   currentSessionId.value = sessionId
   newChat.value = false
   syncUrlSessionId(sessionId)
@@ -1027,37 +795,17 @@ async function requestStop(sessionId: number): Promise<boolean> {
 /** 访客下拉命令：查看访客信息 / 关于平台 */
 function handleVisitorCommand(command: string) {
   if (command === 'visitorInfo') {
-    if (!visitorId.value) return
-    visitorDialogVisible.value = true
+    if (visitorId.value) visitorDialogVisible.value = true
   } else if (command === 'about') {
     aboutDialogVisible.value = true
   }
-}
-
-/** 复制访客标识 */
-async function copyVisitorId() {
-  if (!visitorId.value) return
-  await copyText(visitorId.value)
-  modal.msgSuccess(t('business.chat.copySuccess'))
-}
-
-/** 打开外部链接 */
-function openExternal(url: string) {
-  window.open(url, '_blank')
 }
 
 // ---------------------- 会话消息 ----------------------
 
 /** 消息发送时间：当天仅时分，跨天补充月日（无值返回空） */
 function timeText(msg: ChatMessage) {
-  const timestamp = parseTimeValue(msg.addTime)
-  if (timestamp === undefined) return ''
-  const date = new Date(timestamp)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  const hourMinute = `${pad(date.getHours())}:${pad(date.getMinutes())}`
-  const now = new Date()
-  const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
-  return sameDay ? hourMinute : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${hourMinute}`
+  return formatMessageTime(msg.addTime)
 }
 
 /** 复制消息正文 */
@@ -1092,170 +840,13 @@ function removeMessage(msg: ChatMessage) {
     .catch(() => {})
 }
 
-// ---------------------- 滚动 ----------------------
-
-/** 记录当前会话滚动位置（切换 / 离开会话前调用） */
-function saveScrollPosition() {
-  const el = chatBodyRef.value
-  const sessionId = currentSessionId.value
-  if (!el || !sessionId) return
-  scrollCache.set(sessionId, el.scrollTop)
-}
-
-/** 恢复指定会话滚动位置：无历史记录时定位到底部 */
-async function restoreScrollPosition(sessionId: number) {
-  await nextTick()
-  const el = chatBodyRef.value
-  if (!el) return
-  const top = scrollCache.get(sessionId)
-  if (top === undefined) {
-    nearBottom.value = true
-    el.scrollTop = el.scrollHeight
-    return
-  }
-  el.scrollTop = Math.min(top, el.scrollHeight)
-  nearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
-}
-
-/**
- * 对话区域滚动：计算是否贴近底部
- *   - 非底部（用户上翻阅读中）时显示「回到底部」按钮，流式期间不再强制吸底；
- *   - 贴近底部时保持自动跟随最新内容。
- */
-function handleScroll() {
-  const el = chatBodyRef.value
-  if (!el) return
-  const distance = el.scrollHeight - el.scrollTop - el.clientHeight
-  nearBottom.value = distance < 80
-}
-
-/** 回到对话底部（用户点击「回到底部」按钮，平滑滚动并恢复自动跟随） */
-function goBottom() {
-  const el = chatBodyRef.value
-  if (!el) return
-  nearBottom.value = true
-  smoothScrollBottom(el)
-}
-
-/**
- * 自动跟随底部：仅当用户停留在底部附近时瞬时吸底
- *   - 流式输出逐 chunk 保持贴底，不打断用户上翻阅读。
- */
-async function followBottom() {
-  if (!nearBottom.value) return
-  await jumpToBottom()
-}
-
-/**
- * 立即定位到底部（进入/切换会话、发送消息、刷新恢复）
- *   - 不依赖 nearBottom：这些场景应强制贴底。
- */
-async function jumpToBottom() {
-  nearBottom.value = true
-  await nextTick()
-  const el = chatBodyRef.value
-  if (el) el.scrollTop = el.scrollHeight
-}
-
-/**
- * 资源加载完成后校准吸底
- *   - 刷新进入会话时，Markdown 图片 / 字体等异步加载会撑高正文，首次渲染的滚动高度不完整；
- *   - 仅在用户仍停留在底部附近时校准，避免打断上翻阅读。
- */
-function pinBottomAfterAssets() {
-  const body = chatBodyRef.value
-  if (!body) return
-  const pin = () => {
-    if (nearBottom.value) void jumpToBottom()
-  }
-  // 再等一帧，确保首屏布局稳定
-  requestAnimationFrame(pin)
-  body.querySelectorAll('img').forEach((img) => {
-    if (!img.complete) img.addEventListener('load', pin, { once: true })
-  })
-  if (document.readyState !== 'complete') {
-    window.addEventListener('load', pin, { once: true })
-  }
-}
-
-/**
- * 自定义快速平滑滚动到底部（约 260ms）
- *   - 浏览器默认 smooth 在长距离下偏慢，改用 requestAnimationFrame 控制时长与缓动，快而顺滑；
- *   - easeOutCubic 缓动：先快后慢，观感接近主流聊天工具。
- */
-function smoothScrollBottom(el: HTMLElement) {
-  const targetTop = el.scrollHeight
-  const startTop = el.scrollTop
-  const distance = targetTop - startTop
-  if (distance <= 0) return
-  const duration = 260
-  const startTime = performance.now()
-  const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3)
-  function tick(now: number) {
-    const progress = Math.min((now - startTime) / duration, 1)
-    el.scrollTop = startTop + distance * easeOutCubic(progress)
-    if (progress < 1) {
-      requestAnimationFrame(tick)
-    }
-  }
-  requestAnimationFrame(tick)
-}
-
-// ---------------------- 移动端触摸手势防护 ----------------------
-
-/** 最近一次触摸结束时间：用于双击放大兜底判定 */
-let lastTouchEndTime = 0
-
-/** iOS 手势事件阻止默认行为：禁用双指缩放（旧版 Safari 不识别 touch-action） */
-function preventTouchGesture(event: Event) {
-  event.preventDefault()
-}
-
-/** 双击放大兜底：非可编辑目标 300ms 内连续触摸结束则阻止默认行为（兼容 iOS 13.4 以下） */
-function preventDoubleTapZoom(event: TouchEvent) {
-  const now = Date.now()
-  const target = event.target
-  const editable = target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')
-  if (!editable && now - lastTouchEndTime <= 300) {
-    event.preventDefault()
-  }
-  lastTouchEndTime = now
-}
-
-// ---------------------- 页面初始化 ----------------------
-
-/** 视口跨移动端断点：进入移动端折叠左侧会话并收起右侧工具面板，回到 PC 端展开左侧会话 */
-function handleViewportChange(event: MediaQueryListEvent) {
-  isMobile.value = event.matches
-  // 移动端默认折叠两侧面板：左侧会话滑出、右侧工具面板关闭，避免遮挡正文
-  collapsed.value = event.matches
-  if (event.matches) toolPanelVisible.value = false
-}
-
-/** 视口跨窄屏断点：从平板缩到手机宽度且两栏同时打开时，收起侧栏只保留工作栏 */
-function handleNarrowChange(event: MediaQueryListEvent) {
-  isNarrow.value = event.matches
-  if (event.matches && toolPanelVisible.value && !collapsed.value) {
-    collapsed.value = true
-  }
-}
+// ---------------------- 页面生命周期 ----------------------
 
 onMounted(() => {
-  mobileMedia.addEventListener('change', handleViewportChange)
-  narrowMedia.addEventListener('change', handleNarrowChange)
-  // gesture 事件仅 iOS Safari 触发，touchend 仅触屏触发，桌面端不受影响
-  document.addEventListener('gesturestart', preventTouchGesture, { passive: false })
-  document.addEventListener('gesturechange', preventTouchGesture, { passive: false })
-  document.addEventListener('touchend', preventDoubleTapZoom, { passive: false })
-  init()
+  void init()
 })
 
 onBeforeUnmount(() => {
-  mobileMedia.removeEventListener('change', handleViewportChange)
-  narrowMedia.removeEventListener('change', handleNarrowChange)
-  document.removeEventListener('gesturestart', preventTouchGesture)
-  document.removeEventListener('gesturechange', preventTouchGesture)
-  document.removeEventListener('touchend', preventDoubleTapZoom)
   statusRefreshDisposed.value = true
   stopStatusRefresh()
   stopReconcile()
@@ -1335,222 +926,6 @@ onBeforeUnmount(() => {
   color-scheme: dark;
 }
 
-.session-panel {
-  width: 220px;
-  flex-shrink: 0;
-  height: 100%;
-  background: var(--ac-surface);
-  border-right: 1px solid var(--ac-border);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition:
-    width 0.25s ease,
-    border-right-color 0.25s ease;
-
-  /* 折叠：面板收窄至 0，内容随之隐藏 */
-  &.collapsed {
-    width: 0;
-    border-right-color: transparent;
-  }
-}
-
-.session-header {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--ac-border-soft);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.agent-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.agent-logo {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
-  flex-shrink: 0;
-}
-
-.agent-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* 新建对话：按钮形式，水平居中于左侧面板 */
-.session-actions {
-  display: flex;
-  justify-content: center;
-}
-
-.session-actions .new-chat-btn {
-  width: 100%;
-  font-weight: 500;
-  /* 淡色主题：常态/悬浮/按下均取浅色调，观感柔和；不描边 */
-  --el-button-bg-color: var(--el-color-primary-light-9);
-  --el-button-border-color: transparent;
-  --el-button-text-color: var(--el-color-primary-light-3);
-  --el-button-hover-bg-color: var(--el-color-primary-light-8);
-  --el-button-hover-border-color: transparent;
-  --el-button-hover-text-color: var(--el-color-primary-light-3);
-  --el-button-active-bg-color: var(--el-color-primary-light-8);
-  --el-button-active-border-color: transparent;
-  --el-button-active-text-color: var(--el-color-primary-light-3);
-}
-
-/* 深色：改为实底主色按钮 + 白字，避免浅色调在深色底上发灰 */
-.agent-chat-page.theme-dark .session-actions .new-chat-btn {
-  --el-button-bg-color: var(--el-color-primary);
-  --el-button-border-color: var(--el-color-primary);
-  --el-button-text-color: #fff;
-  --el-button-hover-bg-color: var(--el-color-primary-dark-2);
-  --el-button-hover-border-color: var(--el-color-primary-dark-2);
-  --el-button-hover-text-color: #fff;
-  --el-button-active-bg-color: var(--el-color-primary-dark-3);
-  --el-button-active-border-color: var(--el-color-primary-dark-3);
-  --el-button-active-text-color: #fff;
-}
-
-/* 深色：会话标题编辑输入框显式取页面令牌，避免继承到浅色输入框 */
-.agent-chat-page.theme-dark .session-title-input :deep(.el-input__wrapper) {
-  background-color: var(--ac-input-bg);
-  box-shadow: 0 0 0 1px var(--ac-input-border) inset;
-}
-
-.agent-chat-page.theme-dark .session-title-input :deep(.el-input__inner) {
-  color: var(--ac-text);
-}
-
-.session-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 8px;
-}
-
-.session-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  margin-bottom: 4px;
-  color: var(--ac-text-regular);
-
-  &:hover {
-    background: var(--ac-hover-bg);
-  }
-
-  &.active {
-    background: var(--ac-active-bg);
-    color: var(--el-color-primary);
-  }
-}
-
-/* 深色：选中会话用中性高亮底 + 左侧主色描边，文字提亮，避免色块浑浊 */
-.agent-chat-page.theme-dark .session-item.active {
-  color: var(--ac-text);
-  box-shadow: inset 2px 0 0 var(--el-color-primary);
-}
-
-.session-edit {
-  visibility: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.session-item:hover .session-edit {
-  visibility: visible;
-}
-
-.session-title-input {
-  flex: 1;
-}
-
-.session-title {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-
-/* 会话运行中：标题前呼吸圆点（与本地版保持一致：5px、警告色、1s 闪烁） */
-.session-running {
-  flex-shrink: 0;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--el-color-warning);
-  animation: session-running-pulse 1s ease-in-out infinite;
-}
-
-@keyframes session-running-pulse {
-  0%,
-  100% {
-    opacity: 0.2;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-/* 减少动效偏好下保持静态可见，不做呼吸动画 */
-@media (prefers-reduced-motion: reduce) {
-  .session-running {
-    opacity: 0.55;
-    animation: none;
-  }
-}
-
-.session-del {
-  visibility: hidden;
-  cursor: pointer;
-}
-
-.session-item:hover .session-del {
-  visibility: visible;
-}
-
-/* 左侧面板底部：访客信息 + 全屏切换 */
-.session-footer {
-  flex-shrink: 0;
-  padding: 14px 16px;
-  border-top: 1px solid var(--ac-border-soft);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-/* 底部操作区：主题切换 + 全屏切换，保持同尺寸与间距 */
-.session-footer-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.footer-theme,
-.footer-fullscreen {
-  width: 14px;
-  height: 14px;
-  color: var(--ac-text-regular);
-  cursor: pointer;
-  transition: color 0.2s;
-
-  &:hover {
-    color: var(--el-color-primary);
-  }
-}
-
 /* 右侧工作区：顶部栏 + 对话正文 / 工具面板 */
 .chat-workspace {
   display: flex;
@@ -1581,98 +956,9 @@ onBeforeUnmount(() => {
   background: var(--ac-surface);
 }
 
-.chat-header {
-  height: 50px;
-  flex-shrink: 0;
-  background: var(--ac-surface);
-  border-bottom: 1px solid var(--ac-border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 0 20px;
-  color: var(--ac-text-secondary);
-  font-size: 13px;
-  overflow: hidden;
-}
-
-/* 左侧面板折叠/展开按钮 */
-.panel-toggle {
-  flex-shrink: 0;
-  font-size: 18px;
-  color: var(--ac-text-regular);
-  cursor: pointer;
-  transition: color 0.2s;
-
-  &:hover {
-    color: var(--el-color-primary);
-  }
-}
-
-.chat-intro {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  margin-right: 16px;
-}
-
-/* 右上角工具面板开关 */
-.tool-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ac-text-regular);
-  cursor: pointer;
-  transition:
-    background 0.15s ease,
-    color 0.15s ease;
-}
-
-.tool-toggle svg {
-  width: 16px;
-  height: 16px;
-}
-
-.tool-toggle:hover {
-  background: var(--ac-hover-bg);
-  color: var(--ac-text);
-}
-
-.tool-toggle.active {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-}
-
-/* 会话附件选择：隐藏原生控件，由底部回形针按钮触发 */
+/* 会话附件选择：隐藏原生控件，由输入框回形针按钮触发 */
 .file-input {
   display: none;
-}
-
-.visitor-trigger {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  color: var(--ac-text-regular);
-  font-size: 13px;
-  outline: none;
-
-  .visitor-icon {
-    font-size: 14px;
-  }
-
-  .visitor-arrow {
-    font-size: 11px;
-  }
 }
 
 /* 对话正文容器：包裹滚动区与「回到底部」悬浮按钮 */
@@ -1759,7 +1045,7 @@ onBeforeUnmount(() => {
   margin-bottom: 20vh;
 }
 
-/* 新建对话：Agent名称（大） + 介绍（中） */
+/* 新建对话：Agent 名称（大） + 介绍（中） */
 .chat-new-title {
   text-align: center;
   font-size: 26px;
@@ -1781,263 +1067,11 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-/* 新建对话输入框：与底部输入框共用卡片样式 */
-:deep(.chat-new .el-textarea__inner),
-:deep(.chat-input .el-textarea__inner) {
-  padding: 4px;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  font-size: 14px;
-}
-
-/* 底部输入框：浮层内卡片式输入，宽度与内容列保持一致 */
-.chat-input {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 9;
-  display: flex;
-  justify-content: center;
-  padding: 12px 24px 20px;
-  background: linear-gradient(180deg, transparent 0%, var(--ac-surface) 32%);
-  pointer-events: none;
-}
-
-.chat-input-inner {
-  width: 100%;
-  max-width: var(--chat-column-width);
-  padding: 10px 12px 8px;
-  background: var(--ac-input-bg);
-  border: 1px solid var(--ac-input-border);
-  border-radius: 16px;
-  box-shadow: var(--ac-shadow);
-  pointer-events: auto;
-  transition:
-    border-color 0.2s,
-    background-color 0.2s;
-
-  &:focus-within {
-    background: var(--ac-surface);
-    border-color: var(--el-color-primary);
-  }
-}
-
-.msg-row {
-  display: flex;
-  /* 内容列整体居中：宽屏保持最大宽度，窄屏随容器收缩 */
-  width: 100%;
-  max-width: var(--chat-column-width);
-  margin: 0 auto 20px;
-
-  &.assistant {
-    justify-content: flex-start;
-  }
-
-  &.user {
-    justify-content: flex-end;
-  }
-
-  .msg-body {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-
-  /* 模型回复：宽度占满内容列，左对齐 */
-  &.assistant .msg-body {
-    flex: 1;
-    max-width: 100%;
-  }
-
-  /* 用户输入：靠右对齐，最宽不超过内容列的 80% */
-  &.user .msg-body {
-    align-items: flex-end;
-    max-width: 80%;
-  }
-
-  .msg-bubble {
-    max-width: 100%;
-    border-radius: 12px;
-    font-size: var(--chat-font-base);
-    line-height: 1.75;
-    word-break: break-word;
-    white-space: pre-wrap;
-  }
-
-  &.assistant .msg-bubble {
-    padding: 0;
-    background: transparent;
-    color: var(--chat-text);
-  }
-
-  &.user .msg-bubble {
-    padding: 10px 16px;
-    background: var(--ac-user-bubble);
-    color: var(--chat-text);
-  }
-
-  /* 底部操作：默认隐藏，鼠标悬浮展示（时间 + 复制 / 删除 / 编辑） */
-  .message-actions {
-    margin-top: 4px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    line-height: 1.4;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-  }
-
-  &.user .message-actions {
-    justify-content: flex-end;
-  }
-
-  &:hover .message-actions {
-    opacity: 1;
-  }
-
-  .message-time {
-    font-size: var(--chat-font-xs);
-    color: var(--chat-text-quaternary);
-    user-select: none;
-  }
-
-  .message-actions .action {
-    font-size: var(--chat-font-base);
-    color: var(--chat-text-quaternary);
-    cursor: pointer;
-    transition: color 0.15s ease;
-
-    &:hover {
-      color: var(--el-color-primary);
-    }
-  }
-}
-
-/* 发送队列：多行排队消息，超出内部滚动；不挤压输入框 */
-.chat-queue {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 120px;
-  padding: 2px 0 6px;
-  overflow-y: auto;
-}
-
-.chat-queue-header {
-  padding: 0 2px;
-  font-size: 12px;
-  color: var(--ac-text-secondary);
-}
-
-.chat-queue-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px 4px 8px;
-  border: 1px solid var(--ac-border);
-  border-radius: 8px;
-  background: var(--ac-surface);
-  color: var(--ac-text-regular);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.chat-queue-index {
-  flex-shrink: 0;
-  min-width: 16px;
-  color: var(--ac-text-muted);
-  text-align: center;
-}
-
-.chat-queue-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.chat-queue-remove {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--ac-text-muted);
-  cursor: pointer;
-  transition:
-    color 0.15s ease,
-    background 0.15s ease;
-
-  &:hover {
-    color: var(--ac-text-regular);
-    background: var(--ac-hover-bg);
-  }
-}
-
-.input-footer {
-  margin-top: 8px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-
-  .input-tip {
-    flex: 1;
-    min-width: 0;
-    font-size: 12px;
-    color: var(--ac-text-secondary);
-  }
-}
-
-/* 输入框待发送附件：轻量换行排列 */
-.composer-files {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 6px;
-}
-
-/* 用户消息：正文 + 附件卡片 */
-.user-message {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.user-text {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.message-files {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-/* 触屏设备无 hover：会话编辑/删除按钮常显，避免触屏无法操作 */
-@media (hover: none) {
-  .session-edit,
-  .session-del {
-    visibility: visible;
-  }
-}
-
-/* --- 移动端自适应（与管理端布局一致）：会话面板浮层 + 遮罩，跨断点自动收展 --- */
+/* --- 移动端自适应：会话面板浮层 + 遮罩，跨断点自动收展 --- */
 @media (max-width: 992px) {
   .agent-chat-page {
     position: relative;
-    /* 禁止双击/双指缩放与点击高亮，仅保留单指滚动；旧版 iOS 由脚本手势兜底 */
+    /* 禁止双击 / 双指缩放与点击高亮，仅保留单指滚动；旧版 iOS 由脚本手势兜底 */
     touch-action: pan-x pan-y;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
@@ -2052,55 +1086,13 @@ onBeforeUnmount(() => {
     background: var(--ac-mask);
   }
 
-  .session-panel {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    z-index: 20;
-    width: 220px;
-    padding-top: env(safe-area-inset-top, 0px);
-    transform: translateX(0);
-    transition: transform 0.28s ease;
-
-    &.collapsed {
-      /* 覆盖桌面端收窄逻辑：移动端整体滑出，保留完整面板宽度 */
-      width: 220px;
-      transform: translateX(-100%);
-      border-right-color: transparent;
-      box-shadow: none;
-      pointer-events: none;
-    }
-  }
-
-  .session-list,
   .chat-body {
     overscroll-behavior: contain;
+    padding: 16px calc(12px + env(safe-area-inset-right, 0px)) 16px calc(12px + env(safe-area-inset-left, 0px));
   }
 
   .chat-panel {
     --chat-input-reserve: 150px;
-  }
-
-  .chat-header {
-    height: calc(50px + env(safe-area-inset-top, 0px));
-    padding: env(safe-area-inset-top, 0px) calc(12px + env(safe-area-inset-right, 0px)) 0
-      calc(12px + env(safe-area-inset-left, 0px));
-  }
-
-  .chat-body {
-    padding: 16px calc(12px + env(safe-area-inset-right, 0px)) 16px calc(12px + env(safe-area-inset-left, 0px));
-  }
-
-  .chat-input {
-    padding: 8px calc(12px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px))
-      calc(12px + env(safe-area-inset-left, 0px));
-  }
-
-  /* iOS 聚焦字号小于 16px 的输入框会自动放大页面，移动端会话输入统一 16px */
-  :deep(.el-textarea__inner),
-  :deep(.el-input__inner) {
-    font-size: 16px;
   }
 
   .chat-new-title {
@@ -2112,7 +1104,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 手机 / 窄屏（缩放）：工作栏展开时正文区全屏展示，隐藏会话列表与对话正文/输入框；顶部栏与 PC 一致 */
+/* 窄屏：工作栏展开时正文区全屏展示，隐藏会话列表与对话正文 / 输入框 */
 @media (max-width: 992px) {
   .agent-chat-page.tool-open {
     .session-panel,
@@ -2120,39 +1112,5 @@ onBeforeUnmount(() => {
       display: none;
     }
   }
-}
-
-/* 访客信息弹框：访客标识 */
-.visitor-id {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  word-break: break-all;
-  color: var(--ac-text);
-}
-
-/* 关于弹框：平台介绍 */
-.about-card {
-  color: var(--ac-text-regular);
-
-  h2 {
-    margin: 0 0 12px;
-    font-size: 20px;
-    font-weight: 400;
-    color: var(--ac-text);
-  }
-
-  p {
-    margin: 0 0 14px;
-    line-height: 1.7;
-  }
-}
-
-.about-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.about-footer {
-  font-size: 13px;
-  color: var(--ac-text-secondary);
 }
 </style>

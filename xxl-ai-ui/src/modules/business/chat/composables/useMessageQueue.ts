@@ -38,11 +38,6 @@ export function useMessageQueue(currentSessionId: Ref<number | undefined>) {
     writeQueue(sessionId, [...(sendQueues.value[sessionId] ?? []), { id: `q-${++queueSeq.value}`, text, attachments }])
   }
 
-  /** 队列预览文案：正文优先，仅有附件时取首个文件名 */
-  function queueLabel(item: QueuedMessage): string {
-    return item.text || item.attachments[0]?.name || ''
-  }
-
   /** 出队：取走队首 */
   function shiftQueuedMessage(sessionId: number): QueuedMessage | undefined {
     const queue = sendQueues.value[sessionId]
@@ -71,7 +66,6 @@ export function useMessageQueue(currentSessionId: Ref<number | undefined>) {
     currentQueue,
     drainingSessions,
     enqueueMessage,
-    queueLabel,
     shiftQueuedMessage,
     removeQueuedMessage,
     clearQueue

@@ -13,3 +13,15 @@ export function parseTimeValue(value?: string): number | undefined {
   const fallback = new Date(value.replace(/-/g, '/').replace('T', ' ').replace(/\.\d+/, '')).getTime()
   return Number.isNaN(fallback) ? undefined : fallback
 }
+
+/** 消息发送时间：当天仅时分，跨天补充月日（无值返回空） */
+export function formatMessageTime(value?: string): string {
+  const timestamp = parseTimeValue(value)
+  if (timestamp === undefined) return ''
+  const date = new Date(timestamp)
+  const pad = (part: number) => String(part).padStart(2, '0')
+  const hourMinute = `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  const now = new Date()
+  const sameDay = date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
+  return sameDay ? hourMinute : `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${hourMinute}`
+}
