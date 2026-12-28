@@ -29,15 +29,17 @@ import { t } from '@/i18n'
 import { ElImageViewer } from 'element-plus'
 import { renderMarkdown } from '@/utils/markdown'
 import { onCodeBlockClick, restoreCodeBlockState } from '@/utils/codeBlock'
-import { computed, createVNode, onBeforeUnmount, onBeforeUpdate, onMounted, ref, render as renderVNode, watch } from 'vue'
-import type { VNode } from 'vue'
+import { useMarkdownBlockHydrator } from '@/composables/useMarkdownBlockHydrator'
+import { computed, onBeforeUnmount, onBeforeUpdate, onMounted, ref, watch } from 'vue'
 import type Hls from 'hls.js'
-import MarkdownEChart from './MarkdownEChart.vue'
 
 const props = defineProps<{ content: string; fileLinkBase?: string }>()
 
 /** 渲染结果（按内容缓存，流式刷新不重复解析）；fileLinkBase 存在时把固定前缀地址转换为挂载地址 */
 const html = computed(() => renderMarkdown(props.content, { fileLinkBase: props.fileLinkBase }))
+
+/** Markdown 自定义块挂载器：按全局插件注册表挂载/回收占位元素对应的组件 */
+const { hydrate: hydrateBlocks, unmount: unmountBlocks } = useMarkdownBlockHydrator()
 
 /** 渲染容器：HLS 挂载与错误兜底的根节点 */
 const root = ref<HTMLElement | null>(null)
@@ -46,8 +48,6 @@ const root = ref<HTMLElement | null>(null)
 const hlsPlayers = new Map<HTMLVideoElement, Hls>()
 /** 正在异步加载 hls.js 的元素，避免重复初始化 */
 const hlsPending = new Set<HTMLVideoElement>()
-/** ECharts 挂载结果：占位元素 → 组件 vnode（v-html 重建后按连接状态回收） */
-const echartMounts = new Map<HTMLElement, VNode>()
 
 /** 图片预览态：urls 为当前容器内全部图片，index 为点击项 */
 const preview = ref<{ urls: string[]; index: number } | null>(null)
@@ -188,42 +188,20 @@ async function hydrateHls(): Promise<void> {
   }
 }
 
-/** 挂载 ECharts：v-html 生成的占位容器按 data 属性挂载图表组件，回收已被替换的旧实例 */
-function hydrateECharts(): void {
-  const container = root.value
-  if (!container) return
-  /* 回收已被 v-html 替换掉的图表组件实例：触发其 onBeforeUnmount 以销毁 ECharts 与监听 */
-  echartMounts.forEach((vnode, element) => {
-    if (!element.isConnected || !container.contains(element)) {
-      renderVNode(null, element)
-      echartMounts.delete(element)
-    }
-  })
-  container.querySelectorAll<HTMLElement>('.md-echart').forEach((element) => {
-    if (echartMounts.has(element)) return
-    const pending = element.dataset.echartsPending === 'true'
-    const code = element.dataset.echartsCode ?? ''
-    const vnode = createVNode(MarkdownEChart, { code, pending })
-    renderVNode(vnode, element)
-    echartMounts.set(element, vnode)
-  })
-}
-
-/* 内容更新后（含流式）恢复代码块交互态与滚动位置，并重新挂载 HLS 与 ECharts：flush post 确保 DOM 已替换完成 */
+/* 内容更新后（含流式）恢复代码块交互态与滚动位置，并重新挂载 HLS 与自定义块：flush post 确保 DOM 已替换完成 */
 watch(html, () => {
   restoreCodeBlock()
   void hydrateHls()
-  hydrateECharts()
+  hydrateBlocks(root.value)
 }, { flush: 'post' })
 onMounted(() => {
   void hydrateHls()
-  hydrateECharts()
+  hydrateBlocks(root.value)
 })
 onBeforeUnmount(() => {
   hlsPlayers.forEach((instance) => instance.destroy())
   hlsPlayers.clear()
-  echartMounts.forEach((vnode, element) => renderVNode(null, element))
-  echartMounts.clear()
+  unmountBlocks()
 })
 </script>
 

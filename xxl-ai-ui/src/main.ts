@@ -15,6 +15,9 @@ import router from '@/router'
 import store from '@/store'
 import directive from '@/directive'
 
+// Markdown 自定义块插件：一行引入全部（ECharts / Mermaid 等）
+import '@/components/MarkdownBlocks'
+
 // 全局资源
 import '@/assets/styles/index.scss'
 import 'virtual:svg-icons-register'

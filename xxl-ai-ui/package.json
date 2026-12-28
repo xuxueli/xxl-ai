@@ -36,6 +36,7 @@
     "katex": "0.18.11",
     "marked": "18.4.2",
     "marked-katex-extension": "5.1.13",
+    "mermaid": "13.0.0",
     "nprogress": "0.2.0",
     "pinia": "4.1.1",
     "sortablejs": "1.15.7",

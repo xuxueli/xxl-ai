@@ -303,7 +303,204 @@ function readSingleQuoted(text: string, start: number): { value: string; next: n
   return { value: `"${value}"`, next: index }
 }
 
-/* 将 JS 对象字面量转换为 JSON：补键名引号、单引号字符串转双引号、undefined 转 null */
+/* 函数值占位标记：模型常在 formatter 中输出 JS 函数，解析时替换为标记，解析后移除该属性 */
+const UNSUPPORTED_FUNCTION = '@@xxl-ai-unsupported-function@@'
+
+/* 跳过字符串字面量：从引号处开始，返回到闭合引号之后的下标 */
+function skipQuotedLiteral(text: string, start: number): number {
+  const quote = text[start]
+  let index = start + 1
+  while (index < text.length) {
+    const char = text[index]
+    if (char === '\\') {
+      index += 2
+      continue
+    }
+    index++
+    if (char === quote) {
+      break
+    }
+  }
+  return index
+}
+
+/* 查找配对括号下标（忽略字符串内括号）；未找到返回 -1 */
+function findMatchingBracket(text: string, openIndex: number): number {
+  const open = text[openIndex]
+  const close = open === '(' ? ')' : open === '[' ? ']' : '}'
+  let depth = 0
+  let index = openIndex
+  while (index < text.length) {
+    const char = text[index]
+    if (char === '"' || char === "'" || char === '`') {
+      index = skipQuotedLiteral(text, index)
+      continue
+    }
+    if (char === open) {
+      depth++
+    } else if (char === close) {
+      depth--
+      if (depth === 0) {
+        return index
+      }
+    }
+    index++
+  }
+  return -1
+}
+
+/* 跳过 function 函数表达式：返回函数结束后的下标，非函数表达式返回 null */
+function skipFunctionExpression(text: string, start: number): number | null {
+  const keyword = /^function\b/.exec(text.slice(start))
+  if (!keyword) {
+    return null
+  }
+  let cursor = start + keyword[0].length
+  while (cursor < text.length && /\s/.test(text[cursor])) {
+    cursor++
+  }
+  const nameMatch = /^[A-Za-z_$][\w$]*/.exec(text.slice(cursor))
+  if (nameMatch) {
+    cursor += nameMatch[0].length
+    while (cursor < text.length && /\s/.test(text[cursor])) {
+      cursor++
+    }
+  }
+  if (text[cursor] !== '(') {
+    return null
+  }
+  const paramsEnd = findMatchingBracket(text, cursor)
+  if (paramsEnd < 0) {
+    return null
+  }
+  cursor = paramsEnd + 1
+  while (cursor < text.length && /\s/.test(text[cursor])) {
+    cursor++
+  }
+  if (text[cursor] !== '{') {
+    return null
+  }
+  const bodyEnd = findMatchingBracket(text, cursor)
+  return bodyEnd < 0 ? null : bodyEnd + 1
+}
+
+/* 跳过箭头函数表达式体：块体按括号配对跳过，表达式体扫描到顶层分隔符 */
+function skipArrowBody(text: string, start: number): number {
+  let cursor = start
+  while (cursor < text.length && /\s/.test(text[cursor])) {
+    cursor++
+  }
+  if (text[cursor] === '{') {
+    const bodyEnd = findMatchingBracket(text, cursor)
+    return bodyEnd < 0 ? text.length : bodyEnd + 1
+  }
+  let parenDepth = 0
+  let braceDepth = 0
+  let bracketDepth = 0
+  while (cursor < text.length) {
+    const char = text[cursor]
+    if (char === '"' || char === "'" || char === '`') {
+      cursor = skipQuotedLiteral(text, cursor)
+      continue
+    }
+    if (char === '(') {
+      parenDepth++
+    } else if (char === ')') {
+      if (parenDepth === 0 && braceDepth === 0 && bracketDepth === 0) {
+        break
+      }
+      parenDepth = Math.max(0, parenDepth - 1)
+    } else if (char === '{') {
+      braceDepth++
+    } else if (char === '}') {
+      if (parenDepth === 0 && braceDepth === 0 && bracketDepth === 0) {
+        break
+      }
+      braceDepth = Math.max(0, braceDepth - 1)
+    } else if (char === '[') {
+      bracketDepth++
+    } else if (char === ']') {
+      if (parenDepth === 0 && braceDepth === 0 && bracketDepth === 0) {
+        break
+      }
+      bracketDepth = Math.max(0, bracketDepth - 1)
+    } else if (char === ',' && parenDepth === 0 && braceDepth === 0 && bracketDepth === 0) {
+      break
+    }
+    cursor++
+  }
+  return cursor
+}
+
+/* 跳过箭头函数（含 async 写法）：返回函数结束后的下标，非箭头函数返回 null */
+function skipArrowFunction(text: string, start: number): number | null {
+  let cursor = start
+  const asyncMatch = /^async\b/.exec(text.slice(cursor))
+  if (asyncMatch) {
+    let next = cursor + asyncMatch[0].length
+    while (next < text.length && /\s/.test(text[next])) {
+      next++
+    }
+    const functionEnd = skipFunctionExpression(text, next)
+    if (functionEnd !== null) {
+      return functionEnd
+    }
+    cursor = next
+  }
+  if (text[cursor] === '(') {
+    const paramsEnd = findMatchingBracket(text, cursor)
+    if (paramsEnd < 0) {
+      return null
+    }
+    let arrow = paramsEnd + 1
+    while (arrow < text.length && /\s/.test(text[arrow])) {
+      arrow++
+    }
+    if (text[arrow] !== '=' || text[arrow + 1] !== '>') {
+      return null
+    }
+    return skipArrowBody(text, arrow + 2)
+  }
+  const identMatch = /^[A-Za-z_$][\w$]*/.exec(text.slice(cursor))
+  if (!identMatch) {
+    return null
+  }
+  let arrow = cursor + identMatch[0].length
+  while (arrow < text.length && /\s/.test(text[arrow])) {
+    arrow++
+  }
+  if (text[arrow] !== '=' || text[arrow + 1] !== '>') {
+    return null
+  }
+  return skipArrowBody(text, arrow + 2)
+}
+
+/* 移除函数占位标记：解析后删除对应属性或数组项，未支持的回调回退 ECharts 默认行为 */
+function removeUnsupportedFunctions(value: unknown): void {
+  if (Array.isArray(value)) {
+    for (let index = value.length - 1; index >= 0; index--) {
+      if (value[index] === UNSUPPORTED_FUNCTION) {
+        value.splice(index, 1)
+      } else {
+        removeUnsupportedFunctions(value[index])
+      }
+    }
+    return
+  }
+  if (!value || typeof value !== 'object') {
+    return
+  }
+  const record = value as Record<string, unknown>
+  Object.keys(record).forEach((key) => {
+    if (record[key] === UNSUPPORTED_FUNCTION) {
+      delete record[key]
+    } else {
+      removeUnsupportedFunctions(record[key])
+    }
+  })
+}
+
+/* 将 JS 对象字面量转换为 JSON：补键名引号、单引号字符串转双引号、undefined 转 null、函数值转占位标记 */
 function convertJsObjectToJson(text: string): string {
   let result = ''
   let index = 0
@@ -324,6 +521,18 @@ function convertJsObjectToJson(text: string): string {
     if (char === '`') {
       /* 模板字符串无法安全求值：整段转换失败，由调用方走错误降级 */
       throw new Error('template literal')
+    }
+    const functionEnd = skipFunctionExpression(text, index)
+    if (functionEnd !== null) {
+      result += JSON.stringify(UNSUPPORTED_FUNCTION)
+      index = functionEnd
+      continue
+    }
+    const arrowEnd = skipArrowFunction(text, index)
+    if (arrowEnd !== null) {
+      result += JSON.stringify(UNSUPPORTED_FUNCTION)
+      index = arrowEnd
+      continue
     }
     if (/[A-Za-z_$]/.test(char)) {
       const match = /^[A-Za-z_$][\w$]*/.exec(text.slice(index))
@@ -433,6 +642,8 @@ export function parseEChartsOption(code: string): EChartsCoreOption {
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(t('business.chat.echart.invalidConfig'))
   }
+  /* 移除不支持的函数回调：不执行配置内 JS，降级为 ECharts 默认交互 */
+  removeUnsupportedFunctions(parsed)
   const option = parsed as Record<string, unknown>
   validateSeries(option)
   sanitizeOptionTooltip(option)

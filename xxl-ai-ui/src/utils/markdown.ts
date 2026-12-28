@@ -11,7 +11,8 @@ import markedKatex from 'marked-katex-extension'
 import hljs from 'highlight.js/lib/common'
 import DOMPurify from 'dompurify'
 import { t } from '@/i18n'
-import { extensionOf } from '@/utils/fileTypes'
+import { extensionOf, isImageName } from '@/utils/fileTypes'
+import { markdownBlocksSignature, markPendingBlockFence, renderMarkdownBlockFence } from '@/utils/markdownBlocks'
 
 /* 单块代码高亮长度上限：超过则跳过着色，避免超大代码块卡顿 */
 const MAX_HIGHLIGHT_LENGTH = 20000
@@ -127,50 +128,6 @@ export function normalizeLanguage(language: string): string {
   const lower = (language ?? '').toLowerCase()
   const aliased = LANGUAGE_ALIAS[lower]
   return aliased === undefined ? lower : aliased
-}
-
-/* ECharts 代码块语言标识（兼容 echart 简写） */
-const ECHARTS_LANGUAGE = 'echarts'
-const ECHARTS_PENDING_LANGUAGE = 'echarts-pending'
-
-/* 是否为 ECharts 图表代码块 */
-function isEChartsLanguage(language: string): boolean {
-  const lower = (language ?? '').trim().toLowerCase()
-  return lower === ECHARTS_LANGUAGE || lower === 'echart'
-}
-
-/*
- * 流式输出时 ECharts 代码围栏可能尚未闭合：把未闭合围栏的语言临时改为 echarts-pending，
- * 由渲染器输出加载占位；围栏闭合后再按正常图表代码块渲染。
- */
-function markPendingEChartsFence(source: string): string {
-  const lines = source.split('\n')
-  let open: { char: string; length: number; lineIndex: number; language: string } | null = null
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index]
-    if (!open) {
-      const match = /^\s*(`{3,}|~{3,})[ \t]*([^\s`]*)/.exec(line)
-      if (match) {
-        open = {
-          char: match[1][0],
-          length: match[1].length,
-          lineIndex: index,
-          language: match[2] ?? ''
-        }
-      }
-      continue
-    }
-    const closeMatch = /^\s*(`{3,}|~{3,})\s*$/.exec(line)
-    if (closeMatch && closeMatch[1][0] === open.char && closeMatch[1].length >= open.length) {
-      open = null
-    }
-  }
-  if (!open || !isEChartsLanguage(open.language)) {
-    return source
-  }
-  const line = lines[open.lineIndex]
-  lines[open.lineIndex] = line.replace(open.language, ECHARTS_PENDING_LANGUAGE)
-  return lines.join('\n')
 }
 
 /* 写入缓存：超过上限时按插入顺序淘汰最早一条 */
@@ -450,13 +407,13 @@ function rewriteWorkspaceHtml(html: string, base: string): string {
 }
 
 /* 固定前缀链接 → 文件卡片（预览 + 下载） */
-function workspaceFileCard(token: Tokens.Link, base: string): string {
-  const href = (token.href ?? '').trim()
+function workspaceFileCard(hrefValue: string, linkText: string, base: string): string {
+  const href = (hrefValue ?? '').trim()
   const relative = workspaceRelativeOf(href)
   if (!relative || !base) {
     return ''
   }
-  const text = decodeFileName((token.text ?? '').trim())
+  const text = decodeFileName((linkText ?? '').trim())
   const name = text && extensionOf(text)
     ? text
     : decodeFileName(relative.split('/').pop() ?? '')
@@ -488,17 +445,15 @@ class MarkdownRenderer extends Renderer {
     this.fileLinkBase = fileLinkBase
   }
 
-  /* 代码块：ECharts 图表输出挂载容器；其余输出语言标签 + 复制按钮头部 + 高亮正文 */
+  /* 代码块：命中自定义块插件输出通用占位容器；其余输出语言标签 + 复制按钮头部 + 高亮正文 */
   code({ text, lang }: Tokens.Code): string {
     const info = (lang ?? '').trim()
     /* 信息串首词为语言标识（如 ```ts） */
     const rawLanguage = info.split(/\s+/)[0] ?? ''
-    /* ECharts 配置代码块：交由 MarkdownEChart 组件解析渲染 */
-    if (rawLanguage.toLowerCase() === ECHARTS_PENDING_LANGUAGE) {
-      return '<div class="md-echart" data-echarts-pending="true"></div>'
-    }
-    if (isEChartsLanguage(rawLanguage)) {
-      return `<div class="md-echart" data-echarts-code="${escapeHtml(text.trim())}"></div>`
+    /* 自定义块插件优先接管对应围栏语言，普通代码块行为保持不变 */
+    const blockHtml = renderMarkdownBlockFence(info, text)
+    if (blockHtml !== null) {
+      return blockHtml
     }
     const language = normalizeLanguage(rawLanguage)
     /* 超长代码块跳过着色，仅做 HTML 转义；无语言标注时尝试自动识别 */
@@ -541,10 +496,18 @@ class MarkdownRenderer extends Renderer {
 
   /* 图片：音视频文件渲染原生播放器，图片补懒加载与异步解码；工作区相对路径补挂载地址 */
   image({ href, title, text }: Tokens.Image): string {
+    const relative = workspaceRelativeOf(href)
     const src = workspaceUrlOf(href, this.fileLinkBase) || href
     const info = mediaInfoOf(src, [text ?? '', title ?? ''])
     if (info) {
       return mediaPlayer(info, src, text ?? '', title ?? '')
+    }
+    /* 工作区非图片文件误用图片语法时降级为文件卡片，避免出现破图占位 */
+    if (relative && !isImageName(relative)) {
+      const fileCard = workspaceFileCard(href, text ?? '', this.fileLinkBase)
+      if (fileCard) {
+        return fileCard
+      }
     }
     const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
     return `<img class="md-image" src="${escapeHtml(src)}" alt="${escapeHtml(text ?? '')}"${titleAttr} loading="lazy" decoding="async">`
@@ -565,7 +528,7 @@ class MarkdownRenderer extends Renderer {
     if (info) {
       return mediaPlayer(info, workspaceUrlOf(token.href, this.fileLinkBase) || token.href, token.text ?? '', token.title ?? '')
     }
-    const fileCard = workspaceFileCard(token, this.fileLinkBase)
+    const fileCard = workspaceFileCard(token.href, token.text ?? '', this.fileLinkBase)
     if (fileCard) {
       return fileCard
     }
@@ -577,7 +540,7 @@ class MarkdownRenderer extends Renderer {
   }
 }
 
-/* 解析器工厂：GFM + 公式（$...$ / $$...$$，非标准写法也兼容）；文件卡片模式按下载地址前缀缓存 */
+/* 解析器工厂：GFM + 公式（$...$ / $$...$$，非标准写法也兼容）；按文件地址前缀与插件签名缓存 */
 function createMarked(fileLinkBase = ''): Marked {
   const parser = new Marked({ gfm: true, breaks: true })
   /* 渲染增强实例需经 setOptions 注入：构造函数会按自有属性拷贝，类方法无法被覆盖 */
@@ -586,8 +549,18 @@ function createMarked(fileLinkBase = ''): Marked {
   return parser
 }
 
-const marked = createMarked()
-const fileCardMarkedCache = new Map<string, Marked>()
+const markedCache = new Map<string, Marked>()
+
+/* 取解析器实例：文件地址前缀或插件注册变化时使用独立实例 */
+function markedOf(fileLinkBase: string, blocksKey: string): Marked {
+  const key = `${fileLinkBase}\u0000${blocksKey}`
+  let parser = markedCache.get(key)
+  if (!parser) {
+    parser = createMarked(fileLinkBase)
+    markedCache.set(key, parser)
+  }
+  return parser
+}
 
 /* KaTeX 的 MathML 标注（公式原文，供读屏使用）默认会被剔除，显式放行 */
 const PURIFY_OPTIONS = {
@@ -646,7 +619,9 @@ export function renderMarkdown(text: string, options?: { fileLinkBase?: string }
     return ''
   }
   const fileLinkBase = options?.fileLinkBase ?? ''
-  const cacheKey = fileLinkBase ? `${fileLinkBase}\u0000${source}` : source
+  /* 插件签名参与缓存键：动态注册/注销插件后自动失效旧缓存 */
+  const blocksKey = markdownBlocksSignature()
+  const cacheKey = `${blocksKey}\u0000${fileLinkBase ? `${fileLinkBase}\u0000${source}` : source}`
   const cached = RENDER_CACHE.get(cacheKey)
   if (cached !== undefined) {
     /* 命中后刷新顺序，保持 LRU 语义 */
@@ -654,14 +629,10 @@ export function renderMarkdown(text: string, options?: { fileLinkBase?: string }
     RENDER_CACHE.set(cacheKey, cached)
     return cached
   }
-  let parser = marked
-  if (fileLinkBase) {
-    parser = fileCardMarkedCache.get(fileLinkBase) ?? createMarked(fileLinkBase)
-    fileCardMarkedCache.set(fileLinkBase, parser)
-  }
+  const parser = markedOf(fileLinkBase, blocksKey)
   let html: string
   try {
-    html = DOMPurify.sanitize(parser.parse(markPendingEChartsFence(source)) as string, PURIFY_OPTIONS)
+    html = DOMPurify.sanitize(parser.parse(markPendingBlockFence(source)) as string, PURIFY_OPTIONS)
   } catch {
     /* 解析/消毒异常时退化为纯文本，避免整块渲染失败导致界面空白 */
     html = `<pre class="md-render-fallback">${escapeHtml(source.slice(0, RENDER_CACHE_MAX_LENGTH))}</pre>`
