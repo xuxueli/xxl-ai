@@ -129,6 +129,50 @@ export function normalizeLanguage(language: string): string {
   return aliased === undefined ? lower : aliased
 }
 
+/* ECharts 代码块语言标识（兼容 echart 简写） */
+const ECHARTS_LANGUAGE = 'echarts'
+const ECHARTS_PENDING_LANGUAGE = 'echarts-pending'
+
+/* 是否为 ECharts 图表代码块 */
+function isEChartsLanguage(language: string): boolean {
+  const lower = (language ?? '').trim().toLowerCase()
+  return lower === ECHARTS_LANGUAGE || lower === 'echart'
+}
+
+/*
+ * 流式输出时 ECharts 代码围栏可能尚未闭合：把未闭合围栏的语言临时改为 echarts-pending，
+ * 由渲染器输出加载占位；围栏闭合后再按正常图表代码块渲染。
+ */
+function markPendingEChartsFence(source: string): string {
+  const lines = source.split('\n')
+  let open: { char: string; length: number; lineIndex: number; language: string } | null = null
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    if (!open) {
+      const match = /^\s*(`{3,}|~{3,})[ \t]*([^\s`]*)/.exec(line)
+      if (match) {
+        open = {
+          char: match[1][0],
+          length: match[1].length,
+          lineIndex: index,
+          language: match[2] ?? ''
+        }
+      }
+      continue
+    }
+    const closeMatch = /^\s*(`{3,}|~{3,})\s*$/.exec(line)
+    if (closeMatch && closeMatch[1][0] === open.char && closeMatch[1].length >= open.length) {
+      open = null
+    }
+  }
+  if (!open || !isEChartsLanguage(open.language)) {
+    return source
+  }
+  const line = lines[open.lineIndex]
+  lines[open.lineIndex] = line.replace(open.language, ECHARTS_PENDING_LANGUAGE)
+  return lines.join('\n')
+}
+
 /* 写入缓存：超过上限时按插入顺序淘汰最早一条 */
 function cachePut(cache: Map<string, string>, key: string, value: string, max: number): void {
   if (cache.size >= max) {
@@ -444,11 +488,18 @@ class MarkdownRenderer extends Renderer {
     this.fileLinkBase = fileLinkBase
   }
 
-  /* 代码块：语言标签 + 复制按钮头部 + 高亮正文 */
+  /* 代码块：ECharts 图表输出挂载容器；其余输出语言标签 + 复制按钮头部 + 高亮正文 */
   code({ text, lang }: Tokens.Code): string {
     const info = (lang ?? '').trim()
     /* 信息串首词为语言标识（如 ```ts） */
     const rawLanguage = info.split(/\s+/)[0] ?? ''
+    /* ECharts 配置代码块：交由 MarkdownEChart 组件解析渲染 */
+    if (rawLanguage.toLowerCase() === ECHARTS_PENDING_LANGUAGE) {
+      return '<div class="md-echart" data-echarts-pending="true"></div>'
+    }
+    if (isEChartsLanguage(rawLanguage)) {
+      return `<div class="md-echart" data-echarts-code="${escapeHtml(text.trim())}"></div>`
+    }
     const language = normalizeLanguage(rawLanguage)
     /* 超长代码块跳过着色，仅做 HTML 转义；无语言标注时尝试自动识别 */
     const body =
@@ -610,7 +661,7 @@ export function renderMarkdown(text: string, options?: { fileLinkBase?: string }
   }
   let html: string
   try {
-    html = DOMPurify.sanitize(parser.parse(source) as string, PURIFY_OPTIONS)
+    html = DOMPurify.sanitize(parser.parse(markPendingEChartsFence(source)) as string, PURIFY_OPTIONS)
   } catch {
     /* 解析/消毒异常时退化为纯文本，避免整块渲染失败导致界面空白 */
     html = `<pre class="md-render-fallback">${escapeHtml(source.slice(0, RENDER_CACHE_MAX_LENGTH))}</pre>`
