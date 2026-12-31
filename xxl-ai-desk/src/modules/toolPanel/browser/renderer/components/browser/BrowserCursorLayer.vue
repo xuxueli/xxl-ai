@@ -94,8 +94,8 @@ const cursorStyle = computed(() => ({
 
 const boxStyle = computed(() => {
   const box = cursor.value?.box
-  /* 轮廓只在动作执行中展示：结束后页面可能已跳转，避免高亮停留在旧位置 */
-  if (!box || !busy.value) {
+  /* 轮廓在执行中与结果反馈期间展示；导航 / 归位时状态清空不再显示 */
+  if (!box || (!busy.value && !cursor.value?.result)) {
     return null
   }
   return {
@@ -103,6 +103,26 @@ const boxStyle = computed(() => {
     top: `${box.y}px`,
     width: `${box.width}px`,
     height: `${box.height}px`
+  }
+})
+
+/* 瞬移残影：从旧位置到新位置画一条渐隐轨迹 */
+const trailStyle = computed(() => {
+  const trail = cursor.value?.trail
+  if (!trail) {
+    return null
+  }
+  const dx = trail.x2 - trail.x1
+  const dy = trail.y2 - trail.y1
+  const length = Math.hypot(dx, dy)
+  if (length < 1) {
+    return null
+  }
+  return {
+    left: `${trail.x1}px`,
+    top: `${trail.y1}px`,
+    width: `${length}px`,
+    transform: `rotate(${(Math.atan2(dy, dx) * 180) / Math.PI}deg)`
   }
 })
 
@@ -122,8 +142,19 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
 
 <template>
   <div ref="layerRef" class="browser-cursor-layer">
+    <span
+      v-if="trailStyle"
+      :key="cursor?.trail?.key"
+      class="cursor-trail"
+      :style="trailStyle"
+    ></span>
     <Transition name="cursor-fade">
-      <span v-if="boxStyle" class="target-box" :style="boxStyle"></span>
+      <span
+        v-if="boxStyle"
+        class="target-box"
+        :class="{ 'is-ok': cursor?.result === 'ok', 'is-error': cursor?.result === 'error' }"
+        :style="boxStyle"
+      ></span>
     </Transition>
     <span
       v-if="cursor && cursor.ripple > 0 && cursor.kind === 'click'"
@@ -134,7 +165,16 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
     <span
       v-if="show"
       class="cursor"
-      :class="[`kind-${cursor?.kind}`, { instant, busy }]"
+      :class="[
+        `kind-${cursor?.kind}`,
+        {
+          instant: instant || cursor?.snap,
+          snap: cursor?.snap,
+          busy,
+          'result-ok': cursor?.result === 'ok',
+          'result-error': cursor?.result === 'error'
+        }
+      ]"
       :style="cursorStyle"
     >
       <!-- 常驻光晕：让指针在任意页面上都能被看到 -->
@@ -250,6 +290,9 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
         >
           <span class="status-dot"></span>
           <span class="status-text">{{ cursor.status }}</span>
+          <span v-if="cursor?.progress" class="status-progress">
+            {{ cursor.progress.current }}/{{ cursor.progress.total }}
+          </span>
         </span>
       </Transition>
     </span>
@@ -287,6 +330,33 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   transition: all var(--desk-motion-fast) ease-out;
 }
 
+.target-box.is-ok {
+  border-color: var(--desk-success);
+  background: color-mix(in srgb, var(--desk-success) 14%, transparent);
+  box-shadow:
+    0 0 0 3px var(--desk-agent-contrast),
+    0 0 0 8px color-mix(in srgb, var(--desk-success) 30%, transparent);
+}
+
+.target-box.is-error {
+  border-color: var(--desk-danger);
+  background: color-mix(in srgb, var(--desk-danger) 16%, transparent);
+  box-shadow:
+    0 0 0 3px var(--desk-agent-contrast),
+    0 0 0 8px color-mix(in srgb, var(--desk-danger) 32%, transparent);
+}
+
+/* 瞬移残影：短渐隐，不阻塞动作 */
+.cursor-trail {
+  position: absolute;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  transform-origin: left center;
+  background: linear-gradient(90deg, transparent 0%, var(--desk-agent-accent) 100%);
+  animation: cursor-trail 220ms ease-out forwards;
+}
+
 /* 点击涟漪：大一点，便于看清落点 */
 .click-ripple {
   position: absolute;
@@ -311,21 +381,45 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
     drop-shadow(0 3px 6px var(--desk-agent-shadow))
     drop-shadow(0 0 10px color-mix(in srgb, var(--desk-agent-accent) 55%, transparent));
   opacity: 0.9;
-  /* 动作本身已很快，光标位移必须更短才能和操作同步到位，避免视觉上追着动作跑 */
+  /* 仅空闲归位 / 尺寸收口走平滑位移；动作定位由 snap 瞬移，避免光标追着动作跑 */
   transition:
-    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
     opacity var(--desk-motion-fast) ease-out;
   will-change: transform;
 }
 
-/* 首次出现直接落位，不做位移动画 */
-.cursor.instant {
+/* 首次出现 / 动作定位直接落位，不做位移动画 */
+.cursor.instant,
+.cursor.snap {
   transition: none;
 }
 
 /* 动作中：完全不透明 */
 .cursor.busy {
   opacity: 1;
+}
+
+/* 动作失败：拒绝色反馈与轻抖 */
+.cursor.result-error {
+  color: var(--desk-danger);
+}
+
+.cursor.result-error .cursor-halo {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--desk-danger) 42%, transparent) 0%,
+    color-mix(in srgb, var(--desk-danger) 18%, transparent) 42%,
+    transparent 70%
+  );
+}
+
+.cursor.result-error .cursor-glyph {
+  animation: cursor-shake 240ms ease;
+}
+
+.cursor.result-ok .status-dot {
+  background: var(--desk-success);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--desk-success) 35%, transparent);
 }
 
 /* 指针元素：每次动作重建，触发一次弹跳，避免连续操作看起来是静止的 */
@@ -414,6 +508,19 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   text-overflow: ellipsis;
 }
 
+.status-progress {
+  flex-shrink: 0;
+  font-size: var(--desk-font-2xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+/* 滚动动作：滚轮内的指示点上下流动 */
+.cursor.busy.kind-scroll .cursor-icon path {
+  animation: cursor-scroll-dot 0.9s ease-in-out infinite;
+}
+
 /* 靠近右 / 下边缘时把胶囊翻到光标内侧，避免贴边被裁切 */
 .cursor-status.flip-x {
   right: var(--agent-label-x);
@@ -488,6 +595,60 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
 
   100% {
     transform: scale(1);
+  }
+}
+
+@keyframes cursor-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  25% {
+    transform: translateX(-3px);
+  }
+
+  50% {
+    transform: translateX(3px);
+  }
+
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes cursor-trail {
+  from {
+    opacity: 0.85;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes cursor-scroll-dot {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor,
+  .cursor-glyph,
+  .cursor-halo,
+  .cursor-ring,
+  .click-ripple,
+  .cursor-trail,
+  .target-box,
+  .status-dot {
+    animation: none !important;
+    transition: none !important;
   }
 }
 

@@ -2250,8 +2250,8 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 3、【TODO】Browser Use：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
 - 4、【TODO】Computer Use：新增支持Computer Use，提供计算机操作能力，支持看屏幕、移动光标、点击按钮、输入文字‌等；
 - 5、【TODO】Bot(Personal Agent)增强：多Bot支持；交互增强；
-- 6、【TODO】布局升级：
-    - 
+- 6、【TODO】布局升级：菜单组织及页面布局重构，升级典型Agent产品布局交互；
+
 
 **【云版（Web 服务端）】**
 

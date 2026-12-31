@@ -17,7 +17,10 @@ import {
   enqueueSessionTask,
   sessionTaskIds
 } from '@modules/toolPanel/browser/renderer/composables/browserActionQueue'
-import { disposeBrowserCursor } from '@modules/toolPanel/browser/renderer/composables/browserCursor'
+import {
+  disposeBrowserCursor,
+  dockBrowserCursor
+} from '@modules/toolPanel/browser/renderer/composables/browserCursor'
 import {
   getSessionHost,
   hasSessionHost,
@@ -40,6 +43,7 @@ import {
   type WebviewFoundEvent
 } from '@modules/toolPanel/browser/renderer/composables/browserState'
 import {
+  capturePageState,
   clickActiveTab,
   diagnosticsActiveTab,
   dialogActiveTab,
@@ -58,8 +62,9 @@ import {
   waitActiveTab,
   withActivity
 } from '@modules/toolPanel/browser/renderer/composables/browserActions'
+import { clearTabRefs } from '@modules/toolPanel/browser/renderer/composables/browserRefs'
 import {
-  installPageActivity,
+  installPageRuntime,
   isTabCommitted,
   isTabDomReady,
   lastSettleMs,
@@ -69,15 +74,9 @@ import {
   resetTabActivity,
   waitForSettle
 } from '@modules/toolPanel/browser/renderer/composables/browserSettle'
-import {
-  buildDialogHookScript,
-  buildSnapshotScript
-} from '@modules/toolPanel/browser/renderer/utils/browserScripts'
 import type {
   BrowserAction,
   BrowserActionResult,
-  BrowserPageState,
-  BrowserSnapshotNode,
   BrowserTabInfo,
   BrowserWaitUntil
 } from '@modules/toolPanel/browser/shared'
@@ -145,6 +144,7 @@ function disposeSessionWebviews(sessionId: string): void {
     readyTabs.delete(tab.id)
     pendingNav.delete(tab.id)
     resetTabActivity(tab.id)
+    clearTabRefs(tab.id)
   }
 }
 
@@ -311,10 +311,8 @@ function ensureWebview(id: string, sessionId: string): WebviewElement | null {
     if (current && current.zoom !== 1) {
       el.setZoomFactor(current.zoom)
     }
-    /* 注入原生对话框拦截：记录并默认取消，避免 confirm / alert 阻塞页面 */
-    void el.executeJavaScript(buildDialogHookScript()).catch(() => undefined)
-    /* 注入页面活动探针：DOM 静默与网络请求计数，供动作后等待快速收敛 */
-    installPageActivity(el)
+    /* 安装页面运行时：语义快照 / 动作命令 / 对话框拦截 / 活动探针一次到位 */
+    installPageRuntime(el)
     /* guest 就绪后执行等待中的导航（新标签刚创建时的导航走这里） */
     const queued = pendingNav.get(id)
     if (queued) {
@@ -489,46 +487,6 @@ const OBSERVE_ACTIONS = new Set([
   'history'
 ])
 
-/* 采集当前页面状态：语义快照 + 相对上次快照的变化集 */
-async function capturePageState(sessionId: string): Promise<BrowserPageState | null> {
-  const state = stateOf(sessionId)
-  const tab = activeTabOf(state)
-  const view = tab ? webviews.get(tab.id) : undefined
-  if (!tab || !view) {
-    return null
-  }
-  try {
-    /* 观测脚本加兜底超时：页面脚本挂起时不拖住已经完成的动作结果 */
-    const task = (view.executeJavaScript(buildSnapshotScript(120)) as Promise<{
-      snapshotId?: string
-      title?: string
-      url?: string
-      nodes?: BrowserSnapshotNode[]
-      totalNodes?: number
-      addedRefs?: string[]
-      changedRefs?: string[]
-      removedRefs?: string[]
-    }>).catch(() => null)
-    const raw = await Promise.race([task, sleep(1000).then(() => null)])
-    if (!raw) {
-      return null
-    }
-    return {
-      snapshotId: raw?.snapshotId ?? '',
-      title: raw?.title ?? tab.title,
-      url: raw?.url ?? tab.currentUrl,
-      loading: Boolean(tab.loading),
-      nodes: raw?.nodes ?? [],
-      totalNodes: raw?.totalNodes ?? 0,
-      addedRefs: raw?.addedRefs ?? [],
-      changedRefs: raw?.changedRefs ?? [],
-      removedRefs: raw?.removedRefs ?? []
-    }
-  } catch {
-    return null
-  }
-}
-
 /* 统一动作分发：所有 Agent 浏览器工具经此执行（按会话路由、会话内串行） */
 export async function executeBrowserAction(
   sessionId: string,
@@ -536,6 +494,14 @@ export async function executeBrowserAction(
 ): Promise<BrowserActionResult> {
   if (!sessionId) {
     return { ok: false, error: t('chat.browser.noSession') }
+  }
+  /* 页面级跳转（导航 / 历史 / 切换标签页）后旧坐标失效：光标先回到默认停靠位 */
+  if (
+    action.type === 'navigate' ||
+    action.type === 'history' ||
+    (action.type === 'tabs' && action.operation === 'select')
+  ) {
+    dockBrowserCursor(sessionId)
   }
   const started = performance.now()
   const result = await enqueueSessionTask(sessionId, (signal) => {
@@ -741,6 +707,7 @@ function closeTab(sessionId: string, id: string): void {
   webviews.delete(id)
   readyTabs.delete(id)
   resetTabActivity(id)
+  clearTabRefs(id)
   pendingNav.delete(id)
   consoleLogs.delete(id)
   failedLoads.delete(id)

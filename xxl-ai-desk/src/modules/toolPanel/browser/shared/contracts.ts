@@ -54,7 +54,8 @@ export type BrowserAction =
       maxNodes?: number
       text?: string
       role?: string
-    } /* 交互元素快照（带 text / role 时仅返回匹配项及其上下文） */
+      selector?: string
+    } /* 交互元素快照（带 text / role / selector 时仅返回匹配项或子树） */
   | { type: 'move'; ref?: string; selector?: string; x?: number; y?: number; observe?: boolean } /* 悬停元素或视口坐标（不点击） */
   | {
       type: 'click'
@@ -103,6 +104,8 @@ export interface BrowserSnapshotNode {
   role: string
   /* 可访问名称或可见文本 */
   name: string
+  /* 元素标签名（小写，供跨文档 ref 重定位校验） */
+  tag?: string
   /* 当前值（输入框 / 下拉框） */
   value?: string
   /* 是否禁用 */

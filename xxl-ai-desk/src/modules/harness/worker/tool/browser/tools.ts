@@ -189,20 +189,25 @@ function createBrowserReadTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'browser_read',
     label: '读取网页',
     description: describe(
-      `读取或观测当前标签页：read 提取标题、地址与正文（selector 限定 CSS 子树，max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 返回语义树（角色/名称/状态/层级与稳定 ref，含同源 iframe 与开放 Shadow DOM），可用 text / role 只查匹配元素；screenshot 截取当前可见页面；inspect 读取控制台告警/错误与加载失败记录`,
-      `Read or inspect the current tab: read extracts the title, URL and visible text (selector picks a CSS subtree, max_chars defaults to ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot returns a semantic tree (role/name/states/depth with stable refs, including same-origin iframes and open Shadow DOM) and can filter by text / role; screenshot captures the visible page; inspect returns console warnings/errors and failed loads.`
+      `读取或观测当前标签页：read 提取标题、地址与正文（selector 限定 CSS 子树，max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 返回语义树（角色/名称/状态/层级与稳定 ref，含同源 iframe 与开放 Shadow DOM），可用 text / role 过滤或 selector 限定子树；screenshot 截取当前可见页面；inspect 读取控制台告警/错误与加载失败记录`,
+      `Read or inspect the current tab: read extracts the title, URL and visible text (selector picks a CSS subtree, max_chars defaults to ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot returns a semantic tree (role/name/states/depth with stable refs, including same-origin iframes and open Shadow DOM) and can filter by text / role or scope by selector; screenshot captures the visible page; inspect returns console warnings/errors and failed loads.`
     ),
     parameters: Schema.obj({
       action: Schema.oneOf(['read', 'snapshot', 'screenshot', 'inspect'], {
         description: '动作：read / snapshot / screenshot / inspect'
       }),
-      selector: Schema.opt(Schema.str({ description: 'read：CSS 选择器，缺省读取整个页面正文' })),
+      selector: Schema.opt(
+        Schema.str({
+          description: 'read：CSS 选择器，缺省读取整个页面正文；snapshot：只扫描该子树'
+        })
+      ),
       max_chars: Schema.opt(
         Schema.num({
           description: `read：返回正文字符上限，默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}`
         })
       ),
       max_nodes: Schema.opt(Schema.num({ description: 'snapshot：返回元素上限，默认 120，最多 300' })),
+
       text: Schema.opt(Schema.str({ description: 'snapshot：按可访问名称 / 文本包含过滤' })),
       role: Schema.opt(Schema.str({ description: 'snapshot：按角色精确过滤，如 button / link / textbox' }))
     }),
@@ -221,7 +226,8 @@ function createBrowserReadTool(Schema: SchemaBuilder, context: ToolContext): Age
           type: 'snapshot',
           maxNodes: max_nodes,
           text: filterText?.trim() || undefined,
-          role: role?.trim() || undefined
+          role: role?.trim() || undefined,
+          selector: selector?.trim() || undefined
         })
         if (!result.ok) {
           return toolError(result.error || tr(context, 'runtime.tool.snapshotFailed'))

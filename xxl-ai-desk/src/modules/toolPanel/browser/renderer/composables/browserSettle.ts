@@ -6,8 +6,8 @@
  */
 
 import {
-  buildActivityBootstrapScript,
-  buildActivityProbeScript
+  buildActivityProbeScript,
+  buildRuntimeInstallScript
 } from '@modules/toolPanel/browser/renderer/utils/browserScripts'
 import { sleep, type WebviewElement } from '@modules/toolPanel/browser/renderer/composables/browserState'
 
@@ -80,9 +80,9 @@ export function lastSettleMs(tabId: string): number {
   return activities.get(tabId)?.lastSettleMs ?? 0
 }
 
-/* guest 就绪后注入页面活动探针（幂等，失败静默由等待兜底） */
-export function installPageActivity(view: WebviewElement): void {
-  void view.executeJavaScript(buildActivityBootstrapScript()).catch(() => undefined)
+/* guest 就绪后安装页面运行时（含活动探针 / 对话框拦截 / DOM 能力，幂等） */
+export function installPageRuntime(view: WebviewElement): void {
+  void view.executeJavaScript(buildRuntimeInstallScript()).catch(() => undefined)
 }
 
 /* webview 是否仍在加载（异常时按未加载处理，避免阻塞等待循环） */
@@ -119,10 +119,14 @@ async function probeActivity(
 export async function waitForSettle(
   tabId: string,
   view: WebviewElement,
-  options: { quietMs?: number; timeoutMs?: number; ignoreLoading?: boolean } = {}
+  options: { quietMs?: number; timeoutMs?: number; ignoreLoading?: boolean; networkTimeoutMs?: number } = {}
 ): Promise<number> {
   const quietMs = Math.max(Math.floor(options.quietMs ?? 60), 0)
   const timeoutMs = Math.max(Math.floor(options.timeoutMs ?? 800), 100)
+  const networkTimeoutMs = Math.min(
+    Math.max(Math.floor(options.networkTimeoutMs ?? 1200), 0),
+    timeoutMs
+  )
   const ignoreLoading = options.ignoreLoading === true
   const activity = activityOf(tabId)
   const started = performance.now()
@@ -142,9 +146,16 @@ export async function waitForSettle(
       const state = await probeActivity(view)
       const elapsed = performance.now() - started
       if (state && state.readyState !== 'loading') {
-        /* 网络请求（含长轮询）最多阻塞 400ms；持续动画页同样以 400ms 为静默兜底 */
-        const networkSettled = state.pending <= 0 || elapsed >= 400
-        if ((state.ageMs >= quietMs && networkSettled) || elapsed >= 400) {
+        const quiet = state.ageMs >= quietMs
+        const networkDone = state.pending <= 0
+        /* 接口请求（含 SPA 慢接口）最多等 networkTimeoutMs 完成；无请求时以 400ms 兜底动画页 */
+        if (quiet && (networkDone || elapsed >= networkTimeoutMs)) {
+          break
+        }
+        if (!networkDone && elapsed >= networkTimeoutMs) {
+          break
+        }
+        if (networkDone && !quiet && elapsed >= Math.min(400, networkTimeoutMs)) {
           break
         }
       }
