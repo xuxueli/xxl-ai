@@ -53,6 +53,7 @@ async function onSave(): Promise<void> {
         t('memory.clearTitle'),
         {
           type: 'warning',
+          confirmButtonType: 'danger',
           confirmButtonText: t('memory.clear'),
           cancelButtonText: t('common.cancel')
         }

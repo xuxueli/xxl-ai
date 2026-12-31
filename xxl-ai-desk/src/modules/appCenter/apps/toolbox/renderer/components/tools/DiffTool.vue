@@ -216,7 +216,7 @@ onBeforeUnmount(() => window.clearTimeout(diffTimer))
 
 .diff-stat {
   padding: 0 2px;
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
   white-space: nowrap;
 }

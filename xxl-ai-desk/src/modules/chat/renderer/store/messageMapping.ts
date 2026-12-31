@@ -122,13 +122,24 @@ function baseAssistant(record: StoredMessage): UiMessage {
   }
 }
 
+/* 运行时异常备注文案集合：正文恰好只包含备注时按错误文案着色 */
+function isRuntimeNote(text: string): boolean {
+  const value = text.trim()
+  return [
+    t('runtime.abortNote'),
+    t('runtime.interruptedNote'),
+    t('runtime.truncatedNote'),
+    t('runtime.thinkingOnlyNote')
+  ].includes(value)
+}
+
 /* 追加助手最终正文：只使用消息自身内容，事件正文不参与拼接 */
 function appendFinalContent(message: UiMessage, record: StoredMessage): void {
   if (record.content) {
     appendPart(message, {
       type: 'text',
       text: record.content,
-      error: record.status === 'error' || record.status === 'truncated'
+      error: record.status === 'error' || record.status === 'truncated' || isRuntimeNote(record.content)
     })
   } else if (
     record.error &&

@@ -12,7 +12,7 @@ import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatDateTime } from '@modules/common/renderer/utils/format'
 import { describeScheduleExpression } from '@modules/schedule/renderer/utils/ruleText'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import type { ScheduledTaskDTO } from '@modules/schedule/shared'
 
 const emit = defineEmits<{
@@ -44,6 +44,15 @@ async function onToggle(task: ScheduledTaskDTO, value: string | number | boolean
   }
 }
 
+/* 行内「更多」菜单：低频操作收纳，避免一行堆叠四个文字按钮 */
+function onRowCommand(command: string | number | object, task: ScheduledTaskDTO): void {
+  if (command === 'edit') {
+    emit('edit', task)
+  } else if (command === 'delete') {
+    onDelete(task)
+  }
+}
+
 /* 删除任务 */
 async function onDelete(task: ScheduledTaskDTO): Promise<void> {
   try {
@@ -52,6 +61,7 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
       t('common.delete'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }
@@ -78,8 +88,12 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
   >
     <el-table-column :label="t('schedule.columns.task')" min-width="220">
       <template #default="{ row }">
-        <span class="task-name">{{ row.name }}</span>
-        <div class="task-prompt">{{ row.handlePrompt }}</div>
+        <DeskTooltip :content="row.name" placement="top">
+          <span class="task-name">{{ row.name }}</span>
+        </DeskTooltip>
+        <DeskTooltip :content="row.handlePrompt" placement="top">
+          <div class="task-prompt">{{ row.handlePrompt }}</div>
+        </DeskTooltip>
       </template>
     </el-table-column>
 
@@ -92,7 +106,9 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
 
     <el-table-column :label="t('schedule.columns.schedule')" min-width="170">
       <template #default="{ row }">
-        <div class="rule-text">{{ describeScheduleExpression(row.triggerExpression) }}</div>
+        <DeskTooltip :content="describeScheduleExpression(row.triggerExpression)" placement="top">
+          <div class="rule-text">{{ describeScheduleExpression(row.triggerExpression) }}</div>
+        </DeskTooltip>
         <div class="meta-line muted">
           {{
             row.triggerNextAt
@@ -114,7 +130,7 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
       </template>
     </el-table-column>
 
-    <el-table-column :label="t('schedule.columns.actions')" width="260" align="center">
+    <el-table-column :label="t('schedule.columns.actions')" width="200" align="center">
       <template #default="{ row }">
         <div class="desk-row-actions" @click.stop>
           <el-button text type="primary" @click="emit('run', row)">
@@ -123,12 +139,21 @@ async function onDelete(task: ScheduledTaskDTO): Promise<void> {
           <el-button text type="primary" @click="emit('open', row)">
             {{ t('schedule.actions.logs') }}
           </el-button>
-          <el-button text type="primary" @click="emit('edit', row)">
-            {{ t('common.edit') }}
-          </el-button>
-          <el-button text type="danger" @click="onDelete(row)">
-            {{ t('common.delete') }}
-          </el-button>
+          <DeskTooltip :content="t('common.more')" placement="top">
+            <el-dropdown trigger="click" @command="(command: string | number | object) => onRowCommand(command, row)">
+              <button class="row-more-trigger" type="button" :aria-label="t('common.more')">
+                <el-icon><MoreFilled /></el-icon>
+              </button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="edit">{{ t('common.edit') }}</el-dropdown-item>
+                  <el-dropdown-item command="delete" divided class="row-danger-item">
+                    {{ t('common.delete') }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </DeskTooltip>
         </div>
       </template>
     </el-table-column>

@@ -41,6 +41,7 @@ async function onDelete(row: SkillDTO): Promise<void> {
       t('plugin.skillCenter.delete'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }

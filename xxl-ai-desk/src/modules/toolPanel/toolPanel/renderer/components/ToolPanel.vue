@@ -229,8 +229,8 @@ function toggleFocus(): void {
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .tool-tab:hover {

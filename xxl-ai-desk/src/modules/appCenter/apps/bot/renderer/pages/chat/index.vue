@@ -128,6 +128,7 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
   try {
     await ElMessageBox.confirm(t('chat.deleteMessageConfirm'), t('chat.deleteMessage'), {
       type: 'warning',
+      confirmButtonType: 'danger',
       confirmButtonText: t('common.delete'),
       cancelButtonText: t('common.cancel')
     })

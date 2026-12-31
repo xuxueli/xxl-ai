@@ -367,9 +367,9 @@ onUnmounted(() => {
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    color var(--desk-motion-fast) ease,
-    border-color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .board-tab:hover {

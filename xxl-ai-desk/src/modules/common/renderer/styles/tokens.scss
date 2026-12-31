@@ -41,14 +41,19 @@
   /* 导航分组间隔线：仅掺入少量三级文本色，保持可见但不过重 */
   --desk-divider: color-mix(in srgb, var(--theme-border) 88%, var(--theme-text-tertiary));
   /* 输入控件 hover / focus 边框：只掺入少量品牌色，避免黑白主题下主色偏黑形成黑框 */
-  --desk-input-border-hover: color-mix(in srgb, var(--theme-brand) 10%, var(--theme-border));
-  --desk-input-border-focus: color-mix(in srgb, var(--theme-brand) 20%, var(--theme-border));
+  --desk-input-border-hover: color-mix(in srgb, var(--theme-brand) 25%, var(--theme-border));
+  --desk-input-border-focus: var(--theme-brand);
 
   /* 文本 */
   --desk-text: var(--theme-text);
   --desk-text-secondary: var(--theme-text-secondary);
   --desk-text-submenu: color-mix(in srgb, var(--theme-text) 72%, var(--theme-text-secondary));
   --desk-text-tertiary: var(--theme-text-tertiary);
+  /* 占位文字弱于辅助文字，避免与提示文案混淆 */
+  --desk-text-placeholder: color-mix(in srgb, var(--theme-text-tertiary) 72%, var(--theme-content));
+
+  /* 禁用态：统一弱化程度，图标按钮 / 工具条按钮共用 */
+  --desk-disabled-opacity: 0.5;
 
   /* 品牌色 */
   --desk-primary: var(--theme-brand);
@@ -56,14 +61,26 @@
   --desk-primary-soft: color-mix(in srgb, var(--theme-brand) 9%, transparent);
   --desk-selected-bg: color-mix(in srgb, var(--theme-brand) 15%, transparent);
   --desk-primary-contrast: var(--theme-brand-contrast);
-  /* 聚焦光晕：只做极淡提示，深色/黑白主题下避免形成第二圈灰边 */
-  --desk-focus-ring: 0 0 0 3px color-mix(in srgb, var(--theme-brand) 10%, transparent);
+  /* 聚焦光晕：用于容器级焦点（聊天输入框、可交互卡片），标准输入框只用 1px 品牌描边 */
+  --desk-focus-ring: 0 0 0 2px color-mix(in srgb, var(--theme-brand) 12%, transparent);
+  /* 键盘焦点外环：按钮 / 菜单项等通用交互元素 */
+  --desk-focus-outline: 2px solid color-mix(in srgb, var(--theme-brand) 60%, transparent);
 
   /* 功能色 */
   --desk-success: var(--theme-success);
   --desk-warning: var(--theme-warning);
   --desk-danger: var(--theme-danger);
   --desk-info: var(--theme-info);
+  /* 功能色软底：标签 / 提示条 / 校验说明共用，避免各处手写百分比 */
+  --desk-success-soft: color-mix(in srgb, var(--theme-success) 12%, var(--desk-surface-content));
+  --desk-warning-soft: color-mix(in srgb, var(--theme-warning) 12%, var(--desk-surface-content));
+  --desk-danger-soft: color-mix(in srgb, var(--theme-danger) 12%, var(--desk-surface-content));
+  --desk-info-soft: color-mix(in srgb, var(--theme-info) 12%, var(--desk-surface-content));
+
+  /* 表格行状态：中性控件 hover 复用 primary-soft，表格行单列令牌便于统一 */
+  --desk-row-hover-bg: color-mix(in srgb, var(--theme-brand) 6%, transparent);
+  --desk-row-selected-bg: color-mix(in srgb, var(--theme-brand) 15%, transparent);
+  --desk-active-bg: color-mix(in srgb, var(--theme-brand) 14%, transparent);
 
   /*
    * Agent 操作可视化强调色：固定高饱和配色，不随主题变化。
@@ -76,7 +93,7 @@
   /* 浮层阴影固定为黑色，保证在任意网页背景上都可辨识 */
   --desk-agent-shadow: rgb(0 0 0 / 42%);
 
-  /* 气泡与选区 */
+  /* 气泡与选区：用户消息气泡取适度品牌混色，与正文表面可区分但不压过助手正文 */
   --desk-bubble-user: color-mix(in srgb, var(--theme-brand) 9%, var(--theme-content));
   --desk-bubble-user-text: var(--theme-text);
   --desk-bubble-assistant: var(--theme-elevated);
@@ -92,15 +109,25 @@
 
   /* 分段控件 / 按钮 / 开关 */
   --desk-segment-bg: color-mix(in srgb, var(--theme-brand) 12%, var(--theme-content));
+  /* 分段控件 / 分页选中态：实心品牌底 + 反色文字，保证选中项一眼可辨 */
+  --desk-segment-active-bg: var(--theme-brand);
+  --desk-segment-active-text: var(--theme-brand-contrast);
+  --desk-segment-active-border: var(--theme-brand);
   /*
    * chrome 区域（顶栏等）上的胶囊标识底：segment 以内容区白色为基色，
    * 放到带色相的 chrome 上会浮出一块异色块；这里改用文本色极淡叠加，
    * 与任何底色的明度关系保持一致。
    */
   --desk-chip-bg: color-mix(in srgb, var(--theme-text) 7%, transparent);
-  --desk-segment-text: var(--theme-brand-strong);
-  --desk-segment-border: color-mix(in srgb, var(--theme-brand) 22%, var(--theme-content));
-  /* 主按钮：浅品牌底 + 品牌边框 + 品牌字，清晰但不抢戏 */
+  /* 主按钮（实心）：页面唯一提交性主操作，深色主题由 brand-contrast 自动反色 */
+  --desk-btn-solid-bg: var(--theme-brand);
+  --desk-btn-solid-bg-hover: var(--theme-brand-strong);
+  --desk-btn-solid-text: var(--theme-brand-contrast);
+  /* 危险主按钮（删除确认等）：实心功能色，文字随主题反色保证对比度 */
+  --desk-btn-danger-bg: var(--theme-danger);
+  --desk-btn-danger-bg-hover: color-mix(in srgb, var(--theme-danger) 85%, var(--theme-mix-strong));
+  --desk-btn-danger-text: var(--theme-brand-contrast);
+  /* 次主按钮（浅底）：非首要动作 / 行内主操作，清晰但不抢戏 */
   --desk-btn-bg: color-mix(in srgb, var(--theme-brand) 8%, var(--theme-content));
   --desk-btn-bg-hover: color-mix(in srgb, var(--theme-brand) 14%, var(--theme-content));
   --desk-btn-border: color-mix(in srgb, var(--theme-brand) 22%, var(--theme-content));
@@ -111,7 +138,7 @@
   --el-text-color-primary: var(--desk-text);
   --el-text-color-regular: var(--desk-text);
   --el-text-color-secondary: var(--desk-text-secondary);
-  --el-text-color-placeholder: var(--desk-text-tertiary);
+  --el-text-color-placeholder: var(--desk-text-placeholder);
   --el-text-color-disabled: var(--desk-text-tertiary);
   --el-border-color: var(--desk-border);
   --el-border-color-light: var(--desk-border);
@@ -119,7 +146,7 @@
   /* 输入控件悬浮边框：Element 默认取 text-color-disabled（偏深），统一换成柔和混色 */
   --el-border-color-hover: var(--desk-input-border-hover);
   --el-input-hover-border-color: var(--desk-input-border-hover);
-  --el-input-focus-border-color: var(--desk-border);
+  --el-input-focus-border-color: var(--desk-input-border-focus);
   --el-fill-color-light: var(--desk-primary-soft);
   --el-fill-color-lighter: var(--desk-surface-elevated);
   --el-fill-color-blank: var(--desk-surface-content);
@@ -133,10 +160,10 @@
   --el-color-warning: var(--theme-warning);
   --el-color-danger: var(--theme-danger);
   --el-color-info: var(--theme-info);
-  --el-color-success-light-9: color-mix(in srgb, var(--theme-success) 12%, var(--desk-surface-content));
-  --el-color-warning-light-9: color-mix(in srgb, var(--theme-warning) 12%, var(--desk-surface-content));
-  --el-color-danger-light-9: color-mix(in srgb, var(--theme-danger) 12%, var(--desk-surface-content));
-  --el-color-info-light-9: color-mix(in srgb, var(--theme-info) 12%, var(--desk-surface-content));
+  --el-color-success-light-9: var(--desk-success-soft);
+  --el-color-warning-light-9: var(--desk-warning-soft);
+  --el-color-danger-light-9: var(--desk-danger-soft);
+  --el-color-info-light-9: var(--desk-info-soft);
 
   /* Element Plus 主色族：浅色向白混合，深色向黑混合 */
   --el-color-primary: var(--theme-brand);
@@ -151,6 +178,9 @@
 :root {
   /* 让 light-dark() 在浅色外观下取浅色值（编辑器 auto 主题依赖） */
   color-scheme: light;
+  /* 主题混色基准：浅色向白混合、深色向黑混合，各主题预设无需重复声明 */
+  --theme-mix-base: #ffffff;
+  --theme-mix-strong: #000000;
   @include desk-color-tokens;
 
   /* 代码块（GitHub Light） */
@@ -173,12 +203,14 @@
   --desk-shadow-soft:
     0 1px 2px color-mix(in srgb, var(--theme-shadow) 4%, transparent),
     0 4px 12px color-mix(in srgb, var(--theme-shadow) 5%, transparent);
+  /* 浮层统一投影：长文本 / 指标面板等浅色浮层共用同一套分层阴影 */
+  --desk-shadow-popover:
+    0 3px 10px color-mix(in srgb, var(--theme-shadow) 14%, transparent),
+    0 12px 32px color-mix(in srgb, var(--theme-shadow) 24%, transparent);
   /* 长文本浮层（表格超长省略 / 多行内容）：与页面底色拉开层次，用细深边框 + 双层阴影 */
   --desk-text-popper-bg: color-mix(in srgb, var(--theme-text) 5%, var(--theme-elevated));
   --desk-text-popper-border: color-mix(in srgb, var(--theme-text) 24%, var(--theme-border));
-  --desk-text-popper-shadow:
-    0 3px 10px color-mix(in srgb, var(--theme-shadow) 14%, transparent),
-    0 12px 32px color-mix(in srgb, var(--theme-shadow) 24%, transparent);
+  --desk-text-popper-shadow: var(--desk-shadow-popover);
   /* 即时提示气泡：浅色主题用深色高对比卡片，按主题文本色着色避免灰黑突兀 */
   --desk-tooltip-bg: color-mix(in srgb, var(--theme-text) 88%, var(--theme-mix-strong));
   --desk-tooltip-text: var(--theme-content);
@@ -225,7 +257,6 @@
   --desk-control-xs: 24px;
   --desk-control-sm: 28px;
   --desk-control-md: 32px;
-  --desk-font-2xs: 11px;
   --desk-font-xs: 12px;
   --desk-font-sm: 13px;
   --desk-font-base: 14px;
@@ -245,7 +276,7 @@
   /* 动效：折叠面板过渡（JS 兜底复位时长见 common/renderer/composables/useCollapseAnimation.ts） */
   --desk-motion-collapse: 200ms;
   --desk-motion-fast: 150ms;
-  --desk-motion-ease: ease;
+  --desk-motion-ease: cubic-bezier(0.2, 0, 0, 1);
 
   /* Element Plus 基础尺寸：控件字号与页面正文基准（14px）保持一致 */
   --el-font-size-extra-small: var(--desk-font-xs);
@@ -259,6 +290,8 @@
 :root.dark {
   /* 让 light-dark() 在深色外观下取深色值 */
   color-scheme: dark;
+  --theme-mix-base: #000000;
+  --theme-mix-strong: #ffffff;
   /* 代码块（GitHub Dark） */
   --desk-code-bg: #161b22;
   --desk-code-text: #e6edf3;
@@ -282,11 +315,12 @@
     0 1px 2px color-mix(in srgb, var(--theme-shadow) 35%, transparent),
     0 6px 18px color-mix(in srgb, var(--theme-shadow) 45%, transparent);
   /* 长文本浮层：深色主题需比背景再亮一档，边框提亮保证轮廓清晰 */
-  --desk-text-popper-bg: color-mix(in srgb, var(--theme-text) 8%, var(--theme-elevated));
-  --desk-text-popper-border: color-mix(in srgb, var(--theme-text) 28%, var(--theme-border));
-  --desk-text-popper-shadow:
+  --desk-shadow-popover:
     0 3px 10px color-mix(in srgb, var(--theme-shadow) 45%, transparent),
     0 12px 32px color-mix(in srgb, var(--theme-shadow) 60%, transparent);
+  --desk-text-popper-bg: color-mix(in srgb, var(--theme-text) 8%, var(--theme-elevated));
+  --desk-text-popper-border: color-mix(in srgb, var(--theme-text) 28%, var(--theme-border));
+  --desk-text-popper-shadow: var(--desk-shadow-popover);
   /* 即时提示气泡：深色主题需比背景更亮一档（叠加大字号不抢，但轮廓清晰） */
   --desk-tooltip-bg: color-mix(in srgb, var(--theme-elevated) 86%, var(--theme-text));
   --desk-tooltip-text: color-mix(in srgb, var(--theme-text) 88%, var(--theme-mix-strong));

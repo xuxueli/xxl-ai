@@ -189,6 +189,7 @@ async function clearChat(): Promise<void> {
   try {
     await ElMessageBox.confirm(t('bot.config.clearChatConfirm'), t('bot.config.clearChat'), {
       type: 'warning',
+      confirmButtonType: 'danger',
       confirmButtonText: t('common.confirm'),
       cancelButtonText: t('common.cancel')
     })

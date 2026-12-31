@@ -225,7 +225,7 @@ function onStatusClick(): void {
 
 .meta-item {
   white-space: nowrap;
-  transition: color var(--desk-motion-fast) ease;
+  transition: color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 /* 选中长度：主题色胶囊，与常规信息区分 */

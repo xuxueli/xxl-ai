@@ -6,8 +6,9 @@
 
 /* 区块标题：与 Element 表单标签同一字号行高，切换区块时不跳动 */
 .settings-block-title {
-  font-size: var(--desk-font-base);
+  font-size: var(--desk-font-md);
   line-height: 22px;
+  font-weight: 600;
   color: var(--desk-text);
   margin-bottom: 6px;
 }

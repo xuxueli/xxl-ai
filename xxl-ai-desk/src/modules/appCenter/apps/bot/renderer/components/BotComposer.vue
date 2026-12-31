@@ -217,12 +217,18 @@ onMounted(() => {
   background: var(--desk-surface-elevated);
   box-shadow: var(--desk-shadow-soft);
   transition:
-    border-color var(--desk-motion-fast) ease,
-    box-shadow var(--desk-motion-fast) ease;
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .composer-box:hover {
   border-color: var(--desk-input-border-hover);
+}
+
+/* 聚焦：容器统一承接输入框焦点态（文本域本身不画边框） */
+.composer-box:focus-within {
+  border-color: var(--desk-input-border-focus);
+  box-shadow: var(--desk-focus-ring);
 }
 
 .composer-box :deep(.el-textarea__inner) {
@@ -334,8 +340,8 @@ onMounted(() => {
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .picker-trigger:hover {

@@ -592,7 +592,7 @@ async function onSave(): Promise<void> {
 }
 
 .field-tip-icon {
-  font-size: 14px;
+  font-size: var(--desk-font-base);
   color: var(--desk-text-tertiary);
   cursor: help;
 }

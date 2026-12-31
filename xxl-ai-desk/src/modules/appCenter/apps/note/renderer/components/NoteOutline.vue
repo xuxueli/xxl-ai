@@ -158,7 +158,7 @@ watch(activeKey, async () => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform var(--desk-motion-fast) ease;
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .outline-caret.open {

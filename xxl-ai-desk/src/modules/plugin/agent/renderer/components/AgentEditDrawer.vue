@@ -350,8 +350,8 @@ watch([visible, () => props.draft], ([opened]) => {
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    border-color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .preset-option:hover {

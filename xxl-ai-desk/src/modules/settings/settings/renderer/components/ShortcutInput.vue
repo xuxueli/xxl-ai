@@ -73,7 +73,7 @@ function onKeydown(event: KeyboardEvent): void {
   cursor: pointer;
   user-select: none;
   outline: none;
-  transition: border-color var(--desk-motion-fast) ease;
+  transition: border-color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .shortcut-input:hover {

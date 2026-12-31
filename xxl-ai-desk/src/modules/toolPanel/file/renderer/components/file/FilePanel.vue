@@ -480,6 +480,7 @@ async function menuRemove(): Promise<void> {
   try {
     await ElMessageBox.confirm(t('panel.deleteConfirm', [name]), t('panel.deleteTitle'), {
       type: 'warning',
+      confirmButtonType: 'danger',
       confirmButtonText: t('common.delete'),
       cancelButtonText: t('common.cancel')
     })

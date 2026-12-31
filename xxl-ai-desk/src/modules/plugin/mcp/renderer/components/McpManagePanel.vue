@@ -65,6 +65,7 @@ async function onDelete(row: McpDTO): Promise<void> {
       t('plugin.mcpCenter.delete'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }

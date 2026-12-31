@@ -57,6 +57,7 @@ async function onDelete(row: AgentDTO): Promise<void> {
       t('agent.delete'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }
@@ -120,16 +121,16 @@ function toolCount(tools: AgentDTO['tools']): number {
             {{ row.description || t('common.noDescription') }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('plugin.mcp')" width="100" align="center">
+        <el-table-column :label="t('plugin.mcp')" width="100" align="right">
           <template #default="{ row }">{{ row.mcpIds.length }}</template>
         </el-table-column>
-        <el-table-column :label="t('plugin.skill')" width="110" align="center">
+        <el-table-column :label="t('plugin.skill')" width="110" align="right">
           <template #default="{ row }">{{ row.skillIds.length }}</template>
         </el-table-column>
-        <el-table-column :label="t('plugin.builtin')" width="100" align="center">
+        <el-table-column :label="t('plugin.builtin')" width="100" align="right">
           <template #default="{ row }">{{ toolCount(row.tools) }}</template>
         </el-table-column>
-        <el-table-column :label="t('agent.sessionCount')" width="100" align="center">
+        <el-table-column :label="t('agent.sessionCount')" width="100" align="right">
           <template #default="{ row }">{{ row.sessionCount }}</template>
         </el-table-column>
         <el-table-column :label="t('agent.updateTime')" width="160">

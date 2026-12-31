@@ -21,7 +21,7 @@ body {
   background: var(--desk-bg);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
-  font-size: var(--desk-font-md);
+  font-size: var(--desk-font-base);
 }
 
 /* --- 外壳布局：结构样式由 App / Navbar / Sidebar / CollapseShell 组件自身维护 --- */
@@ -70,8 +70,19 @@ body.resizing-vertical {
   cursor: pointer;
   -webkit-app-region: no-drag;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
+}
+
+/* 扩大图标按钮点击热区到 32px，视觉尺寸保持不变 */
+.icon-button {
+  position: relative;
+}
+
+.icon-button::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
 }
 
 .icon-button:hover {
@@ -79,8 +90,14 @@ body.resizing-vertical {
   color: var(--desk-text);
 }
 
+.icon-button:active:not(:disabled) {
+  background: var(--desk-active-bg);
+}
+
 /* 图标悬浮提示（左侧图标栏 / 顶栏）：高对比深色卡片 + 细边框 + 分层外阴影 */
 .desk-tooltip.el-popper {
+  width: max-content;
+  max-width: 320px;
   padding: 6px 12px;
   border: 1px solid var(--desk-tooltip-border);
   border-radius: var(--desk-radius-md);
@@ -89,7 +106,7 @@ body.resizing-vertical {
   font-weight: 500;
   line-height: 18px;
   color: var(--desk-tooltip-text);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   box-shadow: var(--desk-tooltip-shadow);
 }
 
@@ -126,9 +143,7 @@ body.resizing-vertical {
   border-color: var(--desk-border);
   background: var(--desk-surface-elevated);
   color: var(--desk-text);
-  box-shadow:
-    0 2px 6px color-mix(in srgb, var(--theme-shadow) 12%, transparent),
-    0 10px 28px color-mix(in srgb, var(--theme-shadow) 24%, transparent);
+  box-shadow: var(--desk-shadow-popover);
 }
 
 .desk-metric-popper .el-popper__arrow {
@@ -262,11 +277,12 @@ body.resizing-vertical {
 
 /* 不可用（如无可后退/前进历史）：弱化且不可点 */
 .icon-button:disabled {
-  opacity: 0.45;
+  opacity: var(--desk-disabled-opacity);
   cursor: default;
 }
 
-.icon-button:disabled:hover {
+.icon-button:disabled:hover,
+.icon-button:disabled:active {
   background: transparent;
   color: var(--desk-text-tertiary);
 }
@@ -322,11 +338,18 @@ body.resizing-vertical {
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
+  transition:
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .desk-toolbar-btn:hover:not(:disabled) {
   background: var(--desk-primary-soft);
   color: var(--desk-text);
+}
+
+.desk-toolbar-btn:active:not(:disabled) {
+  background: var(--desk-active-bg);
 }
 
 /* 当前生效 / 打开状态：浅品牌底 + 主色 */
@@ -336,7 +359,7 @@ body.resizing-vertical {
 }
 
 .desk-toolbar-btn:disabled {
-  opacity: 0.45;
+  opacity: var(--desk-disabled-opacity);
   cursor: default;
 }
 
@@ -374,9 +397,9 @@ body.resizing-vertical {
   background: color-mix(in srgb, var(--desk-warning) 68%, transparent);
 }
 
-/* --- Markdown 渲染 --- */
+/* --- Markdown 渲染：长文阅读正文采用 15px，与界面控件字号区分 --- */
 .markdown-body {
-  font-size: var(--desk-font-base);
+  font-size: var(--desk-font-md);
   line-height: 1.75;
   word-break: break-word;
   /* 连续无空格的 URL / 长串也能在容器内换行 */
@@ -484,7 +507,7 @@ body.resizing-vertical {
   border-radius: var(--desk-radius-xs);
   background: var(--desk-surface-elevated);
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
 }
 
@@ -499,7 +522,7 @@ body.resizing-vertical {
 .markdown-body .md-file-card-action {
   flex-shrink: 0;
   color: var(--desk-text-secondary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -725,21 +748,28 @@ body.resizing-vertical {
   font-size: var(--desk-font-sm);
 }
 
+/* 与数据表格同一视觉语言：仅横向分隔线、表头表面色、去掉斑马纹，靠悬浮表达行 */
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid var(--desk-border);
+  border: none;
+  border-bottom: 1px solid var(--desk-border);
   padding: 6px 10px;
   text-align: start;
 }
 
 .markdown-body th {
+  border-bottom-color: var(--desk-border-strong);
   background: var(--desk-panel-bg);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
-.markdown-body tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--desk-panel-bg) 55%, transparent);
+.markdown-body tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.markdown-body tbody tr:hover {
+  background: var(--desk-row-hover-bg);
 }
 
 /* 脚注 */
@@ -973,8 +1003,8 @@ body.resizing-vertical {
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .markdown-body .code-copy:hover,
@@ -1062,18 +1092,18 @@ body.resizing-vertical {
   justify-content: center;
 }
 
-/* --- 深色主题下主色对比修正（主色为浅灰，实心主色 / 选中态文字改用深色） --- */
-html.dark .el-button--primary {
-  --el-button-text-color: var(--desk-primary-contrast);
-  --el-button-hover-text-color: var(--desk-primary-contrast);
-  --el-button-active-text-color: var(--desk-primary-contrast);
+/* --- 深色主题下实心主按钮对比修正（主色偏浅时文字自动反色；文字 / 浅底按钮仍用品牌字色） --- */
+html.dark .el-button--primary:not(.is-text):not(.is-link):not(.is-plain) {
+  --el-button-text-color: var(--desk-btn-solid-text);
+  --el-button-hover-text-color: var(--desk-btn-solid-text);
+  --el-button-active-text-color: var(--desk-btn-solid-text);
 }
 
-/* --- 主色对比修正 + 分段选中态（主题/语言），与保存按钮同色系、深浅主题均适用 --- */
+/* --- 分段选中态（主题/语言/模式）：实心品牌底 + 反色文字，深浅主题均适用 --- */
 .el-radio-button {
-  --el-radio-button-checked-bg-color: var(--desk-segment-bg);
-  --el-radio-button-checked-text-color: var(--desk-segment-text);
-  --el-radio-button-checked-border-color: var(--desk-segment-border);
+  --el-radio-button-checked-bg-color: var(--desk-segment-active-bg);
+  --el-radio-button-checked-text-color: var(--desk-segment-active-text);
+  --el-radio-button-checked-border-color: var(--desk-segment-active-border);
 }
 
 /* --- 开关激活色：柔和中性灰，非纯黑，且与关闭态可区分 --- */
@@ -1083,28 +1113,20 @@ html.dark .el-button--primary {
 }
 
 /*
- * --- 输入类控件：hover 柔和描边，聚焦不追加焦点框 ---
- * 输入框已由常态描边与光标表达焦点，focus 时保持与常态一致，避免出现套娃焦点框；
- * 悬浮边框默认取 disabled 文字色（偏深），统一换成柔和混色。
+ * --- 输入类控件：hover 柔和描边，聚焦切换为单一品牌色 1px 描边 ---
+ * 聚焦态只用一条清晰边框表达，不再叠加外发光，避免出现双层灰框。
  */
 .el-input,
 .el-textarea {
   --el-input-hover-border-color: var(--desk-input-border-hover);
-  --el-input-focus-border-color: var(--desk-border);
+  --el-input-focus-border-color: var(--desk-input-border-focus);
 }
 
 .el-input__wrapper.is-focus,
 .el-input__wrapper:focus-within,
 .el-textarea__inner:focus,
 .el-textarea__inner.is-focus {
-  box-shadow: 0 0 0 1px var(--el-border-color) inset !important;
-  outline: none !important;
-}
-
-/* 原生输入控件不绘制浏览器默认焦点框 */
-input:focus,
-textarea:focus,
-select:focus {
+  box-shadow: 0 0 0 1px var(--desk-input-border-focus) inset !important;
   outline: none !important;
 }
 
@@ -1113,8 +1135,16 @@ select:focus {
 }
 
 .el-select__wrapper.is-focused {
-  box-shadow: 0 0 0 1px var(--el-border-color) inset !important;
+  box-shadow: 0 0 0 1px var(--desk-input-border-focus) inset !important;
   outline: none !important;
+}
+
+/* 校验失败态优先保留危险色描边 */
+.el-form-item.is-error .el-input__wrapper.is-focus,
+.el-form-item.is-error .el-input__wrapper:focus-within,
+.el-form-item.is-error .el-textarea__inner:focus,
+.el-form-item.is-error .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset !important;
 }
 
 /* --- 表格：表面色 / 边框 / 悬浮态统一走主题令牌，避免组件默认灰与主题脱节 --- */
@@ -1124,8 +1154,10 @@ select:focus {
   --el-table-header-bg-color: var(--desk-surface-panel);
   --el-table-header-text-color: var(--desk-text-secondary);
   --el-table-text-color: var(--desk-text);
-  --el-table-row-hover-bg-color: color-mix(in srgb, var(--desk-primary) 6%, transparent);
+  --el-table-row-hover-bg-color: var(--desk-row-hover-bg);
+  --el-table-current-row-bg-color: var(--desk-row-selected-bg);
   --el-table-border-color: var(--desk-border);
+  font-variant-numeric: tabular-nums;
 }
 
 /* --- 去掉表格底部自带的 1px 间隔线，避免正文末尾出现多余分隔 --- */
@@ -1139,7 +1171,7 @@ select:focus {
   font-weight: 500;
 }
 
-/* --- 分页：当前页沿用分段控件「浅品牌底 + 品牌字」选中态 --- */
+/* --- 分页：当前页沿用分段控件选中态，实心品牌底保证可辨 --- */
 .el-pagination {
   --el-pagination-font-size: var(--desk-font-sm);
   --el-pagination-button-bg-color: transparent;
@@ -1152,9 +1184,9 @@ select:focus {
 }
 
 .el-pagination.is-background .el-pager li.is-active {
-  border: 1px solid var(--desk-segment-border);
-  background: var(--desk-segment-bg);
-  color: var(--desk-segment-text);
+  border: 1px solid var(--desk-segment-active-border);
+  background: var(--desk-segment-active-bg);
+  color: var(--desk-segment-active-text);
   font-weight: 600;
 }
 
@@ -1182,6 +1214,52 @@ select:focus {
   padding: 4px 6px;
 }
 
+/* 危险操作与常规操作之间加分隔线，避免误点删除（仅当它不是行内唯一操作时） */
+.desk-row-actions > .el-button--danger:not(:first-child),
+.desk-row-actions > span:has(> .el-button--danger):not(:first-child) {
+  position: relative;
+  margin-left: 8px;
+}
+
+.desk-row-actions > span:has(> .el-button--danger) {
+  display: inline-flex;
+}
+
+.desk-row-actions > .el-button--danger:not(:first-child)::before,
+.desk-row-actions > span:has(> .el-button--danger):not(:first-child)::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  width: 1px;
+  height: 12px;
+  background: var(--desk-border);
+  transform: translateY(-50%);
+}
+
+/* 行内「更多」触发器：与文字按钮同一高度与密度 */
+.desk-row-actions .row-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--desk-control-md);
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--desk-radius-sm);
+  background: transparent;
+  color: var(--desk-text-secondary);
+  font-size: var(--desk-icon-md);
+  cursor: pointer;
+  transition:
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
+}
+
+.desk-row-actions .row-more-trigger:hover {
+  background: var(--desk-primary-soft);
+  color: var(--desk-text);
+}
+
 /* --- 表格空状态提示文案：各列表页共用 --- */
 .desk-empty-tip {
   margin-bottom: 12px;
@@ -1195,8 +1273,37 @@ select:focus {
   line-height: normal;
 }
 
-/* --- 主按钮：浅品牌底 + 明确边框，兼顾可点击感与克制感 --- */
-.el-button--primary:not(.is-text):not(.is-link) {
+/* --- 主按钮：实心品牌底 + 反色文字，页面唯一提交性主操作 --- */
+.el-button--primary:not(.is-text):not(.is-link):not(.is-plain) {
+  --el-button-bg-color: var(--desk-btn-solid-bg);
+  --el-button-border-color: var(--desk-btn-solid-bg);
+  --el-button-text-color: var(--desk-btn-solid-text);
+  --el-button-hover-bg-color: var(--desk-btn-solid-bg-hover);
+  --el-button-hover-border-color: var(--desk-btn-solid-bg-hover);
+  --el-button-hover-text-color: var(--desk-btn-solid-text);
+  --el-button-active-bg-color: var(--desk-btn-solid-bg-hover);
+  --el-button-active-border-color: var(--desk-btn-solid-bg-hover);
+  --el-button-active-text-color: var(--desk-btn-solid-text);
+  --el-button-disabled-bg-color: var(--desk-btn-bg);
+  --el-button-disabled-border-color: var(--desk-border);
+  --el-button-disabled-text-color: var(--desk-text-tertiary);
+}
+
+/* --- 危险主按钮：实心危险色，删除确认与终止类操作用 --- */
+.el-button--danger:not(.is-text):not(.is-link):not(.is-plain) {
+  --el-button-bg-color: var(--desk-btn-danger-bg);
+  --el-button-border-color: var(--desk-btn-danger-bg);
+  --el-button-text-color: var(--desk-btn-danger-text);
+  --el-button-hover-bg-color: var(--desk-btn-danger-bg-hover);
+  --el-button-hover-border-color: var(--desk-btn-danger-bg-hover);
+  --el-button-hover-text-color: var(--desk-btn-danger-text);
+  --el-button-active-bg-color: var(--desk-btn-danger-bg-hover);
+  --el-button-active-border-color: var(--desk-btn-danger-bg-hover);
+  --el-button-active-text-color: var(--desk-btn-danger-text);
+}
+
+/* --- 次主按钮（plain）：浅品牌底 + 明确边框，兼顾可点击感与克制感 --- */
+.el-button--primary.is-plain {
   --el-button-bg-color: var(--desk-btn-bg);
   --el-button-border-color: var(--desk-btn-border);
   --el-button-text-color: var(--desk-btn-text);
@@ -1212,17 +1319,27 @@ select:focus {
 }
 
 /* --- 键盘焦点：仅键盘导航触发，统一可见焦点环；鼠标点击不出现 --- */
+/* 排除输入类控件与 tabindex=-1 的容器（如 Element Plus 输入框内外层），其焦点由各自描边表达，避免叠出方框 */
 button:focus-visible,
 a:focus-visible,
-[tabindex]:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--theme-brand) 55%, transparent);
-  outline-offset: 1px;
+[tabindex]:not([tabindex='-1']):not(input):not(textarea):not(select):focus-visible {
+  outline: var(--desk-focus-outline);
+  outline-offset: 2px;
 }
 
 /* 按钮组件：Element Plus 默认 2px 深色焦点环（弹窗自动聚焦确认按钮时尤其显眼），换成柔和品牌环 */
 .el-button:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-brand) 35%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--theme-brand) 60%, transparent);
+}
+
+/* 开关 / 复选 / 单选 / 选择器触发器：内部原生控件被隐藏，焦点环画在外层容器上 */
+.el-switch:has(:focus-visible),
+.el-checkbox:has(:focus-visible),
+.el-radio:has(:focus-visible),
+.el-select__wrapper:has(:focus-visible) {
+  outline: var(--desk-focus-outline);
+  outline-offset: 2px;
 }
 
 /* --- 模型选择下拉：供应商为分组标题、模型缩进，体现两级层次 --- */
@@ -1293,6 +1410,17 @@ a:focus-visible,
   font-size: var(--desk-font-sm);
 }
 
+/* 行内「更多」菜单中的危险项：文字与悬浮底均用危险色 */
+.el-dropdown-menu__item.row-danger-item:not(.is-disabled) {
+  color: var(--desk-danger);
+}
+
+.el-dropdown-menu__item.row-danger-item:not(.is-disabled):hover,
+.el-dropdown-menu__item.row-danger-item:not(.is-disabled):focus {
+  background: var(--desk-danger-soft);
+  color: var(--desk-danger);
+}
+
 .el-dropdown-menu__item > .el-icon:first-child {
   margin-right: 8px;
 }
@@ -1324,6 +1452,18 @@ a:focus-visible,
   font-size: var(--desk-font-sm);
   font-weight: 500;
   color: var(--desk-text-secondary);
+}
+
+/* 必填标记统一用危险色，校验说明统一 12px 并与控件保留固定间距 */
+.el-form-item.is-required:not(.is-no-asterisk) > .el-form-item__label::before {
+  color: var(--desk-danger);
+}
+
+.el-form-item__error {
+  padding-top: 4px;
+  font-size: var(--desk-font-xs);
+  line-height: 1.5;
+  color: var(--desk-danger);
 }
 
 .el-form--label-top .el-form-item .el-form-item__label {
@@ -1391,6 +1531,43 @@ a:focus-visible,
   border-top: 1px solid var(--desk-border-soft);
 }
 
+/* --- 确认框：与弹窗 / 抽屉保持同一圆角、边框与字阶 --- */
+.el-message-box {
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius-lg);
+  box-shadow: var(--desk-shadow);
+}
+
+.el-message-box__title {
+  font-size: var(--desk-font-md);
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--desk-text);
+}
+
+.el-message-box__content {
+  font-size: var(--desk-font-sm);
+  line-height: 1.6;
+  color: var(--desk-text-secondary);
+}
+
 body:has(.el-overlay:not([style*='display: none'])) .desk-topbar {
   -webkit-app-region: no-drag;
+}
+
+/* --- 减少动态效果：系统开启后关闭折叠 / 淡入等动画与过渡 --- */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --desk-motion-collapse: 0ms;
+    --desk-motion-fast: 0ms;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

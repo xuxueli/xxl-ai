@@ -80,8 +80,8 @@
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background var(--desk-motion-fast) ease,
-      color var(--desk-motion-fast) ease;
+      background var(--desk-motion-fast) var(--desk-motion-ease),
+      color var(--desk-motion-fast) var(--desk-motion-ease);
   }
 
   .toolbox-segmented-item:hover:not(:disabled) {
@@ -125,9 +125,9 @@
     white-space: nowrap;
     cursor: pointer;
     transition:
-      background var(--desk-motion-fast) ease,
-      color var(--desk-motion-fast) ease,
-      border-color var(--desk-motion-fast) ease;
+      background var(--desk-motion-fast) var(--desk-motion-ease),
+      color var(--desk-motion-fast) var(--desk-motion-ease),
+      border-color var(--desk-motion-fast) var(--desk-motion-ease);
   }
 
   .toolbox-button:hover:not(:disabled) {
@@ -169,8 +169,8 @@
     font-size: var(--desk-icon-md);
     cursor: pointer;
     transition:
-      background var(--desk-motion-fast) ease,
-      color var(--desk-motion-fast) ease;
+      background var(--desk-motion-fast) var(--desk-motion-ease),
+      color var(--desk-motion-fast) var(--desk-motion-ease);
   }
 
   .toolbox-icon-button:hover:not(:disabled) {
@@ -275,7 +275,7 @@
     padding: 5px 10px;
     border-top: 1px solid var(--desk-border);
     color: var(--desk-text-tertiary);
-    font-size: var(--desk-font-2xs);
+    font-size: var(--desk-font-xs);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -294,8 +294,8 @@
     font-family: inherit;
     font-size: var(--desk-font-xs);
     transition:
-      border-color var(--desk-motion-fast) ease,
-      box-shadow var(--desk-motion-fast) ease;
+      border-color var(--desk-motion-fast) var(--desk-motion-ease),
+      box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
   }
 
   .toolbox-input::placeholder {
@@ -339,7 +339,7 @@
     border-radius: var(--desk-radius-md);
     background: var(--desk-surface-chrome);
     color: var(--desk-text-tertiary);
-    font-size: var(--desk-font-2xs);
+    font-size: var(--desk-font-xs);
     line-height: 20px;
     white-space: nowrap;
   }

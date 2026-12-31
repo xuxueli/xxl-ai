@@ -188,8 +188,8 @@ function cancel(): void {
   border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
   transition:
-    border-color var(--desk-motion-fast) ease,
-    background-color var(--desk-motion-fast) ease;
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    background-color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .option:hover {

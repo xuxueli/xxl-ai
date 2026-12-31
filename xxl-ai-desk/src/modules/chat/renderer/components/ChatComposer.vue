@@ -515,8 +515,8 @@ function onKeydown(event: KeyboardEvent): void {
   border-radius: var(--desk-radius-xl);
   box-shadow: var(--desk-shadow-soft);
   transition:
-    border-color var(--desk-motion-fast) ease,
-    box-shadow var(--desk-motion-fast) ease;
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 /* 悬浮：轻微加深，提示可输入，不叠加位移或发光 */
@@ -524,13 +524,19 @@ function onKeydown(event: KeyboardEvent): void {
   border-color: var(--desk-input-border-hover);
 }
 
+/* 聚焦：容器统一承接输入框焦点态（文本域本身不画边框） */
+.composer-box:focus-within {
+  border-color: var(--desk-input-border-focus);
+  box-shadow: var(--desk-focus-ring);
+}
+
 .composer-box :deep(.el-textarea__inner) {
   background: transparent;
   box-shadow: none;
   padding: 4px 0;
-  font-size: var(--desk-font-base);
+  font-size: var(--desk-font-md);
   /* 用整数行高：小数行高会让 autosize 算出的高度比内容少不足 1px，空白输入框也会常驻滚动条 */
-  line-height: 22px;
+  line-height: 24px;
   color: var(--desk-text);
   /* 聊天输入框不需要常驻滚动条：8 行内自动撑高，超出后仍可滚轮 / 键盘滚动 */
   scrollbar-width: none;
@@ -633,8 +639,8 @@ function onKeydown(event: KeyboardEvent): void {
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .attach-trigger:hover:not(:disabled) {
@@ -670,8 +676,8 @@ function onKeydown(event: KeyboardEvent): void {
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .composer-queue-remove:hover {
@@ -697,8 +703,8 @@ function onKeydown(event: KeyboardEvent): void {
   line-height: 20px;
   outline: none;
   transition:
-    color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .picker-trigger:hover {

@@ -2240,18 +2240,15 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 6、【性能】会话操作性能提升：会话清理时，会话session/event等全部清理，注意清理性能（现在清理速度太慢）；
 - 7、【体验】文件面板优化：多媒体文件如图片/视频/音乐，支持预览查看；文件及目录操作兼容手机端；
 
-
 ### v2.2.0 Release Notes[ING]
 
 **【本地版（Desk 桌面端）】**
 
-- 1、【修复】会话过程渲染修复：会话取消自动续写，解决超长内容截断至过程区域问题；任务结束后正文不渲染问题修复，优化数据落库时序；
-- 2、【调整】任务优化：任务触发交互优化，支持单词/间隔/循环/Cron多种方式；任务会话名默认为任务名；任务表单提示文案整合至提示icon；
-- 3、【TODO】Browser Use：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
-- 4、【TODO】Computer Use：新增支持Computer Use，提供计算机操作能力，支持看屏幕、移动光标、点击按钮、输入文字‌等；
-- 5、【TODO】Bot(Personal Agent)增强：多Bot支持；交互增强；
-- 6、【TODO】布局升级：菜单组织及页面布局重构，升级典型Agent产品布局交互；
-
+- 1、【调整】任务优化：任务触发交互优化，支持单词/间隔/循环/Cron多种方式；任务会话名默认为任务名；任务表单提示文案整合至提示icon；
+- 2、【修复】会话过程渲染修复：会话取消自动续写，解决超长内容截断至过程区域问题；任务结束后正文不渲染问题修复，优化数据落库时序；
+- 3、【优化】UI体验升级：引入frontend-design升级并统一UI交互设计；
+- 4、【升级】Browser Use：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
+- 5、【TODO】Computer Use：新增支持Computer Use，提供计算机操作能力，支持看屏幕、移动光标、点击按钮、输入文字‌等；
 
 **【云版（Web 服务端）】**
 
@@ -2264,6 +2261,9 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 ```
 
+### v2.2.1 Release Notes[ING]   
+- 1、【TODO】Bot(Personal Agent)增强：多Bot支持；交互增强；
+- 2、【TODO】布局升级：菜单组织及页面布局重构，升级典型Agent产品布局交互；
 
 ### TODO LIST
 - 1、【ING】应用中心：

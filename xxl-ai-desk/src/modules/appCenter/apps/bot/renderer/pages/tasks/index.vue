@@ -173,6 +173,7 @@ async function removeTask(task: BotTaskDTO): Promise<void> {
       t('bot.task.detail.delete'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.confirm'),
         cancelButtonText: t('common.cancel')
       }
@@ -609,7 +610,7 @@ onBeforeUnmount(() => {
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--desk-motion-fast) ease, box-shadow var(--desk-motion-fast) ease;
+  transition: border-color var(--desk-motion-fast) var(--desk-motion-ease), box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .task-card:hover {
@@ -652,7 +653,7 @@ onBeforeUnmount(() => {
   border-radius: var(--desk-radius-sm);
   background: transparent;
   color: var(--desk-text-tertiary);
-  font-size: 14px;
+  font-size: var(--desk-font-base);
   cursor: pointer;
 }
 

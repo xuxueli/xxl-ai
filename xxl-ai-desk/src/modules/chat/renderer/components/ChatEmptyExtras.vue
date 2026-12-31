@@ -136,8 +136,8 @@ function onAgentChange(value: string): void {
   cursor: pointer;
   outline: none;
   transition:
-    color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .project-trigger:hover {

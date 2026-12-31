@@ -108,7 +108,7 @@ function remove(): void {
   border-radius: var(--desk-radius-sm);
   background: var(--desk-surface-elevated);
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
 }
@@ -131,7 +131,7 @@ function remove(): void {
 .file-card-meta {
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
 }
 
 .file-card-action {
@@ -139,7 +139,7 @@ function remove(): void {
   align-items: center;
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
 }
 
 .file-card-main:hover .file-card-action {
@@ -157,7 +157,7 @@ function remove(): void {
   border-left: 1px solid var(--desk-border);
   background: transparent;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   cursor: pointer;
 }
 

@@ -18,6 +18,7 @@
     "themePreset": {
       "minimal": "极简灰",
       "classic": "石墨灰",
+      "high-contrast": "高对比",
       "nord": "冰蓝",
       "onedark": "湖蓝",
       "tokyo-night": "东京靛蓝",
@@ -25,7 +26,6 @@
       "everforest": "林间绿",
       "matcha": "抹茶绿",
       "kanagawa": "和纸黄",
-      "solarized": "沙丘金",
       "gruvbox": "焦糖橙",
       "catppuccin": "薰衣草紫",
       "dracula": "葡萄紫",

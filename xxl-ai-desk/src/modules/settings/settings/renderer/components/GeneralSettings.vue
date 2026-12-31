@@ -3,7 +3,7 @@
  * 设置 - 常规：外观 / 主题 / 语言 / 自动更新 + 快捷键 / 数据目录 / 运行环境。
  * @author xuxueli 2026-10-25
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { t } from '@modules/common/renderer/i18n'
 import ShortcutSettings from '@modules/settings/settings/renderer/components/ShortcutSettings.vue'
@@ -31,6 +31,18 @@ const language = computed<AppSettings['language']>({
     void settings.saveSettings({ language: value })
   }
 })
+
+/* 当前是否处于深色外观：主题预览卡跟随外观展示对应的浅 / 深配色 */
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+const systemDark = ref(darkQuery.matches)
+const previewDark = computed(
+  () => appearance.value === 'dark' || (appearance.value === 'system' && systemDark.value)
+)
+function onSystemDarkChange(event: MediaQueryListEvent): void {
+  systemDark.value = event.matches
+}
+onMounted(() => darkQuery.addEventListener('change', onSystemDarkChange))
+onBeforeUnmount(() => darkQuery.removeEventListener('change', onSystemDarkChange))
 </script>
 
 <template>
@@ -57,7 +69,7 @@ const language = computed<AppSettings['language']>({
               @click="themePreset = preset"
             >
               <!-- 预览色块直接复用主题种子：data-palette 命中 theme-presets.scss，无需在组件内重复维护色值 -->
-              <span class="theme-preview" :data-palette="preset">
+              <span class="theme-preview" :class="{ dark: previewDark }" :data-palette="preset">
                 <span class="preview-chrome"></span>
                 <span class="preview-sidebar"></span>
                 <span class="preview-content"><span class="preview-dot"></span></span>
@@ -100,10 +112,10 @@ const language = computed<AppSettings['language']>({
   width: 100%;
 }
 
-/* 主题卡片：色板预览 + 名称，14 套主题自适应多列 */
+/* 主题卡片：色板预览 + 名称，固定 7 列 × 2 排展示 14 套主题 */
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 10px;
   width: 100%;
 }
@@ -120,8 +132,8 @@ const language = computed<AppSettings['language']>({
   font: inherit;
   cursor: pointer;
   transition:
-    border-color var(--desk-motion-fast),
-    box-shadow var(--desk-motion-fast);
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .theme-card:hover {
@@ -130,10 +142,14 @@ const language = computed<AppSettings['language']>({
 
 .theme-card.active {
   border-color: var(--desk-primary);
-  box-shadow: 0 0 0 1px var(--desk-primary);
+  box-shadow: 0 0 0 2px var(--desk-primary);
 }
 
-/* 预览使用自身 data-palette 的种子变量，始终展示浅色配色 */
+.theme-card.active .theme-name {
+  font-weight: 600;
+}
+
+/* 预览使用自身 data-palette 的种子变量，并随当前外观切换浅 / 深配色 */
 .theme-preview {
   display: flex;
   height: 38px;

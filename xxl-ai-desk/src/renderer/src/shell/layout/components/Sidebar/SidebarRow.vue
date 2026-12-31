@@ -42,6 +42,7 @@ const emit = defineEmits<{ click: [] }>()
 
 <style scoped lang="scss">
 .sidebar-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -55,7 +56,7 @@ const emit = defineEmits<{ click: [] }>()
   color: var(--desk-text-secondary);
   font-size: var(--desk-font-base);
   font-weight: 400;
-  transition: background var(--desk-motion-fast) ease;
+  transition: background var(--desk-motion-fast) var(--desk-motion-ease);
   -webkit-app-region: no-drag;
 }
 
@@ -71,6 +72,24 @@ const emit = defineEmits<{ click: [] }>()
 .sidebar-row.active {
   background: var(--desk-selected-bg);
   color: var(--desk-primary);
+  font-weight: 500;
+}
+
+/* 当前项左侧品牌指示条：选中态不只靠底色明度区分 */
+.sidebar-row.active::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 1px;
+  width: 2px;
+  border-radius: var(--desk-radius-pill);
+  background: var(--desk-primary);
+}
+
+.sidebar-row.dense.active::before {
+  top: 6px;
+  bottom: 6px;
 }
 
 .sidebar-row-label {

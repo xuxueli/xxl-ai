@@ -81,6 +81,8 @@ function resetShortcuts(): void {
   display: flex;
   width: 100%;
   align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--desk-border-soft);
   gap: 16px;
   height: 40px;
 }

@@ -10,7 +10,7 @@ import { api } from '@modules/common/renderer/api'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { formatLocaleDateTime } from '@modules/common/renderer/utils/format'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty } from '@modules/common/renderer/components'
+import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
 import { useKnowledgeStore } from '@modules/plugin/knowledge/renderer/store'
 import { KNOWLEDGE_DOC_NAME_MAX_CHARS, KNOWLEDGE_DOC_STATUS, type KnowledgeDocDTO, type KnowledgeHit } from '@modules/plugin/knowledge/shared'
 
@@ -247,11 +247,21 @@ async function onSaveEdit(): Promise<void> {
   }
 }
 
+/* 行内「更多」菜单：低频操作收纳，避免一行堆叠四个文字按钮 */
+function onRowCommand(command: string | number | object, row: KnowledgeDocDTO): void {
+  if (command === 'edit') {
+    onEdit(row)
+  } else if (command === 'delete') {
+    onDelete(row)
+  }
+}
+
 /* 删除文档 */
 async function onDelete(row: KnowledgeDocDTO): Promise<void> {
   try {
     await ElMessageBox.confirm(t('knowledge.deleteDocConfirm', [row.name]), t('knowledge.deleteDoc'), {
       type: 'warning',
+      confirmButtonType: 'danger',
       confirmButtonText: t('common.delete'),
       cancelButtonText: t('common.cancel')
     })
@@ -363,7 +373,7 @@ function statusLabel(status: number): string {
           {{ formatLocaleDateTime(row.updateTime, '-') }}
         </template>
       </el-table-column>
-      <el-table-column :label="t('common.actions')" width="260">
+      <el-table-column :label="t('common.actions')" width="200">
         <template #default="{ row }">
           <div class="desk-row-actions">
             <el-button
@@ -377,12 +387,21 @@ function statusLabel(status: number): string {
             <el-button text type="primary" @click="onDownload(row)">
               {{ t('knowledge.download') }}
             </el-button>
-            <el-button text type="primary" @click="onEdit(row)">
-              {{ t('knowledge.editDoc') }}
-            </el-button>
-            <el-button text type="danger" @click="onDelete(row)">
-              {{ t('common.delete') }}
-            </el-button>
+            <DeskTooltip :content="t('common.more')" placement="top">
+              <el-dropdown trigger="click" @command="(command: string | number | object) => onRowCommand(command, row)">
+                <button class="row-more-trigger" type="button" :aria-label="t('common.more')">
+                  <el-icon><MoreFilled /></el-icon>
+                </button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="edit">{{ t('knowledge.editDoc') }}</el-dropdown-item>
+                    <el-dropdown-item command="delete" divided class="row-danger-item">
+                      {{ t('common.delete') }}
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </DeskTooltip>
           </div>
         </template>
       </el-table-column>

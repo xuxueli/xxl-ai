@@ -96,8 +96,8 @@ const MENUS: Array<{ key: TranslateMenuKey; labelKey: string; icon: typeof ChatL
   cursor: pointer;
   text-align: left;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .translate-nav-item:hover {

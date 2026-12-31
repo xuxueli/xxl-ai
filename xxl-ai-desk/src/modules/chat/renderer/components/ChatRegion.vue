@@ -284,6 +284,7 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
   try {
     await ElMessageBox.confirm(t('chat.deleteMessageConfirm'), t('chat.deleteMessage'), {
       type: 'warning',
+      confirmButtonType: 'danger',
       confirmButtonText: t('common.delete'),
       cancelButtonText: t('common.cancel')
     })
@@ -470,8 +471,8 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
   cursor: pointer;
   box-shadow: var(--desk-shadow);
   transition:
-    color var(--desk-motion-fast) ease,
-    border-color var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    border-color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .scroll-to-bottom:hover {

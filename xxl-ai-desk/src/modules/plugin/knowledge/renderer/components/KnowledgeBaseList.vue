@@ -103,6 +103,7 @@ async function onDelete(row: KnowledgeBaseDTO): Promise<void> {
       t('knowledge.deleteBase'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }

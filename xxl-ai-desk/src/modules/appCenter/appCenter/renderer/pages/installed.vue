@@ -83,9 +83,10 @@ onMounted(async () => {
 
 .app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 320px));
+  justify-content: start;
   gap: 16px;
-  max-width: 1100px;
+  max-width: 1400px;
 }
 
 .app-empty {

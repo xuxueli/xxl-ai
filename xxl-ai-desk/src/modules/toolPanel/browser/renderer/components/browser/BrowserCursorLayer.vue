@@ -327,7 +327,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   box-shadow:
     0 0 0 3px var(--desk-agent-contrast),
     0 0 0 8px color-mix(in srgb, var(--desk-agent-accent) 30%, transparent);
-  transition: all var(--desk-motion-fast) ease-out;
+  transition: all var(--desk-motion-fast) var(--desk-motion-ease)-out;
 }
 
 .target-box.is-ok {
@@ -384,7 +384,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   /* 仅空闲归位 / 尺寸收口走平滑位移；动作定位由 snap 瞬移，避免光标追着动作跑 */
   transition:
     transform 120ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity var(--desk-motion-fast) ease-out;
+    opacity var(--desk-motion-fast) var(--desk-motion-ease)-out;
   will-change: transform;
 }
 
@@ -510,7 +510,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
 
 .status-progress {
   flex-shrink: 0;
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   opacity: 0.85;

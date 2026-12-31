@@ -220,10 +220,10 @@ onBeforeUnmount(() => {
   font-size: var(--desk-font-xs);
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    border-color var(--desk-motion-fast) ease,
-    box-shadow var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    box-shadow var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .task-tab:hover {
@@ -283,7 +283,7 @@ onBeforeUnmount(() => {
   border-radius: var(--desk-radius-pill);
   background: color-mix(in srgb, var(--desk-text) 6%, transparent);
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 16px;

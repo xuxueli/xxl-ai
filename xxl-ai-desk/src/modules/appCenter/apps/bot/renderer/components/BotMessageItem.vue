@@ -187,7 +187,7 @@ function removeMessage(): void {
   gap: 10px;
   margin-top: 4px;
   opacity: 0;
-  transition: opacity var(--desk-motion-fast) ease;
+  transition: opacity var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .message.user .message-actions {

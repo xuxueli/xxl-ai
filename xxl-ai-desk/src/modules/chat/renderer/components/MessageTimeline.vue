@@ -557,7 +557,12 @@ function toolDetailsText(tool: ToolCallState): string {
   font-size: var(--desk-font-base);
 }
 
+/* 异常 / 重试备注：仅用危险色 / 警告色文字，不做块状装饰 */
 .markdown-body.is-error {
+  color: var(--desk-danger);
+}
+
+.markdown-body.is-error :deep(p) {
   color: var(--desk-danger);
 }
 

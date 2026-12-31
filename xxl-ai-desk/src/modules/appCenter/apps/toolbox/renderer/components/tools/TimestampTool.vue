@@ -281,7 +281,7 @@ onBeforeUnmount(stopClock)
 }
 
 .timestamp-inline-label {
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
 }
 
 /* 日期时间选择：输入框与工具内其它输入框保持一致 */

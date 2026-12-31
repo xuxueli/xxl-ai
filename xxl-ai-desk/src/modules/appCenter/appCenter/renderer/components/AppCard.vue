@@ -122,8 +122,8 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   border-radius: var(--desk-radius-lg);
   background: var(--desk-surface-content);
   transition:
-    border-color var(--desk-motion-fast) ease,
-    box-shadow var(--desk-motion-fast) ease;
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .app-card:hover {
@@ -191,7 +191,7 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   border: 1px solid var(--desk-border);
   border-radius: var(--desk-radius-sm);
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   line-height: 16px;
 }
 
@@ -292,7 +292,7 @@ const statusActive = computed(() => installed.value && props.app.enabled)
   color: var(--desk-danger);
 }
 
-/* 打开：主操作，沿用全局主按钮浅品牌底，加粗文案强化优先级 */
+/* 打开：卡片唯一主操作（全局实心主按钮），加粗文案强化优先级 */
 .app-actions-right :deep(.el-button--primary) {
   font-weight: 600;
 }

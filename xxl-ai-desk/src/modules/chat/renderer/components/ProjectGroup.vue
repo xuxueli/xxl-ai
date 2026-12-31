@@ -141,6 +141,7 @@ async function onDeleteProject(): Promise<void> {
       t('project.delete'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }
@@ -179,6 +180,7 @@ async function onDeleteSession(id: number): Promise<void> {
       t('chat.deleteSession'),
       {
         type: 'warning',
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel')
       }
@@ -359,7 +361,7 @@ async function onDeleteSession(id: number): Promise<void> {
   flex-shrink: 0;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
+  border-radius: var(--desk-radius-pill);
   background: currentColor;
 }
 

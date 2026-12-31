@@ -582,7 +582,7 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   border-radius: var(--desk-radius-md);
   background: var(--desk-surface-content);
   cursor: pointer;
-  transition: border-color var(--desk-motion-fast) ease;
+  transition: border-color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .rule-trigger:hover,
@@ -624,7 +624,7 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   flex-shrink: 0;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-tertiary);
-  transition: transform var(--desk-motion-fast) ease;
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .rule-trigger.is-open .rule-trigger-icon {
@@ -712,7 +712,7 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   background: var(--desk-surface-content);
   font-family: inherit;
   cursor: pointer;
-  transition: border-color var(--desk-motion-fast) ease;
+  transition: border-color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .cron-cell:hover {

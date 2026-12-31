@@ -226,7 +226,7 @@ function onActionMenu(event: MouseEvent): void {
   width: 12px;
   font-size: var(--desk-icon-xs);
   color: var(--desk-text-tertiary);
-  transition: transform var(--desk-motion-fast) ease;
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .tree-caret.open {

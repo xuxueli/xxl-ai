@@ -116,7 +116,7 @@ onBeforeUnmount(stopTyping)
   min-height: 32px;
   margin: 0 0 10px;
   /* 每次进入新建对话页的轻量淡入（非首次不再逐字） */
-  animation: empty-title-fade-in var(--desk-motion-fast) ease-out;
+  animation: empty-title-fade-in var(--desk-motion-fast) var(--desk-motion-ease)-out;
 }
 
 @keyframes empty-title-fade-in {

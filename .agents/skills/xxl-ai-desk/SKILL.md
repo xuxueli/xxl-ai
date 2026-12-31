@@ -156,7 +156,7 @@ modules/{module}/
 | 新领域 / 分组子模块 | `modules/{domain}/` / `modules/{group}/{part}/` |
 | 分组壳、会话级 UI 状态 | `modules/{group}/{group}/renderer` |
 | 跨域纯函数 / 常量 / 尺寸 | `modules/common/shared/*.ts` |
-| 公共组件 / composables / 令牌 | `modules/common/renderer/{components,composables,styles/tokens.scss}` |
+| 公共组件 / composables / 设计变量（`tokens.scss`） | `modules/common/renderer/{components,composables,styles/tokens.scss}` |
 | 平台能力 | `modules/platform/{shared,main,preload,renderer}` |
 | 应用设置面板 | `appCenter/appCenter/renderer/appSettings.ts` + `shell/appSettings.ts` |
 | 内置应用 | `appCenter/apps/{appId}` + `appCenter/appCenter` |
@@ -295,7 +295,7 @@ modules/{module}/
 
 - 最终正文只取 `record.content`，不拼接事件正文；`messageMapping` 对最后一条 `answer` 与 `record.content` 同源时跳过，`error / aborted` 轮次保留失败尝试正文。
 - `refreshContent()` 只拼接非 `processOnly` 文本；复制、会话列表预览、轨迹消息摘要都只看该内容。
-- `error / truncated` 标记最后正文为错误，无正文时用 `record.error` 补终态错误文本；`truncated` 有正文时在正文下方常驻展示 `record.error` 系统截断说明；`aborted` 且无任何片段时补终止备注。
+- `error / truncated` 标记最后正文为错误，无正文时用 `record.error` 补终态错误文本；`truncated` 有正文时在正文下方常驻展示 `record.error` 系统截断说明；`aborted` 且无任何片段时补终止备注；正文恰好是运行时异常备注（`isRuntimeNote` 匹配 `runtime.abortNote / interruptedNote / truncatedNote / thinkingOnlyNote`）时同样标记 `error`，以危险色文字展示。
 - 失败 / 中止提示的唯一最终展示来源是 `record.content / record.error`；事件中的 `error` / 中止 `notice` 只供会话观测。
 
 #### 2.6.4 会话轨迹区
@@ -489,7 +489,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - `BotTaskCard` 从任务表实时读，随 `onChanged({ type: 'task' })` 刷新；固定展示在会话区底部 `BotTaskDock`（输入区上方、不随消息滚动、无全宽分隔线）：头部状态圆点 + 标题 + 状态胶囊 + 进度 / 步数，细进度条，当前步骤条（规划中显示动效、运行显示当前步骤与项目、终态显示结果），点击头部展开步骤时间线（步骤状态 / 项目 / 验收摘要 / 打开子会话）。
 - Dock 多任务：顶部任务标签行（仅 >1 个任务时显示）支持切换，新任务创建自动选中；同一时刻只展示选中任务的一张卡片，任务按 id 固定排序、进度更新不跳动；终态保留卡片并缓慢闪烁 5s（CSS `1s ease-in-out 5` + 定时器兜底，以 `animationend` 结束）再移除；选中项移除后自动切到最新活跃任务，旧历史已完成任务不进 Dock；面板卸载时清理退出定时器。
 - 流式隔离：`store.streaming` 只由当前对话占位消息（`streamingMessageId`）的 delta / 完成事件控制；后台任务完成汇总消息（`task.summary / task.complete`）只入消息列表，不得提前结束流式态、触发发送队列或导致 busy 卡住；`loadTasks` 按请求序号只采用最后一次结果。
-- 工作台按状态查看任务与步骤进展，详情抽屉只读；配置页负责身份 / 记忆 / 模型 / 巡检间隔 / 项目绑定；视觉复用 `--desk-*` 令牌与紧凑面板密度。
+- 工作台按状态查看任务与步骤进展，详情抽屉只读；配置页负责身份 / 记忆 / 模型 / 巡检间隔 / 项目绑定；视觉复用 `--desk-*` 设计变量与紧凑面板密度。
 - 文案全部在 `appCenter/apps/bot/i18n`：事件名走 `bot.event.*`，任务 / 步骤状态复用 `bot.task.status` / `bot.task.stepStatus`，禁止硬编码中文。
 
 ### 4.3 知识库（RAG）（硬）
@@ -522,18 +522,28 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 跨「子菜单 ↔ 页面」选中态放所属域 store，不塞进 `layout`；设置子菜单顺序固定「常规 → 个性化 → 关于 →（分组线）供应商 → 运行设置」，默认定位「常规」。
 - 应用中心入口在 nav 的 apps 板块，扩展中心子菜单顺序为 Agent / MCP / SKILL / 内置工具 /（分组线）知识库 / 长期记忆；Bot 作为内置应用注册在应用中心（应用市场 / 我的应用）。
 
-### 5.2 尺寸、令牌与交互复用（硬）
+### 5.2 尺寸、设计变量（Design Token）与交互复用（硬）
 
+- 本节所说的「设计变量 / Design Token」是把设计决策统一起名后的变量，**与登录凭证无关**，包括两类：
+  - CSS 变量：`common/renderer/styles/tokens.scss` 中的 `--desk-*`（颜色、边框、圆角、字号、控件高度、动效时长、阴影、聚焦态等），颜色种子来自 `theme-presets.scss` 的 `--theme-*`。
+  - JS 尺寸常量：`common/renderer/config/layout.ts#LAYOUT`（顶栏 / 侧栏 / 面板宽度上下限、图片预览比例等）。
+  组件只引用变量，不直接写死数值；换肤、改尺寸、统一交互态都通过改变量生效，这就是「尺寸、设计变量与交互复用」放在同一节的原因。
 - JS 尺寸只取 `common/renderer/config/layout.ts#LAYOUT`，CSS 取 `styles/tokens.scss`；禁止魔法数；上限只在 `layout.ts` 推导（子菜单与工具面板都需为会话区保留 400px；面板宽度 0 = 按视口比例，正数 = 自定义像素）。
 - 基线：顶栏 38、面板标题 36、图标栏 44；子菜单 240/150；工具面板 50%/150；文件树 240/150；会话区最小 400；窗口最小 900；笔记目录树默认 240 / 最小 150，工具栏 < 880px 时低频动作收进「更多」。
 - 面板拖拽复用 `usePanelResize` + `PanelResizer`；折叠复用 `CollapseShell` + `useCollapseAnimation`。
-- 页面标题区按内容自适应（标题 20px + 说明 16px + 间距），`PageHeading` 分隔线与正文 28px 对齐；标题复用 `PageHeading`，工具条复用 `.desk-toolbar*`，顶栏按钮复用 `NavbarIconButton`，编辑器主题复用 `EditorThemeMenu`，空状态统一 `DeskEmpty`（`description / tip / size` + 默认插槽放操作，禁止散落 `el-empty`）。
+- 页面标题区 `PageHeading` 标题 18px/600、说明 13px，分隔线与正文 28px 对齐；标题复用 `PageHeading`，工具条复用 `.desk-toolbar*`，顶栏按钮复用 `NavbarIconButton`，编辑器主题复用 `EditorThemeMenu`，空状态统一 `DeskEmpty`（`description / tip / size` + 默认插槽放操作，禁止散落 `el-empty`）。
+- 布局对齐：设置页常规 / 个性化 / 运行设置列最大宽度 `--desk-chat-width` 且居中（`settings-pane-narrow`），快捷键行用底部分割线分隔；应用中心 / 市场网格 `repeat(auto-fill, minmax(300px, 320px))` 自适应列数、`justify-content: start`、容器最多 1400px，不固定列数。
 - 图片放大预览统一复用 `ImageViewer`（封装 `ElImageViewer`，`MarkdownBlock` / `FileViewer` 共用），按原图比例与 `LAYOUT.imageViewer`（宽 80vw / 高 85vh 上限）计算默认展示尺寸，切「原始尺寸」恢复 1:1；禁止各处直接挂 `ElImageViewer` 或另写宽高规则。
 - 面板标题栏一行承载「标题 + 操作」，禁止在其下再叠一条只放同组按钮的工具条；操作区 `flex: 1` 并允许换行。
 - 工具面板 Tab 固定顺序：文件 → 浏览器 → Git → 终端 →（开发者模式）会话观测；关闭回退文件；面板按会话常驻并支持 `dock | focus` 布局（见 §2.7）。
-- 弹层 `append-to-body` 并处理拖拽区；日期 / 时间统一 `el-date-picker`；控件高度取 `--desk-control-xs/sm/md`（24 / 28 / 32px，Element Plus 全局映射 32 / 24px，紧凑工具条用 28px），teleport 弹层用 `popper-class` + `:global()` 限定。
-- 主按钮「浅品牌底 + 明确边框 + 品牌深色文字」，禁止实色 `--desk-primary` 铺满；配色分层 `surface-chrome` > `surface-panel` > `surface-content`，仅「子菜单 ↔ 正文」保留 1px 边框。
-- 圆角 / 字号 / 等宽字体 / 动效 / 控件高度统一引用 `tokens.scss` 的 `--desk-radius-* / --desk-font-* / --desk-motion-* / --desk-control-*`，禁止散落魔法数；短提示统一 `DeskTooltip`（高对比深色气泡，配色取 `--desk-tooltip-*`，随浅色 / 深色主题适配），长文本 tooltip 复用 `.desk-text-popper`（浅色卡片）。
+- 弹层 `append-to-body` 并处理拖拽区；日期 / 时间统一 `el-date-picker`；控件高度取 `--desk-control-xs/sm/md`（24 / 28 / 32px；Element Plus 全局映射常规 32px、small 24px；顶栏图标按钮 `.icon-button` 28px、工具条按钮 `.desk-toolbar-btn` 24px、行内「⋯」更多触发器与文字按钮同为 32px），teleport 弹层用 `popper-class` + `:global()` 限定。
+- 按钮层级：默认主按钮（`.el-button--primary` 非 `plain / text / link`）实心品牌底 + 反色文字（`--desk-btn-solid-*`），用于提交性动作（同屏尽量只保留一个主行动，独立表单区块可各自保留保存按钮）；`primary.is-plain` 保留浅品牌底 + 品牌边框 + 品牌字（`--desk-btn-bg / -border / -text`）；危险主按钮（`type="danger"` 非 `plain / text / link`）用危险色实心（`--desk-btn-danger-*`）；行内与次要动作用 `text / plain`；删除 / 清空等破坏性确认框必须传 `confirmButtonType: 'danger'`。配色分层 `surface-chrome` > `surface-panel` > `surface-content`，仅「子菜单 ↔ 正文」保留 1px 边框。
+- 圆角 / 字号 / 等宽字体 / 动效 / 控件高度统一引用 `tokens.scss` 的 `--desk-radius-* / --desk-font-* / --desk-motion-* / --desk-control-*`，禁止散落魔法数；动效缓动统一 `var(--desk-motion-ease)`，全局保留 `prefers-reduced-motion` 降级；短提示统一 `DeskTooltip`（高对比深色气泡、最大宽 320px 可换行，配色取 `--desk-tooltip-*`），长文本 tooltip 复用 `.desk-text-popper`（浅色卡片），信息浮层共用 `--desk-shadow-popover`。
+- 交互状态：标准输入框 / 文本域 / 选择器聚焦为单层 1px 品牌描边（`--desk-input-border-focus: var(--theme-brand)`），不叠加外发光；聊天 / Bot 输入容器（`.composer-box`）聚焦时外框用 `--desk-input-border-focus` 描边 + `--desk-focus-ring`（2px、品牌 12%）光晕；键盘焦点统一 `:focus-visible` 2px `--desk-focus-outline`，但必须排除 `input / textarea / select` 与 `tabindex="-1"` 容器（Element Plus 的 input 自带 `tabindex="0"`，否则会叠出方框）；图标按钮 / 工具条按钮禁用态取 `--desk-disabled-opacity`，表单控件禁用沿用 Element Plus 语义变量。
+- 选中态：分段控件（`el-radio-button`）与分页当前页实心品牌底 + 反色字（`--desk-segment-active-*`）；主题卡片选中为 2px 品牌环 + 名称加粗，不加角标；侧栏当前项左侧 2px 品牌指示条并加粗字重。
+- 表单与表格：表单标签 13px/500 次要色，必填星号与校验错误用危险色，错误文案 12px；表格表头 13px/500 表面色、行 hover `--desk-row-hover-bg`、当前行 `--desk-row-selected-bg`、全局 `tabular-nums`，数值列右对齐；行内操作：非删除的文字操作最多直接展示 2 个，更多低频操作（含编辑等）收进「⋯」更多菜单（带 `DeskTooltip`，菜单内删除项用 `divided` 分隔）；删除按钮固定排在末尾，与常规操作用竖分隔线隔开（`.desk-row-actions` 全局样式，仅非首项生效）；被截断文本必须配 `DeskTooltip` 或 `show-overflow-tooltip`。
+- 对话区：Markdown 正文 15px/1.75；用户消息气泡取品牌 9% 混色 + `--desk-border` 细边、15px 字号，超过 12 行或 480 字折叠并提供「展开 / 收起」（行数由 `--bubble-lines` 传入样式）；运行时异常备注（`runtime.*Note`）只用危险色文字，不做块状装饰；失败正文与异常备注走 `error` 标记，截断 / 中止展示遵循 §2.6.3。
+- 主题系统：`theme-presets.scss` 共 14 套（中性 3 → 冷蓝 3 → 青绿 3 → 暖色 2 → 紫粉 3），设置页固定 7 列 × 2 排；功能色在文件顶部给出浅 / 深默认值，预设只写与默认不同的覆盖项；`solarized` 已移除（旧值由主进程归一为默认主题）；含 `high-contrast` 浅 / 深高对比预设；主题卡片预览随当前外观渲染浅 / 深种子。
 - `STORAGE_VERSION` 仅结构不兼容时升级；默认值调整优先字段级归一化；localStorage 键统一由 `common/renderer/config/storageKeys.ts` 定义，格式 `desk:{domain}:{key}`，会话级前缀后接会话 key，禁止业务文件散落字面量。
 
 ### 5.3 应用中心
@@ -585,7 +595,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
   - 全局 `:has(.el-overlay)` → 顶栏拖拽失效；遮罩未限定位 → 抽屉关闭按钮被吞；只做程序化点击测试 → 漏掉真实窗口拖拽区。
   - 保留旧字段 / 双读双写 / 迁移分支 → 兼容债长期化；单一调用方拆文件、纯 re-export、单行 wrapper → 碎片化。
   - 同一事件解析 / 工具文案 / 归一逻辑多处实现 → 改一处漏一处；多个图标入口共用 `active` → 多个图标同时高亮。
-  - 原生 `datetime-local` / Element Plus 默认尺寸控件混入紧凑面板 → 样式脱节；实色 `--desk-primary` 铺满主按钮 → 与全局主按钮不一致。
+  - 原生 `datetime-local` / Element Plus 默认尺寸控件混入紧凑面板 → 样式脱节；自绘主按钮或绕过 `.el-button--primary` 变量 → 与全局主按钮层级不一致；确认框未传 `confirmButtonType: 'danger'` → 破坏性操作看起来像普通确认。
 
 ### 6.3 开发流程
 

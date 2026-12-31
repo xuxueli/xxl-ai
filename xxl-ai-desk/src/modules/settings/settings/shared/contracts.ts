@@ -11,11 +11,12 @@ import type { ResourcePermission } from '@modules/common/shared/resourcePermissi
 export const APPEARANCES = ['light', 'dark', 'system'] as const
 export type Appearance = (typeof APPEARANCES)[number]
 
-/* 主题配色预设（顺序即设置页展示顺序：中性 → 冷蓝 → 青绿 → 暖色 → 紫粉，第一套为安装默认） */
+/* 主题配色预设（14 套，顺序即设置页展示顺序：中性 → 冷蓝 → 青绿 → 暖色 → 紫粉，第一套为安装默认） */
 export const THEME_PRESETS = [
   /* 中性（极简灰为安装默认） */
   'minimal',
   'classic',
+  'high-contrast',
   /* 冷蓝色系 */
   'nord',
   'onedark',
@@ -26,7 +27,6 @@ export const THEME_PRESETS = [
   'matcha',
   /* 暖色系 */
   'kanagawa',
-  'solarized',
   'gruvbox',
   /* 紫粉色系 */
   'catppuccin',

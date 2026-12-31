@@ -18,6 +18,7 @@
     "themePreset": {
       "minimal": "Minimal Grey",
       "classic": "Graphite",
+      "high-contrast": "High Contrast",
       "nord": "Ice Blue",
       "onedark": "Lake Blue",
       "tokyo-night": "Tokyo Indigo",
@@ -25,7 +26,6 @@
       "everforest": "Forest Green",
       "matcha": "Matcha",
       "kanagawa": "Washi Yellow",
-      "solarized": "Dune Gold",
       "gruvbox": "Caramel",
       "catppuccin": "Lavender",
       "dracula": "Grape",

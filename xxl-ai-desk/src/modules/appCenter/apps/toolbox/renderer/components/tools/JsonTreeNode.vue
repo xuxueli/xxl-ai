@@ -156,8 +156,8 @@ watch(
 }
 
 .json-node-toggle .el-icon {
-  font-size: var(--desk-font-2xs);
-  transition: transform var(--desk-motion-fast) ease;
+  font-size: var(--desk-font-xs);
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .json-node-toggle .el-icon.rotated {

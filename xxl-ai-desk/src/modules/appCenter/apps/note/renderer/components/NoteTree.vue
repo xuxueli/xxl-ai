@@ -260,6 +260,7 @@ async function trash(entry: NoteEntry): Promise<void> {
       t('note.deleteConfirm', [entry.name]),
       entry.isDir ? t('note.deleteFolder') : t('note.deleteNote'),
       {
+        confirmButtonType: 'danger',
         confirmButtonText: t('common.delete'),
         cancelButtonText: t('common.cancel'),
         type: 'warning'

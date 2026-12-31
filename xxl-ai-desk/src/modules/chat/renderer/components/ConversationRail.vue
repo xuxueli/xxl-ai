@@ -410,9 +410,9 @@ onBeforeUnmount(() => {
   background: var(--desk-text-tertiary);
   opacity: 0.35;
   transition:
-    width var(--desk-motion-fast) ease,
-    opacity var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    width var(--desk-motion-fast) var(--desk-motion-ease),
+    opacity var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .rail-tick.hovered {

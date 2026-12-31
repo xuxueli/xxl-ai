@@ -142,10 +142,11 @@ if (typeof route.query.tab === 'string' && route.query.tab) {
   width: 100%;
 }
 
-/* 常规 / 个性化 / 运行设置：与会话正文最大宽度一致，靠左对齐 */
+/* 常规 / 个性化 / 运行设置：与会话正文最大宽度一致，居中排布避免宽屏右侧大片留白 */
 .settings-pane-narrow {
   width: 100%;
   max-width: var(--desk-chat-width);
+  margin: 0 auto;
 }
 
 /* 关于我们：软件窗口宽度的 50%，水平居中，窗口较窄时不超过正文区 */

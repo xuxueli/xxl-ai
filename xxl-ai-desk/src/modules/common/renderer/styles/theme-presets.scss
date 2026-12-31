@@ -8,10 +8,10 @@
  * 表面层级（由亮到暗）：content > sidebar > chrome；工具面板与侧栏合并，统一使用 sidebar 种子；
  * elevated 为悬浮层，浅色下略暗于 content、不低于 sidebar。
  *
- * 14 套预设按色相分组：中性 2 → 冷蓝 3 → 青绿 3 → 暖色 3 → 紫粉 3。
+ * 14 套预设按色相分组：中性 3 → 冷蓝 3 → 青绿 3 → 暖色 2 → 紫粉 3。
  * 配色基线：采用业界成熟流行色板并做 UI 可读性校正（Tailwind Slate / Stone / Teal、
  * Nord、Atom One、Tokyo Night Day / Night、Catppuccin Latte / Mocha、Dracula / Alucard、
- * Rosé Pine Dawn / Main、Everforest、Gruvbox、Solarized、Kanagawa Lotus / Wave）。
+ * Rosé Pine Dawn / Main、Everforest、Gruvbox、Kanagawa Lotus / Wave；高对比主题为自定义无障碍配色）。
  * 浅色用通透中性底承托高纯度签名色，深色用有色黑与宝石调承托发光主色，兼顾时尚感与长时间阅读。
  *
  * 可读性基线：表面层次清晰（ΔE00 约 2~4.8），浅色正/次级/三级文本 ≥ 9:1 / 6:1 / 4.5:1，
@@ -22,6 +22,24 @@
  *
  * @author xuxueli 2026-10-31
  */
+
+/*
+ * 功能色默认值：各主题只覆盖与默认值不同的项，减少重复维护；
+ * 位于所有 [data-palette] 预设之前，同优先级下由后面的主题预设覆盖。
+ */
+:root {
+  --theme-success: #15803d;
+  --theme-warning: #b45309;
+  --theme-danger: #dc2626;
+  --theme-info: #2563eb;
+}
+
+:root.dark {
+  --theme-success: #4ade80;
+  --theme-warning: #fbbf24;
+  --theme-danger: #f87171;
+  --theme-info: #60a5fa;
+}
 
 /* ============ 浅色 ============ */
 
@@ -42,12 +60,7 @@
   --theme-text: #0f172a;
   --theme-text-secondary: #475569;
   --theme-text-tertiary: #64748b;
-  --theme-success: #15803d;
   --theme-warning: #a16207;
-  --theme-danger: #dc2626;
-  --theme-info: #2563eb;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #000000;
 }
 
@@ -66,12 +79,7 @@
   --theme-text: #1c1917;
   --theme-text-secondary: #57534e;
   --theme-text-tertiary: #78716c;
-  --theme-success: #15803d;
-  --theme-warning: #b45309;
   --theme-danger: #c81e1e;
-  --theme-info: #2563eb;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #1f2328;
 }
 
@@ -94,8 +102,6 @@
   --theme-warning: #9a6b1a;
   --theme-danger: #b04650;
   --theme-info: #4c6f99;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #2e3440;
 }
 
@@ -118,8 +124,6 @@
   --theme-warning: #986801;
   --theme-danger: #c43c32;
   --theme-info: #3f6fd1;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #383a42;
 }
 
@@ -142,8 +146,6 @@
   --theme-warning: #9a6400;
   --theme-danger: #c93a5b;
   --theme-info: #2e6bd6;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #2f3556;
 }
 
@@ -162,12 +164,7 @@
   --theme-text: #103534;
   --theme-text-secondary: #375d5b;
   --theme-text-tertiary: #4c7370;
-  --theme-success: #15803d;
-  --theme-warning: #b45309;
-  --theme-danger: #dc2626;
   --theme-info: #0e7490;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #102a28;
 }
 
@@ -190,8 +187,6 @@
   --theme-warning: #b07400;
   --theme-danger: #c8433c;
   --theme-info: #3a7b8c;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #2f3a2a;
 }
 
@@ -214,8 +209,6 @@
   --theme-warning: #b26a00;
   --theme-danger: #c93d3d;
   --theme-info: #2e7f86;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #30351f;
 }
 
@@ -238,33 +231,7 @@
   --theme-warning: #a36300;
   --theme-danger: #c24a4a;
   --theme-info: #4e6f9a;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #43435a;
-}
-
-/* ============================================================
- * 沙丘金（Dune Gold）· Solarized Light 奶油底 + 琥珀金主色，暖阳复古
- * ============================================================ */
-[data-palette='solarized'] {
-  --theme-brand: #755700;
-  --theme-brand-strong: #5b4300;
-  --theme-brand-contrast: #ffffff;
-  --theme-chrome: #ece5d0;
-  --theme-sidebar: #f5efe0;
-  --theme-content: #fdf6e3;
-  --theme-elevated: #f7f2e2;
-  --theme-border: #d6cfb8;
-  --theme-text: #2f4650;
-  --theme-text-secondary: #4a6068;
-  --theme-text-tertiary: #5b7078;
-  --theme-success: #6f7f00;
-  --theme-warning: #a15c00;
-  --theme-danger: #c0342e;
-  --theme-info: #2a7d9e;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
-  --theme-shadow: #33403c;
 }
 
 /* ============================================================
@@ -286,8 +253,6 @@
   --theme-warning: #b57614;
   --theme-danger: #9d0006;
   --theme-info: #076678;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #3c3836;
 }
 
@@ -310,8 +275,6 @@
   --theme-warning: #b06f0e;
   --theme-danger: #c91538;
   --theme-info: #1e5fd8;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #4c4f69;
 }
 
@@ -334,8 +297,6 @@
   --theme-warning: #846e15;
   --theme-danger: #cb3a2a;
   --theme-info: #036a96;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #38354a;
 }
 
@@ -356,11 +317,32 @@
   --theme-text-tertiary: #6b6786;
   --theme-success: #286983;
   --theme-warning: #a96a10;
-  --theme-danger: #b4637a;
+  --theme-danger: #a44e66;
   --theme-info: #286983;
-  --theme-mix-base: #ffffff;
-  --theme-mix-strong: #000000;
   --theme-shadow: #4f4048;
+}
+
+
+/* ============================================================
+ * 高对比（High Contrast）· 纯白底 + 深蓝主色，强边框与高对比文本，服务低视力与强光环境
+ * ============================================================ */
+[data-palette='high-contrast'] {
+  --theme-brand: #0b3dba;
+  --theme-brand-strong: #082a85;
+  --theme-brand-contrast: #ffffff;
+  --theme-chrome: #eef1f6;
+  --theme-sidebar: #ffffff;
+  --theme-content: #ffffff;
+  --theme-elevated: #ffffff;
+  --theme-border: #3d3d3d;
+  --theme-text: #000000;
+  --theme-text-secondary: #1f1f1f;
+  --theme-text-tertiary: #333333;
+  --theme-success: #006400;
+  --theme-warning: #7a4a00;
+  --theme-danger: #b00020;
+  --theme-info: #0b3dba;
+  --theme-shadow: #000000;
 }
 
 /* ============ 深色 ============ */
@@ -381,12 +363,6 @@
   --theme-text: #f8fafc;
   --theme-text-secondary: #cbd5e1;
   --theme-text-tertiary: #94a3b8;
-  --theme-success: #4ade80;
-  --theme-warning: #fbbf24;
-  --theme-danger: #f87171;
-  --theme-info: #60a5fa;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -405,12 +381,6 @@
   --theme-text: #fafaf9;
   --theme-text-secondary: #d6d3d1;
   --theme-text-tertiary: #a8a29e;
-  --theme-success: #4ade80;
-  --theme-warning: #fbbf24;
-  --theme-danger: #f87171;
-  --theme-info: #60a5fa;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -431,10 +401,8 @@
   --theme-text-tertiary: #aab6c9;
   --theme-success: #a3be8c;
   --theme-warning: #ebcb8b;
-  --theme-danger: #d06c75;
+  --theme-danger: #f09aa2;
   --theme-info: #88c0d0;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -457,8 +425,6 @@
   --theme-warning: #e5c07b;
   --theme-danger: #e06c75;
   --theme-info: #61afef;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -481,8 +447,6 @@
   --theme-warning: #e0af68;
   --theme-danger: #f7768e;
   --theme-info: #7dcfff;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -501,12 +465,7 @@
   --theme-text: #e6faf7;
   --theme-text-secondary: #b2ddd8;
   --theme-text-tertiary: #8bbab4;
-  --theme-success: #4ade80;
-  --theme-warning: #fbbf24;
-  --theme-danger: #f87171;
   --theme-info: #67e8f9;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -529,8 +488,6 @@
   --theme-warning: #dbbc7f;
   --theme-danger: #e67e80;
   --theme-info: #7fbbb3;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -553,8 +510,6 @@
   --theme-warning: #f2c35a;
   --theme-danger: #ff7a80;
   --theme-info: #7fd4dc;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -577,32 +532,6 @@
   --theme-warning: #e6c384;
   --theme-danger: #e46876;
   --theme-info: #7fb4ca;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
-  --theme-shadow: #000000;
-}
-
-/* ============================================================
- * 沙丘金（Dune Gold）· Solarized Dark 深青蓝 + 琥珀金主色
- * ============================================================ */
-.dark[data-palette='solarized'] {
-  --theme-brand: #f2c14e;
-  --theme-brand-strong: #ffd978;
-  --theme-brand-contrast: #0a2a33;
-  --theme-chrome: #0a2a33;
-  --theme-sidebar: #103640;
-  --theme-content: #17434f;
-  --theme-elevated: #21535e;
-  --theme-border: #356c78;
-  --theme-text: #eee8d5;
-  --theme-text-secondary: #d0d3c8;
-  --theme-text-tertiary: #a9b8b4;
-  --theme-success: #9fb55a;
-  --theme-warning: #f2c14e;
-  --theme-danger: #ef7a70;
-  --theme-info: #6fc3df;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -625,8 +554,6 @@
   --theme-warning: #fabd2f;
   --theme-danger: #fb4934;
   --theme-info: #83a598;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -649,8 +576,6 @@
   --theme-warning: #f9e2af;
   --theme-danger: #f38ba8;
   --theme-info: #89b4fa;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -673,8 +598,6 @@
   --theme-warning: #f1fa8c;
   --theme-danger: #ff5555;
   --theme-info: #8be9fd;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
   --theme-shadow: #000000;
 }
 
@@ -697,7 +620,27 @@
   --theme-warning: #f6c177;
   --theme-danger: #eb6f92;
   --theme-info: #c4a7e7;
-  --theme-mix-base: #000000;
-  --theme-mix-strong: #ffffff;
+  --theme-shadow: #000000;
+}
+
+/* ============================================================
+ * 高对比（High Contrast）· 纯黑底 + 亮蓝主色，亮边框与高对比文本
+ * ============================================================ */
+.dark[data-palette='high-contrast'] {
+  --theme-brand: #8ab4ff;
+  --theme-brand-strong: #b8d1ff;
+  --theme-brand-contrast: #000000;
+  --theme-chrome: #000000;
+  --theme-sidebar: #000000;
+  --theme-content: #000000;
+  --theme-elevated: #101010;
+  --theme-border: #a8a8a8;
+  --theme-text: #ffffff;
+  --theme-text-secondary: #f0f0f0;
+  --theme-text-tertiary: #d6d6d6;
+  --theme-success: #7dff9b;
+  --theme-warning: #ffd166;
+  --theme-danger: #ff8a8a;
+  --theme-info: #8ab4ff;
   --theme-shadow: #000000;
 }

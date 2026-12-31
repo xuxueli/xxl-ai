@@ -478,8 +478,8 @@ onBeforeUnmount(() => {
   cursor: pointer;
   user-select: none;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .tab:hover {

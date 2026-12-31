@@ -39,24 +39,24 @@ withDefaults(
   padding-right: 28px;
 }
 
-/* 与扩展中心「MCP 管理」正文顶部标题字号一致 */
+/* 页面标题作为页面唯一一级标题：18px 与正文、区块标题拉开层级 */
 .page-heading-title {
-  font-size: var(--desk-font-base);
-  line-height: 20px;
+  font-size: var(--desk-font-lg);
+  line-height: 26px;
   font-weight: 600;
   color: var(--desk-text);
 }
 
 .page-heading-desc {
   margin-top: 4px;
-  font-size: var(--desk-font-xs);
-  line-height: 16px;
+  font-size: var(--desk-font-sm);
+  line-height: 20px;
   color: var(--desk-text-tertiary);
 }
 
 .page-heading-divider {
   height: 1px;
-  margin-top: 8px;
+  margin-top: 10px;
   background: color-mix(in srgb, var(--desk-border) 70%, transparent);
 }
 </style>

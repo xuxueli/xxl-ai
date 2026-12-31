@@ -146,8 +146,8 @@ onMounted(async () => {
   text-align: left;
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .bot-nav-item:hover {

@@ -231,8 +231,8 @@ function toggleStepSummary(no: number): void {
   background: var(--desk-surface-elevated);
   box-shadow: var(--desk-shadow-soft);
   transition:
-    border-color var(--desk-motion-fast) ease,
-    box-shadow var(--desk-motion-fast) ease;
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .task-card.running {
@@ -259,7 +259,7 @@ function toggleStepSummary(no: number): void {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background var(--desk-motion-fast) ease;
+  transition: background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .card-main:hover {
@@ -343,7 +343,7 @@ function toggleStepSummary(no: number): void {
   flex-shrink: 0;
   padding: 1px 8px;
   border-radius: var(--desk-radius-pill);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
   line-height: 18px;
   white-space: nowrap;
@@ -400,7 +400,7 @@ function toggleStepSummary(no: number): void {
   display: inline-flex;
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  transition: transform var(--desk-motion-fast) ease;
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .expand-icon.open {
@@ -421,7 +421,7 @@ function toggleStepSummary(no: number): void {
   background: var(--desk-primary);
   transition:
     width 0.45s cubic-bezier(0.22, 0.61, 0.36, 1),
-    background var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .task-card.completed .progress-fill {
@@ -466,7 +466,7 @@ function toggleStepSummary(no: number): void {
   border-radius: var(--desk-radius-xs);
   background: color-mix(in srgb, var(--desk-text) 6%, transparent);
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   line-height: 18px;
 }
 
@@ -616,7 +616,7 @@ function toggleStepSummary(no: number): void {
   height: 16px;
   margin-top: 1px;
   color: var(--desk-text-tertiary);
-  font-size: 14px;
+  font-size: var(--desk-font-base);
 }
 
 .step-node.success {
@@ -670,7 +670,7 @@ function toggleStepSummary(no: number): void {
 .step-num {
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -679,7 +679,7 @@ function toggleStepSummary(no: number): void {
   flex-shrink: 0;
   margin-top: 1px;
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   white-space: nowrap;
 }
 
@@ -708,7 +708,7 @@ function toggleStepSummary(no: number): void {
   border-radius: var(--desk-radius-xs);
   background: color-mix(in srgb, var(--desk-text) 5%, transparent);
   color: var(--desk-text-tertiary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   line-height: 1.5;
 }
 
@@ -720,7 +720,7 @@ function toggleStepSummary(no: number): void {
   border: 0;
   background: transparent;
   color: var(--desk-primary);
-  font-size: var(--desk-font-2xs);
+  font-size: var(--desk-font-xs);
   cursor: pointer;
 }
 
@@ -729,8 +729,8 @@ function toggleStepSummary(no: number): void {
 }
 
 .chev {
-  font-size: var(--desk-font-2xs);
-  transition: transform var(--desk-motion-fast) ease;
+  font-size: var(--desk-font-xs);
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .chev.open {

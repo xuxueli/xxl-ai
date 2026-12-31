@@ -47,6 +47,7 @@ async function removeProvider(row: ProviderDTO): Promise<void> {
   try {
     await ElMessageBox.confirm(t('chat.deleteConfirm'), row.name, {
       type: 'warning',
+      confirmButtonType: 'danger',
       confirmButtonText: t('common.delete'),
       cancelButtonText: t('common.cancel')
     })

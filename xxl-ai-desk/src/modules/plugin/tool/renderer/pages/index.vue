@@ -111,7 +111,7 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
   padding: 10px 8px;
   border-radius: var(--desk-radius-md);
   cursor: pointer;
-  transition: background var(--desk-motion-fast) ease;
+  transition: background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .group-head:hover {
@@ -132,7 +132,7 @@ function toggleGroup(key: BuiltinToolCategoryKey): void {
 .group-arrow {
   flex-shrink: 0;
   color: var(--desk-text-tertiary);
-  transition: transform var(--desk-motion-fast) ease;
+  transition: transform var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .group-arrow.expanded {

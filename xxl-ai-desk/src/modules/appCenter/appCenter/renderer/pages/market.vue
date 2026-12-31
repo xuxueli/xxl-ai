@@ -257,9 +257,9 @@ onMounted(async () => {
   font-size: var(--desk-font-sm);
   cursor: pointer;
   transition:
-    color var(--desk-motion-fast) ease,
-    border-color var(--desk-motion-fast) ease,
-    background var(--desk-motion-fast) ease;
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    background var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .category-chip:hover {
@@ -299,8 +299,9 @@ onMounted(async () => {
 
 .app-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 320px));
+  justify-content: start;
   gap: 16px;
-  max-width: 1100px;
+  max-width: 1400px;
 }
 </style>

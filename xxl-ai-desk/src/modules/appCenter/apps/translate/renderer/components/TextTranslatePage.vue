@@ -337,7 +337,7 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
   background: var(--desk-surface-content);
   box-shadow: 0 0 0 1px var(--desk-border) inset;
   font-size: var(--desk-font-sm);
-  transition: box-shadow var(--desk-motion-fast) ease;
+  transition: box-shadow var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .translate-select :deep(.el-select__wrapper:hover) {
@@ -362,9 +362,9 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
   font-size: var(--desk-icon-sm);
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease,
-    border-color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease),
+    border-color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .swap-btn:hover {
@@ -405,9 +405,9 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    border-color var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    border-color var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .translate-action-btn:hover:not(:disabled) {
@@ -492,7 +492,7 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
   border-radius: var(--desk-radius-pill);
   background: var(--desk-chip-bg);
   color: var(--desk-text-secondary);
-  font-size: 11px;
+  font-size: var(--desk-font-xs);
   line-height: 18px;
   white-space: nowrap;
 }
@@ -517,8 +517,8 @@ onBeforeUnmount(() => window.clearTimeout(copyTimer))
   justify-content: center;
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .translate-icon-btn:hover:not(:disabled) {

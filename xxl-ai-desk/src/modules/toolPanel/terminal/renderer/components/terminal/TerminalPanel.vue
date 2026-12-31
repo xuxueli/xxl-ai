@@ -103,8 +103,8 @@ const { tabs, activeId, setContainer, activate, openTerminal, disposeTab } = use
   color: var(--desk-text-secondary);
   cursor: pointer;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .terminal-tab:hover {

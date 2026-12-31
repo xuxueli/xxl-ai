@@ -175,8 +175,8 @@ function select(tool: ToolboxTool): void {
   cursor: pointer;
   text-align: left;
   transition:
-    background var(--desk-motion-fast) ease,
-    color var(--desk-motion-fast) ease;
+    background var(--desk-motion-fast) var(--desk-motion-ease),
+    color var(--desk-motion-fast) var(--desk-motion-ease);
 }
 
 .toolbox-nav-item:hover {
