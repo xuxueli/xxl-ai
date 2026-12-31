@@ -91,7 +91,18 @@
       "keyboardBrowser": "Type and press keys",
       "dragBrowser": "Drag page element",
       "uploadBrowser": "Upload file",
-      "dialogBrowser": "Native dialog"
+      "dialogBrowser": "Native dialog",
+      "observeComputer": "Observe desktop",
+      "operateComputer": "Operate desktop",
+      "computerDisplays": "List displays",
+      "computerScreenshot": "Desktop screenshot",
+      "computerCursor": "Read cursor position",
+      "computerClick": "Click desktop",
+      "computerMove": "Move cursor",
+      "computerKeyboard": "Desktop typing and keys",
+      "computerScroll": "Scroll desktop",
+      "computerDrag": "Drag desktop",
+      "computerWait": "Wait on desktop"
     },
     "step": {
       "thinking": "Thinking",

@@ -46,7 +46,8 @@
       "builtinTool": "\n\n## Built-in Tools\n{0}",
       "toolLine": "- {0} ({1}): {2}",
       "readOnly": "read-only",
-      "writable": "writable"
+      "writable": "writable",
+      "computer": "\n\n## Computer Use\nUse desktop tools only when the task genuinely requires operating a graphical interface. Call computer_read for a fresh screenshot before any coordinate action and pass the screenshot_id it returned; perform one action per call and continue with the newly returned screenshot and screenshot_id instead of reusing old coordinates. Confirm with the user before irreversible actions such as deleting, paying, or submitting. The user may take over mouse or keyboard at any time; capture again when the screen does not match expectations."
     },
     "interaction": {
       "permissionHeader": "Permission request"

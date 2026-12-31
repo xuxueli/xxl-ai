@@ -1,0 +1,16 @@
+/*
+ * Computer Use IPC 注册：系统权限状态查询与授权面板跳转。
+ * @author xuxueli 2027-01-01
+ */
+
+import type { IpcContext } from '@modules/common/main/ipc'
+import { COMPUTER_IPC } from '../shared/ipc'
+import type { ComputerPermissionKind } from '../shared'
+import { getComputerPermissionStatus, openComputerPermissionSettings } from './permissions'
+
+export function registerComputerIpc(ipc: IpcContext): void {
+  ipc.handle(COMPUTER_IPC.permissionStatus, () => getComputerPermissionStatus())
+  ipc.handle(COMPUTER_IPC.openPermissionSettings, (_event, kind: ComputerPermissionKind) =>
+    openComputerPermissionSettings(kind)
+  )
+}

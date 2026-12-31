@@ -16,6 +16,7 @@ import log from 'electron-log/main'
 import { getLogDir } from '@modules/common/main/config/paths'
 import { t } from '@modules/common/main/i18n'
 import { requestBrowserAction } from '@modules/toolPanel/browser/main'
+import { performComputerAction } from '@modules/plugin/computer/main'
 import { openInteraction, cancelInteraction, clearInteractions } from './interaction'
 import type { HostEvent, RunAgentInput, WorkerMessage, WorkerRequest } from '../../shared/protocol'
 import type {
@@ -130,6 +131,35 @@ function ensureWorker(): Promise<UtilityProcess> {
   return workerReady
 }
 
+/* 桌面动作超时（毫秒）：覆盖截图与长文本输入，超时统一回传可读错误 */
+const COMPUTER_ACTION_TIMEOUT = 30000
+
+/* 桌面动作超时兜底：正常返回时清理定时器，避免残留 */
+function withComputerTimeout<T extends { ok: boolean; error?: string }>(task: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve) => {
+    let settled = false
+    const settle = (value: T): void => {
+      if (settled) {
+        return
+      }
+      settled = true
+      clearTimeout(timer)
+      resolve(value)
+    }
+    const timer = setTimeout(() => {
+      settle({ ok: false, error: t('computer.action.timeout') } as T)
+    }, COMPUTER_ACTION_TIMEOUT)
+    void task.then(
+      (value) => settle(value),
+      (error) =>
+        settle({
+          ok: false,
+          error: t('computer.action.failed', [(error as Error).message])
+        } as T)
+    )
+  })
+}
+
 /* 处理运行时进程消息：流式事件转发、运行结算、交互与浏览器动作 */
 async function handleMessage(message: WorkerMessage): Promise<void> {
   switch (message.type) {
@@ -144,6 +174,16 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
       void requestBrowserAction(message.sessionId, message.action).then((result) => {
         worker?.postMessage({
           type: 'browser-action-result',
+          requestId: message.requestId,
+          result
+        } satisfies WorkerRequest)
+      })
+      break
+    case 'computer-action':
+      /* Agent 工具请求：主进程执行屏幕捕获与桌面输入模拟，结果回传运行时进程 */
+      void withComputerTimeout(performComputerAction(message.action)).then((result) => {
+        worker?.postMessage({
+          type: 'computer-action-result',
           requestId: message.requestId,
           result
         } satisfies WorkerRequest)

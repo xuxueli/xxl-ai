@@ -7,7 +7,7 @@
     "pageTip": {
       "general": "外观、主题、语言与快捷键。",
       "personalization": "应用名称、Slogan 与品牌资源。",
-      "runtime": "数据目录、命令运行环境与开发者模式。"
+      "runtime": "数据目录、命令运行环境、电脑操控权限与开发者模式。"
     },
     "appearance": "外观",
     "appearanceLight": "浅色",
@@ -129,6 +129,26 @@
     "docs": "官方文档",
     "headersExample": "示例：",
     "languageZh": "中文",
-    "languageEn": "English"
+    "languageEn": "English",
+    "computerPermissionTitle": "电脑操控权限",
+    "computerPermissionTip": "Computer Use 需要系统授权：截屏依赖「屏幕录制」，键鼠操作依赖「辅助功能」。未授权时 Agent 无法查看或操作桌面。",
+    "computerPermissionApp": "系统授权列表中请选择「{0}」",
+    "computerPermissionDev": "开发模式请授权启动本应用的 IDE / 终端（如 IntelliJ IDEA / Terminal）。",
+    "computerPermissionScreen": "屏幕录制（截屏）",
+    "computerPermissionAccessibility": "辅助功能（键鼠操作）",
+    "computerPermissionRestart": "授权后如仍不可用，请重启应用；屏幕录制权限在 macOS 上通常需要重启生效。",
+    "computerPermissionOpen": "去授权",
+    "computerPermissionRecheck": "重新检测",
+    "computerPermissionReady": "所需权限已全部授权。",
+    "computerPermissionRequired": "请先完成以上授权；未授权前电脑操控工具不可用。",
+    "computerPermissionNoNeed": "当前平台无需额外系统授权。",
+    "computerPermissionState": {
+      "granted": "已允许",
+      "denied": "未允许",
+      "restricted": "已受限",
+      "not-determined": "未授权",
+      "unknown": "未知",
+      "not-required": "无需授权"
+    }
   }
 }

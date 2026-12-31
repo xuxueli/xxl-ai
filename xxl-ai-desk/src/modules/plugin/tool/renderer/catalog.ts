@@ -6,8 +6,8 @@
  * @author xuxueli 2026-10-25
  */
 
-/* 内置工具分类：fileTerminal 文件与终端 / browser 浏览器（可开关）/ interaction 人机交互（可开关） */
-export type BuiltinToolCategoryKey = 'fileTerminal' | 'browser' | 'interaction'
+/* 内置工具分类：fileTerminal 文件与终端 / browser 浏览器 / computer 电脑操控 / interaction 人机交互（均可开关） */
+export type BuiltinToolCategoryKey = 'fileTerminal' | 'browser' | 'computer' | 'interaction'
 
 /* 工具目录项 */
 export interface BuiltinToolCatalogItem {
@@ -44,6 +44,11 @@ export const BUILTIN_TOOL_CATEGORIES: BuiltinToolCategory[] = [
     key: 'browser',
     titleKey: 'plugin.builtinTool.category.browser',
     descriptionKey: 'plugin.builtinTool.categoryDesc.browser'
+  },
+  {
+    key: 'computer',
+    titleKey: 'plugin.builtinTool.category.computer',
+    descriptionKey: 'plugin.builtinTool.categoryDesc.computer'
   },
   {
     key: 'interaction',
@@ -115,6 +120,20 @@ export const BUILTIN_TOOL_CATALOG: BuiltinToolCatalogItem[] = [
     category: 'browser',
     titleKey: 'chat.tool.operateBrowser',
     descriptionKey: 'plugin.builtinTool.desc.operateBrowser',
+    readOnly: false
+  },
+  {
+    name: 'computer_read',
+    category: 'computer',
+    titleKey: 'chat.tool.observeComputer',
+    descriptionKey: 'plugin.builtinTool.desc.observeComputer',
+    readOnly: true
+  },
+  {
+    name: 'computer_operate',
+    category: 'computer',
+    titleKey: 'chat.tool.operateComputer',
+    descriptionKey: 'plugin.builtinTool.desc.operateComputer',
     readOnly: false
   },
   {

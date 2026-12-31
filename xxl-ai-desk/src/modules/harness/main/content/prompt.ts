@@ -122,6 +122,11 @@ function interactionSection(sources: SystemPromptSources): string {
     : ''
 }
 
+/* 电脑操控说明：仅在启用电脑操控工具时下发 */
+function computerSection(sources: SystemPromptSources): string {
+  return sources.tools.computer ? translate(sources.language, 'harness.prompt.computer') : ''
+}
+
 /* 稳定段顺序：只在配置变化时变化，作为提示词前缀 */
 const STATIC_SECTIONS: PromptSection[] = [
   instructionSection,
@@ -130,7 +135,8 @@ const STATIC_SECTIONS: PromptSection[] = [
   resourcePermissionSection,
   toolUsageSection,
   fileDeliverySection,
-  interactionSection
+  interactionSection,
+  computerSection
 ]
 
 /* 动态段顺序：记忆 / 摘要随轮次刷新，放在静态段与内置工具清单之后 */

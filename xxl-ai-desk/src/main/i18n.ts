@@ -5,6 +5,8 @@
 
 import { configureMessages } from '@modules/common/shared/i18n'
 import zhAgent from '@modules/plugin/agent/i18n/zh.json'
+import zhComputer from '@modules/plugin/computer/i18n/zh.json'
+import enComputer from '@modules/plugin/computer/i18n/en.json'
 import zhHarness from '@modules/harness/i18n/zh.json'
 import enAgent from '@modules/plugin/agent/i18n/en.json'
 import enHarness from '@modules/harness/i18n/en.json'
@@ -32,6 +34,6 @@ import zhTranslate from '@modules/appCenter/apps/translate/i18n/zh.json'
 import enTranslate from '@modules/appCenter/apps/translate/i18n/en.json'
 
 configureMessages({
-  zh: { ...zhAgent, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhKnowledge, ...zhSchedule, ...zhSettings, ...zhToolPanel, ...zhBot, ...zhTranslate },
-  en: { ...enAgent, ...enHarness, ...enApp, ...enChat, ...enGit, ...enPlugin, ...enProject, ...enKnowledge, ...enSchedule, ...enSettings, ...enToolPanel, ...enBot, ...enTranslate }
+  zh: { ...zhAgent, ...zhComputer, ...zhHarness, ...zhApp, ...zhChat, ...zhGit, ...zhPlugin, ...zhProject, ...zhKnowledge, ...zhSchedule, ...zhSettings, ...zhToolPanel, ...zhBot, ...zhTranslate },
+  en: { ...enAgent, ...enComputer, ...enHarness, ...enApp, ...enChat, ...enGit, ...enPlugin, ...enProject, ...enKnowledge, ...enSchedule, ...enSettings, ...enToolPanel, ...enBot, ...enTranslate }
 })

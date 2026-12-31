@@ -15,7 +15,8 @@ import {
   AGENT_INSTRUCTION_MAX_CHARS,
   AGENT_NAME_MAX_CHARS,
   DEFAULT_AGENT_AVATAR,
-  DEFAULT_AGENT_TOOLS
+  DEFAULT_AGENT_TOOLS,
+  serializeAgentTools
 } from '@modules/plugin/agent/shared'
 import type { AgentDTO, AgentSaveInput, AgentToolSwitches } from '@modules/plugin/agent/shared'
 
@@ -66,6 +67,27 @@ function normalizeNumberIds(ids: number[] | undefined, fallback: number[]): numb
   return [...new Set(source.filter((item) => Number.isInteger(item) && item > 0))]
 }
 
+/* 解析内置工具 JSON 数组：只认固定分类，脏数据按未勾选处理 */
+function parseTools(value: string): AgentToolSwitches {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch {
+    parsed = []
+  }
+  const enabled = new Set(
+    Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : []
+  )
+  return {
+    fileTerminal: enabled.has('fileTerminal'),
+    browser: enabled.has('browser'),
+    computer: enabled.has('computer'),
+    interaction: enabled.has('interaction')
+  }
+}
+
 /* 工具开关归一：缺省字段沿用已存值或默认值 */
 function normalizeTools(
   value: Partial<AgentToolSwitches> | undefined,
@@ -74,6 +96,7 @@ function normalizeTools(
   return {
     fileTerminal: value?.fileTerminal ?? fallback.fileTerminal,
     browser: value?.browser ?? fallback.browser,
+    computer: value?.computer ?? fallback.computer,
     interaction: value?.interaction ?? fallback.interaction
   }
 }
@@ -89,11 +112,7 @@ export function toAgentDTO(row: AgentRow): AgentDTO {
     skillIds: parseIds(row.skillIds),
     mcpIds: parseNumberIds(row.mcpIds),
     kbIds: parseNumberIds(row.kbIds),
-    tools: {
-      fileTerminal: row.toolFileTerminal === 1,
-      browser: row.toolBrowser === 1,
-      interaction: row.toolInteraction === 1
-    },
+    tools: parseTools(row.tools),
     builtin: row.builtin === 1,
     sessionCount: 0,
     addTime: row.addTime,
@@ -157,9 +176,7 @@ export function saveAgent(input: AgentSaveInput): AgentDTO {
     skillIds: JSON.stringify(normalizeIds(input.skillIds, existing ? parseIds(existing.skillIds) : [])),
     mcpIds: JSON.stringify(normalizeNumberIds(input.mcpIds, existing ? parseNumberIds(existing.mcpIds) : [])),
     kbIds: JSON.stringify(kbIds),
-    toolFileTerminal: tools.fileTerminal ? 1 : 0,
-    toolBrowser: tools.browser ? 1 : 0,
-    toolInteraction: tools.interaction ? 1 : 0,
+    tools: serializeAgentTools(tools),
     builtin: existing?.builtin ?? 0,
     addTime: existing?.addTime ?? now,
     updateTime: now

@@ -10,6 +10,7 @@ import { clipToolResult, MAX_OUTPUT, type ToolContext, type ToolEntry, type Tool
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import { createFileTerminalTools } from './fileTerminal'
 import { createBrowserTools } from './browser/tools'
+import { createComputerTools } from './computer/tools'
 import { createSkillTools } from '../skill/tool'
 import { createInteractionTools } from './interaction'
 
@@ -23,6 +24,7 @@ interface ToolFactory {
 const FACTORIES: ToolFactory[] = [
   { group: 'fileTerminal', create: createFileTerminalTools },
   { group: 'browser', create: createBrowserTools },
+  { group: 'computer', create: createComputerTools },
   { group: 'skill', create: createSkillTools },
   { group: 'interaction', create: createInteractionTools }
 ]
@@ -102,6 +104,7 @@ export function buildToolGuide(entries: ToolEntry[], language: AppLanguage): str
 
 /* 运行时 PATH 注入（终端与 MCP stdio 共用） */
 export { setRuntimePath } from './shell'
-/* 浏览器动作回调注入 */
+/* 浏览器 / 桌面动作回调注入 */
 export { setBrowserActionInvoker } from './browser/browserBridgeClient'
+export { setComputerActionInvoker } from './computer/computerBridgeClient'
 export type { ToolContext, ToolEntry, ToolMeta } from './toolkit'

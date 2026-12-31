@@ -1,0 +1,58 @@
+{
+  "computer": {
+    "display": {
+      "name": "Display {0}",
+      "listTitle": "Displays ({0}):",
+      "listFailed": "Failed to read display information",
+      "invalid": "Invalid display index: call computer_read action=displays to list available indices",
+      "sourceMissing": "No capturable screen found for the target display",
+      "primary": " (primary)",
+      "line": "Display #{0}{1}: {2}x{3} logical points, scale {4}x, {5}"
+    },
+    "permission": {
+      "screen": "Screen recording permission is missing: allow \"{0}\" in System Settings > Privacy & Security > Screen Recording, restart the app, then retry",
+      "accessibility": "Accessibility permission is missing: allow \"{0}\" in System Settings > Privacy & Security > Accessibility, restart the app, then retry"
+    },
+    "screenshot": {
+      "empty": "Screen capture is empty: confirm \"{0}\" is allowed in System Settings > Privacy & Security > Screen Recording and restart the app, and that the display is awake",
+      "failed": "Desktop screenshot failed",
+      "invalid": "Unexpected desktop screenshot data",
+      "done": "Captured the desktop ({0}x{1})",
+      "required": "Coordinate actions require the screenshot_id from the latest computer_read screenshot (capture first)",
+      "stale": "screenshot_id is stale: that screenshot was replaced by a newer capture; call computer_read again",
+      "afterFailed": "Post-action screenshot failed: {0}",
+      "captureHeader": "Screenshot: display #{0}, {1}x{2} px, screenshot_id={3} (coordinates use this image's pixel space with origin at top-left 0,0)",
+      "hint": "Pass this screenshot_id with the next coordinate action. If the target is not visible, scroll or wait and capture again; use cursor first when unsure about the pointer."
+    },
+    "cursor": {
+      "read": "Cursor position: ({0}, {1}) in the current display screenshot space",
+      "failed": "Failed to read cursor position"
+    },
+    "action": {
+      "moved": "Moved the cursor to ({0}, {1})",
+      "clicked": "Clicked ({0}, {1}), count {2}",
+      "dragged": "Dragged from ({0}, {1}) to ({2}, {3})",
+      "scrolled": "Scrolled {0} by {1} steps",
+      "typed": "Typed {0} characters",
+      "pressed": "Pressed {0}",
+      "keyUnsupported": "Unsupported key: {0}",
+      "waited": "Waited {0}ms",
+      "waitedNoShot": "Waited {0}ms, but the post-action screenshot failed: {1}",
+      "unsupported": "Unsupported desktop action: {0}",
+      "failed": "Desktop action failed: {0}",
+      "done": "Desktop action completed",
+      "timeout": "Desktop action timed out: confirm accessibility permission and system responsiveness, then retry",
+      "unavailable": "Computer Use is unavailable: use this tool in the desktop client",
+      "nativeUnavailable": "Computer Use component is unavailable: make sure the native dependency is installed",
+      "needPoint": "move / click require x and y coordinates",
+      "needDrag": "drag requires from_x / from_y / to_x / to_y coordinates",
+      "textRequired": "type text cannot be empty",
+      "textTooLong": "type text is too long (max 20000 characters)",
+      "operateHint": "Use the returned screenshot_id and new screenshot coordinates for the next coordinate action; perform one action at a time and observe before continuing."
+    },
+    "point": {
+      "invalid": "Coordinates must be valid numbers",
+      "outOfRange": "Coordinates are outside the screenshot: x must be within 0-{0}, y within 0-{1}"
+    }
+  }
+}

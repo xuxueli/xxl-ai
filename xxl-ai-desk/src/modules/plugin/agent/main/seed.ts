@@ -9,7 +9,7 @@
 import type Database from 'better-sqlite3'
 import { translate } from '@modules/common/shared/i18n'
 import { AGENT_AVATAR_PRESETS } from '@modules/plugin/agent/shared/agentPresets'
-import { DEFAULT_AGENT_TOOLS } from '@modules/plugin/agent/shared'
+import { DEFAULT_AGENT_TOOLS, serializeAgentTools } from '@modules/plugin/agent/shared'
 
 /* 内置 Agent 初始化标记：写入成功后不再重置，避免用户删除后被重新写回 */
 const AGENT_SEED_KEY = 'seed.agent'
@@ -38,9 +38,8 @@ export function seedDefaultAgent(db: Database.Database): void {
   const insert = db.prepare(`
     INSERT OR IGNORE INTO desk_agent
       (name, description, avatar, system_prompt, skill_ids, mcp_ids,
-       tool_file_terminal, tool_browser, tool_interaction,
-       builtin, add_time, update_time)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       tools, builtin, add_time, update_time)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `)
   const markSeeded = db.prepare('INSERT OR REPLACE INTO desk_setting (key, value) VALUES (?, ?)')
 
@@ -57,11 +56,7 @@ export function seedDefaultAgent(db: Database.Database): void {
         ? translate(language, preset.preset.promptKey)
         : ''
       const tools = preset.preset.tools ?? DEFAULT_AGENT_TOOLS
-      const toolValues = [
-        tools.fileTerminal ? 1 : 0,
-        tools.browser ? 1 : 0,
-        tools.interaction ? 1 : 0
-      ]
+      const toolList = serializeAgentTools(tools)
       insert.run(
         name,
         description,
@@ -69,7 +64,7 @@ export function seedDefaultAgent(db: Database.Database): void {
         systemPrompt,
         skillIds,
         mcpIds,
-        ...toolValues,
+        toolList,
         builtin,
         now,
         now

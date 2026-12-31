@@ -37,6 +37,7 @@ import {
 import { disposeTranslateRuntime } from '@modules/appCenter/apps/translate/main'
 import {
   applyWebviewCompatibility,
+  applyWebviewPermissionPolicy,
   bindBrowserShortcut
 } from '@modules/toolPanel/browser/main'
 import { initLogger } from '@modules/common/main/utils/logger'
@@ -72,6 +73,8 @@ function createWindow(): void {
  */
 async function bootstrap(): Promise<void> {
   initLogger()
+  /* 内嵌浏览器权限策略：拒绝 webview 的摄像头 / 麦克风 / 屏幕捕获 */
+  applyWebviewPermissionPolicy()
 
   let database: DatabaseInitResult
   try {

@@ -38,6 +38,15 @@ export const STEP_KINDS = [
   'browserWait',
   'browserScreenshot',
   'browserInspect',
+  'computerDisplays',
+  'computerScreenshot',
+  'computerCursor',
+  'computerClick',
+  'computerMove',
+  'computerKeyboard',
+  'computerScroll',
+  'computerDrag',
+  'computerWait',
   'askUser',
   'unknownTool'
 ] as const
@@ -150,6 +159,24 @@ const BROWSER_KIND_BY_ACTION: Record<string, Record<string, StepKind>> = {
   }
 }
 
+/* 桌面工具 action → 步骤类型：按动作区分展示标题 */
+const COMPUTER_KIND_BY_ACTION: Record<string, Record<string, StepKind>> = {
+  computer_read: {
+    screenshot: 'computerScreenshot',
+    displays: 'computerDisplays',
+    cursor: 'computerCursor'
+  },
+  computer_operate: {
+    move: 'computerMove',
+    click: 'computerClick',
+    drag: 'computerDrag',
+    scroll: 'computerScroll',
+    type: 'computerKeyboard',
+    key: 'computerKeyboard',
+    wait: 'computerWait'
+  }
+}
+
 /* 读取工具参数里的 action（非法结构返回空串） */
 function actionOf(args: unknown): string {
   if (!args || typeof args !== 'object' || Array.isArray(args)) {
@@ -171,6 +198,18 @@ function browserStepKind(toolName: string, action: string): StepKind | undefined
   return table[action]
 }
 
+/* 桌面工具 → 步骤类型：缺省 action 时 computer_read 默认截图 */
+function computerStepKind(toolName: string, action: string): StepKind | undefined {
+  const table = COMPUTER_KIND_BY_ACTION[toolName]
+  if (!table) {
+    return undefined
+  }
+  if (!action && toolName === 'computer_read') {
+    return table.screenshot
+  }
+  return table[action]
+}
+
 /* 工具 → 步骤类型：唯一映射入口 */
 export function resolveToolStepKind(
   source: ToolSource | undefined,
@@ -187,5 +226,9 @@ export function resolveToolStepKind(
   if (fixed) {
     return fixed
   }
-  return browserStepKind(toolName, actionOf(args)) ?? 'unknownTool'
+  return (
+    browserStepKind(toolName, actionOf(args)) ??
+    computerStepKind(toolName, actionOf(args)) ??
+    'unknownTool'
+  )
 }

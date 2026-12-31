@@ -5,6 +5,7 @@
 
 import { contextBridge } from 'electron'
 import { appApi, shellApi, updateApi } from '@modules/platform/preload'
+import { computerApi } from '@modules/plugin/computer/preload'
 import { appCenterApi } from '@modules/appCenter/appCenter/preload'
 import { agentApi } from '@modules/plugin/agent/preload'
 import { noteApi } from '@modules/appCenter/apps/note/preload'
@@ -28,6 +29,7 @@ import type { DeskApi } from './deskApi'
 
 const api: DeskApi = {
   app: appApi,
+  computer: computerApi,
   update: updateApi,
   settings: settingsApi,
   agent: agentApi,

@@ -3,6 +3,8 @@
  * @author xuxueli 2026-11-07
  */
 
+import { DEFAULT_AGENT_TOOLS_JSON } from '../shared'
+
 export const AGENT_DDL = `
 CREATE TABLE IF NOT EXISTS desk_agent (
   id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -13,9 +15,7 @@ CREATE TABLE IF NOT EXISTS desk_agent (
   skill_ids        TEXT NOT NULL DEFAULT '[]',
   mcp_ids          TEXT NOT NULL DEFAULT '[]',
   kb_ids           TEXT NOT NULL DEFAULT '[]',
-  tool_file_terminal INTEGER NOT NULL DEFAULT 1,
-  tool_browser     INTEGER NOT NULL DEFAULT 1,
-  tool_interaction INTEGER NOT NULL DEFAULT 0,
+  tools            TEXT NOT NULL DEFAULT '${DEFAULT_AGENT_TOOLS_JSON}',
   builtin          INTEGER NOT NULL DEFAULT 0,
   add_time         TEXT NOT NULL DEFAULT '',
   update_time      TEXT NOT NULL DEFAULT ''

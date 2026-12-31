@@ -14,7 +14,7 @@ import {
   evictAgent,
   isSessionAborted
 } from './session/runtime'
-import { setBrowserActionInvoker, setRuntimePath } from './tool'
+import { setBrowserActionInvoker, setComputerActionInvoker, setRuntimePath } from './tool'
 import {
   closeAllMcpClients,
   listServerTools,
@@ -34,6 +34,7 @@ import {
 import type { HostEvent, RunAgentInput, WorkerMessage, WorkerRequest } from '../shared/protocol'
 import { translate } from '@modules/common/shared/i18n'
 import type { BrowserActionResult } from '@modules/toolPanel/browser/shared'
+import type { ComputerResult } from '@modules/plugin/computer/shared'
 import type { McpRuntimeConfig } from '@modules/plugin/mcp/shared'
 
 /* 与主进程通信的端口（utilityProcess 中始终存在） */
@@ -71,6 +72,19 @@ setBrowserActionInvoker(
       const requestId = `ba_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`
       pendingBrowserActions.set(requestId, resolve)
       post({ type: 'browser-action', requestId, sessionId, action })
+    })
+)
+
+/* 桌面动作请求：requestId → 结果结算（主进程执行屏幕捕获与输入模拟后回传） */
+const pendingComputerActions = new Map<string, (result: ComputerResult) => void>()
+
+/* Computer Use 工具：跨进程请求主进程执行桌面动作 */
+setComputerActionInvoker(
+  (sessionId, action) =>
+    new Promise<ComputerResult>((resolve) => {
+      const requestId = `ca_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`
+      pendingComputerActions.set(requestId, resolve)
+      post({ type: 'computer-action', requestId, sessionId, action })
     })
 )
 
@@ -286,6 +300,14 @@ function handleRequest(message: WorkerRequest): void {
       const resolve = pendingBrowserActions.get(message.requestId)
       if (resolve) {
         pendingBrowserActions.delete(message.requestId)
+        resolve(message.result)
+      }
+      break
+    }
+    case 'computer-action-result': {
+      const resolve = pendingComputerActions.get(message.requestId)
+      if (resolve) {
+        pendingComputerActions.delete(message.requestId)
         resolve(message.result)
       }
       break

@@ -5,5 +5,6 @@
 
 export { cancelBrowserActionsOf, disposeBrowserActions, requestBrowserAction } from './browserBridge'
 export { applyWebviewCompatibility } from './compat'
+export { applyWebviewPermissionPolicy } from './permissionPolicy'
 export { bindBrowserShortcut } from './shortcut'
 export { uploadBrowserFiles } from './upload'

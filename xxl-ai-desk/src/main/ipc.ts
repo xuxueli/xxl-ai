@@ -8,6 +8,7 @@
 import type { BrowserWindow } from 'electron'
 import { createIpcContext } from '@modules/common/main/ipc'
 import { registerPlatformIpc } from '@modules/platform/main/ipc'
+import { registerComputerIpc } from '@modules/plugin/computer/main/ipc'
 import { registerAppCenterIpc } from '@modules/appCenter/appCenter/main/ipc'
 import { registerSettingsIpc } from '@modules/settings/settings/main/ipc'
 import { registerAgentIpc } from '@modules/plugin/agent/main/ipc'
@@ -36,6 +37,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   /* Harness 依赖先于业务 IPC 装配：会话入口随时可能触发一轮运行 */
   configureHarnessRuntime(ipc, getWindow)
   registerPlatformIpc(ipc)
+  registerComputerIpc(ipc)
   registerAppCenterIpc(ipc)
   /* 关闭开发者模式后置空历史观测请求体 */
   registerSettingsIpc(ipc, { onDeveloperModeDisabled: clearAllEventRequests })

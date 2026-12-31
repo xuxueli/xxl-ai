@@ -11,6 +11,7 @@ import { PageHeading } from '@modules/common/renderer/components'
 import GeneralSettings from '@modules/settings/settings/renderer/components/GeneralSettings.vue'
 import DataDirSettings from '@modules/settings/settings/renderer/components/DataDirSettings.vue'
 import CommandRuntimeSettings from '@modules/settings/settings/renderer/components/CommandRuntimeSettings.vue'
+import ComputerPermissionSettings from '@modules/settings/settings/renderer/components/ComputerPermissionSettings.vue'
 import DeveloperSettings from '@modules/settings/settings/renderer/components/DeveloperSettings.vue'
 import PersonalizationSettings from '@modules/settings/settings/renderer/components/PersonalizationSettings.vue'
 import { ProviderSettings } from '@modules/settings/provider/renderer'
@@ -68,6 +69,7 @@ if (typeof route.query.tab === 'string' && route.query.tab) {
               <div class="settings-tab-body">
                 <DataDirSettings class="settings-first" />
                 <CommandRuntimeSettings />
+                <ComputerPermissionSettings />
                 <DeveloperSettings />
               </div>
             </div>

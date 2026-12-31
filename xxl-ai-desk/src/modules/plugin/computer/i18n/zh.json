@@ -1,0 +1,58 @@
+{
+  "computer": {
+    "display": {
+      "name": "显示器 {0}",
+      "listTitle": "显示器（{0}）：",
+      "listFailed": "读取显示器信息失败",
+      "invalid": "显示器编号无效：请先调用 computer_read 的 displays 查看可用编号",
+      "sourceMissing": "未找到目标显示器的可捕获画面",
+      "primary": "（主屏）",
+      "line": "显示器 #{0}{1}：{2}x{3} 逻辑点 · 缩放 {4}x · {5}"
+    },
+    "permission": {
+      "screen": "未获得屏幕录制权限：请到「系统设置 → 隐私与安全性 → 屏幕录制」中允许「{0}」，授权后重启应用再重试",
+      "accessibility": "未获得辅助功能权限：请到「系统设置 → 隐私与安全性 → 辅助功能」中允许「{0}」，授权后重启应用再重试"
+    },
+    "screenshot": {
+      "empty": "屏幕截图为空：请确认已在「系统设置 → 隐私与安全性 → 屏幕录制」中允许「{0}」并重启应用，且显示器未休眠",
+      "failed": "桌面截图失败",
+      "invalid": "桌面截图数据格式异常",
+      "done": "已截取桌面（{0}x{1}）",
+      "required": "坐标动作必须提供 computer_read 最新截图返回的 screenshot_id（先截图再操作）",
+      "stale": "screenshot_id 已过期：该截图已被新的截图替换，请重新调用 computer_read 截图",
+      "afterFailed": "动作后截图失败：{0}",
+      "captureHeader": "截图：显示器 #{0} · {1}x{2} px · screenshot_id={3}（坐标基于本截图图片像素空间，左上角为 (0,0)）",
+      "hint": "后续坐标动作必须携带本次返回的 screenshot_id；看不到目标时先滚动、等待后重新截图，操作前可先用 cursor 确认光标位置。"
+    },
+    "cursor": {
+      "read": "光标位置：({0}, {1})（当前显示器截图坐标）",
+      "failed": "读取光标位置失败"
+    },
+    "action": {
+      "moved": "光标已移动到 ({0}, {1})",
+      "clicked": "已点击 ({0}, {1})，次数 {2}",
+      "dragged": "已从 ({0}, {1}) 拖拽到 ({2}, {3})",
+      "scrolled": "已向 {0} 滚动 {1} 步",
+      "typed": "已输入 {0} 个字符",
+      "pressed": "已按键 {0}",
+      "keyUnsupported": "不支持的按键：{0}",
+      "waited": "已等待 {0}ms",
+      "waitedNoShot": "已等待 {0}ms，但操作后截图失败：{1}",
+      "unsupported": "不支持的桌面动作：{0}",
+      "failed": "桌面动作失败：{0}",
+      "done": "桌面动作已完成",
+      "timeout": "桌面动作超时：请确认辅助功能权限与系统响应后重试",
+      "unavailable": "电脑操控不可用：请在桌面客户端中使用该工具",
+      "nativeUnavailable": "电脑操控组件不可用：请确认已安装电脑操控原生依赖",
+      "needPoint": "move / click 需要提供 x 与 y 坐标",
+      "needDrag": "drag 需要提供 from_x / from_y / to_x / to_y 坐标",
+      "textRequired": "type 的 text 不能为空",
+      "textTooLong": "type 的 text 过长（上限 20000 字符）",
+      "operateHint": "下一步坐标动作请使用本次返回的 screenshot_id 与新截图坐标；每次只做一个动作并观察结果后再继续。"
+    },
+    "point": {
+      "invalid": "坐标必须是有效数字",
+      "outOfRange": "坐标超出截图范围：x 需在 0~{0}，y 需在 0~{1}"
+    }
+  }
+}

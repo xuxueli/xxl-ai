@@ -1548,14 +1548,14 @@ idle → running → completed
 | MCP | 外部工具（远程 HTTP / 本地 stdio） | 协议连接 + 工具转换 |
 | SKILL | 流程知识（目录 + `SKILL.md`） | 索引常驻 + 正文按需读取 |
 | 知识库 | 文档托管、解析、分片向量化与语义检索 | 本地 SQLite 分块 + 主进程预检索 |
-| 内置工具 | 文件 / 命令 / 浏览器 / 人机交互 / 通用 | 本地 `AgentTool` |
+| 内置工具 | 文件 / 命令 / 浏览器 / 电脑操控 / 人机交互 / 通用 | 本地 `AgentTool` |
 | 长期记忆 | 按项目沉淀跨会话的画像 / 偏好 / 事实 / 目标 / 进展 | 存于 `desk_memory`，每轮注入 |
 
 ##### 6.4.2.1、Agent
 
 Agent 是**能力编排实体**，不是执行器：它把指令、知识库、SKILL、MCP 与内置工具开关组合成一套可复用能力，真正的运行由 Harness 完成。
 
-- **配置模型**：`desk_agent` 保存名称、描述、头像、系统指令、知识库 / SKILL / MCP 引用与三类内置工具开关（`fileTerminal / browser / interaction`）；默认内置 Agent 随应用播种。
+- **配置模型**：`desk_agent` 保存名称、描述、头像、系统指令、知识库 / SKILL / MCP 引用与内置工具分类开关（`fileTerminal / browser / computer / interaction`，落库单列 `tools` JSON 数组，只存开启的分类，顺序由 `AGENT_TOOL_KEYS` 固定，新增分类不改表结构）；电脑操控默认关闭，需显式开启并通过系统权限校验；默认内置 Agent 随应用播种。
 - **会话绑定**：新建会话必须同时选择项目与 Agent；`desk_session.agent_id` 创建后不可修改，运行时只读取该 Agent 的指令与能力引用，禁止把配置复制进会话。
 - **生效方式**：保存 Agent 只落数据，下一轮由 `runtimeFingerprint` 自动重建会话 Agent，已发生消息不受影响。
 - **删除约束**：默认内置 Agent 禁删；仍被会话引用的 Agent 禁删，并提示关联会话数。
@@ -1599,12 +1599,14 @@ SKILL 是「文件即插件」的流程知识包：一个目录 + 一份 `SKILL.
 | fileTerminal | `write` / `edit` | 工作区 / 完全（路径闸门 + 越界审批） |
 | fileTerminal | `bash` | 工作区 / 完全（危险命令拦截 + 越界写入审批） |
 | browser | `browser_open`（导航 / 标签页 / 等待）/ `browser_read`（读取 / 快照 / 截图 / 诊断）/ `browser_operate`（点击 / 填写 / 键盘 / 悬停 / 拖拽 / 滚动 / 上传 / 对话框） | 读工具三档；交互工具工作区 / 完全 |
+| computer | `computer_read`（截屏 / 显示器 / 光标位置）/ `computer_operate`（移动 / 点击 / 拖拽 / 滚动 / 输入 / 按键 / 等待） | 读工具三档；操控工具工作区 / 完全（macOS 需屏幕录制 + 辅助功能授权） |
 | skill | `read_skill` | 三档（技能目录限定） |
 | interaction | `ask_user` | 三档 |
 
 - **文件沙箱**：所有文件类工具统一经 `guardPath` / `guardPaths`；读取全局放行，写入仅放行项目目录与系统临时目录，越界转人工审批；系统与用户敏感目录即使完全权限也拒绝写入。
 - **命令闸门**：`bash` 仅在「工作区内修改」及以上可用；执行前匹配危险命令规则，命中直接拒绝。越界审批只针对命令中的**写入用途**路径：重定向目标、`cd` / `pushd` 作用域切换、写类命令（删除 / 创建 / 复制 / 移动 / 链接 / 同步 / 改属性 / 就地改写）的文件操作数、`--output` / `of=` 等显式输出参数、`find -delete`；`ls` / `cat` / `grep` / `find` / `stat` / `du` 等读取操作数全局放行，不触发审批。动态展开（`$VAR` / 命令替换）与代码文本（heredoc 正文、sed 地址表达式、正则、注释、URL）不参与判定，`/dev/null` 等无害设备与卷根目录不计入越界。命令在项目目录内执行，带超时、输出上限与终止信号。
-- **新增工具**：在 Tool 域文件定义 `AgentTool` 与 `ToolMeta`，在注册表登记工厂并同步 Agent 开关；需要产品目录展示时再登记扩展中心文案。
+- **电脑操控（Computer Use）**：`computer_read` / `computer_operate` 两个动作式工具，截图与键鼠模拟在主进程执行，详见 6.5.6；Agent 勾选电脑操控时未获系统授权不可保存。
+- **新增工具**：在 Tool 域文件定义 `AgentTool` 与 `ToolMeta`，在注册表登记工厂并同步 Agent 开关（`AGENT_TOOL_KEYS` 与 `AgentToolSwitches`）；需要产品目录展示时再登记扩展中心文案。
 
 #### 6.4.3、知识库
 
@@ -1712,7 +1714,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 | `ignore`（默认） | 写一条 `desk_scheduled_log`：触发方式「过期补偿」、状态「失败跳过」、原因「调度已过期，本次执行已忽略」；只留最近一次记录，不补跑 |
 | `runOnce` | 以原计划时刻调用 `startScheduledRun` 补跑一次（日志触发方式记为「过期补偿」），仅补最近一次，仍受并发 / 阻塞 / 启停 / 幂等约束 |
 
-- 应用未运行期间的错过同样按策略处理：以 `trigger_last_at` 为水位，只处理最近一次，不回溯全部历史；规则或启停变化会重置水位；「保持电脑不睡眠」见 6.5.6；
+- 应用未运行期间的错过同样按策略处理：以 `trigger_last_at` 为水位，只处理最近一次，不回溯全部历史；规则或启停变化会重置水位；「保持电脑不睡眠」见 6.5.7；
 - 巡检为全局唯一单链（`setTimeout` + 10 秒看护，间隔 30~600 秒），负责对账重建、记录错过、终止超时轮次与结算悬挂运行态，异常必续排、链丢失自愈；
 - 运行标记与开始时刻只在 `runState.ts`（进程内）；`handle_last_status / handle_last_error` 记录上次触发结果，`trigger_last_at` 记录调度水位（最近一次已处理计划时刻，新建 / 规则 / 启停变化时写当前时刻作为基线）；手动运行不写水位。
 
@@ -1759,7 +1761,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 |---|---|
 | `desk_project` | 本地项目（`id / name / path / add_time / update_time`，路径 1:1 唯一） |
 | `desk_memory` | 长期记忆（`project_id / content / last_message_time / update_time`，每个项目一条，项目名称实时从项目域读取） |
-| `desk_agent` | Agent 配置（`id / name / description / avatar / system_prompt / skill_ids / mcp_ids / kb_ids / tool_* / builtin / add_time / update_time`） |
+| `desk_agent` | Agent 配置（`id / name / description / avatar / system_prompt / skill_ids / mcp_ids / kb_ids / tools / builtin / add_time / update_time`；`tools` 为内置工具分类开关 JSON 数组，只存开启的分类） |
 | `desk_session` | 会话（`id / title / project_id / agent_id / provider_id / model_id / reasoning_level / resource_permission / collaboration_mode / run_mode / trigger_type / schedule_task_id / summary / summary_last_message_id / summary_update_time / context_breakdown / add_time / update_time`；`trigger_type` 区分手动 / 定时，`schedule_task_id` 关联定时任务） |
 | `desk_message` | 消息（`id / session_id / parent_message_id / role / source / visible / status / content / attachments_json / error / started_at / ended_at / add_time / update_time`；只存用户输入与助手最终输出，`parent_message_id` 指向本轮用户消息，`started_at / ended_at` 记录轮次起止） |
 | `desk_message_event` | 执行事件（`id / session_id / message_id / event_type / status / step_no / llm_data / tool_data / token_data / notice / error / duration_ms / started_at / ended_at / add_time / update_time`；`event_type` 为 `model / tool / notice / retry / error`，步骤在渲染层由 `step_no` 聚合，不落库） |
@@ -1872,7 +1874,35 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 按仓库约定，本地版**不为历史字段做迁移脚本**：结构不兼容时以备份 + 重建恢复可用性，旧数据保留在备份文件中。升级前的重要数据由用户按备份文件自行恢复；默认项目、数据目录与权限规则由初始化流程统一兜底。
 
-#### 6.5.6、保持电脑不睡眠
+#### 6.5.6、电脑操控（Computer Use）
+
+电脑操控让 Agent 像人一样操作本机桌面：看屏幕、移动光标、点击按钮、拖拽、滚动、输入文字与按键，从而完成只存在于图形界面里的任务（如操作桌面应用、填写表单、处理本地文件）。该能力仅面向桌面端，默认关闭，需在 Agent 中显式开启。
+
+**能力与工具**
+
+- `computer_read`（只读）：查看屏幕截图、枚举显示器、读取光标位置；仅可查看权限下也可使用。
+- `computer_operate`（可写）：移动光标、点击（左 / 右 / 中键，单击 / 双击 / 三击及修饰键）、拖拽、滚动、输入文字、组合按键与等待；需要「工作区内修改」及以上权限。
+
+**方案思路**
+
+- 采用「观察 → 单动作 → 再确认」闭环：每次操作前先看屏幕，只执行一个动作，动作后再看新截图决定下一步。
+- 坐标以最新截图的像素空间为准，系统按显示器尺寸自动换算，兼容 Retina 缩放与多显示器。
+- 每次截图生成独立的 `screenshot_id`，动作必须绑定最新截图；旧截图在操作或重新截图后立即失效，避免基于过期画面误操作。
+- 动作完成后默认等待界面稳定并返回新截图；输入中文、表情或换行时自动保护并恢复剪贴板；等待过程可随时被用户终止。
+
+**权限与安全**
+
+- macOS 需要同时开启「屏幕录制」（截屏）与「辅助功能」（键鼠输入），两项缺一不可。未授权时电脑操控不可用：Agent 勾选该能力后未授权无法保存，运行中也会被拦截并提示授权。
+- 设置 → 运行设置提供「电脑操控权限」卡片，可查看当前授权状态、一键打开系统设置完成授权并重新检测；授权后如不生效请重启应用（开发模式授权列表中显示为 Electron，安装版为 XXL-AI-Desk）。
+- 截图仅用于模型理解当前屏幕，不落库、不写日志；事件只保留文字摘要与必要的位置信息。
+- 提示词会约束 Agent 在执行删除、支付、提交等不可逆操作前先与用户确认；用户可随时停止本轮或接管键鼠。
+
+**平台边界**
+
+- Windows / Linux 无需额外系统授权；Windows 管理员权限窗口与锁屏状态不可操作；Linux Wayland 下截屏 / 输入受限时会给出明确错误。
+- 后续将补充结构优先读取（无障碍树 / UI 自动化）、按应用授权、窗口切换与紧急暂停等能力，进一步提升准确率与可控性。
+
+#### 6.5.7、保持电脑不睡眠
 
 定时任务依赖进程存活，系统进入睡眠会暂停计时器与任务执行。调度设置提供「保持电脑不睡眠」开关（`desk_setting.scheduleKeepAwake`）：开启后阻止系统因空闲进入睡眠，但允许屏幕关闭；合盖、手动睡眠、关机仍会暂停任务。
 
@@ -2245,7 +2275,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 **【本地版（Desk 桌面端）】**
 
-- 1、【TODO】Computer Use：新增支持Computer Use，提供计算机操作能力，支持「看屏幕、移动光标、点击按钮、输入文字」‌等；
+- 1、【升级】电脑操控（Computer Use）：新增 Computer Use 能力，支持看屏幕、移动光标、点击、拖拽、滚动、输入文字与按键等电脑操控能力；
 - 2、【升级】Browser Use：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
 - 3、【调整】任务优化：任务触发交互优化，支持单词/间隔/循环/Cron多种方式；任务会话名默认为任务名；任务表单提示文案整合至提示icon；
 - 4、【修复】会话过程渲染修复：会话取消自动续写，解决超长内容截断至过程区域问题；任务结束后正文不渲染问题修复，优化数据落库时序；
@@ -2256,7 +2286,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 **【云版（Web 服务端）】**
 
 - 1、【体验】云版UI升级：UI升级至XXL-BOOT最新版，提升云版UI操作体验；
-- 2、【TODO】会话恢复：会话断网/离线后切回，SSE进度不会自动恢复，需要切换会话才会恢复。
+- 2、【优化】会话恢复：会话断网/离线后切回，SSE进度不会自动恢复，需要切换会话才会恢复。
 - 3、【TODO】会话过程渲染优化：会话event（思考/工具）仅在展开详情时停止吸底，关闭详情后恢复自动吸底滚动；
 - 4、【TODO】定时任务：支持定时任务；
     - 调度触发：任务数据定期同步redis，高频操作读缓存；调度锁并发限制，参考xxl-job时间轮触发处理；

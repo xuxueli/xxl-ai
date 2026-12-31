@@ -48,6 +48,15 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   browserWait: { titleKey: 'chat.tool.waitBrowser', icon: 'Clock', chatVisible: true },
   browserScreenshot: { titleKey: 'chat.tool.screenshotBrowser', icon: 'Monitor', chatVisible: true },
   browserInspect: { titleKey: 'chat.tool.inspectBrowser', icon: 'WarningFilled', chatVisible: true },
+  computerDisplays: { titleKey: 'chat.tool.computerDisplays', icon: 'Monitor', chatVisible: true },
+  computerScreenshot: { titleKey: 'chat.tool.computerScreenshot', icon: 'Camera', chatVisible: true },
+  computerCursor: { titleKey: 'chat.tool.computerCursor', icon: 'Aim', chatVisible: true },
+  computerClick: { titleKey: 'chat.tool.computerClick', icon: 'Pointer', chatVisible: true },
+  computerMove: { titleKey: 'chat.tool.computerMove', icon: 'SetUp', chatVisible: true },
+  computerKeyboard: { titleKey: 'chat.tool.computerKeyboard', icon: 'EditPen', chatVisible: true },
+  computerScroll: { titleKey: 'chat.tool.computerScroll', icon: 'ArrowDown', chatVisible: true },
+  computerDrag: { titleKey: 'chat.tool.computerDrag', icon: 'Rank', chatVisible: true },
+  computerWait: { titleKey: 'chat.tool.computerWait', icon: 'Clock', chatVisible: true },
   askUser: { titleKey: 'chat.tool.askUser', icon: 'ChatDotRound', chatVisible: true },
   unknownTool: { titleKey: 'chat.tool.generic', icon: 'Tools', chatVisible: true }
 }
@@ -161,6 +170,28 @@ export function stepDetail(
     }
     case 'browserWait':
       return clip(pick(args, 'selector') || pick(args, 'text') || pick(args, 'wait_url'))
+    case 'computerDisplays':
+      return ''
+    case 'computerScreenshot':
+    case 'computerCursor':
+      return clip(pick(args, 'display'))
+    case 'computerMove':
+    case 'computerClick':
+      return clip(
+        pick(args, 'x') && pick(args, 'y') ? `${pick(args, 'x')}, ${pick(args, 'y')}` : pick(args, 'display')
+      )
+    case 'computerDrag':
+      return clip(
+        pick(args, 'from_x') && pick(args, 'to_x')
+          ? `(${pick(args, 'from_x')}, ${pick(args, 'from_y')}) -> (${pick(args, 'to_x')}, ${pick(args, 'to_y')})`
+          : ''
+      )
+    case 'computerScroll':
+      return clip(pick(args, 'direction'))
+    case 'computerKeyboard':
+      return clip(pick(args, 'text') || pick(args, 'keys'))
+    case 'computerWait':
+      return clip(pick(args, 'duration_ms'))
     case 'askUser':
       return clip(pick(args, 'title'))
     case 'unknownTool':

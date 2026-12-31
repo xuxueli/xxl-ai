@@ -3,5 +3,11 @@
  * @author xuxueli 2026-11-29
  */
 
-export { buildToolGuide, createBuiltinToolEntries, setBrowserActionInvoker, setRuntimePath } from './registry'
+export {
+  buildToolGuide,
+  createBuiltinToolEntries,
+  setBrowserActionInvoker,
+  setComputerActionInvoker,
+  setRuntimePath
+} from './registry'
 export type { ToolContext, ToolEntry, ToolMeta } from './toolkit'

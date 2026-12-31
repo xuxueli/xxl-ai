@@ -7,7 +7,7 @@
     "pageTip": {
       "general": "Appearance, theme, language and shortcuts.",
       "personalization": "App name, slogan and branding assets.",
-      "runtime": "Data directory, command runtime and developer mode."
+      "runtime": "Data directory, command environment, desktop control permissions and developer mode."
     },
     "appearance": "Appearance",
     "appearanceLight": "Light",
@@ -129,6 +129,26 @@
     "docs": "Documentation",
     "headersExample": "Example: ",
     "languageZh": "中文",
-    "languageEn": "English"
+    "languageEn": "English",
+    "computerPermissionTitle": "Computer Use permissions",
+    "computerPermissionTip": "Computer Use requires system permissions: screenshots need Screen Recording and mouse/keyboard control needs Accessibility. Until both are granted, agents cannot view or operate the desktop.",
+    "computerPermissionApp": "Select \"{0}\" in the system permission list",
+    "computerPermissionDev": "In development mode, grant the IDE / terminal that launched the app (e.g. IntelliJ IDEA / Terminal).",
+    "computerPermissionScreen": "Screen Recording (screenshots)",
+    "computerPermissionAccessibility": "Accessibility (mouse and keyboard)",
+    "computerPermissionRestart": "If it still does not work after granting, restart the app; on macOS Screen Recording usually takes effect after a restart.",
+    "computerPermissionOpen": "Grant",
+    "computerPermissionRecheck": "Recheck",
+    "computerPermissionReady": "All required permissions are granted.",
+    "computerPermissionRequired": "Grant the permissions above first; desktop control tools stay unavailable until then.",
+    "computerPermissionNoNeed": "No extra system permissions are required on this platform.",
+    "computerPermissionState": {
+      "granted": "Allowed",
+      "denied": "Not allowed",
+      "restricted": "Restricted",
+      "not-determined": "Not granted",
+      "unknown": "Unknown",
+      "not-required": "Not required"
+    }
   }
 }

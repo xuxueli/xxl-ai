@@ -12,6 +12,7 @@ import type { McpRuntimeConfig, McpTestResult, McpToolMeta } from '@modules/plug
 import type { SkillRuntimeConfig } from '@modules/plugin/skill/shared'
 import type { AgentToolSwitches } from '@modules/plugin/agent/shared'
 import type { BrowserAction, BrowserActionResult } from '@modules/toolPanel/browser/shared'
+import type { ComputerAction, ComputerResult } from '@modules/plugin/computer/shared'
 import type { ChatEvent, HostEvent } from './event'
 import type { InteractionRequest, InteractionResult } from './interaction'
 import type { ProviderModelConfig } from './provider'
@@ -133,11 +134,13 @@ export type WorkerRequest =
   | { type: 'memory-generate'; input: MemoryGenerateInput } /* 生成长期记忆 */
   | { type: 'summary-generate'; input: SessionSummaryGenerateInput } /* 生成会话压缩摘要 */
   | { type: 'browser-action-result'; requestId: string; result: BrowserActionResult } /* 页面动作结果回传 */
+  | { type: 'computer-action-result'; requestId: string; result: ComputerResult } /* 桌面动作结果回传 */
 
 /* 运行时进程 → 主进程 */
 export type WorkerMessage =
   | { type: 'event'; sessionId: number; event: HostEvent } /* 流式事件 */
   | { type: 'browser-action'; requestId: string; sessionId: number; action: BrowserAction } /* 执行页面动作（跨进程请求渲染层） */
+  | { type: 'computer-action'; requestId: string; sessionId: number; action: ComputerAction } /* 执行桌面动作（主进程执行屏幕捕获与输入模拟） */
   | { type: 'run-done'; sessionId: number; messages: unknown[] } /* 运行完成（只返回本轮新增消息） */
   | { type: 'run-error'; sessionId: number; message: string } /* 运行失败 */
   | { type: 'interaction-request'; requestId: string; sessionId: number; request: InteractionRequest } /* 人机交互请求 */

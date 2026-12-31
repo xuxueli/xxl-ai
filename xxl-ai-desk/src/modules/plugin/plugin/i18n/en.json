@@ -156,12 +156,14 @@
       "category": {
         "fileTerminal": "Files & Terminal",
         "browser": "Browser",
-        "interaction": "Human interaction"
+        "interaction": "Human interaction",
+        "computer": "Computer Use"
       },
       "categoryDesc": {
         "fileTerminal": "Read, find and search project files, create and edit files, and run shell commands; reads and searches are always allowed, while writes and commands require Workspace write or Full access, and out-of-root writes require approval.",
         "browser": "Navigate, read and operate browser pages: content and structure, hover, click, fill, keyboard, drag, scroll, upload, wait, screenshot and diagnostics.",
-        "interaction": "Let the user decide between candidate options."
+        "interaction": "Let the user decide between candidate options.",
+        "computer": "Observe and operate the local desktop: screenshots, cursor movement, clicks, drags, scrolling, typing and key presses. Requires OS screen recording and accessibility permissions and must be enabled explicitly on an Agent."
       },
       "desc": {
         "readFile": "Read a text file by line range inside the project directory; images return image content",
@@ -173,7 +175,9 @@
         "askUser": "Let the user decide among candidate options, with single or multiple selection and an \"Other\" free-form entry",
         "openBrowser": "Open, navigate or search pages; reload / back / forward; manage tabs and wait for page conditions",
         "readBrowser": "Read page text and structure snapshots, capture screenshots, and inspect console warnings/errors and failed loads",
-        "operateBrowser": "Click, fill forms, type text and press keys, hover, drag, scroll, upload files and handle native dialogs"
+        "operateBrowser": "Click, fill forms, type text and press keys, hover, drag, scroll, upload files and handle native dialogs",
+        "observeComputer": "List displays, read cursor position and capture desktop screenshots with their screenshot_id and coordinate space",
+        "operateComputer": "Move the cursor, click, drag, scroll, type text and press keys, returning a fresh screenshot and screenshot_id after each action"
       }
     },
     "agent": "Agent"

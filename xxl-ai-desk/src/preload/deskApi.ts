@@ -4,6 +4,7 @@
  */
 
 import type { AppApi, ShellApi, UpdateApi } from '@modules/platform/shared'
+import type { ComputerApi } from '@modules/plugin/computer/shared'
 import type { AgentApi } from '@modules/plugin/agent/shared'
 import type { NoteApi } from '@modules/appCenter/apps/note/shared'
 import type { AppCenterApi } from '@modules/appCenter/appCenter/shared'
@@ -26,6 +27,7 @@ import type { TerminalApi } from '@modules/toolPanel/terminal/shared'
 
 export interface DeskApi {
   app: AppApi
+  computer: ComputerApi
   update: UpdateApi
   settings: SettingsApi
   agent: AgentApi

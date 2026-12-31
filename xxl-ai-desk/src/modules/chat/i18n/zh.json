@@ -91,7 +91,18 @@
       "keyboardBrowser": "页面输入与按键",
       "dragBrowser": "拖拽页面元素",
       "uploadBrowser": "上传文件",
-      "dialogBrowser": "原生对话框"
+      "dialogBrowser": "原生对话框",
+      "observeComputer": "观察桌面",
+      "operateComputer": "操作桌面",
+      "computerDisplays": "查看显示器",
+      "computerScreenshot": "桌面截图",
+      "computerCursor": "读取光标位置",
+      "computerClick": "点击桌面",
+      "computerMove": "移动光标",
+      "computerKeyboard": "桌面输入与按键",
+      "computerScroll": "滚动桌面",
+      "computerDrag": "拖拽桌面",
+      "computerWait": "等待桌面"
     },
     "step": {
       "thinking": "推理思考",

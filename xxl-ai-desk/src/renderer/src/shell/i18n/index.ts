@@ -4,6 +4,8 @@ import zhCommon from '@modules/common/shared/i18n/locales/zh.json'
 import enCommon from '@modules/common/shared/i18n/locales/en.json'
 import zhAgent from '@modules/plugin/agent/i18n/zh.json'
 import enAgent from '@modules/plugin/agent/i18n/en.json'
+import zhComputer from '@modules/plugin/computer/i18n/zh.json'
+import enComputer from '@modules/plugin/computer/i18n/en.json'
 import zhApp from '@modules/platform/i18n/zh.json'
 import enApp from '@modules/platform/i18n/en.json'
 import zhAppCenter from '@modules/appCenter/appCenter/i18n/zh.json'
@@ -42,6 +44,7 @@ registerMessages({
   zh: {
     ...zhCommon,
     ...zhAgent,
+    ...zhComputer,
     ...zhApp,
     ...zhAppCenter,
     ...zhNote,
@@ -62,6 +65,7 @@ registerMessages({
   en: {
     ...enCommon,
     ...enAgent,
+    ...enComputer,
     ...enApp,
     ...enAppCenter,
     ...enNote,
