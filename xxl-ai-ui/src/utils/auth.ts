@@ -52,6 +52,15 @@ export function getAuthHeaders(): Record<string, string | undefined> {
 }
 
 /**
+ * 写入认证令牌（会话 Cookie，浏览器关闭即失效）
+ *
+ * @param token 认证令牌字符串
+ */
+export function setToken(token: string): string | undefined {
+  return Cookies.set(TOKEN_KEY_LOCAL, token)
+}
+
+/**
  * 写入认证令牌（带有效期，单位：天）
  *
  * @param token 认证令牌字符串
