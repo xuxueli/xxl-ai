@@ -40,8 +40,9 @@ export function createBrowserOperateTool(
     name: 'browser_operate',
     label: '操作网页',
     description: describe(
-      '操作当前页面：click 点击元素或坐标；fill 批量填写表单；type 输入文本；press 发送按键；hover 悬停；drag 拖拽；scroll 滚动；upload 上传文件；dialog 处理原生对话框',
-      'Interact with the current page: click an element or coordinate; fill forms in bulk; type text; press keys; hover; drag; scroll; upload files; handle native dialogs.'
+      context,
+      '操作当前页面：click 点击元素或坐标；fill 批量填写表单；type 输入文本；press 发送按键；hover 悬停；drag 拖拽；scroll 滚动；upload 上传文件；dialog 处理原生对话框；元素优先用 snapshot 返回的 ref',
+      'Interact with the current page: click an element or coordinate; fill forms in bulk; type text; press keys; hover; drag; scroll; upload files; handle native dialogs; prefer refs from snapshot for elements'
     ),
     parameters: Schema.obj({
       action: Schema.oneOf(

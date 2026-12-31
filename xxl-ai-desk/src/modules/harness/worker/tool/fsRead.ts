@@ -36,8 +36,9 @@ export async function createFsReadTools(context: ToolContext): Promise<ToolEntry
     name: 'read',
     label: '读取文件',
     description: describe(
-      '读取文件；可用 offset / limit 按行读取，图片返回图像内容，其它二进制返回文件信息',
-      'Read a file; use offset / limit for a line range. Images are returned as image content; other binaries return metadata only.'
+      context,
+      '读取文本文件（带行号），可用 offset / limit 指定行范围；图片返回图像，其它二进制仅返回元信息',
+      'Read a text file with line numbers; offset / limit select a line range. Images return image content; other binaries return metadata only.'
     ),
     parameters: obj({
       path: str({ description: '文件路径，相对项目目录或绝对路径' }),

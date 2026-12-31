@@ -39,8 +39,9 @@ function createBrowserOpenTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'browser_open',
     label: '打开网页',
     description: describe(
-      '管理浏览器页面、标签页与等待：默认 goto 打开 url（默认 DOM 就绪即返回，网络慢时最多等 timeout_ms 默认 15000，返回 loading=true 表示部分资源仍在加载），reload / back / forward 导航，tab_list / tab_select / tab_close 管理标签页，wait 等待 selector / text / wait_url 至少一个条件成立',
-      'Manage browser pages, tabs and waits: goto (default) opens a URL and returns once the DOM is ready (waits up to timeout_ms, default 15000; loading=true means some resources are still loading), reload / back / forward navigate, tab_list / tab_select / tab_close manage tabs, wait waits until any of selector / text / wait_url matches.'
+      context,
+      '管理浏览器页面、标签页与等待：goto（默认）打开网址，默认 DOM 就绪即返回（loading=true 表示仍有资源加载）；reload / back / forward 导航；tab_list / tab_select / tab_close 管理标签页；wait 等待 selector / text / wait_url 任一成立',
+      'Manage browser pages, tabs and waits: goto (default) opens a URL and returns once the DOM is ready (loading=true means some resources still load); reload / back / forward navigate; tab_list / tab_select / tab_close manage tabs; wait until any of selector / text / wait_url matches'
     ),
     parameters: Schema.obj({
       action: Schema.opt(
@@ -189,8 +190,9 @@ function createBrowserReadTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'browser_read',
     label: '读取网页',
     description: describe(
-      `读取或观测当前标签页：read 提取标题、地址与正文（selector 限定 CSS 子树，max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 返回语义树（角色/名称/状态/层级与稳定 ref，含同源 iframe 与开放 Shadow DOM），可用 text / role 过滤或 selector 限定子树；screenshot 截取当前可见页面；inspect 读取控制台告警/错误与加载失败记录`,
-      `Read or inspect the current tab: read extracts the title, URL and visible text (selector picks a CSS subtree, max_chars defaults to ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot returns a semantic tree (role/name/states/depth with stable refs, including same-origin iframes and open Shadow DOM) and can filter by text / role or scope by selector; screenshot captures the visible page; inspect returns console warnings/errors and failed loads.`
+      context,
+      `读取或诊断当前标签页：read 提取标题、地址与正文（max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 返回语义树（含稳定 ref、同源 iframe 与开放 Shadow DOM），可按 text / role 过滤或 selector 限定子树；screenshot 截图；inspect 读取控制台与加载失败`,
+      `Read or inspect the current tab: read extracts title, URL and visible text (max_chars default ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot returns a semantic tree with stable refs (including same-origin iframes and open Shadow DOM), filterable by text / role or scoped by selector; screenshot captures the visible page; inspect returns console warnings/errors and failed loads`
     ),
     parameters: Schema.obj({
       action: Schema.oneOf(['read', 'snapshot', 'screenshot', 'inspect'], {

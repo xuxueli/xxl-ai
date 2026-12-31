@@ -59,9 +59,9 @@ export const ALL_RESOURCE_PERMISSIONS: ResourcePermission[] = ['read-only', 'wor
 /* 仅允许写入的权限可用（工作区内修改 / 完全权限） */
 export const WRITE_RESOURCE_PERMISSIONS: ResourcePermission[] = ['workspace-write', 'full-access']
 
-/* 中英文工具描述：模型对两种语言均友好，保留中文可读性同时兼顾英文模型 */
-export function describe(zh: string, en: string): string {
-  return `${zh}\n${en}`
+/* 工具描述：按会话语言择一下发，避免双语重复占用上下文 */
+export function describe(context: Pick<ToolContext, 'language'>, zh: string, en: string): string {
+  return context.language === 'en' ? en : zh
 }
 
 /* 工具运行期文案：按会话语言取词，供错误与摘要复用 */

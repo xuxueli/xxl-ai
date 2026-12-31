@@ -32,8 +32,9 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
     name: 'write',
     label: '写入文件',
     description: describe(
-      '创建或覆盖文件，自动创建父目录；写入超出权限范围会触发审批',
-      'Create or overwrite a file and create parent directories as needed; writes outside the permission scope require approval.'
+      context,
+      '创建或覆盖文件，自动创建父目录；越界写入需审批',
+      'Create or overwrite a file, creating parent directories; writes outside scope need approval'
     ),
     parameters: obj({
       path: str({ description: '文件路径，相对项目目录或绝对路径' }),
@@ -68,8 +69,9 @@ export async function createFsWriteTools(context: ToolContext): Promise<ToolEntr
     name: 'edit',
     label: '编辑文件',
     description: describe(
-      '用 new_string 替换文件中的 old_string，要求逐字符精确匹配（含空白与缩进）；默认只替换首个，replace_all 为 true 时替换全部；写入超出权限范围会触发审批',
-      'Replace an exact occurrence of old_string with new_string in a file (including whitespace and indentation). Only the first match is replaced by default; set replace_all to replace all; writes outside the permission scope require approval.'
+      context,
+      '精确替换文件中的 old_string（含空白与缩进）；默认仅首个，replace_all=true 替换全部；越界写入需审批',
+      'Replace an exact old_string in a file (including whitespace and indentation); first match only by default, all matches when replace_all=true; writes outside scope need approval'
     ),
     parameters: obj({
       path: str({ description: '文件路径，相对项目目录或绝对路径' }),

@@ -34,7 +34,7 @@ public class FileTerminalTools {
     /**
      * 读取文件：按行范围读取工作区内的文本文件
      */
-    @Tool(name = "Read", description = "读取工作区内的文本文件；可用 offset / limit 按行读取。\nRead a text file in the workspace; use offset / limit for a line range.")
+    @Tool(name = "Read", description = "读取工作区文本文件，可用 offset / limit 按行读取。\nRead a workspace text file; use offset / limit for a line range.")
     public String read(
             @ToolParam(description = "文件路径，相对工作区或绝对路径") String filePath,
             @ToolParam(description = "起始行号，从 1 开始", required = false) Integer offset,
@@ -45,7 +45,7 @@ public class FileTerminalTools {
     /**
      * 查找文件：按路径通配符返回匹配文件（复用 GlobTool）
      */
-    @Tool(name = "Glob", description = "只读按路径通配符查找工作区文件（如 **/*.ts），返回匹配文件列表；默认忽略 .git / node_modules / target / dist / build，跳过符号链接。\nRead-only file search by path wildcard (e.g. **/*.ts), returning matching file paths; ignores .git / node_modules / target / dist / build and skips symbolic links by default.")
+    @Tool(name = "Glob", description = "按路径通配符查找工作区文件（如 **/*.ts）；忽略 .git/node_modules/target/dist/build 与符号链接。\nFind workspace files by path wildcard (e.g. **/*.ts); ignores .git/node_modules/target/dist/build and symlinks.")
     public String glob(
             @ToolParam(description = "路径通配符，如 **/*.ts、src/**/*.vue") String pattern,
             @ToolParam(description = "搜索根目录，相对工作区或绝对路径，默认工作区", required = false) String path,
@@ -67,7 +67,7 @@ public class FileTerminalTools {
     /**
      * 搜索内容：在文件内容中检索文本或正则，返回匹配行（复用 GrepTool）
      */
-    @Tool(name = "Grep", description = "只读检索工作区文件内容，返回匹配行；默认按字面量匹配且不区分大小写，regex=true 按正则解析；默认忽略 .git / node_modules / target / dist / build，跳过二进制文件。\nRead-only content search returning matching lines; matches literally and case-insensitively by default, or as a regex when regex=true; ignores .git / node_modules / target / dist / build and skips binary files by default.")
+    @Tool(name = "Grep", description = "检索工作区文件内容，返回匹配行；默认字面量、不区分大小写，regex=true 用正则；忽略 .git/node_modules/target/dist/build 与二进制文件。\nSearch workspace file contents and return matching lines; literal and case-insensitive by default, regex when regex=true; ignores .git/node_modules/target/dist/build and binary files.")
     public String grep(
             @ToolParam(description = "要检索的文本或正则") String pattern,
             @ToolParam(description = "搜索根目录，相对工作区或绝对路径，默认工作区", required = false) String path,
@@ -99,7 +99,7 @@ public class FileTerminalTools {
     /**
      * 写入文件：创建或覆盖文件，自动创建父目录
      */
-    @Tool(name = "Write", description = "创建或覆盖文件，自动创建父目录。\nCreate or overwrite a file and create parent directories as needed.")
+    @Tool(name = "Write", description = "创建或覆盖文件，自动创建父目录。\nCreate or overwrite a file, creating parent directories.")
     public String write(
             @ToolParam(description = "文件路径，相对工作区或绝对路径") String filePath,
             @ToolParam(description = "完整文件内容") String content) {
@@ -109,7 +109,7 @@ public class FileTerminalTools {
     /**
      * 编辑文件：old_string 精确替换为 new_string，可全量替换
      */
-    @Tool(name = "Edit", description = "将文件中的 old_string 精确替换为 new_string（含空白与缩进）；默认仅替换首个，replace_all 为 true 时替换全部。\nReplace an exact occurrence of old_string with new_string; set replace_all to replace all.")
+    @Tool(name = "Edit", description = "将文件中的 old_string 精确替换为 new_string（含空白与缩进）；默认仅首个，replace_all=true 替换全部。\nReplace an exact old_string with new_string (including whitespace and indentation); first match only by default, all matches when replace_all=true.")
     public String edit(
             @ToolParam(description = "文件路径，相对工作区或绝对路径") String filePath,
             @ToolParam(description = "待替换的原文，需精确匹配") String old_string,
@@ -121,7 +121,7 @@ public class FileTerminalTools {
     /**
      * 执行命令：在工作区内同步执行 shell 命令并返回输出
      */
-    @Tool(name = "Bash", description = "执行 shell 命令并返回 stdout / stderr，默认工作目录为工作区。\nRun a shell command (default working directory is the workspace) and return stdout / stderr.")
+    @Tool(name = "Bash", description = "在工作区执行 shell 命令，返回 stdout / stderr。\nRun a shell command in the workspace and return stdout / stderr.")
     public String bash(
             @ToolParam(description = "要执行的 shell 命令") String command,
             @ToolParam(description = "超时毫秒数，默认 120000，最大 600000", required = false) Long timeout) {

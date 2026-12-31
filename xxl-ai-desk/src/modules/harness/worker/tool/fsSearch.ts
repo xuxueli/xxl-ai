@@ -162,8 +162,9 @@ export async function createFsSearchTools(context: ToolContext): Promise<ToolEnt
     name: 'glob',
     label: '查找文件',
     description: describe(
-      '只读按路径通配符查找文件（如 **/*.ts），返回匹配文件列表；默认忽略 .git / node_modules / target / dist / build，跳过符号链接。',
-      'Read-only file search by path wildcard (e.g. **/*.ts), returning matching file paths; ignores .git / node_modules / target / dist / build and skips symbolic links by default.'
+      context,
+      '按路径通配符查找文件（如 **/*.ts）；忽略 .git/node_modules/target/dist/build，不跟随符号链接',
+      'Find files by path wildcard (e.g. **/*.ts); ignores .git/node_modules/target/dist/build and symlinks'
     ),
     parameters: obj({
       pattern: str({ description: '路径通配符，如 **/*.ts、src/**/*.vue' }),
@@ -243,8 +244,9 @@ export async function createFsSearchTools(context: ToolContext): Promise<ToolEnt
     name: 'grep',
     label: '搜索内容',
     description: describe(
-      '只读检索文件内容，返回 file:line:text；默认按字面量匹配且不区分大小写，regex=true 按正则解析；默认忽略 .git / node_modules / target / dist / build，跳过二进制文件。',
-      'Read-only content search returning file:line:text; matches literally and case-insensitively by default, or as a regex when regex=true; ignores .git / node_modules / target / dist / build and skips binary files by default.'
+      context,
+      '按内容检索文件，返回 file:line:text；默认字面量、不区分大小写，regex=true 用正则；忽略 .git/node_modules/target/dist/build 与二进制文件',
+      'Search file contents and return file:line:text; literal and case-insensitive by default, regex when regex=true; ignores .git/node_modules/target/dist/build and binary files'
     ),
     parameters: obj({
       pattern: str({ description: '要检索的文本或正则' }),

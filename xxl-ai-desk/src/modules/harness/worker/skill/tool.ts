@@ -57,8 +57,9 @@ export async function createSkillTools(context: ToolContext): Promise<ToolEntry[
     name: 'read_skill',
     label: '读取技能',
     description: describe(
-      '读取当前 Agent 已配置技能的 SKILL.md 完整说明，或技能目录内的附属文件；任务匹配技能描述时，先调用本工具再执行。',
-      'Read the full SKILL.md or a supporting file of a skill configured for the current agent; call this before following the skill.'
+      context,
+      '读取已配置技能的 SKILL.md 或技能目录内附属文件；任务匹配技能描述时先读取完整说明再执行',
+      'Read the full SKILL.md or a supporting file of a configured skill; load it before following a skill that matches the task'
     ),
     parameters: obj({
       name: str({ description: '技能名称或目录名' }),

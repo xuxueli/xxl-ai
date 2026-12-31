@@ -58,8 +58,9 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
     name: 'bash',
     label: '执行命令',
     description: describe(
-      '在项目目录内执行 shell 命令，返回 stdout / stderr；危险命令会被拦截，写入项目目录外需审批',
-      'Run a shell command in the project directory and return stdout / stderr; dangerous commands are blocked and writes outside the project directory require approval.'
+      context,
+      '在项目目录执行 shell 命令，返回 stdout / stderr；危险命令会被拦截，项目外写入需审批',
+      'Run a shell command in the project directory and return stdout / stderr; dangerous commands are blocked and writes outside the project need approval'
     ),
     parameters: obj({
       command: str({ description: '要执行的 shell 命令' }),
