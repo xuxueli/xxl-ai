@@ -33,6 +33,12 @@ export function acquireAgent(
   }
   const runtime = create()
   runtimes.set(sessionId, { fingerprint, runtime })
+  /* 创建失败时自动驱逐该条缓存，避免同指纹后续调用永久命中已失败 Promise */
+  void runtime.catch(() => {
+    if (runtimes.get(sessionId)?.runtime === runtime) {
+      runtimes.delete(sessionId)
+    }
+  })
   return runtime
 }
 
