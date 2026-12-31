@@ -249,6 +249,7 @@
     },
     "abortNote": "[Error] The user stopped the task.",
     "interruptedNote": "[Error] The app was closed, so this response was interrupted.",
+    "truncatedNote": "[Error] The reply did not finish (output limit or stream interruption), so the content may be incomplete. Continue or retry.",
     "thinkingOnlyNote": "[Error] This turn produced only reasoning, without text or tool calls.",
     "modelError": "The model returned an error",
     "unknownState": "The model returned an unknown stop state ({0})",

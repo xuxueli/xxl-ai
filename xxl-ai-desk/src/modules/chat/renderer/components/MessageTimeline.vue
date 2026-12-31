@@ -37,6 +37,11 @@ function stepKey(kind: 'thinking' | 'tool', key: number | string): string {
   return `${kind}:${key}`
 }
 
+/* 截断提示：正文保留时在正文下方展示系统说明，避免信息缺失 */
+const truncatedNotice = computed(() =>
+  props.message.status === 'truncated' ? props.message.record?.error ?? '' : ''
+)
+
 /* 最后一个过程片段下标：完成后用于把分隔线放在过程明细与答复正文之间 */
 const lastProcessIndex = computed(() => {
   const parts = props.message.parts
@@ -332,6 +337,9 @@ function toolDetailsText(tool: ToolCallState): string {
       />
     </template>
 
+    <!-- 截断提示：说明本轮未完整结束 -->
+    <div v-if="!message.pending && truncatedNotice" class="turn-notice">{{ truncatedNotice }}</div>
+
     <!-- 生成中：尾部常驻活动指示，明确「仍在运行」，避免看似卡住 -->
     <div v-if="message.pending" class="generating">
       <span class="generating-label">{{ pendingLabel }}</span>
@@ -555,6 +563,13 @@ function toolDetailsText(tool: ToolCallState): string {
 
 .markdown-body.is-retry {
   color: var(--desk-warning);
+}
+
+/* 截断等轮次提示：正文后的弱化说明 */
+.turn-notice {
+  font-size: var(--desk-font-sm);
+  line-height: 1.6;
+  color: var(--desk-text-tertiary);
 }
 
 /* 生成中的尾部活动指示：小三点 + 文案，常驻直至本轮结束 */

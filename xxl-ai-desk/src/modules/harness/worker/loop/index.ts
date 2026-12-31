@@ -24,9 +24,11 @@ import type { RuntimeMessage } from './message'
 import {
   appendAbortNote,
   appendAssistantNote,
+  assistantTextOf,
   contextTokensOf,
   hasUserText,
   lastAssistant,
+  lastAssistantSince,
   markRuntimePrompt,
   toolResultText
 } from './message'
@@ -172,7 +174,7 @@ export function getAgent(options: AgentRuntimeOptions): Promise<Agent> {
   return acquireAgent(options.sessionId, options.runtimeFingerprint, () => createAgent(options))
 }
 
-/* 执行一轮对话：请求失败重试、长度截断/未知状态统一按 error 处理 */
+/* 执行一轮对话：请求失败重试；长度截断与已产生正文的传输中断均按截断收敛，不再续写 */
 export interface RunPromptInput {
   /* 会话 Agent */
   agent: Agent
@@ -217,6 +219,15 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
       /* 只注入落库副本，不污染 Agent 上下文 */
       return trace ? ({ ...message, requestTrace: trace } as RuntimeMessage) : message
     })
+  /* 截断收尾：保留当前正文按 truncated 收敛，不再续写产生新步骤 */
+  const settleTruncated = (partial?: RuntimeMessage): RuntimeMessage[] => {
+    if (partial) {
+      partial.stopReason = 'length'
+      delete partial.errorMessage
+    }
+    sink({ type: 'done' })
+    return takeNew()
+  }
   const unsubscribe = agent.subscribe((event) => {
     switch (event.type) {
       case 'message_update': {
@@ -346,16 +357,30 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
       }
 
       /*
-       * 连续异常计数：模型请求正常返回（如 length 截断续写）时打断此前的累计链，
-       * 从本次重新计数；只有连续异常才累计到阈值。
+       * 连续异常计数：模型请求正常返回时打断此前的累计链，从本次重新计数；
+       * 只有连续异常才累计到阈值。
        */
       if (!thrown && reason !== 'error') {
         failures = 0
       }
 
-      /* 长度截断属于正常续写：保留 truncated，不计失败、不标记错误 */
+      /*
+       * 长度截断：直接按截断结束本轮，不再续写。
+       * 续写会开启新的模型步骤，导致前半段正文进入过程区、后半段留在正文区。
+       */
       if (!thrown && reason === 'length') {
-        continue
+        return settleTruncated()
+      }
+
+      /*
+       * 已产生正文后的传输 / 流异常：按截断收敛，保留当前正文，不再续写。
+       * 只认本次请求新增的助手消息，避免误用上一步工具步骤的正文。
+       */
+      if (thrown) {
+        const partial = lastAssistantSince(agent, beforeCount)
+        if (assistantTextOf(partial).trim()) {
+          return settleTruncated(partial)
+        }
       }
 
       /* 所有异常统一按 error 处理：正文备注原因 + 连续重试 5 次 */

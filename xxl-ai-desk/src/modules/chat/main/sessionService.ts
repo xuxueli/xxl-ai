@@ -1077,11 +1077,16 @@ function syncTurnSnapshot(
     typeof raw?.timestamp === 'number'
       ? new Date(raw.timestamp + durationMs).toISOString()
       : now
+  /* 截断说明只写消息 error 字段，不改原始 stopReason，避免被状态归一连成 error */
+  const errorText =
+    status === 'truncated'
+      ? raw?.errorMessage || t('runtime.truncatedNote')
+      : raw?.errorMessage ?? ''
   tx.update(messageTable)
     .set({
       content: lastAssistant.content,
       status: draft ? assistant.status : status || assistant.status,
-      error: raw?.errorMessage ?? '',
+      error: errorText,
       endedAt: draft ? assistant.endedAt : endedAt,
       updateTime: now
     })

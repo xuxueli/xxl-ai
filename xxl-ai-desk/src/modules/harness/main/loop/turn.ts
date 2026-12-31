@@ -272,6 +272,8 @@ export async function runTurn(
 
   /* 本轮已完成的运行时消息快照（checkpoint 回传） */
   let roundSnapshot: unknown[] = []
+  /* 终态事件缓冲：等最终落库与状态结算后再下发，避免渲染层回读到旧快照 */
+  let terminalPayload: HarnessEventPayload | null = null
   /* 当前流式回复的草稿片段：只有正文 / 思考，不含未完成的工具调用 */
   const draftParts: Array<{ type: 'text' | 'thinking'; text: string }> = []
   let draftTimer: ReturnType<typeof setTimeout> | null = null
@@ -370,16 +372,39 @@ export async function runTurn(
         event.type === 'notice' ? (event.status ?? 'success') : 'success'
       )
     }
-    /* 用户已终止：错误事件转成正常结束，避免弹出「调用失败」 */
-    if (event.type === 'error' && abortRequested.has(sessionId)) {
-      push({ sessionId, type: 'done' })
+    /* 终态事件（done / error）只暂存，待最终落库与状态结算后统一下发 */
+    if (event.type === 'done') {
+      terminalPayload = { sessionId, type: 'done' }
       return
     }
-    const payload =
-      event.type === 'error' && contextReady
-        ? { ...event, message: describeError(event.message, providerName, modelId, language) }
-        : event
-    push({ sessionId, ...payload })
+    if (event.type === 'error') {
+      /* 用户已终止：错误事件转成正常结束，避免弹出「调用失败」 */
+      if (abortRequested.has(sessionId)) {
+        terminalPayload = { sessionId, type: 'done' }
+        return
+      }
+      terminalPayload = {
+        sessionId,
+        type: 'error',
+        message: contextReady
+          ? describeError(event.message, providerName, modelId, language)
+          : event.message
+      }
+      return
+    }
+    push({ sessionId, ...event })
+  }
+  /* 下发缓冲的终态事件：必须在最终落库与状态写入之后调用 */
+  const flushTerminal = (): void => {
+    if (!terminalPayload) {
+      return
+    }
+    const payload = terminalPayload
+    terminalPayload = null
+    if (discardedSessions.has(sessionId) || !sessionAlive(sessionId)) {
+      return
+    }
+    push(payload)
   }
   const setStatus = (status: SessionStatus): void => {
     setSessionStatus(sessionId, status)
@@ -401,7 +426,6 @@ export async function runTurn(
   /* 失败兜底：把可读错误提示落到本轮并下发，避免重载/切换会话后提示丢失 */
   const fail = (raw: string): void => {
     const tip = contextReady ? describeError(raw, providerName, modelId, language) : raw
-    setStatus('failed')
     if (!committed && turnId) {
       /* 先把已输出的草稿落库，再追加可读错误提示 */
       if (draftParts.length > 0) {
@@ -410,6 +434,8 @@ export async function runTurn(
       persistFailureTip(sessionId, turnId, tip, Date.now())
       committed = true
     }
+    /* 先落库再写终态，保证渲染层收到 error 后回读能拿到完整结果 */
+    setStatus('failed')
     /* emitEvent 在 contextReady 时会经 describeError 包装，这里传原始文案避免二次嵌套 */
     emitEvent({ type: 'error', message: raw })
   }
@@ -638,6 +664,8 @@ export async function runTurn(
       setStatus('aborted')
       push({ sessionId, type: 'aborted' })
     }
+    /* 终态事件在最终落库与状态结算完成后统一下发 */
+    flushTerminal()
     abortRequested.delete(sessionId)
     discardedSessions.delete(sessionId)
   }

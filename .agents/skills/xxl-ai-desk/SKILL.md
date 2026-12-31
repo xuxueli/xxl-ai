@@ -204,6 +204,7 @@ modules/{module}/
 - `started_at / ended_at` 是轮次起止时间并直接暴露 DTO；`add_time / update_time` 只做审计，不参与轮次耗时。
 - `status`：用户消息 `completed`；助手消息 `running | success | aborted | error | truncated | ''`；`MessageStatus` 与 `StepStatus` 不混用。
 - 助手最终正文只来自本轮最后一条 assistant 消息的 `text` 块；主进程兜底失败经 `appendTurnMessages` 追加提示并写 `error` 事件；Worker 重试耗尽写 error 备注随快照落库；用户终止追加中止备注并写 `notice`（`status=aborted`）。
+- 长度截断（`stopReason=length`）与已产生正文后的传输中断按 `truncated` 收敛，不再续写；`desk_message.error` 写入系统截断说明（`runtime.truncatedNote`），原文 `stopReason` 不改，避免被状态归一连成 `error`。
 
 `desk_message_event`：
 
@@ -231,6 +232,7 @@ modules/{module}/
 5. 运行提示由 `appendTurnNotice` 写 `notice` 事件；主进程兜底失败由 `appendTurnMessages` 写 `error` 事件。
 6. 删除消息在 IPC 层先执行 `onSessionRuntimeDiscard(sessionId)`；删除用户消息删整轮、删除助手消息只删自身与事件；删除命中摘要游标时清空会话摘要，随后 `rebuildSessionMetrics`。
 7. 启动时 `settleInterruptedSessions` 将遗留 `running / waiting-confirm` 会话置 `failed`、`running` 事件置 `aborted`、`running` 消息置 `error` 并补 `endedAt`（详见 §3.2 重试与终止）。
+8. 轮次终态事件（`done / error`）由主进程在最终快照落库与状态写入后统一下发（`harness/main/loop/turn.ts` 缓冲、`finally` 刷新），渲染层收到终态 `status` 后刷新已缓存会话消息，保证外部轮次（定时 / Bot / 后台队列）完成后无需重启即可看到落库内容。
 
 历史重建：
 
@@ -293,7 +295,7 @@ modules/{module}/
 
 - 最终正文只取 `record.content`，不拼接事件正文；`messageMapping` 对最后一条 `answer` 与 `record.content` 同源时跳过，`error / aborted` 轮次保留失败尝试正文。
 - `refreshContent()` 只拼接非 `processOnly` 文本；复制、会话列表预览、轨迹消息摘要都只看该内容。
-- `error / truncated` 标记最后正文为错误，无正文时用 `record.error` 补终态错误文本；`aborted` 且无任何片段时补终止备注。
+- `error / truncated` 标记最后正文为错误，无正文时用 `record.error` 补终态错误文本；`truncated` 有正文时在正文下方常驻展示 `record.error` 系统截断说明；`aborted` 且无任何片段时补终止备注。
 - 失败 / 中止提示的唯一最终展示来源是 `record.content / record.error`；事件中的 `error` / 中止 `notice` 只供会话观测。
 
 #### 2.6.4 会话轨迹区
@@ -352,10 +354,11 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 3.2 重试、终止与超时（硬）
 
-- 重试循环在 `worker/loop/index.ts#runPrompt`：`agent.prompt` 抛异常或 `stopReason=error` 才计失败；连续失败上限 5（首次 + 最多 4 次重试），间隔 3s（`loop/retry.ts`）；重试以「继续」提示续写同一 Agent 上下文，已完成工具结果不重放，多模态图片仅随首次 / 原始提问重发。
-- `failures` 是连续计数：模型正常返回（非 `error`，如 `length`）时清零；`length` 属正常截断续写，保持 `truncated`、不计失败。
+- 重试循环在 `worker/loop/index.ts#runPrompt`：`agent.prompt` 抛异常或 `stopReason=error` 才计失败；连续失败上限 5（首次 + 最多 4 次重试），间隔 3s（`loop/retry.ts`）；仅在未产生可见正文时重试，以「继续」提示续写同一 Agent 上下文，已完成工具结果不重放，多模态图片仅随首次 / 原始提问重发。
+- `failures` 是连续计数：模型正常返回（非 `error`）时清零；`length` 不再续写，直接按 `truncated` 结束本轮；已产生正文后的传输 / 流异常同样按 `truncated` 收敛，不再续写（避免正文被拆到多个模型步骤：前半在过程区、后半在正文区）。
 - 每次失败写 `retry` 事件（`sink({type:'retry'})` → 主进程 `appendTurnNotice`），只作过程片段；达到上限写 `error` 事件与可读原因并正常返回 `done`，主进程按成功分支置会话 `completed`，消息状态按 `error/errorMessage` 归一为 `error`；运行前 / 运行时异常走 `fail()` 才会置会话 `failed`。
-- 成功 `stop` 直接 `done`；用户终止 `aborted` 追加终止备注；其余未知状态按 error 处理，不做「可重试 / 不可重试」分类。
+- 成功 `stop` 直接 `done`；长度截断与已产生正文的传输中断按 `truncated` 结束并写截断说明；用户终止 `aborted` 追加终止备注；其余未知状态按 error 处理，不做「可重试 / 不可重试」分类。
+- 终态事件（`done / error`）由主进程缓冲，待最终落库与状态写入完成后下发；`fail()` 也必须先落库再写 `failed` 状态与错误事件，避免渲染层回读到旧快照。
 - 用户终止：`host.abortTurn` 置 `abortRequested` → 取消交互 → `abortAgent`（worker `abortedSessions` + `agent.abort`）；Loop 每轮迭代前检查 `isSessionAborted`，终止轮次不再展示 / 落库「调用失败」，`turn` 的 finally 写 `aborted` 状态与事件。
 - 会话单轮互斥：同一会话已有运行轮次时再次发送只下发 busy 提示，不落错误轮次；运行时进程退出时 `runTurnRuntime` 返回 `interrupted: true`，主进程补写草稿、追加终止备注并把会话置 `failed`（`interrupted` 不是会话状态枚举）。
 - 消息状态归一：`aborted > error/errorMessage > length(truncated) > 有可见片段(success) / 否则 error`（`shared/messageStatus.ts`）。
@@ -645,12 +648,12 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 - [ ] 持久化符合 §2.8：`getDb()` 唯一出口（旧备份只读恢复除外）；`schema.ts / ddl.ts` 成对；启动结构校验与备份重建、供应商恢复、SQLite WAL / 增量回收、删除级联与运行时清理均按约定实现。
 - [ ] 契约与 i18n 符合 §2.1：通道 / ISO / 布尔归一 / zh-en 成对 / 无硬编码中文；供应商 Key 不进日志。
-- [ ] 会话模型符合 §2.2：消息 / 事件字段与状态、唯一部分索引约束、启动遗留状态结算、删除消息摘要清理、历史窗口与摘要阈值、`llm_data.request` 清理规则、按需加载（§2.5）均正确。
+- [ ] 会话模型符合 §2.2：消息 / 事件字段与状态、唯一部分索引约束、启动遗留状态结算、删除消息摘要清理、历史窗口与摘要阈值、`llm_data.request` 清理规则、按需加载（§2.5）均正确；终态事件在最终落库与状态写入后下发，渲染层终态刷新已缓存会话消息。
 - [ ] 会话面板符合 §2.6-§2.7：步骤聚合唯一走 `buildMessageSteps`；正文 / 过程 / 轨迹渲染规则、消息详情字段、LRU 上限 10、`dock | focus`、工具面板 Tab 顺序、`useSessionLifecycle` 统一清理均符合。
 
 ### 7.3 Harness、交互与能力域
 
-- [ ] 重试 / 终止 / 超时矩阵符合 §3.2；`interrupted` 仅作为运行时结果而非会话状态；流式增量 Worker 40ms / 渲染层 80ms 合批正确。
+- [ ] 重试 / 终止 / 超时矩阵符合 §3.2；`interrupted` 仅作为运行时结果而非会话状态；长度截断与已产生正文的传输中断按 `truncated` 收敛不续写，截断说明在正文区展示；流式增量 Worker 40ms / 渲染层 80ms 合批正确。
 - [ ] 提示词与装配指纹符合 §3.1 / §3.3（含 `builtin.guide` 追加与指纹字段）；工具沙箱符合 §3.4（危险命令拦截、权限与信任域顺序、bash 超时 / maxBuffer、`read_skill` 上限）；交互符合 §3.5。
 - [ ] 调度符合 §4.1（唯一性、并发上限、keep awake、错过触发、5min 悬挂结算、巡检兜底）；Bot 符合 §4.2（事件 / 工具 / 历史隔离 / 上限 / 巡检推进 / Dock 渲染）；知识库符合 §4.3（归属、扩展名、维度匹配、RAG 注入）；翻译符合 §4.4（独立 Worker、最多尝试 2 次、不落库）。
 

@@ -57,15 +57,33 @@ export function appendAbortNote(agent: Agent, start: number, note: string): void
   appendAssistantNote(agent, note, hasNewAssistant, 'aborted')
 }
 
-/* 最后一轮助手消息 */
-export function lastAssistant(agent: Agent): RuntimeMessage | undefined {
+/* 从指定下标起最后一条助手消息：用于本轮 / 本次请求的正文判定 */
+export function lastAssistantSince(agent: Agent, start: number): RuntimeMessage | undefined {
   const messages = agent.state.messages as RuntimeMessage[]
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
+  for (let index = messages.length - 1; index >= start; index -= 1) {
     if (messages[index].role === 'assistant') {
       return messages[index]
     }
   }
   return undefined
+}
+
+/* 最后一轮助手消息 */
+export function lastAssistant(agent: Agent): RuntimeMessage | undefined {
+  return lastAssistantSince(agent, 0)
+}
+
+/* 助手消息的纯文本正文：判断已输出内容，避免中断后重复请求 */
+export function assistantTextOf(message: RuntimeMessage | undefined): string {
+  if (!message) {
+    return ''
+  }
+  return contentBlocks(message)
+    .map((block) => {
+      const part = block as { type?: string; text?: string }
+      return part.type === 'text' ? (part.text ?? '') : ''
+    })
+    .join('')
 }
 
 /* 在正文追加一条系统备注；appendToLast=true 时并入最后一条助手消息 */

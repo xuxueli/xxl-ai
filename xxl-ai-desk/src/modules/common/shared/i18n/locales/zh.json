@@ -249,6 +249,7 @@
     },
     "abortNote": "[异常] 用户主动终止任务。",
     "interruptedNote": "[异常] 应用已退出，本轮生成被中断。",
+    "truncatedNote": "[异常] 回复未完整结束（达到长度上限或传输中断），内容可能不完整，请继续或重试。",
     "thinkingOnlyNote": "[异常] 本轮只有思考内容，未生成正文或工具调用。",
     "modelError": "模型返回错误",
     "unknownState": "模型返回未知结束状态（{0}）",

@@ -658,6 +658,14 @@ export const useChatStore = defineStore('chat', () => {
         if (session && event.status) {
           session.status = event.status
         }
+        /* 终态在持久化后下发：刷新已缓存会话的消息，避免停在旧快照 */
+        if (
+          event.status === 'completed' ||
+          event.status === 'failed' ||
+          event.status === 'aborted'
+        ) {
+          void refreshStoredMessages(event.sessionId)
+        }
         return
       }
       /* 轮次开始：本窗口发起的忽略，主进程发起的补建消息并接入流式 */
@@ -701,6 +709,24 @@ export const useChatStore = defineStore('chat', () => {
       appendPart(assistant, { type: 'text', text: tip, error: true })
       refreshContent(assistant)
       assistant.error = true
+    }
+  }
+
+  /* 刷新已缓存会话的落库消息：终态推送在持久化之后触发，覆盖外部轮次与后台缓存 */
+  async function refreshStoredMessages(sessionId: number): Promise<void> {
+    const key = String(sessionId)
+    if (!messagesBySession.value[key]) {
+      return
+    }
+    try {
+      const conversation = await api.session.conversation(sessionId)
+      /* 读取期间缓存已释放：不重新写回，避免堆积未挂载会话的消息 */
+      if (!messagesBySession.value[key]) {
+        return
+      }
+      setMessages(sessionId, mapConversation(conversation))
+    } catch {
+      /* 刷新失败保留当前界面，下次进入会话时按库重读 */
     }
   }
 
