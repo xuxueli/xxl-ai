@@ -21,9 +21,13 @@ import {
   type ToolContext,
   type ToolEntry
 } from '../toolkit'
-import { BROWSER_READ_DEFAULT_CHARS, BROWSER_READ_MAX_CHARS } from '@modules/toolPanel/browser/shared'
+import {
+  BROWSER_READ_DEFAULT_CHARS,
+  BROWSER_READ_MAX_CHARS,
+  type BrowserWaitUntil
+} from '@modules/toolPanel/browser/shared'
 import { runBrowserAction } from './browserBridgeClient'
-import { pageHeader, snapshotText } from './browserFormat'
+import { actionResultText, pageHeader, snapshotText } from './browserFormat'
 import { createBrowserOperateTool, type BrowserSchemaBuilder } from './browserOperate'
 
 /* Pi 的 Type 构建器（从动态导入模块取类型，避免静态依赖） */
@@ -35,8 +39,8 @@ function createBrowserOpenTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'browser_open',
     label: '打开网页',
     description: describe(
-      '管理浏览器页面、标签页与等待：默认 goto 打开 url，reload / back / forward 导航，tab_list / tab_select / tab_close 管理标签页，wait 等待 selector / text / wait_url 至少一个条件成立',
-      'Manage browser pages, tabs and waits: goto (default) opens a URL, reload / back / forward navigate, tab_list / tab_select / tab_close manage tabs, wait waits until any of selector / text / wait_url matches.'
+      '管理浏览器页面、标签页与等待：默认 goto 打开 url（默认 DOM 就绪即返回，网络慢时最多等 timeout_ms 默认 15000，返回 loading=true 表示部分资源仍在加载），reload / back / forward 导航，tab_list / tab_select / tab_close 管理标签页，wait 等待 selector / text / wait_url 至少一个条件成立',
+      'Manage browser pages, tabs and waits: goto (default) opens a URL and returns once the DOM is ready (waits up to timeout_ms, default 15000; loading=true means some resources are still loading), reload / back / forward navigate, tab_list / tab_select / tab_close manage tabs, wait waits until any of selector / text / wait_url matches.'
     ),
     parameters: Schema.obj({
       action: Schema.opt(
@@ -51,30 +55,51 @@ function createBrowserOpenTool(Schema: SchemaBuilder, context: ToolContext): Age
       selector: Schema.opt(Schema.str({ description: 'wait：等待出现的 CSS 选择器' })),
       text: Schema.opt(Schema.str({ description: 'wait：等待出现的页面文本' })),
       wait_url: Schema.opt(Schema.str({ description: 'wait：等待地址包含的字符串' })),
-      timeout_ms: Schema.opt(Schema.num({ description: 'wait：超时毫秒数，默认 8000，最多 30000' }))
+      timeout_ms: Schema.opt(
+        Schema.num({
+          description:
+            'wait：超时毫秒数，默认 8000；goto：加载等待上限，默认 15000，范围 1000–30000'
+        })
+      ),
+      wait_until: Schema.opt(
+        Schema.oneOf(['commit', 'domcontentloaded', 'load'], {
+          description:
+            'goto：等待阶段，默认 domcontentloaded（DOM 就绪即可操作）；commit 提交即返回；load 等完整加载'
+        })
+      )
     }),
     /* 与会话内其它浏览器动作串行：避免打开与读取同批并行读到空白页 */
     executionMode: 'sequential',
     execute: async (_toolCallId, params) => {
-      const { action, url, new_tab, tab_id, selector, text: expectedText, wait_url, timeout_ms } =
-        params as {
-          action?:
-            | 'goto'
-            | 'reload'
-            | 'back'
-            | 'forward'
-            | 'tab_list'
-            | 'tab_select'
-            | 'tab_close'
-            | 'wait'
-          url?: string
-          new_tab?: boolean
-          tab_id?: string
-          selector?: string
-          text?: string
-          wait_url?: string
-          timeout_ms?: number
-        }
+      const {
+        action,
+        url,
+        new_tab,
+        tab_id,
+        selector,
+        text: expectedText,
+        wait_url,
+        timeout_ms,
+        wait_until
+      } = params as {
+        action?:
+          | 'goto'
+          | 'reload'
+          | 'back'
+          | 'forward'
+          | 'tab_list'
+          | 'tab_select'
+          | 'tab_close'
+          | 'wait'
+        url?: string
+        new_tab?: boolean
+        tab_id?: string
+        selector?: string
+        text?: string
+        wait_url?: string
+        timeout_ms?: number
+        wait_until?: BrowserWaitUntil
+      }
       const command = action ?? 'goto'
       if (command === 'tab_list' || command === 'tab_select' || command === 'tab_close') {
         const result = await runBrowserAction(context, {
@@ -123,7 +148,7 @@ function createBrowserOpenTool(Schema: SchemaBuilder, context: ToolContext): Age
           return toolError(result.error || tr(context, 'runtime.tool.navFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.navDone')}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.navDone')),
           { action: command, url: result.url ?? '' }
         )
       }
@@ -140,12 +165,18 @@ function createBrowserOpenTool(Schema: SchemaBuilder, context: ToolContext): Age
         return toolError(tr(context, 'runtime.tool.protocolUnsupported', [scheme]))
       }
       const newTab = new_tab === true
-      const result = await runBrowserAction(context, { type: 'navigate', url: raw, newTab })
+      const result = await runBrowserAction(context, {
+        type: 'navigate',
+        url: raw,
+        newTab,
+        timeoutMs: timeout_ms,
+        waitUntil: wait_until
+      })
       if (!result.ok) {
         return toolError(result.error || tr(context, 'runtime.tool.navFailed'))
       }
       return text(
-        `${result.summary || tr(context, 'runtime.tool.navDone')}\n${pageHeader(result, context)}`,
+        actionResultText(result, context, result.summary || tr(context, 'runtime.tool.navDone')),
         { url: result.url ?? raw, newTab, loading: Boolean(result.loading) }
       )
     }
@@ -158,8 +189,8 @@ function createBrowserReadTool(Schema: SchemaBuilder, context: ToolContext): Age
     name: 'browser_read',
     label: '读取网页',
     description: describe(
-      `读取或观测当前标签页：read 提取标题、地址与正文（selector 限定 CSS 子树，max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 列出可交互元素及稳定 ref（含同源 iframe 与开放 Shadow DOM）；screenshot 截取当前可见页面；inspect 读取控制台告警/错误与加载失败记录`,
-      `Read or inspect the current tab: read extracts the title, URL and visible text (selector picks a CSS subtree, max_chars defaults to ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot lists interactive elements with stable refs (including same-origin iframes and open Shadow DOM); screenshot captures the visible page; inspect returns console warnings/errors and failed loads.`
+      `读取或观测当前标签页：read 提取标题、地址与正文（selector 限定 CSS 子树，max_chars 默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}）；snapshot 返回语义树（角色/名称/状态/层级与稳定 ref，含同源 iframe 与开放 Shadow DOM），可用 text / role 只查匹配元素；screenshot 截取当前可见页面；inspect 读取控制台告警/错误与加载失败记录`,
+      `Read or inspect the current tab: read extracts the title, URL and visible text (selector picks a CSS subtree, max_chars defaults to ${BROWSER_READ_DEFAULT_CHARS}, max ${BROWSER_READ_MAX_CHARS}); snapshot returns a semantic tree (role/name/states/depth with stable refs, including same-origin iframes and open Shadow DOM) and can filter by text / role; screenshot captures the visible page; inspect returns console warnings/errors and failed loads.`
     ),
     parameters: Schema.obj({
       action: Schema.oneOf(['read', 'snapshot', 'screenshot', 'inspect'], {
@@ -171,19 +202,37 @@ function createBrowserReadTool(Schema: SchemaBuilder, context: ToolContext): Age
           description: `read：返回正文字符上限，默认 ${BROWSER_READ_DEFAULT_CHARS}，最多 ${BROWSER_READ_MAX_CHARS}`
         })
       ),
-      max_nodes: Schema.opt(Schema.num({ description: 'snapshot：返回元素上限，默认 120，最多 300' }))
+      max_nodes: Schema.opt(Schema.num({ description: 'snapshot：返回元素上限，默认 120，最多 300' })),
+      text: Schema.opt(Schema.str({ description: 'snapshot：按可访问名称 / 文本包含过滤' })),
+      role: Schema.opt(Schema.str({ description: 'snapshot：按角色精确过滤，如 button / link / textbox' }))
     }),
     execute: async (_toolCallId, params) => {
-      const { action, selector, max_chars, max_nodes } = params as {
+      const { action, selector, max_chars, max_nodes, text: filterText, role } = params as {
         action: 'read' | 'snapshot' | 'screenshot' | 'inspect'
         selector?: string
         max_chars?: number
         max_nodes?: number
+        text?: string
+        role?: string
       }
+      const filterQuery = [filterText?.trim(), role?.trim()].filter(Boolean).join(' / ')
       if (action === 'snapshot') {
-        const result = await runBrowserAction(context, { type: 'snapshot', maxNodes: max_nodes })
+        const result = await runBrowserAction(context, {
+          type: 'snapshot',
+          maxNodes: max_nodes,
+          text: filterText?.trim() || undefined,
+          role: role?.trim() || undefined
+        })
         if (!result.ok) {
           return toolError(result.error || tr(context, 'runtime.tool.snapshotFailed'))
+        }
+        if (filterQuery && !(result.nodes ?? []).some((node) => Boolean(node.ref))) {
+          return text(`${tr(context, 'runtime.tool.snapshotNoMatch', [filterQuery])}\n${pageHeader(result, context)}`, {
+            url: result.url ?? '',
+            title: result.title ?? '',
+            nodes: 0,
+            totalNodes: 0
+          })
         }
         return clipToolResult(
           text(snapshotText(result, context), {
@@ -295,7 +344,7 @@ const BROWSER_TOOL_DEFINITIONS: Array<{
       group: 'browser',
       readOnly: false,
       resourcePermissions: WRITE_RESOURCE_PERMISSIONS,
-      maxOutput: 6000
+      maxOutput: 12000
     },
     create: createBrowserOperateTool
   }

@@ -42,6 +42,10 @@ import {
 } from '@modules/toolPanel/browser/renderer/composables/browserCursor'
 import { capturePageOf } from '@modules/toolPanel/browser/renderer/composables/browserStage'
 import {
+  isTabDomReady,
+  waitForSettle
+} from '@modules/toolPanel/browser/renderer/composables/browserSettle'
+import {
   BROWSER_READ_DEFAULT_CHARS,
   BROWSER_READ_MAX_CHARS,
   type BrowserActionResult,
@@ -73,17 +77,23 @@ async function waitForPageReady(
   const started = Date.now()
   while (Date.now() - started < timeout) {
     const url = currentUrlOf(view)
-    if (readyTabs.has(tab.id) && !tab.loading && url && url !== 'about:blank') {
-      return
+    /* 加载已结束或 DOM 已就绪（资源仍加载）即可操作，避免等待整页资源 */
+    if (readyTabs.has(tab.id) && (!tab.loading || isTabDomReady(tab.id))) {
+      if (url && url !== 'about:blank') {
+        return
+      }
+      if (!tab.loading) {
+        return
+      }
     }
-    await sleep(150)
+    await sleep(40)
   }
 }
 
-/* 解析当前可操作的页面：等待标签页创建、导航落定与加载完成 */
+/* 解析当前可操作的页面：等待标签页创建与导航可交互（DOM 就绪即放行） */
 async function resolveActivePage(
   sessionId: string,
-  timeout = 12000,
+  timeout = 5000,
   signal?: AbortSignal
 ): Promise<{ tab: BrowserTab; view: WebviewElement } | BrowserActionResult> {
   const started = Date.now()
@@ -95,7 +105,18 @@ async function resolveActivePage(
     if (signal?.aborted) {
       return { ok: false, error: t('chat.browser.actionCancelled') }
     }
-    await sleep(120)
+    /* 空白标签页已就绪且未在导航：直接返回未打开页面，无需等满超时 */
+    if (
+      tab &&
+      view &&
+      !tab.hasPage &&
+      !tab.loading &&
+      !tab.currentUrl &&
+      readyTabs.has(tab.id)
+    ) {
+      break
+    }
+    await sleep(30)
     tab = activeTabOf(stateOf(sessionId))
     view = tab ? webviews.get(tab.id) : undefined
   }
@@ -116,17 +137,19 @@ function canSendRealInput(view: WebviewElement): boolean {
   )
 }
 
-/* 动作后等待页面加载结束并留出渲染稳定时间 */
-async function settlePage(sessionId: string, tabId: string, quietMs = 250): Promise<void> {
-  const started = Date.now()
-  while (Date.now() - started < 3000) {
-    const tab = findTab(sessionId, tabId)
-    if (!tab?.loading) {
-      break
-    }
-    await sleep(100)
+/* 动作后等待页面稳定：加载结束 + DOM/网络静默，满足条件立即返回（超时兜底） */
+async function settlePage(
+  sessionId: string,
+  tabId: string,
+  quietMs = 60,
+  timeoutMs = 800
+): Promise<void> {
+  const view = webviews.get(tabId)
+  if (!view || !findTab(sessionId, tabId)) {
+    await sleep(Math.min(quietMs, 60))
+    return
   }
-  await sleep(quietMs)
+  await waitForSettle(tabId, view, { quietMs, timeoutMs })
 }
 
 /* 坐标落点文案（没有元素名） */
@@ -194,10 +217,10 @@ export async function readActiveTab(
   }
 }
 
-/* 页面快照：提取可交互元素并分配稳定 ref，供 click / fill 使用 */
+/* 页面快照：提取语义树与稳定 ref，供 click / fill 使用；带 text / role 时按条件检索 */
 export async function snapshotActiveTab(
   sessionId: string,
-  action: { maxNodes?: number }
+  action: { maxNodes?: number; text?: string; role?: string }
 ): Promise<BrowserActionResult> {
   const page = await resolveActivePage(sessionId)
   if ('ok' in page) {
@@ -205,7 +228,10 @@ export async function snapshotActiveTab(
   }
   const { tab, view } = page
   const maxNodes = Math.min(Math.max(Math.floor(action.maxNodes ?? 120), 10), 300)
-  const script = buildSnapshotScript(maxNodes)
+  const script = buildSnapshotScript(maxNodes, {
+    text: action.text?.trim() || undefined,
+    role: action.role?.trim() || undefined
+  })
   try {
     const raw = (await view.executeJavaScript(script)) as {
       title?: string
@@ -234,29 +260,85 @@ interface LocatedTarget {
   name?: string
 }
 
+/* 目标定位失败原因：missing / stale / hidden / disabled / covered */
+type LocateResult =
+  | ({ ok: true } & LocatedTarget)
+  | { ok: false; error: string; coveredBy?: string }
+
+/* 定位失败原因 → 模型可读文案 */
+function targetErrorText(
+  error: string | undefined,
+  fallback: string,
+  coveredBy?: string
+): string {
+  if (error === 'stale') {
+    return t('chat.browser.staleTarget')
+  }
+  if (error === 'covered') {
+    return t('chat.browser.coveredTarget', [coveredBy || '-'])
+  }
+  if (error === 'hidden') {
+    return t('chat.browser.hiddenTarget')
+  }
+  if (error === 'disabled') {
+    return t('chat.browser.disabledTarget')
+  }
+  return fallback
+}
+
 /* 定位目标元素：ref 优先，selector 兜底；focus=true 时缺省回落到当前焦点 */
 async function locateTarget(
   view: WebviewElement,
   target: { ref?: string; selector?: string; focus?: boolean },
-  scroll = true
-): Promise<LocatedTarget | null> {
-  const raw = (await view.executeJavaScript(
-    buildTargetScript({
-      ref: target.ref,
-      selector: target.selector,
-      focus: target.focus,
-      scroll
-    })
-  )) as (LocatedTarget & { ok?: boolean }) | undefined
-  if (!raw?.ok) {
-    return null
+  scroll = true,
+  stable = false
+): Promise<LocateResult> {
+  try {
+    const raw = (await view.executeJavaScript(
+      buildTargetScript({
+        ref: target.ref,
+        selector: target.selector,
+        focus: target.focus,
+        scroll,
+        stable
+      })
+    )) as
+      | (LocatedTarget & { ok?: boolean; error?: string; coveredBy?: string })
+      | undefined
+    if (!raw?.ok) {
+      return { ok: false, error: raw?.error || 'missing', coveredBy: raw?.coveredBy }
+    }
+    return {
+      ok: true,
+      x: Number(raw.x),
+      y: Number(raw.y),
+      width: Number(raw.width ?? 0),
+      height: Number(raw.height ?? 0),
+      name: raw.name
+    }
+  } catch {
+    return { ok: false, error: 'missing' }
   }
-  return {
-    x: Number(raw.x),
-    y: Number(raw.y),
-    width: Number(raw.width ?? 0),
-    height: Number(raw.height ?? 0),
-    name: raw.name
+}
+
+/* 定位并等待元素可操作：被遮挡 / 隐藏 / 禁用时在窗口期内重试 */
+async function locateActionable(
+  view: WebviewElement,
+  target: { ref?: string; selector?: string },
+  windowMs = 1000
+): Promise<LocateResult> {
+  const started = Date.now()
+  let last: LocateResult = { ok: false, error: 'missing' }
+  while (true) {
+    last = await locateTarget(view, target, true, true)
+    if (last.ok) {
+      return last
+    }
+    const retryable = last.error === 'covered' || last.error === 'hidden'
+    if (!retryable || Date.now() - started >= windowMs) {
+      return last
+    }
+    await sleep(50)
   }
 }
 
@@ -330,8 +412,8 @@ async function typeIntoPage(
   if (action.clear === true) {
     await view.executeJavaScript(buildClearScript({ ref: action.ref, selector: action.selector }))
   }
-  /* 单次输入总时长封顶，避免超长文本把动作桥拖到超时（默认间隔 20ms） */
-  const requested = Math.min(Math.max(Math.floor(action.delayMs ?? 20), 0), 200)
+  /* 默认不逐字符延时，只在显式传 delay_ms 时启用；单次总时长仍封顶避免拖到超时 */
+  const requested = Math.min(Math.max(Math.floor(action.delayMs ?? 0), 0), 200)
   const delay = chars.length > 0 ? Math.min(requested, Math.floor(20000 / chars.length)) : 0
   for (const char of chars) {
     if (char === '\n') {
@@ -369,8 +451,11 @@ export async function moveActiveTab(
       return { ok: false, error: t('chat.browser.moveNeedPoint') }
     }
     const target = await locateTarget(view, { ref: action.ref, selector: action.selector })
-    if (!target) {
-      return { ok: false, error: t('chat.browser.targetMissing') }
+    if (!target.ok) {
+      return {
+        ok: false,
+        error: targetErrorText(target.error, t('chat.browser.targetMissing'), target.coveredBy)
+      }
     }
     x = Math.round(target.x)
     y = Math.round(target.y)
@@ -412,8 +497,8 @@ export async function moveActiveTab(
     endBrowserAction(sessionId, actionId, { ok: false, error: message })
     return { ok: false, error: t('chat.browser.moveFailedDetail', [message]) }
   }
-  /* 留出悬停过渡时间：随后的截图 / 快照才能读到展开后的状态 */
-  await settlePage(sessionId, tab.id, 200)
+  /* 留出悬停过渡时间：静默窗口覆盖 hover 展开，满足即返回 */
+  await settlePage(sessionId, tab.id, 120, 500)
   endBrowserAction(sessionId, actionId, { ok: true })
   return {
     ok: true,
@@ -452,10 +537,14 @@ export async function clickActiveTab(
   let actionId = ''
   let targetName = ''
   try {
-    const target = byPoint ? null : await locateTarget(view, action)
-    if (!byPoint && !target) {
-      return { ok: false, error: t('chat.browser.clickNotFound') }
+    const located = byPoint ? null : await locateActionable(view, action)
+    if (located && !located.ok) {
+      return {
+        ok: false,
+        error: targetErrorText(located.error, t('chat.browser.clickNotFound'), located.coveredBy)
+      }
     }
+    const target = located && located.ok ? located : null
     const x = target ? target.x : Number(action.x)
     const y = target ? target.y : Number(action.y)
     /* 坐标点击必须落在内容区内，避免动作看似成功却点空 */
@@ -502,7 +591,7 @@ export async function clickActiveTab(
     endBrowserAction(sessionId, actionId, { ok: false, error: message })
     return { ok: false, error: t('chat.browser.clickFailed', [message]) }
   }
-  await settlePage(sessionId, tab.id)
+  await settlePage(sessionId, tab.id, 60)
   endBrowserAction(sessionId, actionId, { ok: true })
   return {
     ok: true,
@@ -532,7 +621,8 @@ export async function fillActiveTab(
   const first = action.fields[0]
   let actionId = ''
   try {
-    const target = await locateTarget(view, first)
+    const located = await locateTarget(view, first)
+    const target = located.ok ? located : null
     const targetName = targetLabelOf(first, target?.name)
     actionId = beginBrowserAction({
       sessionId,
@@ -558,7 +648,7 @@ export async function fillActiveTab(
       endBrowserAction(sessionId, actionId, { ok: false, error })
       return { ok: false, error, filled: raw?.filled, missing: raw?.missing }
     }
-    await settlePage(sessionId, tab.id)
+    await settlePage(sessionId, tab.id, 60)
     endBrowserAction(sessionId, actionId, { ok: true })
     return {
       ok: true,
@@ -595,8 +685,11 @@ export async function typeActiveTab(
   let actionId = ''
   try {
     const target = await locateTarget(view, { ref: action.ref, selector: action.selector, focus: true })
-    if (!target) {
-      return { ok: false, error: t('chat.browser.targetMissing') }
+    if (!target.ok) {
+      return {
+        ok: false,
+        error: targetErrorText(target.error, t('chat.browser.targetMissing'), target.coveredBy)
+      }
     }
     const targetName = targetLabelOf(action, target.name)
     actionId = beginBrowserAction({
@@ -613,7 +706,7 @@ export async function typeActiveTab(
       endBrowserAction(sessionId, actionId, { ok: false, error })
       return { ok: false, error }
     }
-    await settlePage(sessionId, tab.id, 150)
+    await settlePage(sessionId, tab.id, 50)
     endBrowserAction(sessionId, actionId, { ok: true })
     return {
       ok: true,
@@ -643,8 +736,11 @@ export async function pressActiveTab(
   let actionId = ''
   try {
     const target = await locateTarget(view, { ref: action.ref, selector: action.selector, focus: true })
-    if (!target) {
-      return { ok: false, error: t('chat.browser.targetMissing') }
+    if (!target.ok) {
+      return {
+        ok: false,
+        error: targetErrorText(target.error, t('chat.browser.targetMissing'), target.coveredBy)
+      }
     }
     actionId = beginBrowserAction({
       sessionId,
@@ -684,7 +780,7 @@ export async function pressActiveTab(
     endBrowserAction(sessionId, actionId, { ok: false, error: message })
     return { ok: false, error: t('chat.browser.pressFailed', [message]) }
   }
-  await settlePage(sessionId, tab.id, 150)
+  await settlePage(sessionId, tab.id, 50)
   endBrowserAction(sessionId, actionId, { ok: true })
   return {
     ok: true,
@@ -732,7 +828,7 @@ export async function scrollActiveTab(
       ? t('browser.action.scrollingTo', [targetLabel])
       : t(directionKeys.status)
   })
-  let raw: { ok?: boolean; scrollY?: number; target?: boolean } | undefined
+  let raw: { ok?: boolean; scrollY?: number; target?: boolean; error?: string } | undefined
   try {
     raw = (await view.executeJavaScript(
       buildScrollScript({
@@ -741,17 +837,20 @@ export async function scrollActiveTab(
         ref: action.ref,
         selector: action.selector
       })
-    )) as { ok?: boolean; scrollY?: number; target?: boolean }
+    )) as { ok?: boolean; scrollY?: number; target?: boolean; error?: string }
   } catch (error) {
     const message = (error as Error).message
     endBrowserAction(sessionId, actionId, { ok: false, error: message })
     return { ok: false, error: t('chat.browser.scrollFailedDetail', [message]) }
   }
   if (!raw?.ok) {
-    const error = hasTarget ? t('chat.browser.targetMissing') : t('chat.browser.scrollFailed')
+    const error = hasTarget
+      ? targetErrorText(raw?.error, t('chat.browser.targetMissing'))
+      : t('chat.browser.scrollFailed')
     endBrowserAction(sessionId, actionId, { ok: false, error })
     return { ok: false, error }
   }
+  await settlePage(sessionId, tab.id, 60, 500)
   endBrowserAction(sessionId, actionId, { ok: true })
   return {
     ok: true,
@@ -776,24 +875,30 @@ export async function dragActiveTab(
   const resolvePoint = async (
     target: BrowserTarget,
     scroll: boolean
-  ): Promise<{ x: number; y: number } | null> => {
+  ): Promise<{ ok: true; x: number; y: number } | { ok: false; error: string }> => {
     if (target.ref || target.selector) {
       const located = await locateTarget(
         view,
         { ref: target.ref, selector: target.selector },
         scroll
       )
-      return located ? { x: located.x, y: located.y } : null
+      return located.ok
+        ? { ok: true, x: located.x, y: located.y }
+        : { ok: false, error: located.error }
     }
     if (Number.isFinite(target.x) && Number.isFinite(target.y)) {
-      return { x: Number(target.x), y: Number(target.y) }
+      return { ok: true, x: Number(target.x), y: Number(target.y) }
     }
-    return null
+    return { ok: false, error: 'missing' }
   }
   const from = await resolvePoint(action.from, true)
   const to = await resolvePoint(action.to, false)
-  if (!from || !to) {
-    return { ok: false, error: t('chat.browser.dragTargetMissing') }
+  if (!from.ok || !to.ok) {
+    const failure = !from.ok ? from : (to as { ok: false; error: string })
+    return {
+      ok: false,
+      error: targetErrorText(failure.error, t('chat.browser.dragTargetMissing'))
+    }
   }
   const bounds = view.getBoundingClientRect()
   for (const point of [from, to]) {
@@ -846,7 +951,7 @@ export async function dragActiveTab(
     endBrowserAction(sessionId, actionId, { ok: false, error: message })
     return { ok: false, error: t('chat.browser.dragFailedDetail', [message]) }
   }
-  await settlePage(sessionId, tab.id)
+  await settlePage(sessionId, tab.id, 80)
   endBrowserAction(sessionId, actionId, { ok: true })
   return {
     ok: true,
@@ -882,7 +987,7 @@ export async function uploadActiveTab(
     if (!result.ok) {
       return { ok: false, error: result.error || t('chat.browser.uploadFailed') }
     }
-    await settlePage(sessionId, tab.id, 150)
+    await settlePage(sessionId, tab.id, 60)
     return {
       ok: true,
       title: tab.title,
@@ -974,7 +1079,7 @@ export async function waitActiveTab(
         /* 页面跳转中脚本上下文可能被销毁：继续轮询，下一轮会落到新页面 */
       }
     }
-    await sleep(200)
+    await sleep(40)
   }
   return {
     ok: true,
@@ -1059,7 +1164,9 @@ export async function historyActiveTab(
   } else {
     view?.reload()
   }
-  await settlePage(sessionId, tab.id)
+  /* 等导航事件落地后再进入静默等待，避免旧页面的静默窗口提前命中 */
+  await sleep(40)
+  await settlePage(sessionId, tab.id, 80, 2000)
   return {
     ok: true,
     title: tab.title,

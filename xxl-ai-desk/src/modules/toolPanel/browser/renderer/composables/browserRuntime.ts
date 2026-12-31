@@ -58,8 +58,29 @@ import {
   waitActiveTab,
   withActivity
 } from '@modules/toolPanel/browser/renderer/composables/browserActions'
-import { buildDialogHookScript } from '@modules/toolPanel/browser/renderer/utils/browserScripts'
-import type { BrowserAction, BrowserActionResult, BrowserTabInfo } from '@modules/toolPanel/browser/shared'
+import {
+  installPageActivity,
+  isTabCommitted,
+  isTabDomReady,
+  lastSettleMs,
+  noteTabDomReady,
+  noteTabLoading,
+  noteTabNavigated,
+  resetTabActivity,
+  waitForSettle
+} from '@modules/toolPanel/browser/renderer/composables/browserSettle'
+import {
+  buildDialogHookScript,
+  buildSnapshotScript
+} from '@modules/toolPanel/browser/renderer/utils/browserScripts'
+import type {
+  BrowserAction,
+  BrowserActionResult,
+  BrowserPageState,
+  BrowserSnapshotNode,
+  BrowserTabInfo,
+  BrowserWaitUntil
+} from '@modules/toolPanel/browser/shared'
 
 /* 事件负载 */
 interface FailLoadEvent extends Event {
@@ -83,9 +104,11 @@ interface ConsoleMessageEvent extends Event {
 const MAX_TABS = 8
 /* 单标签页诊断上限，避免长期运行无限增长 */
 const MAX_DIAGNOSTICS = 100
-/* 导航等待：轮询间隔 / 最长等待（Agent 需要最终地址，但不无限阻塞） */
-const NAV_POLL_MS = 150
-const NAV_TIMEOUT_MS = 12000
+/* 导航等待：轮询间隔 / 默认最长等待 / 可配置上下限（网络差或打不开时快速返回） */
+const NAV_POLL_MS = 40
+const NAV_TIMEOUT_MS = 15000
+const NAV_TIMEOUT_MIN_MS = 1000
+const NAV_TIMEOUT_MAX_MS = 30000
 /* 面板缩放：步长、上下限（1 表示 100%） */
 const ZOOM_STEP = 0.1
 const ZOOM_MIN = 0.25
@@ -121,6 +144,7 @@ function disposeSessionWebviews(sessionId: string): void {
     }
     readyTabs.delete(tab.id)
     pendingNav.delete(tab.id)
+    resetTabActivity(tab.id)
   }
 }
 
@@ -193,6 +217,7 @@ function onNavigated(sessionId: string, id: string, url: string | undefined): vo
   if (!tab) {
     return
   }
+  noteTabNavigated(id)
   if (url && url !== 'about:blank') {
     /* 新页面：清空上一个页面的诊断，避免误读 */
     if (tab.currentUrl !== url) {
@@ -236,6 +261,7 @@ async function navigate(sessionId: string, id: string, url: string): Promise<voi
     tab.currentUrl = url
     /* 从发起导航起即视为加载中：避免加载尚未开始就被误判为“已完成”（did-stop-loading 再落定） */
     tab.loading = true
+    noteTabLoading(id, true)
   }
   if (!view) {
     /* 宿主尚未挂载：排队，宿主就绪后由 dom-ready 消费 */
@@ -243,7 +269,8 @@ async function navigate(sessionId: string, id: string, url: string): Promise<voi
     return
   }
   if (readyTabs.has(id)) {
-    await loadUrl(id, url)
+    /* 不等待 loadURL Promise：网络黑洞时它会长期挂起，由 navigateRequested 的超时统一兜底 */
+    void loadUrl(id, url)
   } else {
     pendingNav.set(id, url)
   }
@@ -275,6 +302,7 @@ function ensureWebview(id: string, sessionId: string): WebviewElement | null {
   el.setAttribute('src', 'about:blank')
   el.addEventListener('dom-ready', () => {
     readyTabs.add(id)
+    noteTabDomReady(id)
     /* 宿主重建后恢复静音与缩放 */
     const current = findTab(sessionId, id)
     if (current?.muted) {
@@ -285,20 +313,25 @@ function ensureWebview(id: string, sessionId: string): WebviewElement | null {
     }
     /* 注入原生对话框拦截：记录并默认取消，避免 confirm / alert 阻塞页面 */
     void el.executeJavaScript(buildDialogHookScript()).catch(() => undefined)
+    /* 注入页面活动探针：DOM 静默与网络请求计数，供动作后等待快速收敛 */
+    installPageActivity(el)
     /* guest 就绪后执行等待中的导航（新标签刚创建时的导航走这里） */
     const queued = pendingNav.get(id)
     if (queued) {
       pendingNav.delete(id)
+      noteTabLoading(id, true)
       void loadUrl(id, queued)
     }
   })
   el.addEventListener('did-start-loading', () => {
+    noteTabLoading(id, true)
     const current = findTab(sessionId, id)
     if (current) {
       current.loading = true
     }
   })
   el.addEventListener('did-stop-loading', () => {
+    noteTabLoading(id, false)
     const current = findTab(sessionId, id)
     if (current) {
       current.loading = false
@@ -309,6 +342,7 @@ function ensureWebview(id: string, sessionId: string): WebviewElement | null {
     const failEvent = event as FailLoadEvent
     /* -3 为用户主动中断；子框架失败不代表主页面导航失败 */
     if (failEvent.errorCode !== -3 && failEvent.isMainFrame !== false) {
+      noteTabLoading(id, false)
       const current = findTab(sessionId, id)
       if (current) {
         current.loading = false
@@ -340,6 +374,13 @@ function ensureWebview(id: string, sessionId: string): WebviewElement | null {
     onNavigated(sessionId, id, (event as NavigateEvent).url)
   })
   el.addEventListener('did-navigate-in-page', (event) => {
+    /* 页内导航不触发 dom-ready / did-stop-loading：直接视为已提交且 DOM 可操作 */
+    noteTabLoading(id, false)
+    noteTabDomReady(id)
+    const current = findTab(sessionId, id)
+    if (current) {
+      current.loading = false
+    }
     onNavigated(sessionId, id, (event as NavigateEvent).url)
   })
   el.addEventListener('page-title-updated', (event) => {
@@ -434,6 +475,60 @@ function raceCancel(
   })
 }
 
+/* 写动作类型：执行成功后默认内联最新页面状态，避免模型额外调用 browser_read */
+const OBSERVE_ACTIONS = new Set([
+  'navigate',
+  'click',
+  'fill',
+  'type',
+  'press',
+  'move',
+  'drag',
+  'scroll',
+  'upload',
+  'history'
+])
+
+/* 采集当前页面状态：语义快照 + 相对上次快照的变化集 */
+async function capturePageState(sessionId: string): Promise<BrowserPageState | null> {
+  const state = stateOf(sessionId)
+  const tab = activeTabOf(state)
+  const view = tab ? webviews.get(tab.id) : undefined
+  if (!tab || !view) {
+    return null
+  }
+  try {
+    /* 观测脚本加兜底超时：页面脚本挂起时不拖住已经完成的动作结果 */
+    const task = (view.executeJavaScript(buildSnapshotScript(120)) as Promise<{
+      snapshotId?: string
+      title?: string
+      url?: string
+      nodes?: BrowserSnapshotNode[]
+      totalNodes?: number
+      addedRefs?: string[]
+      changedRefs?: string[]
+      removedRefs?: string[]
+    }>).catch(() => null)
+    const raw = await Promise.race([task, sleep(1000).then(() => null)])
+    if (!raw) {
+      return null
+    }
+    return {
+      snapshotId: raw?.snapshotId ?? '',
+      title: raw?.title ?? tab.title,
+      url: raw?.url ?? tab.currentUrl,
+      loading: Boolean(tab.loading),
+      nodes: raw?.nodes ?? [],
+      totalNodes: raw?.totalNodes ?? 0,
+      addedRefs: raw?.addedRefs ?? [],
+      changedRefs: raw?.changedRefs ?? [],
+      removedRefs: raw?.removedRefs ?? []
+    }
+  } catch {
+    return null
+  }
+}
+
 /* 统一动作分发：所有 Agent 浏览器工具经此执行（按会话路由、会话内串行） */
 export async function executeBrowserAction(
   sessionId: string,
@@ -442,12 +537,32 @@ export async function executeBrowserAction(
   if (!sessionId) {
     return { ok: false, error: t('chat.browser.noSession') }
   }
-  return enqueueSessionTask(sessionId, (signal) => {
+  const started = performance.now()
+  const result = await enqueueSessionTask(sessionId, (signal) => {
     if (signal.aborted) {
       return Promise.resolve(cancelledResult())
     }
     return raceCancel(runBrowserAction(sessionId, action, signal), signal)
   })
+  const observe = 'observe' in action ? action.observe : undefined
+  const shouldObserve = result.ok && observe !== false && OBSERVE_ACTIONS.has(action.type)
+  if (!shouldObserve) {
+    return result
+  }
+  const actionMs = Math.round(performance.now() - started)
+  const activeTabId = activeTabOf(stateOf(sessionId))?.id ?? ''
+  const observeStarted = performance.now()
+  const pageState = await capturePageState(sessionId)
+  const observeMs = Math.round(performance.now() - observeStarted)
+  return {
+    ...result,
+    pageState: pageState ?? undefined,
+    timings: {
+      actionMs,
+      settleMs: lastSettleMs(activeTabId),
+      observeMs
+    }
+  }
 }
 
 /* 终止会话的浏览器动作：用户点击停止、会话删除时调用 */
@@ -625,6 +740,7 @@ function closeTab(sessionId: string, id: string): void {
   webviews.get(id)?.remove()
   webviews.delete(id)
   readyTabs.delete(id)
+  resetTabActivity(id)
   pendingNav.delete(id)
   consoleLogs.delete(id)
   failedLoads.delete(id)
@@ -643,13 +759,19 @@ function closeTab(sessionId: string, id: string): void {
 /* 导航到地址：新建或复用标签页，等待加载落定后返回最终页面信息 */
 async function navigateRequested(
   sessionId: string,
-  action: { url: string; newTab?: boolean },
+  action: {
+    url: string
+    newTab?: boolean
+    timeoutMs?: number
+    waitUntil?: BrowserWaitUntil
+  },
   signal: AbortSignal
 ): Promise<BrowserActionResult> {
   const url = normalizeBrowserUrl(action.url)
   if (!url) {
     return { ok: false, error: t('chat.browser.urlRequired') }
   }
+  const strategy = action.waitUntil ?? 'domcontentloaded'
   ensureBrowserSession(sessionId)
   const state = stateOf(sessionId)
   const newTab = action.newTab === true
@@ -672,7 +794,11 @@ async function navigateRequested(
   if (!tab) {
     return { ok: false, error: t('chat.browser.notReady') }
   }
-  const deadline = Date.now() + NAV_TIMEOUT_MS
+  const waitMs = Math.min(
+    Math.max(Math.floor(action.timeoutMs ?? NAV_TIMEOUT_MS), NAV_TIMEOUT_MIN_MS),
+    NAV_TIMEOUT_MAX_MS
+  )
+  const deadline = Date.now() + waitMs
   let latestTitle = tab.title
   let latestUrl = tab.currentUrl
   while (Date.now() < deadline) {
@@ -688,22 +814,40 @@ async function navigateRequested(
     latestUrl = current.currentUrl
     const view = webviews.get(tab.id)
     const currentUrl = view?.getURL() ?? ''
-    if (
-      view &&
-      !current.loading &&
-      !view.isLoading() &&
-      readyTabs.has(tab.id) &&
-      currentUrl &&
-      currentUrl !== 'about:blank'
-    ) {
+    const stillLoading = Boolean(current.loading || view?.isLoading())
+    const hasUrl = Boolean(currentUrl && currentUrl !== 'about:blank')
+    let ready = false
+    if (view && readyTabs.has(tab.id) && hasUrl) {
+      if (strategy === 'commit') {
+        ready = isTabCommitted(tab.id)
+      } else if (strategy === 'domcontentloaded') {
+        ready = isTabDomReady(tab.id)
+      } else {
+        ready = !stillLoading
+      }
+    }
+    if (view && ready) {
+      /* DOM 已就绪但资源仍加载时只做短静默（不等待完整 load），保证可操作与快照可用 */
+      const partial = stillLoading
+      await waitForSettle(tab.id, view, {
+        quietMs: partial ? 60 : 80,
+        /* 静默等待不超过本次导航剩余时间，保证总耗时受 timeout_ms 约束 */
+        timeoutMs: Math.min(partial ? 600 : 1200, Math.max(100, deadline - Date.now())),
+        ignoreLoading: partial
+      })
       return {
         ok: true,
         title: current.title,
         url: current.currentUrl || currentUrl,
-        loading: false,
-        summary: t(reusedTab ? 'chat.browser.tabLimitReuse' : 'chat.browser.navOpened', [
-          current.currentUrl || currentUrl
-        ])
+        loading: partial,
+        summary: t(
+          partial
+            ? 'chat.browser.navPartial'
+            : reusedTab
+              ? 'chat.browser.tabLimitReuse'
+              : 'chat.browser.navOpened',
+          [current.currentUrl || currentUrl]
+        )
       }
     }
     /* 明确加载失败：不再等满超时，直接把失败原因回给模型 */
@@ -713,12 +857,21 @@ async function navigateRequested(
     }
     await sleep(NAV_POLL_MS)
   }
+  /* 超时仍未完成：停止挂起的加载，避免同一会话后续动作被一直阻塞 */
+  const timeoutView = webviews.get(tab.id)
+  if (timeoutView) {
+    try {
+      timeoutView.stop()
+    } catch {
+      /* 停止失败不影响超时返回 */
+    }
+  }
   return {
     ok: true,
     title: latestTitle,
-    url: latestUrl,
+    url: latestUrl || url,
     loading: true,
-    summary: t('chat.browser.navLoading', [latestUrl])
+    summary: t('chat.browser.navTimeout', [waitMs])
   }
 }
 

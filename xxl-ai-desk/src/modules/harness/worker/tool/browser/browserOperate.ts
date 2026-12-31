@@ -10,7 +10,7 @@ import type { AgentTool } from '@earendil-works/pi-agent-core'
 import { promises as fs } from 'fs'
 import type { BrowserModifier, BrowserTarget } from '@modules/toolPanel/browser/shared'
 import { createGuard, describe, text, toolError, tr, type ToolContext } from '../toolkit'
-import { pageHeader } from './browserFormat'
+import { actionResultText, pageHeader } from './browserFormat'
 import { runBrowserAction } from './browserBridgeClient'
 
 import type * as SchemaModule from '@earendil-works/pi-schema'
@@ -182,7 +182,11 @@ export function createBrowserOperateTool(
             ? `\n${tr(context, 'runtime.tool.fillMissing', [result.missing.join('、')])}`
             : ''
         return text(
-          `${result.summary || tr(context, 'runtime.tool.fillSummary', [result.filled ?? 0])}\n${pageHeader(result, context)}${missing}`,
+          actionResultText(
+            result,
+            context,
+            `${result.summary || tr(context, 'runtime.tool.fillSummary', [result.filled ?? 0])}${missing}`
+          ),
           {
             url: result.url ?? '',
             title: result.title ?? '',
@@ -208,7 +212,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.typeFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.typed', [result.typed ?? 0])}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.typed', [result.typed ?? 0])),
           { url: result.url ?? '', title: result.title ?? '', typed: result.typed ?? 0 }
         )
       }
@@ -229,7 +233,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.pressFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.pressed', [normalizedKey])}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.pressed', [normalizedKey])),
           { url: result.url ?? '', title: result.title ?? '', key: normalizedKey, modifiers: modifiers ?? [] }
         )
       }
@@ -253,7 +257,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.moveFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.moved', [Number(x ?? 0), Number(y ?? 0)])}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.moved', [Number(x ?? 0), Number(y ?? 0)])),
           { url: result.url ?? '', title: result.title ?? '' }
         )
       }
@@ -280,7 +284,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.dragFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.dragged')}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.dragged')),
           { url: result.url ?? '', title: result.title ?? '' }
         )
       }
@@ -300,7 +304,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.scrollFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.scrolled', [direction ?? 'down'])}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.scrolled', [direction ?? 'down'])),
           { url: result.url ?? '', title: result.title ?? '', direction: direction ?? '' }
         )
       }
@@ -338,7 +342,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.uploadFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.uploaded', [files.length])}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.uploaded', [files.length])),
           { url: result.url ?? '', title: result.title ?? '', files: files.length }
         )
       }
@@ -391,7 +395,7 @@ export function createBrowserOperateTool(
           return toolError(result.error || tr(context, 'runtime.tool.clickFailed'))
         }
         return text(
-          `${result.summary || tr(context, 'runtime.tool.clicked')}\n${pageHeader(result, context)}`,
+          actionResultText(result, context, result.summary || tr(context, 'runtime.tool.clicked')),
           { url: result.url ?? '', title: result.title ?? '' }
         )
       }

@@ -35,7 +35,10 @@ import {
   startBotSupervisor
 } from '@modules/appCenter/apps/bot/main'
 import { disposeTranslateRuntime } from '@modules/appCenter/apps/translate/main'
-import { bindBrowserShortcut } from '@modules/toolPanel/browser/main'
+import {
+  applyWebviewCompatibility,
+  bindBrowserShortcut
+} from '@modules/toolPanel/browser/main'
 import { initLogger } from '@modules/common/main/utils/logger'
 import { createMainWindow } from '@main/window'
 
@@ -108,6 +111,8 @@ async function bootstrap(): Promise<void> {
      */
     app.on('web-contents-created', (_event, contents) => {
       if (contents.getType() === 'webview') {
+        /* 兼容处理：去除 UA 中的 Electron 标识，避免目标站点风控拦截 */
+        applyWebviewCompatibility(contents)
         contents.setWindowOpenHandler(({ url }) => {
           /* 页面内新窗口请求：始终新建标签页；sessionId 留空由渲染层按当前会话兜底 */
           mainWindow?.webContents.send(BROWSER_IPC.openTab, {

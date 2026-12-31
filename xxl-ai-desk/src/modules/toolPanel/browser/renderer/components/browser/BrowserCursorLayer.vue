@@ -284,7 +284,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   box-shadow:
     0 0 0 3px var(--desk-agent-contrast),
     0 0 0 8px color-mix(in srgb, var(--desk-agent-accent) 30%, transparent);
-  transition: all 160ms ease-out;
+  transition: all var(--desk-motion-fast) ease-out;
 }
 
 /* 点击涟漪：大一点，便于看清落点 */
@@ -296,7 +296,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   border: 3px solid var(--desk-agent-accent);
   border-radius: 50%;
   background: color-mix(in srgb, var(--desk-agent-accent) 22%, transparent);
-  animation: cursor-ripple 620ms ease-out 120ms both;
+  animation: cursor-ripple 520ms ease-out both;
 }
 
 /* 光标本体：固定尺寸，不随页面缩放变化 */
@@ -311,9 +311,10 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
     drop-shadow(0 3px 6px var(--desk-agent-shadow))
     drop-shadow(0 0 10px color-mix(in srgb, var(--desk-agent-accent) 55%, transparent));
   opacity: 0.9;
+  /* 动作本身已很快，光标位移必须更短才能和操作同步到位，避免视觉上追着动作跑 */
   transition:
-    transform 320ms cubic-bezier(0.34, 1.12, 0.64, 1),
-    opacity 160ms ease-out;
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity var(--desk-motion-fast) ease-out;
   will-change: transform;
 }
 
@@ -335,7 +336,7 @@ const flipY = computed(() => (cursor.value?.y ?? 0) > viewport.value.height - 96
   width: 100%;
   height: 100%;
   transform-origin: 8% 6%;
-  animation: cursor-pop 240ms ease-out;
+  animation: cursor-pop 180ms ease-out;
 }
 
 .cursor-icon {

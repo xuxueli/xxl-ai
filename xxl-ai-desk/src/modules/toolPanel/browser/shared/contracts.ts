@@ -11,6 +11,9 @@ export const BROWSER_READ_MAX_CHARS = 80000
 /* 键盘 / 鼠标修饰键 */
 export type BrowserModifier = 'control' | 'shift' | 'alt' | 'meta'
 
+/* 导航等待阶段：提交即返回 / DOM 就绪返回 / 完整加载后返回 */
+export type BrowserWaitUntil = 'commit' | 'domcontentloaded' | 'load'
+
 /* 元素或视口坐标目标（ref 优先，其次 selector，最后 x/y 像素） */
 export interface BrowserTarget {
   /* snapshot 返回的元素引用 */
@@ -37,10 +40,22 @@ export interface BrowserFillField {
 
 /* 浏览器动作：导航、读取、快照、悬停、点击、填写、键盘、拖拽、滚动、上传、等待、截图、诊断、标签页与历史导航 */
 export type BrowserAction =
-  | { type: 'navigate'; url: string; newTab?: boolean } /* 打开网页 */
+  | {
+      type: 'navigate'
+      url: string
+      newTab?: boolean
+      timeoutMs?: number
+      waitUntil?: BrowserWaitUntil
+      observe?: boolean
+    } /* 打开网页 */
   | { type: 'read'; selector?: string; maxChars?: number } /* 读取正文 */
-  | { type: 'snapshot'; maxNodes?: number } /* 交互元素快照 */
-  | { type: 'move'; ref?: string; selector?: string; x?: number; y?: number } /* 悬停元素或视口坐标（不点击） */
+  | {
+      type: 'snapshot'
+      maxNodes?: number
+      text?: string
+      role?: string
+    } /* 交互元素快照（带 text / role 时仅返回匹配项及其上下文） */
+  | { type: 'move'; ref?: string; selector?: string; x?: number; y?: number; observe?: boolean } /* 悬停元素或视口坐标（不点击） */
   | {
       type: 'click'
       ref?: string
@@ -50,8 +65,9 @@ export type BrowserAction =
       button?: 'left' | 'right'
       clickCount?: number
       modifiers?: BrowserModifier[]
+      observe?: boolean
     } /* 点击元素或视口坐标 */
-  | { type: 'fill'; fields: BrowserFillField[]; submit?: boolean } /* 填写表单 */
+  | { type: 'fill'; fields: BrowserFillField[]; submit?: boolean; observe?: boolean } /* 填写表单 */
   | {
       type: 'type'
       text: string
@@ -59,6 +75,7 @@ export type BrowserAction =
       selector?: string
       delayMs?: number
       clear?: boolean
+      observe?: boolean
     } /* 逐字符输入文本 */
   | {
       type: 'press'
@@ -66,10 +83,11 @@ export type BrowserAction =
       ref?: string
       selector?: string
       modifiers?: BrowserModifier[]
+      observe?: boolean
     } /* 按键（支持修饰键） */
-  | { type: 'drag'; from: BrowserTarget; to: BrowserTarget } /* 拖拽元素或坐标 */
-  | { type: 'scroll'; direction?: 'up' | 'down' | 'top' | 'bottom'; amount?: number; ref?: string; selector?: string } /* 滚动页面或滚动到元素 */
-  | { type: 'upload'; ref?: string; selector?: string; files: string[] } /* 向文件输入框上传本地文件 */
+  | { type: 'drag'; from: BrowserTarget; to: BrowserTarget; observe?: boolean } /* 拖拽元素或坐标 */
+  | { type: 'scroll'; direction?: 'up' | 'down' | 'top' | 'bottom'; amount?: number; ref?: string; selector?: string; observe?: boolean } /* 滚动页面或滚动到元素 */
+  | { type: 'upload'; ref?: string; selector?: string; files: string[]; observe?: boolean } /* 向文件输入框上传本地文件 */
   | { type: 'dialog'; action: 'list' | 'accept' | 'dismiss'; promptText?: string } /* 原生对话框：查看记录或设置下一次应答 */
   | { type: 'wait'; selector?: string; text?: string; url?: string; timeoutMs?: number } /* 等待条件 */
   | { type: 'screenshot' } /* 页面截图 */
@@ -93,6 +111,48 @@ export interface BrowserSnapshotNode {
   checked?: boolean
   /* 链接地址（仅链接） */
   href?: string
+  /* 语义树缩进层级（0 为顶层） */
+  depth?: number
+  /* 元素状态：expanded / selected / required / readonly / invalid / focused 等 */
+  states?: string[]
+  /* 是否与当前视口相交 */
+  inViewport?: boolean
+  /* 是否位于视口外（滚动后可见） */
+  offscreen?: boolean
+  /* 是否被其它元素遮挡 */
+  covered?: boolean
+}
+
+/* 动作执行后内联的页面状态（当前快照 + 相对上次的变化集） */
+export interface BrowserPageState {
+  /* 快照版本 ID */
+  snapshotId: string
+  /* 页面标题 */
+  title: string
+  /* 页面地址 */
+  url: string
+  /* 是否仍在加载 */
+  loading: boolean
+  /* 当前快照节点（含上下文行，上下文行 ref 为空串） */
+  nodes: BrowserSnapshotNode[]
+  /* 可交互元素总数 */
+  totalNodes: number
+  /* 相对上次快照新增的元素 ref */
+  addedRefs: string[]
+  /* 相对上次快照发生变化的元素 ref */
+  changedRefs: string[]
+  /* 相对上次快照消失的元素 ref */
+  removedRefs: string[]
+}
+
+/* 动作耗时明细（毫秒，用于性能基线与回归） */
+export interface BrowserActionTimings {
+  /* 动作主体耗时（含定位、输入、等待） */
+  actionMs: number
+  /* 动作后等待页面稳定耗时 */
+  settleMs: number
+  /* 内联页面状态采集耗时 */
+  observeMs: number
 }
 
 /* 原生对话框记录 */
@@ -231,4 +291,8 @@ export interface BrowserActionResult {
   summary?: string
   /* 页面是否仍在加载（navigate） */
   loading?: boolean
+  /* 动作后内联页面状态（写动作默认返回） */
+  pageState?: BrowserPageState
+  /* 动作耗时明细 */
+  timings?: BrowserActionTimings
 }
