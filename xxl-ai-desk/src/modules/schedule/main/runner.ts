@@ -48,16 +48,6 @@ export function configureScheduleRuntime(next: ScheduleRuntimeDeps): void {
   deps = next
 }
 
-/* 两位补零 */
-function pad(value: number): string {
-  return String(value).padStart(2, '0')
-}
-
-/* 任务会话标题：任务名 + 创建时间，创建后固定，仅用于区分新建模式下的多次会话 */
-function buildSessionTitle(taskName: string, at: Date): string {
-  return `${taskName} · ${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`
-}
-
 /* 复用结果：sessionId=0 表示需新建；busy 表示复用会话正在生成 */
 interface ReusableSession {
   sessionId: number
@@ -263,7 +253,8 @@ export function startScheduledRun(
   const startedAt = new Date()
   if (!sessionId) {
     const session = createSession({
-      title: buildSessionTitle(task.name, startedAt),
+      /* 任务会话标题默认取任务名，不附加时间 */
+      title: task.name,
       projectId: task.handleProjectId,
       agentId: task.handleAgentId,
       providerId: task.handleProviderId,
