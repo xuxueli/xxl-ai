@@ -33,7 +33,15 @@
     "plainText": "纯文本",
     "imageLoadFailed": "图片加载失败",
     "unknownError": "未知错误",
-    "attachBlock": "已上传文件（位于工作区，可按需读取）：\n{0}"
+    "attachBlock": "已上传文件（位于工作区，可按需读取）：\n{0}",
+    "dateRange": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "last7Days": "最近 7 天",
+      "last30Days": "最近 30 天",
+      "thisMonth": "本月",
+      "lastMonth": "上月"
+    }
   },
   "layout": {
     "resetPanelWidth": "双击恢复默认宽度",

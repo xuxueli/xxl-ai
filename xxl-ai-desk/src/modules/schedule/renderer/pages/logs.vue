@@ -10,6 +10,7 @@ import { useChatStore } from '@modules/chat/renderer'
 import { useScheduleStore } from '@modules/schedule/renderer'
 import { DeskEmpty, PageHeading } from '@modules/common/renderer/components'
 import { formatDateTime } from '@modules/common/renderer/utils/format'
+import { buildDateRangeShortcuts } from '@modules/common/renderer/utils/dateRange'
 import { dayRangeBounds } from '@modules/schedule/renderer/utils/time'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
@@ -29,6 +30,8 @@ const selectedTaskId = ref(Number(route.query.taskId) || 0)
  * 只写 :model-value 时 modelValue 不会更新，change 永远不触发。
  */
 const rangeDates = ref<[string, string] | null>(schedule.logRangeDates)
+/* 日期区间快捷项：筛选与清理弹窗共用 */
+const dateRangeShortcuts = buildDateRangeShortcuts()
 
 /* 任务名索引 */
 const taskNames = computed(() =>
@@ -201,6 +204,7 @@ onBeforeUnmount(() => {
               value-format="YYYY-MM-DD"
               :start-placeholder="t('schedule.logs.rangeStart')"
               :end-placeholder="t('schedule.logs.rangeEnd')"
+              :shortcuts="dateRangeShortcuts"
               unlink-panels
               class="filter-dates"
               @change="onRangeDatesChange"
@@ -329,6 +333,7 @@ onBeforeUnmount(() => {
             value-format="YYYY-MM-DD"
             :start-placeholder="t('schedule.logs.rangeStart')"
             :end-placeholder="t('schedule.logs.rangeEnd')"
+            :shortcuts="dateRangeShortcuts"
             unlink-panels
             class="clear-control"
           />

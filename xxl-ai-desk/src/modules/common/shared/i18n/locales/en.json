@@ -33,7 +33,15 @@
     "plainText": "Plain text",
     "imageLoadFailed": "Image failed to load",
     "unknownError": "Unknown error",
-    "attachBlock": "Uploaded files (inside the workspace, read as needed):\n{0}"
+    "attachBlock": "Uploaded files (inside the workspace, read as needed):\n{0}",
+    "dateRange": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "thisMonth": "This Month",
+      "lastMonth": "Last Month"
+    }
   },
   "layout": {
     "resetPanelWidth": "Double-click to reset width",

@@ -9,6 +9,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@modules/common/renderer/i18n'
 import { DeskTooltip, PageHeading } from '@modules/common/renderer/components'
 import { formatDateTime, formatDateTimeSeconds, formatLongDuration } from '@modules/common/renderer/utils/format'
+import { buildDateRangeShortcuts } from '@modules/common/renderer/utils/dateRange'
 import { useProjectStore } from '@modules/plugin/project/renderer'
 import { useAgentStore } from '@modules/plugin/agent/renderer'
 import { useChatStore } from '@modules/chat/renderer'
@@ -24,6 +25,7 @@ const chatStore = useChatStore()
 const searchInput = ref('')
 const keyword = ref('')
 const dateRange = ref<[string, string] | null>(null)
+const dateRangeShortcuts = buildDateRangeShortcuts()
 const selectedId = ref(0)
 const detailVisible = ref(false)
 
@@ -273,6 +275,7 @@ onBeforeUnmount(() => {
           value-format="YYYY-MM-DD"
           :start-placeholder="t('bot.task.rangeStart')"
           :end-placeholder="t('bot.task.rangeEnd')"
+          :shortcuts="dateRangeShortcuts"
           unlink-panels
         />
       </span>
