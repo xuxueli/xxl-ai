@@ -48,13 +48,13 @@
     },
     "sessionMode": {
       "label": "Session mode",
-      "new": "New session each run",
-      "reuse": "Reuse last session",
+      "new": "New session",
+      "reuse": "Reuse session",
       "reuseTip": "If the reused session was deleted or no longer exists, a new one is created."
     },
     "sessionBlockPolicy": {
       "label": "Session blocking policy",
-      "skip": "Skip this run",
+      "skip": "Ignore this run",
       "force": "Force run",
       "skipTip": "Reused session running: skip this run.",
       "forceTip": "Reused session running: stop it and rerun."
@@ -211,7 +211,7 @@
     "seed": {
       "dailyNews": {
         "name": "Daily briefing",
-        "prompt": "Check the last 24 hours of hot news and pick 10 items; for each include: title, summary, source platform, and original link. Use clean, consistent formatting that can be scanned at a glance. Write the result to daily-briefing/YYYY-MM-DD.md (create the folder if missing), then include the full content in your reply—do not just give the file path."
+        "prompt": "Check the last 24 hours of hot news and pick 10 items; for each include: title, summary, image, source platform, and original link. Use clean, consistent formatting that can be scanned at a glance. Write the result to daily-briefing/YYYY-MM-DD.md (create the folder if missing), then include the full content in your reply—do not just give the file path."
       },
       "weeklyIndustry": {
         "name": "Weekly industry watch",

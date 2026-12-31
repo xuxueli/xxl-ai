@@ -363,7 +363,25 @@ async function onSave(): Promise<void> {
                 />
               </el-select>
             </el-form-item>
-            <el-form-item :label="t('schedule.fields.resourcePermission')">
+            <el-form-item>
+              <template #label>
+                <span class="field-label">
+                  {{ t('schedule.fields.resourcePermission') }}
+                  <el-tooltip
+                    placement="top"
+                    effect="dark"
+                    popper-class="schedule-field-tip"
+                    :show-after="100"
+                  >
+                    <template #content>
+                      <div class="desk-text-content">
+                        {{ t('schedule.fields.resourcePermissionTip') }}
+                      </div>
+                    </template>
+                    <el-icon class="field-tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </span>
+              </template>
               <el-select v-model="form.handleResourcePermission" style="width: 100%">
                 <el-option
                   v-for="item in resourcePermissionOptionList"
@@ -372,11 +390,27 @@ async function onSave(): Promise<void> {
                   :value="item.value"
                 />
               </el-select>
-              <div class="form-tip">{{ t('schedule.fields.resourcePermissionTip') }}</div>
             </el-form-item>
-            <el-form-item :label="t('schedule.fields.collaborationMode')">
+            <el-form-item>
+              <template #label>
+                <span class="field-label">
+                  {{ t('schedule.fields.collaborationMode') }}
+                  <el-tooltip
+                    placement="top"
+                    effect="dark"
+                    popper-class="schedule-field-tip"
+                    :show-after="100"
+                  >
+                    <template #content>
+                      <div class="desk-text-content">
+                        {{ t('schedule.fields.collaborationFixedAutonomous') }}
+                      </div>
+                    </template>
+                    <el-icon class="field-tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </span>
+              </template>
               <el-input :model-value="t('chat.collaborationAutonomous')" disabled />
-              <div class="form-tip">{{ t('schedule.fields.collaborationFixedAutonomous') }}</div>
             </el-form-item>
           </div>
         </section>
@@ -384,17 +418,47 @@ async function onSave(): Promise<void> {
         <section class="form-section">
           <div class="section-title">{{ t('schedule.section.advanced') }}</div>
           <div class="form-grid">
-            <el-form-item :label="t('schedule.sessionMode.label')">
+            <el-form-item>
+              <template #label>
+                <span class="field-label">
+                  {{ t('schedule.sessionMode.label') }}
+                  <el-tooltip
+                    placement="top"
+                    effect="dark"
+                    popper-class="schedule-field-tip"
+                    :show-after="100"
+                  >
+                    <template #content>
+                      <div class="desk-text-content">{{ t('schedule.sessionMode.reuseTip') }}</div>
+                    </template>
+                    <el-icon class="field-tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </span>
+              </template>
               <el-radio-group v-model="form.handleSessionMode" class="form-radio-group">
                 <el-radio-button value="new">{{ t('schedule.sessionMode.new') }}</el-radio-button>
                 <el-radio-button value="reuse">{{ t('schedule.sessionMode.reuse') }}</el-radio-button>
               </el-radio-group>
-              <div class="form-tip">{{ t('schedule.sessionMode.reuseTip') }}</div>
             </el-form-item>
-            <el-form-item
-              v-if="form.handleSessionMode === 'reuse'"
-              :label="t('schedule.sessionBlockPolicy.label')"
-            >
+            <el-form-item v-if="form.handleSessionMode === 'reuse'">
+              <template #label>
+                <span class="field-label">
+                  {{ t('schedule.sessionBlockPolicy.label') }}
+                  <el-tooltip
+                    placement="top"
+                    effect="dark"
+                    popper-class="schedule-field-tip"
+                    :show-after="100"
+                  >
+                    <template #content>
+                      <div class="desk-text-content">
+                        {{ t(`schedule.sessionBlockPolicy.${form.handleSessionBlockPolicy}Tip`) }}
+                      </div>
+                    </template>
+                    <el-icon class="field-tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </span>
+              </template>
               <el-radio-group v-model="form.handleSessionBlockPolicy" class="form-radio-group">
                 <el-radio-button value="skip">
                   {{ t('schedule.sessionBlockPolicy.skip') }}
@@ -403,11 +467,24 @@ async function onSave(): Promise<void> {
                   {{ t('schedule.sessionBlockPolicy.force') }}
                 </el-radio-button>
               </el-radio-group>
-              <div class="form-tip">
-                {{ t(`schedule.sessionBlockPolicy.${form.handleSessionBlockPolicy}Tip`) }}
-              </div>
             </el-form-item>
-            <el-form-item :label="t('schedule.fields.timeout')" class="form-item-left">
+            <el-form-item class="form-item-left">
+              <template #label>
+                <span class="field-label">
+                  {{ t('schedule.fields.timeout') }}
+                  <el-tooltip
+                    placement="top"
+                    effect="dark"
+                    popper-class="schedule-field-tip"
+                    :show-after="100"
+                  >
+                    <template #content>
+                      <div class="desk-text-content">{{ t('schedule.fields.timeoutTip') }}</div>
+                    </template>
+                    <el-icon class="field-tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </span>
+              </template>
               <div class="timeout-row">
                 <el-radio-group v-model="timeoutMode" class="form-radio-group">
                   <el-radio-button value="none">
@@ -427,9 +504,26 @@ async function onSave(): Promise<void> {
                   />
                 </template>
               </div>
-              <div class="form-tip">{{ t('schedule.fields.timeoutTip') }}</div>
             </el-form-item>
-            <el-form-item :label="t('schedule.expiredPolicy.label')">
+            <el-form-item>
+              <template #label>
+                <span class="field-label">
+                  {{ t('schedule.expiredPolicy.label') }}
+                  <el-tooltip
+                    placement="top"
+                    effect="dark"
+                    popper-class="schedule-field-tip"
+                    :show-after="100"
+                  >
+                    <template #content>
+                      <div class="desk-text-content">
+                        {{ t(`schedule.expiredPolicy.${form.triggerExpiredPolicy}Tip`) }}
+                      </div>
+                    </template>
+                    <el-icon class="field-tip-icon"><QuestionFilled /></el-icon>
+                  </el-tooltip>
+                </span>
+              </template>
               <el-radio-group v-model="form.triggerExpiredPolicy" class="form-radio-group">
                 <el-radio-button value="ignore">
                   {{ t('schedule.expiredPolicy.ignore') }}
@@ -438,9 +532,6 @@ async function onSave(): Promise<void> {
                   {{ t('schedule.expiredPolicy.runOnce') }}
                 </el-radio-button>
               </el-radio-group>
-              <div class="form-tip">
-                {{ t(`schedule.expiredPolicy.${form.triggerExpiredPolicy}Tip`) }}
-              </div>
             </el-form-item>
           </div>
         </section>
@@ -488,14 +579,28 @@ async function onSave(): Promise<void> {
   gap: 0 16px;
 }
 
-.form-tip {
-  margin-top: 6px;
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
-  line-height: 1.5;
+/* 字段标题：属性名后跟随提示 icon，悬浮展示说明文案 */
+.field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
-/* 单选框占满整行，保证提示文案换行显示在按钮下方 */
+.field-tip-icon {
+  font-size: 14px;
+  color: var(--desk-text-tertiary);
+  cursor: help;
+}
+
+/* 字段提示气泡：复用全局深色提示样式，限宽并允许多行换行 */
+:global(.el-popper.is-dark.schedule-field-tip) {
+  max-width: 280px;
+  padding: 8px 10px;
+  white-space: normal;
+  line-height: 1.6;
+}
+
+/* 单选框占满整行，按钮组等宽排布 */
 .form-radio-group {
   width: 100%;
 }
