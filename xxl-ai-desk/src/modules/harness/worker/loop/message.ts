@@ -26,16 +26,23 @@ export function contextTokensOf(message: unknown): number {
   return item?.role === 'assistant' ? contextTokensOfUsage(item.usage) : 0
 }
 
-/* 原始用户提问是否已进入上下文（请求失败后判断是否需要重发） */
-export function hasUserText(agent: Agent, text: string): boolean {
-  return (agent.state.messages as RuntimeMessage[]).some(
-    (message) =>
+/* 原始用户提问是否已进入上下文（请求失败后判断是否需要重发）；fromIndex 限定本轮起点 */
+export function hasUserText(agent: Agent, text: string, fromIndex = 0): boolean {
+  const messages = agent.state.messages as RuntimeMessage[]
+  for (let index = Math.max(0, fromIndex); index < messages.length; index += 1) {
+    const message = messages[index]
+    if (
       message.role === 'user' &&
       contentBlocks(message).some(
-        (block) => (block as { type?: string; text?: string }).type === 'text' &&
+        (block) =>
+          (block as { type?: string; text?: string }).type === 'text' &&
           (block as { text?: string }).text === text
       )
-  )
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 /* 标记本轮新增的运行时注入提示：按新增位置定位，避免依赖提示文本匹配 */

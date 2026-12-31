@@ -27,7 +27,6 @@ import {
   assistantTextOf,
   contextTokensOf,
   hasUserText,
-  lastAssistant,
   lastAssistantSince,
   markRuntimePrompt,
   toolResultText
@@ -297,6 +296,8 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
 
   let failures = 0
   let first = true
+  /* 首轮实际下发文本（含知识库上下文），重试判断是否已写入上下文时按此匹配 */
+  const firstPromptText = knowledgeContext ? `${knowledgeContext}\n\n${text}` : text
   try {
     while (true) {
       if (sessionId && isSessionAborted(sessionId)) {
@@ -308,11 +309,7 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
 
       let thrown: unknown = null
       const continuePrompt = !first
-      const promptText = first
-        ? knowledgeContext
-          ? `${knowledgeContext}\n\n${text}`
-          : text
-        : tr('runtime.continuePrompt')
+      const promptText = first ? firstPromptText : tr('runtime.continuePrompt')
       const promptImages = first ? images : []
       const beforeCount = (agent.state.messages as RuntimeMessage[]).length
       first = false
@@ -339,7 +336,7 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
         return takeNew()
       }
 
-      const last = lastAssistant(agent)
+      const last = lastAssistantSince(agent, start)
       const reason = thrown ? 'exception' : last?.stopReason
 
       /* 模型明确结束 */
@@ -354,14 +351,6 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
         sink({ type: 'notice', message: tr('runtime.abortNote'), status: 'aborted' })
         sink({ type: 'done' })
         return takeNew()
-      }
-
-      /*
-       * 连续异常计数：模型请求正常返回时打断此前的累计链，从本次重新计数；
-       * 只有连续异常才累计到阈值。
-       */
-      if (!thrown && reason !== 'error') {
-        failures = 0
       }
 
       /*
@@ -403,15 +392,15 @@ export async function runPrompt(input: RunPromptInput): Promise<RuntimeMessage[]
         : `\n\n${tr('runtime.retry', [failures, detail])}`
 
       if (final) {
-        /* 终态失败才写入助手正文并下发 error */
-        appendAssistantNote(agent, note, !thrown, 'error')
+        /* 终态失败才写入助手正文并下发 error；仅本轮已有助手消息时才追加，避免篡改上轮历史 */
+        appendAssistantNote(agent, note, Boolean(!thrown && last), 'error')
         sink({ type: 'error', message: note })
         return takeNew()
       }
 
       /* 非致命异常：只下发重试事件，由主进程落库为 retry 过程片段 */
       sink({ type: 'retry', message: note.trim() })
-      if (thrown && !hasUserText(agent, text)) {
+      if (thrown && !hasUserText(agent, firstPromptText, start)) {
         first = true
       }
       await sleep(RETRY_DELAY_MS)
