@@ -93,21 +93,31 @@
     },
     "rule": {
       "triggerTip": "点击设置触发规则",
-      "frequency": {
+      "triggerMode": {
+        "once": "单次",
+        "interval": "间隔",
+        "cycle": "循环",
+        "cron": "Cron"
+      },
+      "date": "日期",
+      "time": "时间",
+      "cycle": {
+        "type": "循环方式",
         "daily": "每天",
         "weekly": "每周",
-        "monthly": "每月",
-        "interval": "间隔",
-        "custom": "自定义"
+        "monthly": "每月"
       },
-      "time": "时间",
-      "weekdays": "星期",
+      "weekdays": "周几",
       "monthDays": "日期",
+      "dayUnit": "号",
       "intervalEvery": "每隔",
       "unit": {
         "minute": "分钟",
         "hour": "小时"
       },
+      "cronExpression": "Cron 表达式",
+      "cronPlaceholder": "秒 分 时 日 月 周 年，如 0 0 9 * * * *",
+      "cronTip": "7 段 Cron 表达式：秒 分 时 日 月 周 年（本地时区）。",
       "weekLabel": "周{0}",
       "nextRuns": "未来触发时间",
       "previewEmpty": "该规则没有未来触发时间",

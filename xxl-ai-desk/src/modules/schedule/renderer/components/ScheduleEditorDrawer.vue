@@ -19,7 +19,8 @@ import {
   SCHEDULE_DEFAULT_EXPRESSION,
   SCHEDULE_MIN_GAP_SECONDS,
   minimumScheduleGapSeconds,
-  normalizeScheduleExpression
+  normalizeScheduleExpression,
+  nextRunTimes
 } from '@modules/schedule/shared'
 import {
   DEFAULT_REASONING_LEVEL,
@@ -128,6 +129,10 @@ const rules = computed<FormRules>(() => ({
         const expression = normalizeScheduleExpression(value)
         if (!expression) {
           callback(new Error(t('runtime.error.scheduleRuleInvalid')))
+          return
+        }
+        if (nextRunTimes(expression, 1).length === 0) {
+          callback(new Error(t('runtime.error.scheduleRuleNoFuture')))
           return
         }
         if (minimumScheduleGapSeconds(expression) < SCHEDULE_MIN_GAP_SECONDS) {

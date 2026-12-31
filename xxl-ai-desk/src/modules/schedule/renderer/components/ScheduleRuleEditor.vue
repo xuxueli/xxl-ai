@@ -1,7 +1,7 @@
 /*
  * 定时任务触发规则：只读表达式 + 点击展开配置面板 + 未来触发预览。
  *   - 规则以 7 段表达式在父子组件间传递，解析与计算统一走 shared/rule；
- *   - 面板内不使用带弹层的控件，避免与浮层点击外部关闭冲突。
+ *   - 面板内日期选择器使用 teleported=false 就地渲染，避免嵌套浮层点击外部关闭冲突。
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
@@ -10,11 +10,12 @@ import { t } from '@modules/common/renderer/i18n'
 import {
   SCHEDULE_DEFAULT_RULE,
   createScheduleField,
-  expandScheduleField,
   formatScheduleExpression,
   isValidScheduleExpression,
   nextRunTimes,
+  normalizeScheduleExpression,
   parseScheduleExpression,
+  singleScheduleValue,
   type ScheduleField,
   type ScheduleFieldKey,
   type ScheduleRule
@@ -22,10 +23,10 @@ import {
 import { formatDateTimeSeconds } from '@modules/common/renderer/utils/format'
 import { describeScheduleExpression } from '@modules/schedule/renderer/utils/ruleText'
 import {
-  scheduleFrequencyOf,
   scheduleIntervalUnitOf,
+  scheduleModeOf,
   scheduleTimeOf,
-  type ScheduleFrequency,
+  type ScheduleMode,
   type ScheduleTime
 } from '@modules/schedule/renderer/utils/ruleShape'
 import ScheduleRuleField from './ScheduleRuleField.vue'
@@ -33,20 +34,25 @@ import ScheduleRuleField from './ScheduleRuleField.vue'
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 
-/* 展示顺序：年 月 日 周 时 分 秒 */
-const FIELD_ORDER: ScheduleFieldKey[] = [
-  'year',
-  'month',
-  'day',
-  'weekday',
-  'hour',
+/* 触发模式：单次 / 间隔 / 循环 / Cron */
+const MODES: ScheduleMode[] = ['once', 'interval', 'cycle', 'cron']
+
+/* 循环子模式：每天 / 每周 / 每月 */
+type CycleType = 'daily' | 'weekly' | 'monthly'
+const CYCLE_TYPES: CycleType[] = ['daily', 'weekly', 'monthly']
+
+/* Cron 字段展示顺序：与表达式一致（秒 分 时 日 月 周 年） */
+const CRON_FIELD_ORDER: ScheduleFieldKey[] = [
+  'second',
   'minute',
-  'second'
+  'hour',
+  'day',
+  'month',
+  'weekday',
+  'year'
 ]
 
-const FREQUENCIES: ScheduleFrequency[] = ['daily', 'weekly', 'monthly', 'interval', 'custom']
-
-/* 默认时间：切换频率且当前没有固定时刻时使用 */
+/* 默认时间：切换模式且当前没有固定时刻时使用 */
 const DEFAULT_TIME: ScheduleTime = { hour: 9, minute: 0, second: 0 }
 
 /* 面板展开状态 */
@@ -58,14 +64,16 @@ let lastEmitted = props.modelValue
 /* 当前规则是否合法 */
 const invalid = computed(() => !isValidScheduleExpression(props.modelValue))
 
+/* 输出表达式并记录，避免外部监听误判为重置 */
+function emitExpression(expression: string): void {
+  lastEmitted = expression
+  emit('update:modelValue', expression)
+}
+
 /* 规则对象：读取走解析，写入统一格式化为表达式 */
 const rule = computed<ScheduleRule>({
   get: () => parseScheduleExpression(props.modelValue) ?? SCHEDULE_DEFAULT_RULE,
-  set: (value) => {
-    const expression = formatScheduleExpression(value)
-    lastEmitted = expression
-    emit('update:modelValue', expression)
-  }
+  set: (value) => emitExpression(formatScheduleExpression(value))
 })
 
 /* 字段位构造助手 */
@@ -89,10 +97,15 @@ function withTime(current: ScheduleRule, time: ScheduleTime): ScheduleRule {
   }
 }
 
-/* 当前视图：切到自定义只改变视图，不改写规则 */
-const view = ref<ScheduleFrequency>(scheduleFrequencyOf(rule.value))
+/* 两位补零 */
+function pad(value: number): string {
+  return String(value).padStart(2, '0')
+}
 
-/* 外部换任务时重新识别频率 */
+/* 当前视图：切到 Cron 只改变视图，保留并展示当前表达式 */
+const view = ref<ScheduleMode>(scheduleModeOf(rule.value))
+
+/* 外部换任务时重新识别模式 */
 watch(
   () => props.modelValue,
   (value) => {
@@ -100,76 +113,86 @@ watch(
       return
     }
     lastEmitted = value
-    view.value = scheduleFrequencyOf(rule.value)
+    view.value = scheduleModeOf(rule.value)
   }
 )
 
-/* 频率选项 */
-const frequencyOptions = computed(() =>
-  FREQUENCIES.map((value) => ({
+/* 模式选项 */
+const modeOptions = computed(() =>
+  MODES.map((value) => ({
     value,
-    label: t(`schedule.rule.frequency.${value}`)
+    label: t(`schedule.rule.triggerMode.${value}`)
   }))
 )
 
-/* 切换频率：保留当前固定时刻，其余位按频率重置 */
-function applyFrequency(next: ScheduleFrequency): void {
+/* 单次默认日期：今天该时刻已过则取明天 */
+function defaultOnceDate(time: ScheduleTime): [number, number, number] {
+  const now = new Date()
+  const candidate = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    time.hour,
+    time.minute,
+    time.second
+  )
+  if (candidate.getTime() <= now.getTime()) {
+    candidate.setDate(candidate.getDate() + 1)
+  }
+  return [candidate.getFullYear(), candidate.getMonth() + 1, candidate.getDate()]
+}
+
+/* 切换模式：间隔重置为每 30 分钟，单次取最近未来时刻，循环默认每天，Cron 保留当前表达式 */
+function applyMode(next: ScheduleMode): void {
   view.value = next
-  if (next === 'custom') {
+  if (next === 'cron') {
     return
   }
   const current = rule.value
+  if (next === 'interval') {
+    rule.value = {
+      ...current,
+      year: anyField('year'),
+      month: anyField('month'),
+      day: anyField('day'),
+      weekday: anyField('weekday'),
+      hour: anyField('hour'),
+      minute: stepField('minute', 0, 30),
+      second: valuesField('second', [0])
+    }
+    return
+  }
   const time = scheduleTimeOf(current) ?? DEFAULT_TIME
-  if (next === 'daily') {
-    rule.value = {
-      ...withTime(current, time),
-      year: anyField('year'),
-      month: anyField('month'),
-      day: anyField('day'),
+  if (next === 'cycle') {
+    rule.value = withTime(
+      {
+        ...current,
+        year: anyField('year'),
+        month: anyField('month'),
+        day: anyField('day'),
+        weekday: anyField('weekday')
+      },
+      time
+    )
+    return
+  }
+  const [year, month, day] = defaultOnceDate(time)
+  rule.value = withTime(
+    {
+      ...current,
+      year: valuesField('year', [year]),
+      month: valuesField('month', [month]),
+      day: valuesField('day', [day]),
       weekday: anyField('weekday')
-    }
-    return
-  }
-  if (next === 'weekly') {
-    const weekdays =
-      current.weekday.mode === 'any' ? [1] : expandScheduleField(current.weekday, 'weekday')
-    rule.value = {
-      ...withTime(current, time),
-      year: anyField('year'),
-      month: anyField('month'),
-      day: anyField('day'),
-      weekday: valuesField('weekday', weekdays.length > 0 ? weekdays : [1])
-    }
-    return
-  }
-  if (next === 'monthly') {
-    const days = current.day.mode === 'any' ? [1] : expandScheduleField(current.day, 'day')
-    rule.value = {
-      ...withTime(current, time),
-      year: anyField('year'),
-      month: anyField('month'),
-      day: valuesField('day', days.length > 0 ? days : [1]),
-      weekday: anyField('weekday')
-    }
-    return
-  }
-  /* 间隔：默认每 30 分钟 */
-  rule.value = {
-    ...current,
-    year: anyField('year'),
-    month: anyField('month'),
-    day: anyField('day'),
-    weekday: anyField('weekday'),
-    hour: anyField('hour'),
-    minute: stepField('minute', 0, 30),
-    second: valuesField('second', [0])
-  }
+    },
+    time
+  )
 }
 
-/* 频率选段：自定义只切视图 */
-const frequency = computed({
+/* 模式选段：由模式判定驱动，切换时写入对应规则 */
+const mode = computed({
   get: () => view.value,
-  set: (value: ScheduleFrequency) => applyFrequency(value)
+  set: (value: ScheduleMode) => applyMode(value)
 })
 
 /* 规则摘要与未来 5 次触发时间 */
@@ -183,37 +206,138 @@ function setTimePart(part: 'hour' | 'minute' | 'second', value: number | undefin
   rule.value = withTime(rule.value, { ...timeParts.value, [part]: value ?? 0 })
 }
 
-/* 星期多选 */
-const selectedWeekdays = computed(() =>
-  rule.value.weekday.mode === 'any' ? [] : expandScheduleField(rule.value.weekday, 'weekday')
+/* 循环子模式：按当前星期 / 日期位识别 */
+const cycleType = computed<CycleType>({
+  get: () => {
+    if (rule.value.weekday.mode !== 'any') {
+      return 'weekly'
+    }
+    return rule.value.day.mode !== 'any' ? 'monthly' : 'daily'
+  },
+  set: (value: CycleType) => applyCycleType(value)
+})
+
+/* 循环子模式选项 */
+const cycleTypeOptions = computed(() =>
+  CYCLE_TYPES.map((value) => ({
+    value,
+    label: t(`schedule.rule.cycle.${value}`)
+  }))
 )
 
-function toggleWeekday(value: number): void {
-  const selected = selectedWeekdays.value.includes(value)
-  const weekdays = selected
-    ? selectedWeekdays.value.filter((item) => item !== value)
-    : [...selectedWeekdays.value, value]
-  /* 至少保留一天，避免清空后语义变成「每天」 */
-  if (weekdays.length === 0) {
+/* 切换循环子模式：保留当前时刻，按每天 / 每周 / 每月重置日期位 */
+function applyCycleType(next: CycleType): void {
+  const current = rule.value
+  const time = scheduleTimeOf(current) ?? DEFAULT_TIME
+  if (next === 'daily') {
+    rule.value = withTime(
+      {
+        ...current,
+        year: anyField('year'),
+        month: anyField('month'),
+        day: anyField('day'),
+        weekday: anyField('weekday')
+      },
+      time
+    )
     return
   }
-  rule.value = { ...rule.value, weekday: valuesField('weekday', weekdays.sort((a, b) => a - b)) }
+  if (next === 'weekly') {
+    const weekday = singleScheduleValue(current.weekday) ?? 1
+    rule.value = withTime(
+      {
+        ...current,
+        year: anyField('year'),
+        month: anyField('month'),
+        day: anyField('day'),
+        weekday: valuesField('weekday', [weekday])
+      },
+      time
+    )
+    return
+  }
+  const day = singleScheduleValue(current.day)
+  rule.value = withTime(
+    {
+      ...current,
+      year: anyField('year'),
+      month: anyField('month'),
+      day: valuesField('day', [day && day > 0 ? day : 1]),
+      weekday: anyField('weekday')
+    },
+    time
+  )
 }
 
-/* 每月日期多选（0 表示最后一天） */
-const selectedDays = computed(() =>
-  rule.value.day.mode === 'any' ? [] : expandScheduleField(rule.value.day, 'day')
-)
+/* 循环 · 每周：单选星期 */
+const cycleWeekday = computed(() => singleScheduleValue(rule.value.weekday) ?? 1)
 
-function toggleDay(value: number): void {
-  const selected = selectedDays.value.includes(value)
-  const days = selected
-    ? selectedDays.value.filter((item) => item !== value)
-    : [...selectedDays.value, value]
-  if (days.length === 0) {
-    return
+function selectCycleWeekday(value: number): void {
+  rule.value = { ...rule.value, weekday: valuesField('weekday', [value]) }
+}
+
+/* 循环 · 每月：1 ~ 31 号 */
+const cycleDay = computed({
+  get: () => {
+    const day = singleScheduleValue(rule.value.day)
+    return day && day > 0 ? day : 1
+  },
+  set: (value: number | undefined) => {
+    const day = Math.min(31, Math.max(1, Math.floor(value ?? 1)))
+    rule.value = { ...rule.value, day: valuesField('day', [day]) }
   }
-  rule.value = { ...rule.value, day: valuesField('day', days.sort((a, b) => a - b)) }
+})
+
+/* 单次日期：YYYY-MM-DD 与 7 段表达式年月日互转 */
+const onceDate = computed({
+  get: () => {
+    const year = singleScheduleValue(rule.value.year)
+    const month = singleScheduleValue(rule.value.month)
+    const day = singleScheduleValue(rule.value.day)
+    if (year === null || month === null || day === null || day === 0) {
+      return ''
+    }
+    return `${year}-${pad(month)}-${pad(day)}`
+  },
+  set: (value: string | null) => {
+    const matched = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null
+    if (!matched) {
+      return
+    }
+    const current = rule.value
+    const time = scheduleTimeOf(current) ?? DEFAULT_TIME
+    rule.value = withTime(
+      {
+        ...current,
+        year: valuesField('year', [Number(matched[1])]),
+        month: valuesField('month', [Number(matched[2])]),
+        day: valuesField('day', [Number(matched[3])]),
+        weekday: anyField('weekday')
+      },
+      time
+    )
+  }
+})
+
+/* 单次日期不提供过去日期，避免保存后没有未来触发 */
+function isPastDate(date: Date): boolean {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return date.getTime() < today.getTime()
+}
+
+/* Cron 表达式输入：直接双向写入，非法中间态交由校验与预览提示 */
+const cronText = computed({
+  get: () => props.modelValue,
+  set: (value: string) => emitExpression(value)
+})
+
+/* 失焦时归一化合法表达式，统一空格与字段写法 */
+function normalizeCronText(): void {
+  const expression = normalizeScheduleExpression(props.modelValue)
+  if (expression && expression !== props.modelValue) {
+    emitExpression(expression)
+  }
 }
 
 /* 间隔单位与数值 */
@@ -246,7 +370,24 @@ const intervalValueModel = computed({
   set: (value: number | undefined) => applyInterval(intervalUnit.value, value ?? 1)
 })
 
-/* 更新单个高级字段位 */
+/* 当前选中的 Cron 字段位 */
+const activeField = ref<ScheduleFieldKey>('second')
+
+/* Cron 各字段位的表达式片段，用于格子展示 */
+const cronTokens = computed<Record<ScheduleFieldKey, string>>(() => {
+  const parts = formatScheduleExpression(rule.value).split(' ')
+  return {
+    second: parts[0] || '*',
+    minute: parts[1] || '*',
+    hour: parts[2] || '*',
+    day: parts[3] || '*',
+    month: parts[4] || '*',
+    weekday: parts[5] || '*',
+    year: parts[6] || '*'
+  }
+})
+
+/* 更新单个 Cron 字段位 */
 function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   rule.value = { ...rule.value, [key]: field }
 }
@@ -273,111 +414,144 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
 
     <div class="rule-panel">
       <div class="rule-head">
-        <el-segmented v-model="frequency" :options="frequencyOptions" size="small" />
+        <el-segmented v-model="mode" :options="modeOptions" size="small" />
       </div>
 
       <div v-if="invalid" class="rule-invalid">{{ t('schedule.rule.invalid') }}</div>
 
       <div class="rule-body">
-        <template v-if="view !== 'custom'">
-          <div v-if="view === 'weekly'" class="rule-line">
+        <div v-if="view === 'interval'" class="rule-line">
+          <span class="rule-line-label">{{ t('schedule.rule.intervalEvery') }}</span>
+          <el-input-number
+            v-model="intervalValueModel"
+            :min="1"
+            :max="intervalUnit === 'hour' ? 23 : 59"
+            controls-position="right"
+            class="rule-line-number"
+          />
+          <el-segmented
+            :model-value="intervalUnit"
+            :options="intervalUnitOptions"
+            size="small"
+            @update:model-value="(unit: 'minute' | 'hour') => applyInterval(unit, intervalValue)"
+          />
+        </div>
+
+        <template v-else-if="view === 'once'">
+          <div class="rule-line">
+            <span class="rule-line-label">{{ t('schedule.rule.date') }}</span>
+            <el-date-picker
+              v-model="onceDate"
+              type="date"
+              format="YYYY-MM-DD"
+              value-format="YYYY-MM-DD"
+              :clearable="false"
+              :teleported="false"
+              :disabled-date="isPastDate"
+              class="rule-date-picker"
+            />
+          </div>
+        </template>
+
+        <template v-else-if="view === 'cycle'">
+          <div class="rule-line">
+            <span class="rule-line-label">{{ t('schedule.rule.cycle.type') }}</span>
+            <el-segmented v-model="cycleType" :options="cycleTypeOptions" size="small" />
+          </div>
+          <div v-if="cycleType === 'weekly'" class="rule-line">
             <span class="rule-line-label">{{ t('schedule.rule.weekdays') }}</span>
-            <div class="rule-chips">
+            <div class="cycle-weekdays">
               <button
                 v-for="value in 7"
                 :key="value"
                 type="button"
-                class="rule-chip"
-                :class="{ 'is-active': selectedWeekdays.includes(value) }"
-                @click="toggleWeekday(value)"
+                class="cycle-weekday"
+                :class="{ 'is-active': cycleWeekday === value }"
+                @click="selectCycleWeekday(value)"
               >
                 {{ t('schedule.rule.weekLabel', [t(`schedule.rule.weekday.${value}`)]) }}
               </button>
             </div>
           </div>
-
-          <div v-if="view === 'monthly'" class="rule-line rule-line-block">
+          <div v-if="cycleType === 'monthly'" class="rule-line">
             <span class="rule-line-label">{{ t('schedule.rule.monthDays') }}</span>
-            <div class="rule-chips">
-              <button
-                v-for="value in 31"
-                :key="value"
-                type="button"
-                class="rule-chip"
-                :class="{ 'is-active': selectedDays.includes(value) }"
-                @click="toggleDay(value)"
-              >
-                {{ value }}
-              </button>
-              <button
-                type="button"
-                class="rule-chip"
-                :class="{ 'is-active': selectedDays.includes(0) }"
-                @click="toggleDay(0)"
-              >
-                {{ t('schedule.rule.dayLast') }}
-              </button>
-            </div>
-          </div>
-
-          <div v-if="view === 'interval'" class="rule-line">
-            <span class="rule-line-label">{{ t('schedule.rule.intervalEvery') }}</span>
             <el-input-number
-              v-model="intervalValueModel"
+              v-model="cycleDay"
               :min="1"
-              :max="intervalUnit === 'hour' ? 23 : 59"
-              controls-position="right"
-              class="rule-line-number"
+              :max="31"
+              :controls="false"
+              class="rule-time-unit cycle-day"
             />
-            <el-segmented
-              :model-value="intervalUnit"
-              :options="intervalUnitOptions"
-              size="small"
-              @update:model-value="(unit: 'minute' | 'hour') => applyInterval(unit, intervalValue)"
-            />
-          </div>
-
-          <div v-else class="rule-line">
-            <span class="rule-line-label">{{ t('schedule.rule.time') }}</span>
-            <div class="rule-time">
-              <el-input-number
-                :model-value="timeParts.hour"
-                :min="0"
-                :max="23"
-                :controls="false"
-                class="rule-time-unit"
-                @update:model-value="(value: number | undefined) => setTimePart('hour', value)"
-              />
-              <span class="rule-time-sep">:</span>
-              <el-input-number
-                :model-value="timeParts.minute"
-                :min="0"
-                :max="59"
-                :controls="false"
-                class="rule-time-unit"
-                @update:model-value="(value: number | undefined) => setTimePart('minute', value)"
-              />
-              <span class="rule-time-sep">:</span>
-              <el-input-number
-                :model-value="timeParts.second"
-                :min="0"
-                :max="59"
-                :controls="false"
-                class="rule-time-unit"
-                @update:model-value="(value: number | undefined) => setTimePart('second', value)"
-              />
-            </div>
+            <span class="rule-suffix">{{ t('schedule.rule.dayUnit') }}</span>
           </div>
         </template>
 
-        <div v-else class="rule-rows">
-          <ScheduleRuleField
-            v-for="key in FIELD_ORDER"
-            :key="key"
-            :field-key="key"
-            :model-value="rule[key]"
-            @update:model-value="(field: ScheduleField) => updateField(key, field)"
-          />
+        <template v-else>
+          <div class="rule-line">
+            <span class="rule-line-label">{{ t('schedule.rule.cronExpression') }}</span>
+            <el-input
+              v-model="cronText"
+              class="rule-cron-input"
+              :placeholder="t('schedule.rule.cronPlaceholder')"
+              @blur="normalizeCronText"
+            />
+          </div>
+          <div class="rule-hint">{{ t('schedule.rule.cronTip') }}</div>
+          <div class="cron-builder" :class="{ 'is-disabled': invalid }">
+            <div class="cron-grid">
+              <button
+                v-for="key in CRON_FIELD_ORDER"
+                :key="key"
+                type="button"
+                class="cron-cell"
+                :class="{ 'is-active': activeField === key, 'is-any': cronTokens[key] === '*' }"
+                :title="cronTokens[key]"
+                :disabled="invalid"
+                @click="activeField = key"
+              >
+                <span class="cron-cell-value">{{ cronTokens[key] }}</span>
+                <span class="cron-cell-label">{{ t(`schedule.rule.fields.${key}`) }}</span>
+              </button>
+            </div>
+            <ScheduleRuleField
+              :key="activeField"
+              :field-key="activeField"
+              :model-value="rule[activeField]"
+              @update:model-value="(field: ScheduleField) => updateField(activeField, field)"
+            />
+          </div>
+        </template>
+
+        <div v-if="view === 'once' || view === 'cycle'" class="rule-line">
+          <span class="rule-line-label">{{ t('schedule.rule.time') }}</span>
+          <div class="rule-time">
+            <el-input-number
+              :model-value="timeParts.hour"
+              :min="0"
+              :max="23"
+              :controls="false"
+              class="rule-time-unit"
+              @update:model-value="(value: number | undefined) => setTimePart('hour', value)"
+            />
+            <span class="rule-time-sep">:</span>
+            <el-input-number
+              :model-value="timeParts.minute"
+              :min="0"
+              :max="59"
+              :controls="false"
+              class="rule-time-unit"
+              @update:model-value="(value: number | undefined) => setTimePart('minute', value)"
+            />
+            <span class="rule-time-sep">:</span>
+            <el-input-number
+              :model-value="timeParts.second"
+              :min="0"
+              :max="59"
+              :controls="false"
+              class="rule-time-unit"
+              @update:model-value="(value: number | undefined) => setTimePart('second', value)"
+            />
+          </div>
         </div>
       </div>
 
@@ -486,12 +660,7 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   margin-top: 10px;
 }
 
-.rule-line-block {
-  align-items: flex-start;
-}
-
 .rule-line-label {
-  width: 36px;
   flex-shrink: 0;
   font-size: var(--desk-font-sm);
   line-height: 26px;
@@ -502,36 +671,126 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   width: 104px;
 }
 
-.rule-chips {
+.rule-date-picker,
+.rule-cron-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.rule-cron-input :deep(.el-input__inner) {
+  font-family: var(--desk-font-mono);
+}
+
+.cron-builder.is-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.rule-hint {
+  margin-top: 8px;
+  font-size: var(--desk-font-xs);
+  line-height: 1.5;
+  color: var(--desk-text-tertiary);
+}
+
+.cron-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.cron-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 2px;
+  border: 1px solid var(--desk-border);
+  border-radius: var(--desk-radius-md);
+  background: var(--desk-surface-content);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--desk-motion-fast) ease;
+}
+
+.cron-cell:hover {
+  border-color: var(--desk-primary);
+}
+
+.cron-cell:focus-visible {
+  outline: 2px solid var(--desk-primary);
+  outline-offset: -2px;
+}
+
+.cron-cell.is-active {
+  border-color: var(--desk-primary);
+  background: var(--desk-primary-soft);
+}
+
+.cron-cell-value {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--desk-font-mono);
+  font-size: var(--desk-font-sm);
+  line-height: 18px;
+  color: var(--desk-text);
+}
+
+.cron-cell.is-any .cron-cell-value {
+  color: var(--desk-text-tertiary);
+}
+
+.cron-cell.is-active .cron-cell-value {
+  color: var(--desk-primary);
+}
+
+.cron-cell-label {
+  font-size: var(--desk-font-xs);
+  line-height: 16px;
+  color: var(--desk-text-tertiary);
+}
+
+.cron-grid + .rule-field-panel {
+  margin-top: 8px;
+}
+
+.cycle-weekdays {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 132px;
-  overflow-y: auto;
 }
 
-.rule-chip {
-  min-width: 30px;
-  padding: 2px 9px;
+.cycle-weekday {
+  min-width: 38px;
+  padding: 2px 8px;
   border: 1px solid var(--desk-border);
   border-radius: var(--desk-radius-pill);
   background: transparent;
   font-family: inherit;
   font-size: var(--desk-font-xs);
   color: var(--desk-text-secondary);
-  line-height: 20px;
+  line-height: 22px;
   cursor: pointer;
 }
 
-.rule-chip:hover {
+.cycle-weekday:hover {
   border-color: var(--desk-primary);
   color: var(--desk-primary);
 }
 
-.rule-chip.is-active {
+.cycle-weekday.is-active {
   border-color: var(--desk-primary);
   background: var(--desk-primary-soft);
   color: var(--desk-primary);
+}
+
+.rule-suffix {
+  font-size: var(--desk-font-sm);
+  color: var(--desk-text-tertiary);
 }
 
 .rule-time {
@@ -547,12 +806,6 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
 .rule-time-sep {
   font-size: var(--desk-font-sm);
   color: var(--desk-text-tertiary);
-}
-
-.rule-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .rule-preview {
@@ -597,7 +850,5 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
 /* 浮层内容由本组件排版，覆盖 el-popover 默认内边距 */
 .schedule-rule-popover.el-popover {
   padding: 12px;
-  max-height: 70vh;
-  overflow-y: auto;
 }
 </style>

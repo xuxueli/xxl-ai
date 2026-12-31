@@ -5,7 +5,7 @@
  * @author xuxueli 2026-11-15
  */
 
-import { minimumScheduleGapSeconds, normalizeScheduleExpression } from './rule'
+import { minimumScheduleGapSeconds, nextRunTimes, normalizeScheduleExpression } from './rule'
 
 /* 最小触发间隔（秒）：过密规则会频繁触发并拖垮运行时 */
 export const SCHEDULE_MIN_GAP_SECONDS = 60
@@ -16,6 +16,7 @@ export type ScheduleFieldError =
   | 'schedulePromptRequired'
   | 'scheduleRuleInvalid'
   | 'scheduleIntervalTooShort'
+  | 'scheduleRuleNoFuture'
 
 /* 校验名称 / 指令 / 触发规则；空串表示通过 */
 export function validateScheduleFields(input: {
@@ -32,6 +33,9 @@ export function validateScheduleFields(input: {
   const expression = normalizeScheduleExpression(input.triggerExpression)
   if (!expression) {
     return 'scheduleRuleInvalid'
+  }
+  if (nextRunTimes(expression, 1).length === 0) {
+    return 'scheduleRuleNoFuture'
   }
   if (minimumScheduleGapSeconds(expression) < SCHEDULE_MIN_GAP_SECONDS) {
     return 'scheduleIntervalTooShort'

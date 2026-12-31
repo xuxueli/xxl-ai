@@ -218,6 +218,7 @@
       "schedulePromptRequired": "请填写任务指令",
       "scheduleRuleInvalid": "触发规则不合法，请重新设置",
       "scheduleIntervalTooShort": "触发间隔不能小于 1 分钟",
+      "scheduleRuleNoFuture": "触发规则没有未来触发时间，请调整时间",
       "scheduleProjectMissing": "定时任务关联的项目不存在，请编辑后重新选择",
       "scheduleAgentMissing": "定时任务关联的 Agent 不存在，请编辑后重新选择",
       "scheduleProviderMissing": "定时任务关联的模型供应商不存在或已停用，请编辑后重新选择",

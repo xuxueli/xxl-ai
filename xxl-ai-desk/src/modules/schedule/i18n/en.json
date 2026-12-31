@@ -93,21 +93,31 @@
     },
     "rule": {
       "triggerTip": "Click to configure the schedule rule",
-      "frequency": {
+      "triggerMode": {
+        "once": "Once",
+        "interval": "Interval",
+        "cycle": "Recurring",
+        "cron": "Cron"
+      },
+      "date": "Date",
+      "time": "Time",
+      "cycle": {
+        "type": "Cycle",
         "daily": "Daily",
         "weekly": "Weekly",
-        "monthly": "Monthly",
-        "interval": "Interval",
-        "custom": "Custom"
+        "monthly": "Monthly"
       },
-      "time": "Time",
       "weekdays": "Weekday",
       "monthDays": "Day",
+      "dayUnit": "day",
       "intervalEvery": "Every",
       "unit": {
         "minute": "minutes",
         "hour": "hours"
       },
+      "cronExpression": "Cron expression",
+      "cronPlaceholder": "sec min hour day month weekday year, e.g. 0 0 9 * * * *",
+      "cronTip": "7-part Cron expression: second minute hour day month weekday year (local time).",
       "weekLabel": "{0}",
       "nextRuns": "Next runs",
       "previewEmpty": "This rule has no future run",

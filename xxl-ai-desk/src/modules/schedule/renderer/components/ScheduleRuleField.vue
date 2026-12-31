@@ -1,9 +1,11 @@
 /*
- * 定时任务触发规则：单个时间位的取值编辑（行内展开，用标签选择避免嵌套弹层）。
+ * 定时任务 Cron 字段编辑面板：编辑当前选中字段的取值方式与具体值。
+ *   - 字段切换由外层 Cron 可视化格子负责，本组件只渲染单字段编辑区；
+ *   - 面板内不使用带弹层的控件，用标签选择避免嵌套浮层冲突。
  * @author xuxueli 2026-11-15
  */
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { t } from '@modules/common/renderer/i18n'
 import {
   SCHEDULE_FIELD_META,
@@ -12,7 +14,6 @@ import {
   type ScheduleFieldKey,
   type ScheduleFieldMode
 } from '@modules/schedule/shared'
-import { describeScheduleField } from '@modules/schedule/renderer/utils/ruleText'
 
 const props = defineProps<{
   /* 当前字段位配置 */
@@ -25,12 +26,8 @@ const emit = defineEmits<{ 'update:modelValue': [ScheduleField] }>()
 
 /* 字段位边界与元信息 */
 const meta = computed(() => SCHEDULE_FIELD_META[props.fieldKey])
-/* 字段位标签与取值摘要 */
-const label = computed(() => t(`schedule.rule.fields.${props.fieldKey}`))
-const summary = computed(() => describeScheduleField(props.modelValue, props.fieldKey))
-/* 取值方式与展开状态 */
+/* 取值方式 */
 const mode = computed(() => props.modelValue.mode)
-const expanded = ref(false)
 
 /* 取值方式：日期与星期只提供「不限 / 指定」，年不提供步长 */
 const modeOptions = computed(() => {
@@ -62,10 +59,19 @@ const options = computed(() => {
   const items: { value: number; label: string }[] = []
   if (props.fieldKey === 'year') {
     const currentYear = new Date().getFullYear()
+    const years = new Set<number>()
     for (let value = currentYear; value <= currentYear + 10; value += 1) {
-      items.push({ value, label: String(value) })
+      years.add(value)
     }
-    return items
+    /* 保留已有年份值，避免历史规则或远期年份无选中项 */
+    for (const value of props.modelValue.values) {
+      if (value > 0) {
+        years.add(value)
+      }
+    }
+    return [...years]
+      .sort((a, b) => a - b)
+      .map((value) => ({ value, label: String(value) }))
   }
   if (props.fieldKey === 'weekday') {
     for (let value = 1; value <= 7; value += 1) {
@@ -116,139 +122,76 @@ function onToChange(value: number | undefined): void {
 </script>
 
 <template>
-  <div class="rule-field" :class="{ 'is-open': expanded }">
-    <button type="button" class="rule-row" @click="expanded = !expanded">
-      <span class="rule-row-label">{{ label }}</span>
-      <span class="rule-row-value" :class="{ 'is-empty': modelValue.mode === 'any' }">
-        {{ summary || t('schedule.rule.mode.any') }}
-      </span>
-      <el-icon class="rule-row-icon"><ArrowRight /></el-icon>
-    </button>
+  <div class="rule-field-panel">
+    <el-segmented
+      :model-value="mode"
+      :options="modeOptions"
+      size="small"
+      @update:model-value="onModeChange"
+    />
 
-    <div v-if="expanded" class="rule-panel">
-      <el-segmented
-        :model-value="mode"
-        :options="modeOptions"
-        size="small"
-        @update:model-value="onModeChange"
-      />
-
-      <div v-if="mode === 'values'" class="rule-chips">
-        <button
-          v-for="item in options"
-          :key="item.value"
-          type="button"
-          class="rule-chip"
-          :class="{ 'is-active': modelValue.values.includes(item.value) }"
-          @click="toggleValue(item.value)"
-        >
-          {{ item.label }}
-        </button>
-      </div>
-
-      <div v-else-if="mode === 'range'" class="rule-panel-line">
-        <el-input-number
-          :model-value="modelValue.from"
-          :min="meta.min"
-          :max="meta.max"
-          controls-position="right"
-          class="rule-panel-number"
-          @update:model-value="onFromChange"
-        />
-        <span class="rule-panel-sep">{{ t('schedule.rule.rangeSeparator') }}</span>
-        <el-input-number
-          :model-value="modelValue.to"
-          :min="meta.min"
-          :max="meta.max"
-          controls-position="right"
-          class="rule-panel-number"
-          @update:model-value="onToChange"
-        />
-      </div>
-
-      <div v-else-if="mode === 'step'" class="rule-panel-line">
-        <span class="rule-panel-sep">{{ t('schedule.rule.stepPrefix') }}</span>
-        <el-input-number
-          :model-value="modelValue.from"
-          :min="meta.min"
-          :max="meta.max"
-          controls-position="right"
-          class="rule-panel-number"
-          @update:model-value="(value: number | undefined) => patch({ from: value ?? meta.min })"
-        />
-        <span class="rule-panel-sep">{{ t('schedule.rule.stepUnit') }}</span>
-        <el-input-number
-          :model-value="modelValue.step"
-          :min="1"
-          :max="meta.max - meta.min + 1"
-          controls-position="right"
-          class="rule-panel-number"
-          @update:model-value="(value: number | undefined) => patch({ step: value ?? 1 })"
-        />
-      </div>
+    <div v-if="mode === 'values'" class="rule-chips">
+      <button
+        v-for="item in options"
+        :key="item.value"
+        type="button"
+        class="rule-chip"
+        :class="{ 'is-active': modelValue.values.includes(item.value) }"
+        @click="toggleValue(item.value)"
+      >
+        {{ item.label }}
+      </button>
     </div>
+
+    <div v-else-if="mode === 'range'" class="rule-panel-line">
+      <el-input-number
+        :model-value="modelValue.from"
+        :min="meta.min"
+        :max="meta.max"
+        controls-position="right"
+        class="rule-panel-number"
+        @update:model-value="onFromChange"
+      />
+      <span class="rule-panel-sep">{{ t('schedule.rule.rangeSeparator') }}</span>
+      <el-input-number
+        :model-value="modelValue.to"
+        :min="meta.min"
+        :max="meta.max"
+        controls-position="right"
+        class="rule-panel-number"
+        @update:model-value="onToChange"
+      />
+    </div>
+
+    <div v-else-if="mode === 'step'" class="rule-panel-line">
+      <span class="rule-panel-sep">{{ t('schedule.rule.stepPrefix') }}</span>
+      <el-input-number
+        :model-value="modelValue.from"
+        :min="meta.min"
+        :max="meta.max"
+        controls-position="right"
+        class="rule-panel-number"
+        @update:model-value="(value: number | undefined) => patch({ from: value ?? meta.min })"
+      />
+      <span class="rule-panel-sep">{{ t('schedule.rule.stepUnit') }}</span>
+      <el-input-number
+        :model-value="modelValue.step"
+        :min="1"
+        :max="meta.max - meta.min + 1"
+        controls-position="right"
+        class="rule-panel-number"
+        @update:model-value="(value: number | undefined) => patch({ step: value ?? 1 })"
+      />
+    </div>
+
   </div>
 </template>
 
 <style scoped lang="scss">
-.rule-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border: 0;
+.rule-field-panel {
+  padding: 10px;
   border-radius: var(--desk-radius-md);
-  background: transparent;
-  font-family: inherit;
-  font-size: var(--desk-font-sm);
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.rule-row:hover,
-.rule-field.is-open .rule-row {
   background: var(--desk-surface-content);
-}
-
-.rule-row:focus-visible {
-  outline: 1px solid var(--desk-primary);
-  outline-offset: -1px;
-}
-
-.rule-row-label {
-  width: 20px;
-  flex-shrink: 0;
-  color: var(--desk-text-tertiary);
-}
-
-.rule-row-value {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--desk-text);
-}
-
-.rule-row-value.is-empty {
-  color: var(--desk-text-tertiary);
-}
-
-.rule-row-icon {
-  flex-shrink: 0;
-  font-size: var(--desk-font-xs);
-  color: var(--desk-text-tertiary);
-  transition: transform var(--desk-motion-fast) ease;
-}
-
-.rule-field.is-open .rule-row-icon {
-  transform: rotate(90deg);
-}
-
-.rule-panel {
-  padding: 8px 8px 12px 38px;
 }
 
 .rule-chips {
