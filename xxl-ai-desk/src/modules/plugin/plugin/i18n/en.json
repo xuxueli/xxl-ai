@@ -159,12 +159,14 @@
         "interaction": "Human interaction"
       },
       "categoryDesc": {
-        "fileTerminal": "Read, create and edit project files and run shell commands; reads are always allowed, while writes and commands require Workspace write or Full access, and out-of-root writes require approval.",
+        "fileTerminal": "Read, find and search project files, create and edit files, and run shell commands; reads and searches are always allowed, while writes and commands require Workspace write or Full access, and out-of-root writes require approval.",
         "browser": "Navigate, read and operate browser pages: content and structure, hover, click, fill, keyboard, drag, scroll, upload, wait, screenshot and diagnostics.",
         "interaction": "Let the user decide between candidate options."
       },
       "desc": {
         "readFile": "Read a text file by line range inside the project directory; images return image content",
+        "globFiles": "Read-only discovery of project files by path wildcard, ignoring dependency and build directories by default",
+        "grepFiles": "Read-only content search returning matching lines, ignoring dependency and build directories and skipping binary files by default",
         "writeFile": "Create or overwrite a file, creating parent directories automatically",
         "editFile": "Replace exact text in a file with new text, optionally replacing every occurrence",
         "command": "Run a shell command inside the project directory and return output; dangerous commands are blocked and out-of-root writes require approval",

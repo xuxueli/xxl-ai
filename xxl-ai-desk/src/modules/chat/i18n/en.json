@@ -67,6 +67,8 @@
     },
     "tool": {
       "readFile": "Read file",
+      "globFiles": "Find files",
+      "grepFiles": "Search contents",
       "writeFile": "Write file",
       "editFile": "Edit file",
       "command": "Run command",

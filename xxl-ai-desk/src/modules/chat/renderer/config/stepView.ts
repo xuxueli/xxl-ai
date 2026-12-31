@@ -30,6 +30,8 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   skillLoad: { titleKey: 'chat.tool.readSkill', icon: 'Reading', chatVisible: true },
   runCommand: { titleKey: 'chat.tool.command', icon: 'Monitor', chatVisible: true },
   fileRead: { titleKey: 'chat.tool.readFile', icon: 'Document', chatVisible: true },
+  fileGlob: { titleKey: 'chat.tool.globFiles', icon: 'Search', chatVisible: true },
+  fileGrep: { titleKey: 'chat.tool.grepFiles', icon: 'Search', chatVisible: true },
   fileWrite: { titleKey: 'chat.tool.writeFile', icon: 'DocumentAdd', chatVisible: true },
   fileEdit: { titleKey: 'chat.tool.editFile', icon: 'EditPen', chatVisible: true },
   browserOpen: { titleKey: 'chat.tool.openBrowser', icon: 'Link', chatVisible: true },
@@ -120,6 +122,9 @@ export function stepDetail(
       )
     case 'runCommand':
       return clip(pick(args, 'command'))
+    case 'fileGlob':
+    case 'fileGrep':
+      return clip(pick(args, 'pattern') || pick(args, 'path'))
     case 'fileRead':
     case 'fileWrite':
     case 'fileEdit':

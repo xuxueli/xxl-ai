@@ -7,7 +7,7 @@
  */
 
 /* 会话摘要固定长度上限（字符） */
-export const SESSION_SUMMARY_MAX_CHARS = 2000
+export const SESSION_SUMMARY_MAX_CHARS = 3000
 
 /* 会话触发来源：用户手动对话 / 定时任务调度 / 中断续跑 */
 export const SESSION_TRIGGER_TYPES = ['manual', 'schedule', 'resume', 'bot'] as const

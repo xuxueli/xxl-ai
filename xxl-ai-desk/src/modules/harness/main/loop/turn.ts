@@ -19,7 +19,7 @@ import type { SessionStatus } from '../../shared/session'
 import type { HarnessEventPayload, HostEvent, RunAgentInput } from '../../shared/protocol'
 import type { HarnessProviderConfig } from '../../shared/ports'
 import { harnessDeps } from '../wiring'
-import { buildSystemPrompt } from '../content/prompt'
+import { buildDynamicPrompt, buildSystemPrompt } from '../content/prompt'
 import { buildHistory, serializeRuntimeMessages } from '../content/serialize'
 import { resolveRuntimeTarget } from '../model/target'
 import { resolveSkills } from '../skill'
@@ -511,7 +511,7 @@ export async function runTurn(
     const memory = settings.memoryEnabled ? data.getMemoryState(project.id).content : ''
     /* 会话摘要：历史轮次压缩后的结论；已有摘要时只传摘要与上次摘要后的增量消息 */
     const summary = data.getSessionSummary(sessionId)
-    const systemPrompt = buildSystemPrompt({
+    const promptSources = {
       language,
       agentInstruction: agent.systemPrompt || '',
       memory,
@@ -520,7 +520,10 @@ export async function runTurn(
       mcpServers,
       resourcePermission: session.resourcePermission,
       tools: agent.tools
-    })
+    }
+    /* 静态段作为前缀，动态记忆 / 摘要由运行时拼在内置工具清单之后，保护前缀缓存 */
+    const systemPrompt = buildSystemPrompt(promptSources)
+    const dynamicPrompt = buildDynamicPrompt(promptSources)
     /* 历史消息不携带 system 提示：系统指令始终取当前设置，保证旧对话也随设置变更生效 */
     /* 模型上下文与完整历史分离：有摘要时取摘要游标之后，且只取本轮开始前的消息（排除本轮提问与占位），避免重复 */
     const historyAfterId = summary.summary ? summary.lastMessageId : 0
@@ -538,6 +541,7 @@ export async function runTurn(
           modelId,
           reasoningLevel: session.reasoningLevel,
           systemPrompt,
+          dynamicPrompt,
           resourcePermission: session.resourcePermission,
           rootDir,
           mcpServers,
@@ -557,6 +561,7 @@ export async function runTurn(
       modelId,
       reasoningLevel: session.reasoningLevel,
       systemPrompt,
+      dynamicPrompt,
       messages: history,
       language,
       resourcePermission: session.resourcePermission,
@@ -635,7 +640,7 @@ export async function runTurn(
     }
 
     setStatus('completed')
-    /* 会话压缩异步执行：满足无摘要 / 上下文 ≥80% / 摘要后轮次 ≥20 才真正压缩，失败不阻断对话 */
+    /* 会话压缩异步执行：满足上下文 ≥80% / 摘要后轮次 ≥20 才真正压缩，失败不阻断对话 */
     void maybeCompressSession({ sessionId, usage: roundUsage }).catch((error) => {
       log.warn(`[chat] 会话摘要生成异常 session=${sessionId}`, error)
     })

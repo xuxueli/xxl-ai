@@ -6,6 +6,7 @@
  */
 
 import { MEMORY_MAX_CHARS } from '@modules/plugin/memory/shared'
+import { clipMarkdown } from '@modules/common/shared'
 import { translate } from '@modules/common/shared/i18n'
 import type { MemoryGenerateInput } from '../../shared/protocol'
 import { completeText, textOf } from '../model/invoke'
@@ -34,5 +35,5 @@ export async function generateMemoryContent(input: MemoryGenerateInput): Promise
     temperature: 0.2,
     timeoutMs: 120_000
   })
-  return textOf(message).slice(0, MEMORY_MAX_CHARS)
+  return clipMarkdown(textOf(message), MEMORY_MAX_CHARS)
 }

@@ -6,6 +6,7 @@
  */
 
 import { SESSION_SUMMARY_MAX_CHARS } from '../../shared/session'
+import { clipMarkdown } from '@modules/common/shared'
 import { translate } from '@modules/common/shared/i18n'
 import type { SessionSummaryGenerateInput } from '../../shared/protocol'
 import { completeText, textOf } from '../model/invoke'
@@ -38,5 +39,5 @@ export async function generateSessionSummaryContent(
     temperature: 0.2,
     timeoutMs: 120_000
   })
-  return textOf(message).slice(0, SESSION_SUMMARY_MAX_CHARS)
+  return clipMarkdown(textOf(message), SESSION_SUMMARY_MAX_CHARS)
 }

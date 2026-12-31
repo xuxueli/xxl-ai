@@ -6,6 +6,7 @@
 import { eq } from 'drizzle-orm'
 import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
+import { clipMarkdown } from '@modules/common/shared'
 import { normalizeReasoningLevel } from '@modules/common/shared/model'
 import { normalizeResourcePermission } from '@modules/common/shared/resourcePermission'
 import { getAgentById } from '@modules/plugin/agent/main'
@@ -254,7 +255,7 @@ export function saveMemory(memory: string, lastMessageId: number): void {
   getDb()
     .update(botTable)
     .set({
-      memory: memory.slice(0, BOT_MEMORY_MAX_CHARS),
+      memory: clipMarkdown(memory, BOT_MEMORY_MAX_CHARS),
       memoryLastMessageId: lastMessageId,
       updateTime: new Date().toISOString()
     })

@@ -50,8 +50,10 @@ export interface RunAgentInput {
   modelId: string
   /* 推理等级（Default / Low / High / Max） */
   reasoningLevel: ReasoningLevel
-  /* 系统提示词 */
+  /* 系统提示词（稳定静态段） */
   systemPrompt: string
+  /* 动态提示词（记忆 / 摘要）：运行时拼在内置工具清单之后，保护前缀缓存 */
+  dynamicPrompt: string
   /* 模型上下文（最近窗口，不含 thinking） */
   messages: unknown[]
   /* 应用语言：运行期异常备注使用对应语言 */

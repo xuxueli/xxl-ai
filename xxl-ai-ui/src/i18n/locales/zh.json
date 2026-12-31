@@ -378,7 +378,7 @@
         "fileTerminal": "文件与终端"
       },
       "categoryDesc": {
-        "fileTerminal": "在 Agent 工作区内读取、写入、编辑文件并执行 shell 命令；写入与命令需工作区权限。"
+        "fileTerminal": "在 Agent 工作区内读取、查找、搜索、写入、编辑文件并执行 shell 命令；查找与搜索全局只读可用，写入与命令需工作区权限。"
       },
       "count": "{0} 个工具",
       "name": "工具",
@@ -389,12 +389,16 @@
       "empty": "暂无内置工具",
       "title": {
         "Read": "读取文件",
+        "Glob": "查找文件",
+        "Grep": "搜索内容",
         "Write": "写入文件",
         "Edit": "编辑文件",
         "Bash": "执行命令"
       },
       "desc": {
         "Read": "按行范围读取工作区内的文本文件",
+        "Glob": "只读按路径通配符查找工作区内的文件",
+        "Grep": "只读检索工作区内的文件内容并返回匹配行",
         "Write": "创建或覆盖文件，自动创建父目录",
         "Edit": "将文件中的指定原文精确替换为新文本，可选择替换全部匹配项",
         "Bash": "在工作区内执行 shell 命令并返回输出"
@@ -522,6 +526,8 @@
       "toolNoOutput": "（无输出）",
       "tool": {
         "readFile": "读取文件",
+        "globFiles": "查找文件",
+        "grepFiles": "搜索内容",
         "writeFile": "写入文件",
         "editFile": "编辑文件",
         "command": "执行命令",

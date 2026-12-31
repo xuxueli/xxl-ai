@@ -11,6 +11,7 @@ import log from 'electron-log/main'
 import { getDb } from '@modules/common/main/db'
 import { t } from '@modules/common/main/i18n'
 import { getProject, listProjects } from '@modules/plugin/project/main'
+import { clipMarkdown } from '@modules/common/shared'
 import { MEMORY_MAX_CHARS } from '../shared'
 import type { MemoryDTO, MemorySaveInput, MemoryState } from '../shared'
 import { memoryTable } from './schema'
@@ -82,7 +83,7 @@ export function saveMemory(
     throw new Error(t('runtime.error.projectMissing'))
   }
   const db = getDb()
-  const value = (content ?? '').slice(0, MEMORY_MAX_CHARS)
+  const value = clipMarkdown(content ?? '', MEMORY_MAX_CHARS)
   if (!value.trim()) {
     db.delete(memoryTable).where(eq(memoryTable.projectId, projectId)).run()
     return { projectId, projectName: project.name, content: '', updateTime: '' }

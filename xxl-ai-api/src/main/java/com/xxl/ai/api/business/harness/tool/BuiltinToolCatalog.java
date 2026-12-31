@@ -18,8 +18,10 @@ public final class BuiltinToolCatalog {
 
     /** 内置工具清单（顺序即页面展示顺序） */
     private static final List<Tool> TOOLS = List.of(
-            // 文件与终端类：读取、写入、编辑、执行命令
+            // 文件与终端类：读取、查找、搜索、写入、编辑、执行命令
             new Tool("Read", CATEGORY_FILE_TERMINAL, true),
+            new Tool("Glob", CATEGORY_FILE_TERMINAL, true),
+            new Tool("Grep", CATEGORY_FILE_TERMINAL, true),
             new Tool("Write", CATEGORY_FILE_TERMINAL, false),
             new Tool("Edit", CATEGORY_FILE_TERMINAL, false),
             new Tool("Bash", CATEGORY_FILE_TERMINAL, false)

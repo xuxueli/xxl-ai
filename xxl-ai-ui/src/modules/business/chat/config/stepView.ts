@@ -32,6 +32,8 @@ const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   skillLoad: { titleKey: 'business.chat.tool.readSkill', icon: 'Reading', chatVisible: true },
   runCommand: { titleKey: 'business.chat.tool.command', icon: 'Monitor', chatVisible: true },
   fileRead: { titleKey: 'business.chat.tool.readFile', icon: 'Document', chatVisible: true },
+  fileGlob: { titleKey: 'business.chat.tool.globFiles', icon: 'Search', chatVisible: true },
+  fileGrep: { titleKey: 'business.chat.tool.grepFiles', icon: 'Search', chatVisible: true },
   fileWrite: { titleKey: 'business.chat.tool.writeFile', icon: 'DocumentAdd', chatVisible: true },
   fileEdit: { titleKey: 'business.chat.tool.editFile', icon: 'EditPen', chatVisible: true },
   ragSearch: { titleKey: 'business.chat.tool.knowledge', icon: 'Collection', separator: '·', chatVisible: true },
@@ -41,6 +43,8 @@ const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
 /** 云版内置工具名 → 步骤类型（与 RuntimeToolFactory 注册名一致） */
 const TOOL_KIND_BY_NAME: Record<string, ToolStepKind> = {
   Read: 'fileRead',
+  Glob: 'fileGlob',
+  Grep: 'fileGrep',
   Write: 'fileWrite',
   Edit: 'fileEdit',
   Bash: 'runCommand',
@@ -107,6 +111,9 @@ export function stepDetail(kind: StepKind, args: ToolArgs, label?: string, toolN
     }
     case 'runCommand':
       return clip(pick(args, 'command'))
+    case 'fileGlob':
+    case 'fileGrep':
+      return clip(pick(args, 'pattern') || pick(args, 'path'))
     case 'fileRead':
     case 'fileWrite':
     case 'fileEdit':

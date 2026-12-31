@@ -62,6 +62,20 @@ export const BUILTIN_TOOL_CATALOG: BuiltinToolCatalogItem[] = [
     readOnly: true
   },
   {
+    name: 'glob',
+    category: 'fileTerminal',
+    titleKey: 'chat.tool.globFiles',
+    descriptionKey: 'plugin.builtinTool.desc.globFiles',
+    readOnly: true
+  },
+  {
+    name: 'grep',
+    category: 'fileTerminal',
+    titleKey: 'chat.tool.grepFiles',
+    descriptionKey: 'plugin.builtinTool.desc.grepFiles',
+    readOnly: true
+  },
+  {
     name: 'write',
     category: 'fileTerminal',
     titleKey: 'chat.tool.writeFile',

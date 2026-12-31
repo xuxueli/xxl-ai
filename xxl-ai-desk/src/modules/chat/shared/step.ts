@@ -20,6 +20,8 @@ export const STEP_KINDS = [
   'skillLoad',
   'runCommand',
   'fileRead',
+  'fileGlob',
+  'fileGrep',
   'fileWrite',
   'fileEdit',
   'browserOpen',
@@ -108,6 +110,8 @@ export interface Step {
 /* 内置工具名 → 步骤类型 */
 const TOOL_KIND_BY_NAME: Record<string, StepKind> = {
   read: 'fileRead',
+  glob: 'fileGlob',
+  grep: 'fileGrep',
   write: 'fileWrite',
   edit: 'fileEdit',
   bash: 'runCommand',

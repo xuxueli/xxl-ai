@@ -4,7 +4,7 @@
  */
 
 /* 记忆固定长度上限（字符） */
-export const MEMORY_MAX_CHARS = 2000
+export const MEMORY_MAX_CHARS = 3000
 
 /* 记忆保鲜间隔：距上次生成超过该时长且有新消息时重新生成 */
 export const MEMORY_REFRESH_MS = 5 * 60 * 1000

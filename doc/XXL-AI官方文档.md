@@ -945,7 +945,7 @@ SKILL 以 `SKILL.md` + 文件树沉淀领域知识与脚本，运行时把 DB �
 
 - **SKILL `SkillToolFactory` + `SkillSyncTool`**：将 DB 技能文件树按空间共享物化为 `{runtime.root}/space_{spaceId}/skills/skill_{skillId}/`（`.locks` 跨节点串行、守护线程按更新时间指纹同步），构建 `SkillsTool`；
 - **SKILL 上传 `SkillServiceImpl#upload` + `SkillPathTool#skillUploadDir`**：Zip 先落 `{space}/tmp/skills/upload/{uuid}/`，通过 SnakeYAML 解析 `SKILL.md` frontmatter，识别一包多技能，校验非法文件与同名后事务写入 `xxl_ai_skill` / `xxl_ai_skill_file`，最后清理临时目录；
-- **运行时 `RuntimeToolFactory`**：独立于技能元数据，按 Agent 的 `tool_types` 集合（文件与终端合并为 `fileTerminal`）装配文件与终端执行工具（仅保留 Read / Write / Edit / Bash），工作目录限定 `projects/agent_{agentId}/user_{visitorId}/`。
+- **运行时 `RuntimeToolFactory`**：独立于技能元数据，按 Agent 的 `tool_types` 集合（文件与终端合并为 `fileTerminal`）装配文件与终端执行工具（仅保留 Read / Glob / Grep / Write / Edit / Bash），工作目录限定 `projects/agent_{agentId}/user_{visitorId}/`。
 
 #### 5.4.4、MCP 工具
 
@@ -1503,10 +1503,10 @@ Harness 是本地版 Agent 运行时，独立运行在 `utilityProcess` 中。�
 **运行与状态**
 
 1. `runTurn` 读取会话、项目、Agent、供应商、记忆、摘要、SKILL、MCP、知识库与设置。
-2. Content 生成系统提示与历史，Session 计算 `runtimeFingerprint`。
+2. Content 生成静态系统提示、动态提示（记忆 / 摘要）与历史，Session 计算 `runtimeFingerprint`（覆盖静态与动态提示）。
 3. Session 落用户提问，发 `turn-start`，状态切到 `running`。
 4. Agent 绑定知识库时先检索：命中写 `rag` 工具事件与降级提示，格式化后的片段作为首轮提问上下文（不进入系统提示词与装配指纹）。
-5. Runtime 下发 `RunAgentInput`；Worker 按指纹创建或复用 Agent。
+5. Runtime 下发 `RunAgentInput`；Worker 按指纹创建或复用 Agent，系统提示按 `systemPrompt + builtin.guide + dynamicPrompt` 拼接，静态前缀不随记忆 / 摘要刷新而变化。
 6. Tool / Mcp / Skill 装配，Model 构建模型，Loop 执行 prompt 与重试。
 7. 事件回传并落库；结算最终消息与状态，异步触发会话压缩与记忆生成。
 
@@ -1555,7 +1555,7 @@ idle → running → completed
 
 Agent 是**能力编排实体**，不是执行器：它把指令、知识库、SKILL、MCP 与内置工具开关组合成一套可复用能力，真正的运行由 Harness 完成。
 
-- **配置模型**：`desk_agent` 保存名称、描述、头像、系统指令、知识库 / SKILL / MCP 引用与四类内置工具开关（`fs / shell / browser / interaction`）；默认内置 Agent 随应用播种。
+- **配置模型**：`desk_agent` 保存名称、描述、头像、系统指令、知识库 / SKILL / MCP 引用与三类内置工具开关（`fileTerminal / browser / interaction`）；默认内置 Agent 随应用播种。
 - **会话绑定**：新建会话必须同时选择项目与 Agent；`desk_session.agent_id` 创建后不可修改，运行时只读取该 Agent 的指令与能力引用，禁止把配置复制进会话。
 - **生效方式**：保存 Agent 只落数据，下一轮由 `runtimeFingerprint` 自动重建会话 Agent，已发生消息不受影响。
 - **删除约束**：默认内置 Agent 禁删；仍被会话引用的 Agent 禁删，并提示关联会话数。
@@ -1595,6 +1595,7 @@ SKILL 是「文件即插件」的流程知识包：一个目录 + 一份 `SKILL.
 | 域 | 工具 | 权限 |
 |---|---|---|
 | fileTerminal | `read` | 三档（路径闸门） |
+| fileTerminal | `glob` / `grep` | 三档（路径闸门；只读查找文件 / 检索内容，默认忽略依赖与产物目录、跳过二进制文件） |
 | fileTerminal | `write` / `edit` | 工作区 / 完全（路径闸门 + 越界审批） |
 | fileTerminal | `bash` | 工作区 / 完全（危险命令拦截 + 越界写入审批） |
 | browser | `browser_open`（导航 / 标签页 / 等待）/ `browser_read`（读取 / 快照 / 截图 / 诊断）/ `browser_operate`（点击 / 填写 / 键盘 / 悬停 / 拖拽 / 滚动 / 上传 / 对话框） | 读工具三档；交互工具工作区 / 完全 |
@@ -1664,10 +1665,10 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 
 ##### 6.4.7.1、短期记忆
 
-- 摘要存 `desk_session`，定长 2000 字符，游标为摘要覆盖到的最后一条消息 ID。
-- 每轮结束检查：无摘要、上下文使用率 ≥ 80%、摘要后真实用户轮次 ≥ 20，任一命中才压缩。
+- 摘要存 `desk_session`，定长 3000 字符（Prompt 软目标 1500 字，超长按行边界安全裁剪），游标为摘要覆盖到的最后一条消息 ID。
+- 每轮结束检查：上下文使用率 ≥ 80%、摘要后真实用户轮次 ≥ 20，任一命中才压缩。
 - 上下文装配为「摘要 + 上次摘要后的全部增量」；无摘要时按最近消息窗口与字符上限兜底。
-- 压缩输入为旧摘要 + 增量转录，只取用户 / 助手正文，输出固定五个章节；生成成功推进游标，失败保留旧摘要与游标。
+- 压缩输入为旧摘要 + 增量转录，只取用户 / 助手正文，输出固定六个章节；生成成功推进游标，失败保留旧摘要与游标。
 - 删除消息触及摘要覆盖区时清空摘要，避免与历史不一致。
 
 ##### 6.4.7.2、长期记忆
@@ -1675,7 +1676,7 @@ Agent 执行过程中的「人」的决策点分为被动审批与主动询问�
 - 记忆以项目为唯一维度，存于独立表 `desk_memory`（每个项目一条），项目名称实时从项目域读取。
 - 触发条件：记忆为空、距上次生成超过 5 分钟、且游标后存在新消息；同一项目生成期间去重。
 - 游标为项目级时间戳，按项目内每个会话独立查询增量消息，再按发生时间排序，保证跨会话覆盖。
-- 生成在 Worker 内完成：低温度、固定四章节、输出截断到上限；失败保留旧记忆，游标不推进。
+- 生成在 Worker 内完成：低温度、固定四章节、上限 3000 字符（Prompt 软目标 1500 字，超长按行边界安全裁剪）；失败保留旧记忆，游标不推进。
 - 注入时明确「可能过时的历史事实，与当前指令冲突以当前指令为准」；生成成功后下一轮按指纹重建生效。
 - 手动管理在「扩展中心 → 长期记忆」；关闭开关后不再注入或生成，删除项目时级联删除对应记忆记录。
 
@@ -2244,11 +2245,12 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 **【本地版（Desk 桌面端）】**
 
-- 1、【调整】任务优化：任务触发交互优化，支持单词/间隔/循环/Cron多种方式；任务会话名默认为任务名；任务表单提示文案整合至提示icon；
-- 2、【修复】会话过程渲染修复：会话取消自动续写，解决超长内容截断至过程区域问题；任务结束后正文不渲染问题修复，优化数据落库时序；
-- 3、【优化】UI体验升级：引入frontend-design升级并统一UI交互设计；
-- 4、【升级】Browser Use：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
-- 5、【TODO】Computer Use：新增支持Computer Use，提供计算机操作能力，支持看屏幕、移动光标、点击按钮、输入文字‌等；
+- 1、【TODO】Computer Use：新增支持Computer Use，提供计算机操作能力，支持「看屏幕、移动光标、点击按钮、输入文字」‌等；
+- 2、【升级】Browser Use：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
+- 3、【调整】任务优化：任务触发交互优化，支持单词/间隔/循环/Cron多种方式；任务会话名默认为任务名；任务表单提示文案整合至提示icon；
+- 4、【修复】会话过程渲染修复：会话取消自动续写，解决超长内容截断至过程区域问题；任务结束后正文不渲染问题修复，优化数据落库时序；
+- 5、【优化】UI体验升级：引入frontend-design升级并统一UI交互设计；
+- 6、【强化】内置工具丰富：新增Grep、Glob工具，提升只读模式下的文件搜索和内容检索能力；
 
 **【云版（Web 服务端）】**
 

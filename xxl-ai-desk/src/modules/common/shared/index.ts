@@ -3,5 +3,6 @@
  * @author xuxueli 2026-11-07
  */
 
+export { clipMarkdown } from './markdownClip'
 export type { PageResult } from './contracts/pagination'
 export type { QuickAction } from './contracts/quickAction'

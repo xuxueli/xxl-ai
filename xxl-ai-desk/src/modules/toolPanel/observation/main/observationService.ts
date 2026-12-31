@@ -7,6 +7,7 @@
 
 import type { SessionSummaryDTO } from '@modules/toolPanel/observation/shared'
 import { SESSION_SUMMARY_MAX_CHARS } from '@modules/chat/shared'
+import { clipMarkdown } from '@modules/common/shared'
 import { countTurnsAfter, getSessionSummary, saveSessionSummary } from '@modules/chat/main'
 
 /* 会话摘要只读信息 */
@@ -31,7 +32,7 @@ export function saveSessionSummaryInfo(sessionId: number, content: string): Sess
   const current = getSessionSummary(sessionId)
   const saved = saveSessionSummary(
     sessionId,
-    content.trim().slice(0, SESSION_SUMMARY_MAX_CHARS),
+    clipMarkdown(content, SESSION_SUMMARY_MAX_CHARS),
     current.lastMessageId
   )
   return {

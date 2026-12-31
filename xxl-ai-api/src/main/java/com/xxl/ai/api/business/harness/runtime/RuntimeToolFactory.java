@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springaicommunity.agent.exec.LocalExecBackend;
 import org.springaicommunity.agent.tools.FileSystemTools;
+import org.springaicommunity.agent.tools.GlobTool;
+import org.springaicommunity.agent.tools.GrepTool;
 import org.springaicommunity.agent.tools.ShellTools;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
@@ -31,7 +33,7 @@ import java.util.stream.Stream;
  * 运行时沙箱工具工厂（harness 运行时，不涉及技能物化与技能元数据）
  *
  * 职责：
- *  - 执行工具装配：按 Agent 开关与资源权限装配文件与终端工具（Read / Write / Edit / Bash）
+ *  - 执行工具装配：按 Agent 开关与资源权限装配文件与终端工具（Read / Glob / Grep / Write / Edit / Bash）
  *  - 工作目录限定 Agent×访客工作区，文件白名单 = 工作区 + 调用方传入的技能目录
  *  - 进程跟踪与 Agent 工作区清理
  *
@@ -42,11 +44,11 @@ public class RuntimeToolFactory {
 
     private static final Logger logger = LoggerFactory.getLogger(RuntimeToolFactory.class);
 
-    /** 只读档允许的工具：仅 Read */
-    private static final Set<String> READ_ONLY_TOOLS = Set.of("Read");
+    /** 只读档允许的工具：Read / Glob / Grep */
+    private static final Set<String> READ_ONLY_TOOLS = Set.of("Read", "Glob", "Grep");
 
-    /** 工作区内修改档允许的工具：Read / Write / Edit / Bash */
-    private static final Set<String> WORKSPACE_WRITE_TOOLS = Set.of("Read", "Write", "Edit", "Bash");
+    /** 工作区内修改档允许的工具：Read / Glob / Grep / Write / Edit / Bash */
+    private static final Set<String> WORKSPACE_WRITE_TOOLS = Set.of("Read", "Glob", "Grep", "Write", "Edit", "Bash");
 
     @Resource
     private RuntimePathTool runtimePathTool;
@@ -78,13 +80,15 @@ public class RuntimeToolFactory {
         }
         Path[] allowed = allowedDirectories.toArray(new Path[0]);
 
-        // 2、build 工具集：文件与终端合并装配，只读档仅保留 Read
+        // 2、build 工具集：文件与终端合并装配，只读档仅保留 Read / Glob / Grep
         FileSystemTools fileSystemTools = FileSystemTools.builder()
                 .workingDirectory(workspace).allowedDirectories(allowed).build();
         ShellTools shellTools = resourcePermission == ResourcePermissionEnum.READ_ONLY
                 ? null
                 : ShellTools.builder().execBackend(tracker).build();
-        FileTerminalTools fileTerminalTools = new FileTerminalTools(fileSystemTools, shellTools);
+        GlobTool globTool = GlobTool.builder().workingDirectory(workspace).allowedDirectories(allowed).maxResults(100).build();
+        GrepTool grepTool = GrepTool.builder().workingDirectory(workspace).allowedDirectories(allowed).maxOutputLength(24000).build();
+        FileTerminalTools fileTerminalTools = new FileTerminalTools(fileSystemTools, globTool, grepTool, shellTools);
 
         Set<String> allowedTools = resourcePermission == ResourcePermissionEnum.READ_ONLY
                 ? READ_ONLY_TOOLS

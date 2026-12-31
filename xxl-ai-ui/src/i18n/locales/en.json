@@ -378,7 +378,7 @@
         "fileTerminal": "File & Terminal"
       },
       "categoryDesc": {
-        "fileTerminal": "Read, write and edit files and run shell commands inside the Agent workspace; write and command operations require workspace permission."
+        "fileTerminal": "Read, find, search, write and edit files and run shell commands inside the Agent workspace; find and search are always available read-only, while write and command operations require workspace permission."
       },
       "count": "{0} tools",
       "name": "Tool",
@@ -389,12 +389,16 @@
       "empty": "No built-in tools",
       "title": {
         "Read": "Read File",
+        "Glob": "Find Files",
+        "Grep": "Search Contents",
         "Write": "Write File",
         "Edit": "Edit File",
         "Bash": "Run Command"
       },
       "desc": {
         "Read": "Read a text file in the workspace, optionally by line range",
+        "Glob": "Read-only discovery of workspace files by path wildcard",
+        "Grep": "Read-only content search in workspace files, returning matching lines",
         "Write": "Create or overwrite a file and create parent directories automatically",
         "Edit": "Replace an exact occurrence of the specified text in a file, optionally replacing all matches",
         "Bash": "Run a shell command in the workspace and return its output"
@@ -522,6 +526,8 @@
       "toolNoOutput": "(no output)",
       "tool": {
         "readFile": "Read file",
+        "globFiles": "Find files",
+        "grepFiles": "Search contents",
         "writeFile": "Write file",
         "editFile": "Edit file",
         "command": "Run command",

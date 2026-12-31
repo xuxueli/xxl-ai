@@ -42,6 +42,8 @@ export interface AgentRuntimeOptions {
   /* 推理等级：仅选中推理标签的模型生效 */
   reasoningLevel: ReasoningLevel
   systemPrompt: string
+  /* 动态提示词（记忆 / 摘要）：拼在内置工具清单之后，保护静态前缀缓存 */
+  dynamicPrompt: string
   /* 资源权限（决定工具装配与全局读写范围）与项目根目录（工作区边界） */
   resourcePermission: ResourcePermission
   rootDir: string
@@ -97,7 +99,7 @@ async function createAgent(options: AgentRuntimeOptions): Promise<Agent> {
    * 这样开发者模式在会话中途开启也能立即生效，无需清理运行时缓存。
    */
   const requestTraces: ModelRequestTrace[] = []
-  const systemPrompt = `${options.systemPrompt}${builtin.guide}`
+  const systemPrompt = `${options.systemPrompt}${builtin.guide}${options.dynamicPrompt}`
   const agent = new AgentClass({
     initialState: {
       systemPrompt,

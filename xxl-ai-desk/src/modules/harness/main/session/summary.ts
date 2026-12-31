@@ -9,6 +9,7 @@
 import log from 'electron-log/main'
 import { t } from '@modules/common/main/i18n'
 import { SESSION_SUMMARY_MAX_CHARS, isRuntimeSource } from '../../shared/session'
+import { clipMarkdown } from '@modules/common/shared'
 import { harnessDeps } from '../wiring'
 import { resolveFallbackTarget } from '../model/target'
 import { GENERATE_REQUEST_TIMEOUT, requestWorker } from '../runtime/host'
@@ -118,15 +119,11 @@ function buildTranscript(messages: HistoryMessage[]): string {
   return text.length > TRANSCRIPT_MAX_CHARS ? text.slice(-TRANSCRIPT_MAX_CHARS) : text
 }
 
-/* 是否满足压缩条件：无摘要、上下文使用率 ≥ 80%、摘要后轮次 ≥ 20 */
+/* 是否满足压缩条件：上下文使用率 ≥ 80%、距上次摘要轮次 ≥ 20 */
 function shouldCompress(
-  summary: string,
   turns: number,
   usage: SessionCompressionContext['usage']
 ): boolean {
-  if (!summary.trim()) {
-    return true
-  }
   if (turns >= SUMMARY_TURN_LIMIT) {
     return true
   }
@@ -167,7 +164,7 @@ export async function maybeCompressSession(context: SessionCompressionContext): 
     return
   }
   const turns = store.countTurnsAfter(sessionId, current.lastMessageId)
-  if (!shouldCompress(current.summary, turns, context.usage)) {
+  if (!shouldCompress(turns, context.usage)) {
     return
   }
   const transcript = buildTranscript(messages)
@@ -200,7 +197,7 @@ export async function maybeCompressSession(context: SessionCompressionContext): 
       transcript,
       sessionId
     })
-    const saved = content.trim().slice(0, SESSION_SUMMARY_MAX_CHARS)
+    const saved = clipMarkdown(content, SESSION_SUMMARY_MAX_CHARS)
     if (!saved) {
       throw new Error(t('runtime.error.summaryGenerateFailed'))
     }

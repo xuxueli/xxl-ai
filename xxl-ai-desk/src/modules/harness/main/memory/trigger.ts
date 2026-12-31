@@ -10,6 +10,7 @@ import log from 'electron-log/main'
 import { t } from '@modules/common/main/i18n'
 import { translate } from '@modules/common/shared/i18n'
 import { MEMORY_MAX_CHARS, MEMORY_REFRESH_MS } from '@modules/plugin/memory/shared'
+import { clipMarkdown } from '@modules/common/shared'
 import { isRuntimeSource } from '../../shared/session'
 import { harnessDeps } from '../wiring'
 import { resolveFallbackTarget } from '../model/target'
@@ -180,7 +181,7 @@ export async function maybeGenerateMemory(
       transcript: transcript.text,
       sessionId: session.id
     })
-    const saved = content.trim().slice(0, MEMORY_MAX_CHARS)
+    const saved = clipMarkdown(content, MEMORY_MAX_CHARS)
     if (!saved) {
       throw new Error(t('runtime.error.memoryEmpty'))
     }

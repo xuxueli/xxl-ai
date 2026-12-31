@@ -2,6 +2,7 @@
  * 系统提示词装配：集中维护提供给模型的各类数据源，并统一渲染为最终提示词。
  *   - 数据源只描述业务事实（指令 / 记忆 / 摘要 / SKILL / MCP / 权限 / 工具开关）；
  *   - 每个段落一个纯函数，统一从数据源取值，无需下发时返回空串；
+ *   - 静态段与动态段分离：动态记忆 / 摘要由运行时拼在内置工具清单之后，避免刷新时击穿静态前缀缓存；
  *   - 内置工具清单由运行时按实际装配结果追加，不属于本结构。
  *
  * @author xuxueli 2026-11-29
@@ -121,11 +122,9 @@ function interactionSection(sources: SystemPromptSources): string {
     : ''
 }
 
-/* 段落顺序即最终提示词顺序 */
-const PROMPT_SECTIONS: PromptSection[] = [
+/* 稳定段顺序：只在配置变化时变化，作为提示词前缀 */
+const STATIC_SECTIONS: PromptSection[] = [
   instructionSection,
-  memorySection,
-  summarySection,
   skillSection,
   mcpSection,
   resourcePermissionSection,
@@ -134,9 +133,25 @@ const PROMPT_SECTIONS: PromptSection[] = [
   interactionSection
 ]
 
-/* 数据源结构体 → 最终系统提示词 */
-export function buildSystemPrompt(sources: SystemPromptSources): string {
-  return PROMPT_SECTIONS.map((section) => section(sources))
+/* 动态段顺序：记忆 / 摘要随轮次刷新，放在静态段与内置工具清单之后 */
+const DYNAMIC_SECTIONS: PromptSection[] = [memorySection, summarySection]
+
+/* 按段落顺序渲染：空段省略 */
+function renderSections(
+  sections: PromptSection[],
+  sources: SystemPromptSources
+): string {
+  return sections.map((section) => section(sources))
     .filter(Boolean)
     .join('')
+}
+
+/* 数据源结构体 → 稳定系统提示词前缀 */
+export function buildSystemPrompt(sources: SystemPromptSources): string {
+  return renderSections(STATIC_SECTIONS, sources)
+}
+
+/* 数据源结构体 → 动态系统提示词后缀（记忆 / 摘要） */
+export function buildDynamicPrompt(sources: SystemPromptSources): string {
+  return renderSections(DYNAMIC_SECTIONS, sources)
 }

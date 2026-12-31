@@ -8,7 +8,9 @@
  */
 
 import type { AgentTool } from '@earendil-works/pi-agent-core'
-import { exec } from 'child_process'
+import { exec, execFile } from 'child_process'
+import { existsSync } from 'fs'
+import { join } from 'path'
 import {
   WRITE_RESOURCE_PERMISSIONS,
   MAX_OUTPUT,
@@ -29,6 +31,19 @@ let runtimePath: string | undefined
 /* 设置运行时 PATH（每轮对话开始时由运行时进程调用） */
 export function setRuntimePath(value?: string): void {
   runtimePath = value?.trim() || undefined
+}
+
+/* Windows 下优先探测 Git Bash（默认安装路径），未安装则回退系统默认 shell */
+function locateGitBash(): string | undefined {
+  if (process.platform !== 'win32') {
+    return undefined
+  }
+  const programFiles = process.env.ProgramFiles
+  if (!programFiles) {
+    return undefined
+  }
+  const bash = join(programFiles, 'Git', 'bin', 'bash.exe')
+  return existsSync(bash) ? bash : undefined
 }
 
 /* 构建终端类工具 */
@@ -83,46 +98,50 @@ export async function createShellTools(context: ToolContext): Promise<ToolEntry[
       if (!outcome.allowed) {
         return toolError(outcome.reason ?? tr(context, 'runtime.tool.commandBlocked', [outcome.abs]))
       }
+      const options = {
+        cwd: rootDir,
+        /* 使用设置中配置的 Node / Python 运行环境 */
+        env: runtimePath ? { ...process.env, PATH: runtimePath } : process.env,
+        timeout: timeout && timeout > 0 ? timeout : 60000,
+        /* 输出最终会被截断到 50k 字符，限制收集上限避免大 buffer 常驻 */
+        maxBuffer: 1024 * 1024 * 2,
+        /* 用户点击终止时同步杀掉子进程，避免长时间占用 */
+        signal
+      }
       return new Promise<ReturnType<typeof text>>((resolvePromise) => {
-        exec(
-          command,
-          {
-            cwd: rootDir,
-            /* 使用设置中配置的 Node / Python 运行环境 */
-            env: runtimePath ? { ...process.env, PATH: runtimePath } : process.env,
-            timeout: timeout && timeout > 0 ? timeout : 60000,
-            /* 输出最终会被截断到 50k 字符，限制收集上限避免大 buffer 常驻 */
-            maxBuffer: 1024 * 1024 * 2,
-            /* 用户点击终止时同步杀掉子进程，避免长时间占用 */
-            signal
-          },
-          (error, stdout, stderr) => {
-            const parts: string[] = []
-            if (stdout) {
-              parts.push(stdout)
-            }
-            if (stderr) {
-              parts.push(`[stderr]\n${stderr}`)
-            }
-            if (error) {
-              parts.push(
-                signal?.aborted
-                  ? tr(context, 'runtime.tool.commandAborted')
-                  : tr(context, 'runtime.tool.commandExit', [error.message])
-              )
-            }
-            const rawCode = error ? (error as NodeJS.ErrnoException).code : undefined
-            const exitCode =
-              typeof rawCode === 'number' ? rawCode : error ? 1 : 0
-            resolvePromise(
-              text(parts.join('\n') || tr(context, 'runtime.tool.commandNoOutput'), {
-                exitCode,
-                timedOut: Boolean(error && (error as { killed?: boolean }).killed),
-                aborted: Boolean(signal?.aborted)
-              })
+        const onDone = (error: Error | null, stdout: string, stderr: string) => {
+          const parts: string[] = []
+          if (stdout) {
+            parts.push(stdout)
+          }
+          if (stderr) {
+            parts.push(`[stderr]\n${stderr}`)
+          }
+          if (error) {
+            parts.push(
+              signal?.aborted
+                ? tr(context, 'runtime.tool.commandAborted')
+                : tr(context, 'runtime.tool.commandExit', [error.message])
             )
           }
-        )
+          const rawCode = error ? (error as NodeJS.ErrnoException).code : undefined
+          const exitCode =
+            typeof rawCode === 'number' ? rawCode : error ? 1 : 0
+          resolvePromise(
+            text(parts.join('\n') || tr(context, 'runtime.tool.commandNoOutput'), {
+              exitCode,
+              timedOut: Boolean(error && (error as { killed?: boolean }).killed),
+              aborted: Boolean(signal?.aborted)
+            })
+          )
+        }
+        const gitBash = locateGitBash()
+        if (gitBash) {
+          /* Git Bash 使用 bash -c 直接执行，避免 Node 在 Windows 下追加 cmd 参数 */
+          execFile(gitBash, ['-c', command], options, onDone)
+        } else {
+          exec(command, options, onDone)
+        }
       })
     }
   }

@@ -19,6 +19,8 @@ export const STEP_KINDS = [
   'skillLoad',
   'runCommand',
   'fileRead',
+  'fileGlob',
+  'fileGrep',
   'fileWrite',
   'fileEdit',
   'ragSearch',

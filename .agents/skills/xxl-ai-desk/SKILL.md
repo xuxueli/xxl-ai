@@ -38,7 +38,7 @@ Renderer ──preload（DeskApi）──▶ Main ──utilityProcess──▶ 
 src/
 ├── modules/
 │   ├── common/                       # 跨进程纯 TS / 主进程基础设施 / 渲染公共（无业务规则）
-│   │   ├── shared/                   # contracts/ fileTypes model resourcePermission providerUrl runtimeLog appInfo i18n
+│   │   ├── shared/                   # contracts/ fileTypes model resourcePermission providerUrl runtimeLog appInfo i18n markdownClip
 │   │   ├── main/                     # db(getDb) / config/paths / utils / ipc
 │   │   └── renderer/                 # api(window.desk) / components / composables / config / styles / types / utils / i18n
 │   ├── platform/                     # 系统外壳 / 更新 / 运行时环境 / 本地文件协议
@@ -139,7 +139,7 @@ modules/{module}/
 **模块特例**
 
 - `chat`：`main` 含 `metricsService.ts`（指标投影 / 重建）与 `eventService.ts`（事件正文生命周期）；`shared` 含 `metrics.ts / step.ts`；`renderer` 含 `config/stepView.ts / utils/turnSteps.ts`。
-- `harness`：固定 9 组件；`worker/model/{build,invoke}.ts` 是 Pi 模型适配（模型构建 / 解析 / 一次补全）唯一实现，经 `worker/index.ts` 公共出口供 Bot / Translate Worker 引用；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserOperate}.ts` 实现 `browser_open / browser_read / browser_operate`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
+- `harness`：固定 9 组件；`worker/model/{build,invoke}.ts` 是 Pi 模型适配（模型构建 / 解析 / 一次补全）唯一实现，经 `worker/index.ts` 公共出口供 Bot / Translate Worker 引用；`worker/tool` 按 `fileTerminal / browser / skill / interaction` 分组（`fileTerminal.ts` 聚合 `fsRead.ts / fsSearch.ts / fsWrite.ts / shell.ts`；`browser/{tools,browserOperate}.ts` 实现 `browser_open / browser_read / browser_operate`；skill 组在 `worker/skill/tool.ts`），工具元信息与结果裁剪统一在 `toolkit.ts / registry.ts`。
 - `plugin/memory`：一项目一条 `desk_memory`，项目名实时从项目域读取，不在记忆表存冗余项目名；`desk_setting.memoryEnabled` 为全局开关。
 - `plugin/knowledge`：解析 / 向量化 / 检索全在本域；Agent 只存 `kb_ids`，Harness 经 `HarnessDataSource.retrieveKnowledge` 调用，不新增组件、不跨域读表。
 - `appCenter/apps/bot`：含独立 `worker/`（`entry / generate / loop/chat`）承接 Bot 模型调用，模型适配复用 `@modules/harness/worker` 公共出口；委派给项目的 Agent 执行仍经 Harness `runTurn`。
@@ -240,7 +240,7 @@ modules/{module}/
 - `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有 `llm_data.request` 可清理：仅开发者模式开启时存储，关闭时置空，关闭开发者模式与启动时（开发者模式关闭）由 `eventService#clearAllEventRequests` 清空历史请求体，另有保留期清理。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`；摘要游标使用持久化消息 ID，`listHistoryMessagesAfter` 按消息 ID 取增量。
 - 历史窗口：`HISTORY_MAX_MESSAGES=50`、`HISTORY_MAX_CHARS=120000`，剔除 `thinking` 与悬空 `toolCall`，起点对齐真实用户消息；有摘要时保留全部增量且不做字符裁剪。
-- 会话摘要触发：无摘要 / 上下文使用率 ≥80% / 距上次摘要真实用户轮次 ≥20；转录上限 60000 字符、摘要上限 2000 字符。
+- 会话摘要触发：上下文使用率 ≥80% / 距上次摘要真实用户轮次 ≥20；转录上限 60000 字符、摘要上限 3000 字符（Prompt 软目标 1500 字）；长期记忆上限 3000 字符（Prompt 软目标 1500 字）；超长统一经 `common/shared/markdownClip.ts#clipMarkdown` 按行边界安全裁剪（代码围栏自愈、剥离尾部空标题）。
 - `HistoryMessage / ProjectMessageGroup / ProjectMessages` 由 `harness/shared/ports.ts` 单一定义，`chat/shared/session.ts` 只 re-export。
 
 ### 2.3 模型类型与标签（硬）
@@ -384,9 +384,9 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 | `status` | `idle` / `running` / `waiting-confirm` / `completed` / `failed` / `aborted` | `idle` | Loop 唯一对外状态，实时落 `desk_session` |
 
 - 属性变化只落 `desk_session`，Loop 每轮读取；启动时把遗留运行态结算 `failed`。
-- 提示词业务段落统一经 `harness/main/content/prompt.ts#buildSystemPrompt(SystemPromptSources)`，顺序固定：Agent 指令 → 记忆 → 摘要 → SKILL → MCP → 资源权限 → 工具约束 → 文件交付 → 人机交互；内置工具指南 `builtin.guide` 由 Worker 按实际装配结果追加，不属于 `SystemPromptSources`。
+- 提示词业务段落统一经 `harness/main/content/prompt.ts#buildSystemPrompt(SystemPromptSources)` 与 `#buildDynamicPrompt(SystemPromptSources)` 装配，静态段顺序固定：Agent 指令 → SKILL → MCP → 资源权限 → 工具约束 → 文件交付 → 人机交互；动态段（记忆 → 摘要）由 Worker 按 `systemPrompt + builtin.guide + dynamicPrompt` 顺序拼接，避免记忆 / 摘要刷新击穿静态前缀缓存；内置工具指南 `builtin.guide` 由 Worker 按实际装配结果追加，不属于 `SystemPromptSources`。
 - `SystemPromptSources` 是业务提示词唯一数据源；不得把资源权限 / 工具字段移出或在 worker 另建提示词装配。
-- 提示词计入装配指纹；配置变化后下一轮自动重建，配置模块不调用运行时清理。
+- `RunAgentInput` 同时下发 `systemPrompt` 与 `dynamicPrompt`；`runtimeFingerprint` 同时覆盖两者，记忆 / 摘要或配置变化后下一轮自动重建，配置模块不调用运行时清理。
 - 知识库检索结果不是系统提示词：作为 `RunAgentInput.knowledgeContext` 只拼到首轮提问前，不进入 `buildSystemPrompt` 与装配指纹。
 
 ### 3.4 工具与沙箱（硬）
@@ -418,7 +418,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - Agent 保存 / 记忆变更不主动清理运行时，下一轮按装配指纹重新装配；默认内置 Agent（`builtin=1`）与被会话引用的 Agent 禁删。
 - 长期记忆入口在「扩展中心 → 长期记忆」，按项目展示已有记录，不在 Agent 页另建。
 - 「扩展中心 → 内置工具」是产品能力目录而非注册表镜像；只收录客户端自有、独立、用户可管理、不与 MCP / SKILL 重复的能力；分类固定 `fileTerminal / browser / interaction`。
-- 内置工具命名与 Pi 对齐：文件与终端固定 4 个工具 `read / write / edit / bash`，浏览器固定 3 个动作式工具 `browser_open / browser_read / browser_operate`；工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
+- 内置工具命名与 Pi 对齐：文件与终端固定 6 个工具 `read / glob / grep / write / edit / bash`（`glob` 查找文件、`grep` 搜索内容，均为只读），浏览器固定 3 个动作式工具 `browser_open / browser_read / browser_operate`；工具名、目录 `name`、步骤映射与步骤类型一一同步；新增或改名前先改 `harness/worker/tool` 再同步目录与 i18n。
 - 项目面向新用户，不做历史兼容：工具改名、步骤类型与事件契约变更直接切换，禁止保留旧工具名别名、旧 key 兜底或兼容分支。
 
 ### 3.7 SKILL 导入（硬）
@@ -675,7 +675,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ## 8. 参考实现
 
-- 架构 / 公共：`common/{main/utils/directoryWatcher,main/db/index,shared/fileTypes,renderer/config/storageKeys,renderer/utils/clipboard}.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty,ImageViewer,MarkdownBlock}`
+- 架构 / 公共：`common/{main/utils/directoryWatcher,main/db/index,shared/fileTypes,shared/markdownClip,renderer/config/storageKeys,renderer/utils/clipboard}.ts`、`common/renderer/components/{CollapseShell,CodeEditor,DeskEmpty,ImageViewer,MarkdownBlock}`
 - Harness：`harness/main/{loop/turn,session/status,runtime/host,content/prompt}.ts`、`harness/worker/{entry,index,loop/index,model/{build,invoke},tool/registry}.ts`、`harness/shared/{event,protocol,provider,ports,messageStatus}.ts`、`settings/provider/main/sessionTarget.ts`（Bot / Translate 共用会话模型目标解析）
 - 会话 / 步骤 / 观测：`chat/main/{sessionService,metricsService,eventService}.ts`、`chat/renderer/{store/{index,stream},pages/index.vue,utils/turnSteps.ts,config/stepView.ts,components/FileCard.vue}`、`toolPanel/observation/renderer/components/observation/SessionConversationPanel.vue`
 - 模型 / 附件：`common/shared/model.ts`、`common/main/utils/attachmentContent.ts`、`settings/provider/{main/providerService.ts,renderer/components/ProviderEditDrawer.vue}`、`harness/worker/{index,model/{build,invoke}}.ts`（Harness / Bot / Translate 共用 Pi 模型适配）
