@@ -45,7 +45,7 @@
         <main class="chat-panel">
           <div class="chat-main">
             <div class="chat-body" :class="{ 'has-floating-input': !!currentSessionId }" ref="chatBodyRef" @scroll="handleScroll">
-              <template v-if="currentSessionId">
+              <div v-if="currentSessionId" ref="chatContentRef" class="chat-messages">
                 <ChatMessageItem
                   v-for="(msg, index) in messages"
                   :key="index"
@@ -57,7 +57,7 @@
                   @delete="removeMessage(msg)"
                   @edit="editMessage(msg)"
                 />
-              </template>
+              </div>
               <!-- 新建对话：中间区域展示输入框，输入 + 发送后才生成对话 -->
               <div v-else-if="newChat" class="chat-new">
                 <div class="chat-new-inner">
@@ -82,34 +82,35 @@
             </div>
             <!-- 轮次导航轨：悬停预览、点击 / 拖动按轮次跳转 -->
             <ConversationRail v-if="currentSessionId" :messages="messages" :scroll-el="chatBodyRef" :format-time="timeText" />
+          </div>
+          <!-- 底部浮动输入区：按钮与输入框同容器，间隔不随输入框高度变化 -->
+          <div v-if="currentSessionId" class="chat-footer">
             <!-- 回到底部按钮：用户上翻阅读时显示，点击平滑吸底并恢复自动跟随 -->
             <button
-              v-if="currentSessionId && !nearBottom"
+              v-if="!nearBottom"
               class="scroll-to-bottom"
               :title="t('business.chat.scrollToBottom')"
               @click="goBottom"
             >
               <el-icon><ArrowDown /></el-icon>
             </button>
+            <ChatComposer
+              ref="chatInputRef"
+              v-model="inputText"
+              variant="docked"
+              :attachments="attachments"
+              :queue="currentQueue"
+              :generating="generating"
+              :busy="busy"
+              :uploading="uploading"
+              :download-url="fileDownloadUrl"
+              @send="handleSend"
+              @stop="handleStop"
+              @upload="triggerFileUpload"
+              @remove-attachment="removeAttachment"
+              @remove-queue="removeQueuedMessage"
+            />
           </div>
-          <!-- 底部浮动输入框 -->
-          <ChatComposer
-            v-if="currentSessionId"
-            ref="chatInputRef"
-            v-model="inputText"
-            variant="docked"
-            :attachments="attachments"
-            :queue="currentQueue"
-            :generating="generating"
-            :busy="busy"
-            :uploading="uploading"
-            :download-url="fileDownloadUrl"
-            @send="handleSend"
-            @stop="handleStop"
-            @upload="triggerFileUpload"
-            @remove-attachment="removeAttachment"
-            @remove-queue="removeQueuedMessage"
-          />
         </main>
 
         <!-- 工具面板：文件 / 会话观测 -->
@@ -224,6 +225,8 @@ const submitting = ref(false)
 /** 当前前台流标识：离开会话时失效，避免旧流回调影响新视图 */
 let activeToken = 0
 const chatBodyRef = ref<HTMLElement>()
+/** 消息内容容器：尺寸变化驱动自动吸底校准 */
+const chatContentRef = ref<HTMLElement>()
 /** 当前会话是否存在生成中消息（唯一忙碌判定依据） */
 const generating = computed(() => messages.value.some((msg) => msg.pending))
 /** 输入区忙碌：建立流中或当前会话生成中 */
@@ -271,7 +274,7 @@ const { editingSessionId, editingTitle, startEditSessionTitle, saveSessionTitle,
 /** 响应式布局、滚动与手势防护 */
 const { isMobile, collapsed, toolPanelVisible, closeMobilePanel, togglePanel, toggleToolPanel } = useChatPanels()
 const { nearBottom, saveScrollPosition, restoreScrollPosition, handleScroll, goBottom, followBottom, jumpToBottom, pinBottomAfterAssets } =
-  useChatScroll(chatBodyRef)
+  useChatScroll(chatBodyRef, chatContentRef)
 useTouchGestureGuard()
 
 // ---------------------- 初始化逻辑 ----------------------
@@ -522,9 +525,18 @@ function createStreamHandlers(message: ChatMessage, token: number): ChatStreamHa
       appendContent(message, chunk)
       if (activeToken === token) followBottom()
     },
-    onTool: (payload) => applyTool(message, payload),
-    onRetry: (text) => appendNotice(message, text, true),
-    onNotice: (text) => appendNotice(message, text, false),
+    onTool: (payload) => {
+      applyTool(message, payload)
+      if (activeToken === token) followBottom()
+    },
+    onRetry: (text) => {
+      appendNotice(message, text, true)
+      if (activeToken === token) followBottom()
+    },
+    onNotice: (text) => {
+      appendNotice(message, text, false)
+      if (activeToken === token) followBottom()
+    },
     onSession: applySessionStatus,
     onStream: (streamId) => {
       message.id = streamId
@@ -1027,12 +1039,23 @@ onBeforeUnmount(() => {
   padding-bottom: var(--chat-input-reserve);
 }
 
-/* 回到底部按钮（内容列右侧悬浮，圆胶囊提升点击区域与观感） */
+/* 底部输入区：作为「回到底部」按钮的定位容器，随输入框高度自适应 */
+.chat-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+/* 回到底部按钮（内容列右侧悬浮，圆胶囊提升点击区域与观感；与输入框间隔 16px） */
 .scroll-to-bottom {
   position: absolute;
   right: max(26px, calc((100% - var(--chat-column-width)) / 2 + 8px));
-  bottom: calc(var(--chat-input-reserve) - 24px);
+  bottom: calc(100% + 4px);
   z-index: 10;
+  pointer-events: auto;
   width: 38px;
   height: 38px;
   border: 1px solid var(--el-border-color);
@@ -1136,6 +1159,11 @@ onBeforeUnmount(() => {
 
   .chat-panel {
     --chat-input-reserve: 150px;
+  }
+
+  /* 移动端输入区顶部留白为 8px，按钮补 8px 保持与输入框间隔 16px */
+  .scroll-to-bottom {
+    bottom: calc(100% + 8px);
   }
 
   .chat-new-title {

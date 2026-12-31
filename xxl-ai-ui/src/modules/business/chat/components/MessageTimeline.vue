@@ -485,7 +485,7 @@ function toolDuration(item: StepItem): string {
 .thinking-body {
   margin: 2px 0 6px;
   padding-left: 2px;
-  max-height: min(480px, 55vh);
+  max-height: min(320px, 40vh);
   overflow-y: auto;
   overscroll-behavior: contain;
   font-size: var(--chat-font-sm);
@@ -523,7 +523,7 @@ function toolDuration(item: StepItem): string {
 .tool-pre {
   margin: 0;
   padding: 10px 12px;
-  max-height: 320px;
+  max-height: 240px;
   overflow: auto;
   background: var(--chat-code-bg);
   border: 1px solid var(--chat-code-border);

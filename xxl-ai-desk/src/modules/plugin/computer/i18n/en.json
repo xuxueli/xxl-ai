@@ -28,6 +28,12 @@
       "read": "Cursor position: ({0}, {1}) in the current display screenshot space",
       "failed": "Failed to read cursor position"
     },
+    "overlay": {
+      "title": "XXL-AI is controlling the desktop",
+      "stop": "Stop control",
+      "shortcut": "{0} emergency stop",
+      "shortcutEmpty": "Click to stop"
+    },
     "action": {
       "moved": "Moved the cursor to ({0}, {1})",
       "clicked": "Clicked ({0}, {1}), count {2}",
@@ -48,11 +54,16 @@
       "needDrag": "drag requires from_x / from_y / to_x / to_y coordinates",
       "textRequired": "type text cannot be empty",
       "textTooLong": "type text is too long (max 20000 characters)",
-      "operateHint": "Use the returned screenshot_id and new screenshot coordinates for the next coordinate action; perform one action at a time and observe before continuing."
+      "operateHint": "Use the returned screenshot_id and new screenshot coordinates for the next coordinate action; pass coordinates directly for click / drag / scroll without a prior move; deterministic consecutive actions (e.g. click then type and enter) can be batched in 1-5 steps with only the first step using coordinates."
     },
     "point": {
       "invalid": "Coordinates must be valid numbers",
       "outOfRange": "Coordinates are outside the screenshot: x must be within 0-{0}, y within 0-{1}"
+    },
+    "batch": {
+      "invalidSteps": "Provide action, or steps with 1-{0} batched actions",
+      "coordinateOnlyFirst": "In a batch only the first step may be a move / click / drag / scroll coordinate action; later steps are limited to type / key / wait",
+      "stepFailed": "Step {0} failed: {1}"
     }
   }
 }

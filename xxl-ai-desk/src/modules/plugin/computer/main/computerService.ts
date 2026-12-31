@@ -1,6 +1,7 @@
 /*
  * 电脑操控 - 主进程动作编排：校验权限与参数、调用截图 / 输入能力并组装结果。
  *   - 显示器与坐标换算在 displayService，键鼠输入模拟在 inputService，权限校验在 permissions；
+ *   - 操作浮层生命周期由 performTrackedComputerAction 统一托管（展示在 overlayService）；
  *   - 截图与输入动作统一捕获异常并转为可读错误结果，避免跨进程异常丢失；
  *   - 每个动作只做一个操作，坐标动作必须绑定最新截图并在动作后失效。
  *
@@ -30,6 +31,7 @@ import {
   scrollMouse,
   typeText
 } from './inputService'
+import { beginComputerAction, endComputerAction } from './overlayService'
 import type { ComputerAction, ComputerResult } from '../shared'
 
 /* 光标所在显示器与截图坐标（读取失败时不阻断主操作结果） */
@@ -46,6 +48,19 @@ async function cursorResultField(): Promise<{
     return {}
   }
   return { display: located.display, cursor: { x: located.x, y: located.y } }
+}
+
+/* 执行桌面动作并托管操作浮层生命周期：开始展示、单步结束延迟收起 */
+export async function performTrackedComputerAction(
+  sessionId: number,
+  action: ComputerAction
+): Promise<ComputerResult> {
+  beginComputerAction(sessionId, action.type)
+  try {
+    return await performComputerAction(action)
+  } finally {
+    endComputerAction(sessionId)
+  }
 }
 
 /* 执行桌面动作 */

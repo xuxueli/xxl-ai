@@ -510,7 +510,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 字段：`Step`：`id / turnId / stepNo / status / startedAt / endedAt / durationMs / telemetry / items`；`StepItem`：`id / kind / status / toolName / toolLabel / source / args / result / details / startedAt / endedAt / durationMs`。
 - 步骤 = 一次 `model` 事件 + 同 `step_no` 的 `tool` 事件，不落库；`model` 事件建立步骤，写入状态 / 时间 / 耗时 / `telemetry`；从 `llm_data.response` 派生思考（未脱敏 thinking）与正文（text）；没有 thinking / text 时步骤只保留工具子项。
 - `tool` 事件按 `step_no` 挂到同一步骤；步骤状态 / 耗时 / 起止时间 / `telemetry` 来自模型请求本身，工具耗时只记在 `StepItem`；工具失败或中止提升步骤状态；展示名 / 来源 / 参数摘要由 `stepView` 统一给出；知识库检索为 `ragSearch` 类型（`toolSource=rag`），附着首个模型步骤。
-- 动作式工具步骤类型 `resolveToolStepKind(source, toolName, args)` 按 `args.action` 推导（`browser_open / browser_read / browser_operate` 映射到 `browser*`，`computer_read / computer_operate` 映射到 `computer*` 步骤类型），调用方（`turnSteps` / `useToolView`）必须传入 `args`。
+- 动作式工具步骤类型 `resolveToolStepKind(source, toolName, args)` 按 `args.action` 推导（`browser_open / browser_read / browser_operate` 映射到 `browser*`，`computer_read / computer_operate` 映射到 `computer*` 步骤类型；`computer_operate` 带 `steps` 数组时映射 `computerBatch`），调用方（`turnSteps` / `useToolView`）必须传入 `args`。
 - `notice / retry` 附着当前最大步骤，不单独计步（中止提示 `aborted`，重试提示 `success`）；`error` 写入 `max(step_no) + 1` 作为末尾合成步骤（`error / aborted`）。
 - 步骤内事件按 `startedAt` 稳定排序，同一时间保持构建顺序，不得依赖事件自增 id 表达时序；无事件但有 `message.content` 时兜底 1 个 answer 步骤，时间取 `message.startedAt / endedAt`。
 
@@ -637,16 +637,17 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 
 ### 8.5 电脑操控（Computer Use）（硬）
 
-- **归属**：能力实现归 `modules/plugin/computer`（`shared` 契约 / `main` 按职责拆 `computerService` 编排、`displayService` 显示器与截图坐标、`inputService` nut-js 输入模拟与按键解析、`permissions` 权限查询与校验 / `preload` 权限 API），工具定义归 `modules/harness/worker/tool/computer`，权限展示卡片归 `modules/settings/settings/renderer/components`（运行设置页），协议走 `harness/shared/protocol` 的 `computer-action` / `computer-action-result`，主进程 `harness/main/runtime/host.ts` 转发并 30s 超时兜底；不新增 Harness 组件、不新增业务表。
-- **工具**：`computer_read`（只读，三档权限：`screenshot` 默认 / `displays` / `cursor`）与 `computer_operate`（写，需工作区内修改及以上：`move / click / drag / scroll / type / key / wait`）；`executionMode='sequential'`，每次调用只做一个动作。
-- **截图与坐标**：使用 Electron `desktopCapturer`，按显示器逻辑尺寸归一化到最长边 1568px（先缩放再给模型，避免 API 二次缩放）；坐标空间为截图图片像素空间，按 `显示器逻辑尺寸 / 截图尺寸` 等比换算全局坐标，支持 Retina 与多显示器（编号 1 起始、主屏为 1）。
+- **归属**：能力实现归 `modules/plugin/computer`（`shared` 契约 / `main` 按职责拆 `computerService` 编排、`displayService` 显示器与截图坐标、`inputService` libnut 输入模拟与按键解析、`overlayService` 操作浮层与急停、`permissions` 权限查询与校验 / `preload` 权限 API），工具定义归 `modules/harness/worker/tool/computer`，权限展示卡片归 `modules/settings/settings/renderer/components`（运行设置页），协议走 `harness/shared/protocol` 的 `computer-action` / `computer-action-result`，主进程 `harness/main/runtime/host.ts` 转发并 30s 超时兜底；不新增 Harness 组件、不新增业务表。
+- **工具**：`computer_read`（只读，三档权限：`screenshot` 默认 / `displays` / `cursor`）与 `computer_operate`（写，需工作区内修改及以上：`move / click / drag / scroll / type / key / wait`）；`executionMode='sequential'`；统一使用截图坐标方案（不引入 Accessibility 结构操作）；单动作用 `action`，确定性连续动作可用 `steps` 批量 1~5 步（仅首步允许坐标动作，后续仅 `type / key / wait`，步骤间 20ms 间隔，结束后只截图一次），限制输入动作类型避免多坐标步骤复用失效截图。
+- **截图与坐标**：使用 Electron `desktopCapturer`，按显示器逻辑尺寸归一化到最长边 1568px（先缩放再给模型，避免 API 二次缩放），默认 JPEG（质量 90，编码 / 传输更快，异常回退 PNG）；坐标空间为截图图片像素空间，按 `显示器逻辑尺寸 / 截图尺寸` 等比换算全局坐标，支持 Retina 与多显示器（编号 1 起始、主屏为 1）。
 - **观察绑定**：每次截图生成 `screenshot_id`（`sc_{seq}`），记录显示器与实际尺寸；同一显示器新截图或输入动作后旧令牌立即失效；`move / click / drag` 与带 `x/y` 的 `scroll` 必须携带最新 `screenshot_id`，缺失 / 过期报错并引导重新截图；动作后默认等待 `settle_ms`（150ms，0~2000）再返回新截图与新 `screenshot_id`，`capture=false` 可关闭。
-- **输入模拟**：依赖 `@nut-tree-fork/nut-js@4.2.6`（精确版本，延迟动态加载，失败返回可读错误不阻断启动），截图不依赖 nut-js；`type` 纯 ASCII 分段键盘事件，非 ASCII / 换行走剪贴板粘贴并恢复原剪贴板全部格式；`drag` 插值移动并 finally 释放按键；`wait` 可被 `AbortSignal` 中断。
+- **输入模拟**：直接依赖 `@nut-tree-fork/libnut-{darwin,linux,win32}@2.7.5`（精确版本，按平台延迟动态加载，失败返回可读错误不阻断启动，不引入 nut-js / jimp 等无关依赖），截图不依赖原生键鼠模块；`click / drag / scroll` 移动光标后短暂等待并自动还原用户原光标（用户移动鼠标时尊重用户位置，避免抢占鼠标）；`click` 直接传坐标无需先 `move`；`type` 纯 ASCII 短文本（≤200 字符）分段键盘事件，长文本 / 非 ASCII / 换行走剪贴板粘贴并恢复原剪贴板全部格式；`drag` 插值移动并 finally 释放按键；`wait` 可被 `AbortSignal` 中断。
+- **操作浮层与急停**：实现全部在 `modules/plugin/computer/main/{overlayService,computerService}.ts`（`computerService#performTrackedComputerAction` 托管开始展示 / 单步结束收起，经 `computer/main/index.ts` 暴露；主进程组合根只注入锚定主窗口与 `abortTurn(sessionId)` 回调）；仅对会改变界面的操作动作展示浮层（`displays / cursor / screenshot` 不展示），单步结束延迟 450ms 收起且最短展示 700ms（覆盖首次加载 / 自动截图、批量步骤连续时保持不闪烁），`run-done / run-error / abort / 运行时退出 / 释放运行时` 立即收起；浮层为普通非置顶窗口、不跨工作区（不设 `parent`，跟随应用层级，主窗口被其它软件遮挡时不会穿透显示），定位到主窗口会话区域（`.chat-content`）右上角，主窗口不可见 / 最小化时不展示；含「停止操控」按钮与全局急停快捷键（mac 默认 `CommandOrControl+Shift+Escape`，Windows 优先备选 `CommandOrControl+Alt+Shift+Escape`）；浮层文案走 `computer.overlay.*`。
 - **系统权限**：macOS 截屏需「屏幕录制」、输入需「辅助功能」；未授权时工具运行时直接报错拦截；权限状态检测、去授权（系统设置深链 / 首次触发系统弹窗）、重新检测（窗口聚焦自动刷新）与重启提示统一收口在「设置 → 运行设置」的电脑操控权限卡片；Agent 配置里的「电脑操控」只做工具关联开关，不做权限检测、不阻断保存。安装版授权名称为 `XXL-AI-Desk`；开发模式由 `npm run dev` 直接运行时为 `Electron`，从 IDE / 终端启动时 macOS TCC 归属到对应 IDE / 终端（`AUTHREQ_SUBJECT`），卡片在开发模式下展示该提示而不提示选择 Electron，运行时错误文案仍用 `permissionAppName()`（开发模式 `Electron`、安装版 `XXL-AI-Desk`）；Windows / Linux 无需系统授权。
-- **隐私与落库**：截图 base64 只回填模型上下文；事件只落文本摘要与 `screenshot_id / 显示器 / 尺寸` 等 metadata，不落截图；日志不记录屏幕 / 剪贴板内容；提示词段落 `harness.prompt.computer` 仅在开启电脑操控时下发（先截图、传 `screenshot_id`、单动作、不可逆操作先确认）。
-- **文案**：电脑操控能力与工具运行期文案统一在 `plugin/computer/i18n/{zh,en}.json`（顶层命名空间 `computer.display / permission / point / screenshot / cursor / action`；提示词段落在 Harness 的 `harness.prompt.computer`），不放进 `common/shared/i18n/locales`；`src/main/i18n.ts`、`harness/worker/i18n.ts`、`renderer/src/shell/i18n/index.ts` 组合根注册。
-- **打包**：`electron-builder.yml` 按平台排除非目标平台 `@nut-tree-fork/libnut-*`（mac 排除 linux / win32，win / linux 排除 darwin / 另一平台），win / linux 额外排除 `@nut-tree-fork/node-mac-permissions`，原生 `.node` 自动解包；新增同类依赖须同步三平台排除规则。
-- **后续演进**：原生 Accessibility / UI Automation 结构优先、按应用授权与窗口感知、后台事件注入、紧急暂停与操作浮层、区域放大。
+- **隐私与落库**：截图 base64 只回填模型上下文；事件只落文本摘要与 `screenshot_id / 显示器 / 尺寸` 等 metadata，不落截图；日志不记录屏幕 / 剪贴板内容；提示词段落 `harness.prompt.computer` 仅在开启电脑操控时下发（先截图、传 `screenshot_id`、单动作 / 确定性 `steps` 批量、不可逆操作先确认）。
+- **文案**：电脑操控能力与工具运行期文案统一在 `plugin/computer/i18n/{zh,en}.json`（顶层命名空间 `computer.display / permission / point / screenshot / cursor / action / overlay / batch`；提示词段落在 Harness 的 `harness.prompt.computer`），不放进 `common/shared/i18n/locales`；`src/main/i18n.ts`、`harness/worker/i18n.ts`、`renderer/src/shell/i18n/index.ts` 组合根注册。
+- **打包**：`electron-builder.yml` 按平台排除非目标平台 `@nut-tree-fork/libnut-*`（mac 排除 linux / win32，win / linux 排除 darwin / 另一平台），win / linux 额外排除 `@nut-tree-fork/node-mac-permissions`，并剔除 libnut 构建期 ninja / `.lib` / `.exp` 产物；原生 `.node` 自动解包；新增同类依赖须同步三平台排除规则。
+- **后续演进**：原生 Accessibility / UI Automation 结构优先、按应用授权与窗口感知、后台事件注入、区域放大。
 
 ### 8.6 会话文件与卡片（硬）
 

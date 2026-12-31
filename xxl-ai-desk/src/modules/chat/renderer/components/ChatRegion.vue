@@ -71,8 +71,9 @@ const backgroundStyle = computed(() => {
   }
 })
 
-/* 消息滚动容器与输入框组件引用 */
+/* 消息滚动容器、消息内容容器与输入框组件引用 */
 const scrollRef = ref<HTMLElement | null>(null)
+const contentRef = ref<HTMLElement | null>(null)
 const composerRef = ref()
 
 /* 是否有消息、是否具备对话条件（存在启用的供应商） */
@@ -148,7 +149,7 @@ function restoreScroll(): void {
     return
   }
   const top = chatUiState.value.scrollTop
-  if (top > 0) {
+  if (top !== null) {
     el.scrollTop = top
     nearBottom.value = el.scrollHeight - el.scrollTop - el.clientHeight < 80
     return
@@ -165,23 +166,30 @@ async function restoreScrollAfterRender(): Promise<void> {
   restoring.value = false
 }
 
-/*
- * 末条「片段数/正文长度/末段文本长度」签名：思考/工具/正文任一推进都能感知；
- * 流式推进仅在贴近底部时跟随，用户上翻后不强拉到底。
- */
-const streamSignature = computed(() => {
-  const last = messages.value[messages.value.length - 1]
-  if (!last) {
-    return '0'
+/* 内容尺寸变化观察：贴近底部时吸底，否则下一帧校准 nearBottom */
+let contentObserver: ResizeObserver | null = null
+let syncFrame = 0
+function observeContent(el: HTMLElement | null): void {
+  contentObserver?.disconnect()
+  contentObserver = null
+  if (!el) {
+    return
   }
-  const lastPart = last.parts[last.parts.length - 1]
-  const tail = lastPart
-    ? lastPart.type === 'tool'
-      ? (lastPart.tool.result?.length ?? 0)
-      : lastPart.text.length
-    : 0
-  return `${messages.value.length}|${last.parts.length}|${last.content.length}|${tail}`
-})
+  contentObserver = new ResizeObserver(() => {
+    if (nearBottom.value) {
+      if (props.active) {
+        scrollToBottom()
+      }
+    } else if (!syncFrame) {
+      syncFrame = requestAnimationFrame(() => {
+        syncFrame = 0
+        handleScroll()
+      })
+    }
+  })
+  contentObserver.observe(el)
+}
+watch(contentRef, (el) => observeContent(el), { immediate: true })
 
 /* 新消息（用户提问 / 新增回复）：仅当前激活面板强制吸底 */
 watch(
@@ -192,13 +200,6 @@ watch(
     }
   }
 )
-
-/* 流式内容增长：仅当前激活面板在贴近底部时跟随 */
-watch(streamSignature, () => {
-  if (props.active) {
-    scrollToBottom()
-  }
-})
 
 /* 挂载：确保对话 UI 状态已创建，并恢复本会话滚动位置 */
 onMounted(() => {
@@ -242,6 +243,12 @@ watch(
 /* 卸载前记录滚动位置并登记会话不再挂载（消息缓存由 store 视生成状态回收） */
 onBeforeUnmount(() => {
   flushScrollTop()
+  contentObserver?.disconnect()
+  contentObserver = null
+  if (syncFrame) {
+    cancelAnimationFrame(syncFrame)
+    syncFrame = 0
+  }
   chat.markSessionOpen(props.sessionId, false)
   chat.releaseMessages(props.sessionId)
 })
@@ -315,7 +322,7 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
     </div>
     <div v-else class="chat-body-wrap">
       <div ref="scrollRef" class="chat-body" @scroll="handleScroll">
-        <div class="chat-inner">
+        <div class="chat-inner" ref="contentRef">
           <MessageItem
             v-for="message in messages"
             :key="message.id"
@@ -453,11 +460,11 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
   flex-shrink: 0;
 }
 
-/* 回到底部按钮：贴内容列右边界，位于输入框上方 6px，不遮挡输入内容 */
+/* 回到底部按钮：贴内容列右边界，与输入框间隔 16px，不遮挡输入内容 */
 .scroll-to-bottom {
   position: absolute;
   right: max(var(--desk-chat-content-gutter), calc((100% - var(--desk-chat-width)) / 2));
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 4px);
   z-index: 10;
   width: 36px;
   height: 36px;
@@ -470,6 +477,7 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
   color: var(--desk-text-secondary);
   cursor: pointer;
   box-shadow: var(--desk-shadow);
+  animation: scroll-bottom-in 0.25s ease;
   transition:
     color var(--desk-motion-fast) var(--desk-motion-ease),
     border-color var(--desk-motion-fast) var(--desk-motion-ease);
@@ -478,6 +486,18 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
 .scroll-to-bottom:hover {
   color: var(--desk-text);
   border-color: var(--desk-text-tertiary);
+}
+
+@keyframes scroll-bottom-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* 会话内容列：整体居中并限制最大宽度；容器变窄时同步收窄 */

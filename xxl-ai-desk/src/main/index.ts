@@ -25,7 +25,12 @@ import { disposeAllTerminals } from '@modules/toolPanel/terminal/main'
 import { disposeAllFsWatch } from '@modules/toolPanel/file/main'
 import { disposeAllNoteWatch } from '@modules/appCenter/apps/note/main'
 import { disposeAllGitWatch } from '@modules/toolPanel/git/main'
-import { disposeRuntime } from '@modules/harness'
+import { abortTurn, disposeRuntime } from '@modules/harness'
+import {
+  disposeComputerOverlay,
+  setComputerOverlayAnchorWindowProvider,
+  setComputerOverlayStopHandler
+} from '@modules/plugin/computer/main'
 import { disposeScheduleScheduler, startScheduleScheduler } from '@modules/schedule/main'
 import { applySeedTaskDefaultModel } from '@modules/schedule/main/seed'
 import {
@@ -107,6 +112,12 @@ async function bootstrap(): Promise<void> {
     ensureDefaultKnowledgeBase()
     registerLocalFileProtocol()
     registerIpc(() => mainWindow)
+    /* 电脑操控浮层急停：复用会话中止链路，终止当前 Agent 轮次 */
+    setComputerOverlayStopHandler((sessionId) => {
+      void abortTurn(sessionId)
+    })
+    /* 浮层锚定主窗口，定位到会话区域右上角 */
+    setComputerOverlayAnchorWindowProvider(() => mainWindow)
 
     /*
      * 内嵌浏览器（<webview> guest）：把「新窗口」请求转成渲染层的新标签页。
@@ -194,6 +205,7 @@ if (!gotLock) {
       disposeAllFsWatch()
       disposeAllNoteWatch()
       disposeAllGitWatch()
+      disposeComputerOverlay()
       app.quit()
     })
   })

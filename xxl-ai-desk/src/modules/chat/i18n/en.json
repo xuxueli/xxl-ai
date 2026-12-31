@@ -97,6 +97,7 @@
       "computerDisplays": "List displays",
       "computerScreenshot": "Desktop screenshot",
       "computerCursor": "Read cursor position",
+      "computerBatch": "Batch desktop actions",
       "computerClick": "Click desktop",
       "computerMove": "Move cursor",
       "computerKeyboard": "Desktop typing and keys",

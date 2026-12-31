@@ -41,6 +41,7 @@ export const STEP_KINDS = [
   'computerDisplays',
   'computerScreenshot',
   'computerCursor',
+  'computerBatch',
   'computerClick',
   'computerMove',
   'computerKeyboard',
@@ -198,11 +199,23 @@ function browserStepKind(toolName: string, action: string): StepKind | undefined
   return table[action]
 }
 
-/* 桌面工具 → 步骤类型：缺省 action 时 computer_read 默认截图 */
-function computerStepKind(toolName: string, action: string): StepKind | undefined {
+/* 桌面工具 → 步骤类型：缺省 action 时 computer_read 默认截图，批量 steps 单独展示 */
+function computerStepKind(
+  toolName: string,
+  action: string,
+  args?: unknown
+): StepKind | undefined {
   const table = COMPUTER_KIND_BY_ACTION[toolName]
   if (!table) {
     return undefined
+  }
+  if (
+    toolName === 'computer_operate' &&
+    args &&
+    typeof args === 'object' &&
+    Array.isArray((args as { steps?: unknown }).steps)
+  ) {
+    return 'computerBatch'
   }
   if (!action && toolName === 'computer_read') {
     return table.screenshot
@@ -228,7 +241,7 @@ export function resolveToolStepKind(
   }
   return (
     browserStepKind(toolName, actionOf(args)) ??
-    computerStepKind(toolName, actionOf(args)) ??
+    computerStepKind(toolName, actionOf(args), args) ??
     'unknownTool'
   )
 }

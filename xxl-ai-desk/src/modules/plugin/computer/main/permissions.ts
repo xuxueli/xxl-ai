@@ -1,6 +1,6 @@
 /*
  * Computer Use 系统权限检查与授权引导（主进程）。
- *   - 屏幕录制权限供 desktopCapturer 截图使用，辅助功能权限供 nut-js 键鼠输入使用；
+ *   - 屏幕录制权限供 desktopCapturer 截图使用，辅助功能权限供 libnut 键鼠输入使用；
  *   - 授权后 macOS 通常需重启应用生效，错误与界面文案统一提示应用身份与重启；
  *   - 开发模式与安装版的系统授权名称不同（Electron / XXL-AI-Desk），按运行方式动态给出。
  *

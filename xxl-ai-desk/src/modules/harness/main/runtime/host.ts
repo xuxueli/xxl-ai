@@ -16,7 +16,11 @@ import log from 'electron-log/main'
 import { getLogDir } from '@modules/common/main/config/paths'
 import { t } from '@modules/common/main/i18n'
 import { requestBrowserAction } from '@modules/toolPanel/browser/main'
-import { performComputerAction } from '@modules/plugin/computer/main'
+import {
+  hideAllComputerOverlays,
+  hideComputerOverlay,
+  performTrackedComputerAction
+} from '@modules/plugin/computer/main'
 import { openInteraction, cancelInteraction, clearInteractions } from './interaction'
 import type { HostEvent, RunAgentInput, WorkerMessage, WorkerRequest } from '../../shared/protocol'
 import type {
@@ -119,6 +123,8 @@ function ensureWorker(): Promise<UtilityProcess> {
     }
     /* 新进程没有旧运行，延后的 evict 无需继续排队 */
     pendingEvictions.clear()
+    /* 运行时退出：收起所有电脑操控浮层与急停快捷键 */
+    hideAllComputerOverlays()
     /* 交互请求随 worker 失效：清理挂起项，避免后续误回传 */
     clearInteractions()
     /* 未结算的通用请求同样统一失败 */
@@ -180,8 +186,10 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
       })
       break
     case 'computer-action':
-      /* Agent 工具请求：主进程执行屏幕捕获与桌面输入模拟，结果回传运行时进程 */
-      void withComputerTimeout(performComputerAction(message.action)).then((result) => {
+      /* Agent 工具请求：主进程执行屏幕捕获与桌面输入模拟，浮层生命周期由 computer 目录托管 */
+      void withComputerTimeout(
+        performTrackedComputerAction(message.sessionId, message.action)
+      ).then((result) => {
         worker?.postMessage({
           type: 'computer-action-result',
           requestId: message.requestId,
@@ -192,6 +200,7 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
     case 'run-done': {
       const pending = pendingRuns.get(message.sessionId)
       pendingRuns.delete(message.sessionId)
+      hideComputerOverlay(message.sessionId)
       flushPendingEviction(message.sessionId)
       pending?.resolve({ ok: true, messages: message.messages })
       break
@@ -199,6 +208,7 @@ async function handleMessage(message: WorkerMessage): Promise<void> {
     case 'run-error': {
       const pending = pendingRuns.get(message.sessionId)
       pendingRuns.delete(message.sessionId)
+      hideComputerOverlay(message.sessionId)
       flushPendingEviction(message.sessionId)
       pending?.resolve({ ok: false, message: message.message })
       break
@@ -296,6 +306,8 @@ export async function runTurnRuntime(
 
 /* 中断会话当前生成 */
 export function abortAgent(sessionId: number): void {
+  /* 立即收起该会话的电脑操控浮层；运行时终态消息到达后 hide 同样幂等 */
+  hideComputerOverlay(sessionId)
   postRequest({ type: 'abort', sessionId })
 }
 
@@ -372,6 +384,7 @@ export async function requestWorker<T>(
 /* 退出时终止运行时进程：先请求优雅关闭（释放 MCP 子进程），超时强杀，并兜底清理残留后代进程 */
 export function disposeRuntime(timeout = 6000): Promise<void> {
   disposing = true
+  hideAllComputerOverlays()
   const proc = worker
   worker = null
   workerReady = null

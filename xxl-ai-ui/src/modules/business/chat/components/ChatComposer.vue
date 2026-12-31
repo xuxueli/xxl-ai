@@ -115,11 +115,7 @@ defineExpose({ focus })
 <style scoped>
 /* 底部输入框：浮层内卡片式输入，宽度与内容列保持一致 */
 .chat-composer.docked {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 9;
+  position: relative;
   display: flex;
   justify-content: center;
   padding: 12px 24px 20px;

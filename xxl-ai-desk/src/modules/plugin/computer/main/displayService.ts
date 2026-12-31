@@ -1,6 +1,7 @@
 /*
  * 电脑操控 - 显示器与截图：显示器枚举、屏幕捕获、截图令牌与坐标换算。
  *   - 截图按显示器逻辑尺寸归一化到最长边上限，避免模型侧二次缩放导致落点偏移；
+ *   - 默认 JPEG（质量 90）编码加速传输，异常回退 PNG；
  *   - 每次截图生成 screenshotId，坐标动作必须绑定最新截图，新截图使旧坐标失效；
  *   - 坐标空间为截图图片像素空间，由本模块按显示器逻辑尺寸等比换算全局坐标。
  *
@@ -31,6 +32,9 @@ const screenshotTokens = new Map<string, ScreenshotToken>()
 
 /* 截图标识序号 */
 let screenshotSeq = 0
+
+/* 截图编码 JPEG 质量：兼顾文字清晰度与编码 / 传输速度 */
+const SCREENSHOT_JPEG_QUALITY = 90
 
 /* 排序后的显示器列表：主屏在前，其余按位置排序，保证编号稳定 */
 function listDisplays(): Display[] {
@@ -268,13 +272,19 @@ export async function captureScreenshot(
   }
   const size = captured.image.getSize()
   const token = registerScreenshot(String(target.display.id), size.width, size.height)
+  /* JPEG 编码远快于 PNG 且体积更小；异常时回退 PNG 保证可用 */
+  const jpeg = captured.image.toJPEG(SCREENSHOT_JPEG_QUALITY)
+  const imageDataUrl =
+    jpeg.length > 0
+      ? `data:image/jpeg;base64,${jpeg.toString('base64')}`
+      : `data:image/png;base64,${captured.image.toPNG().toString('base64')}`
   return {
     ok: true,
     display: target.info,
     screenshotId: token.id,
     width: token.width,
     height: token.height,
-    imageDataUrl: `data:image/png;base64,${captured.image.toPNG().toString('base64')}`
+    imageDataUrl
   }
 }
 

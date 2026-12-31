@@ -3,7 +3,7 @@
  * 助手消息执行过程时间线：按发生顺序渲染 思考 → 工具 → 正文，并展示生成中与耗时状态。
  * @author xuxueli 2026-10-25
  */
-import { computed, ref, watch, type ComponentPublicInstance } from 'vue'
+import { computed, nextTick, ref, watch, type ComponentPublicInstance } from 'vue'
 import { MarkdownBlock } from '@modules/common/renderer/components'
 import ThinkingTicker from '@modules/chat/renderer/components/ThinkingTicker.vue'
 import { toolArgsText, toolView } from '@modules/chat/renderer/composables/useToolView'
@@ -136,6 +136,11 @@ async function toggleProcess(): Promise<void> {
     }
   }
   processOpen.value = !processOpen.value
+  /* 过程展开时，已展开的思考区同步吸底 */
+  if (processOpen.value && openStep.value.startsWith('thinking:')) {
+    const index = Number(openStep.value.slice('thinking:'.length))
+    void nextTick(() => scrollThinkingToBottom(index))
+  }
 }
 
 /* 是否最后一段（用于流式尾段的错误态标记） */
@@ -148,10 +153,14 @@ function thinkingExpanded(index: number): boolean {
   return openStep.value === stepKey('thinking', index)
 }
 
-/* 切换指定思考片段：展开时自动收起其它步骤，再次点击收起自身 */
+/* 切换指定思考片段：展开时自动收起其它步骤，再次点击收起自身；展开即吸底并恢复跟随 */
 function toggleThinking(index: number): void {
   const key = stepKey('thinking', index)
-  openStep.value = openStep.value === key ? '' : key
+  const opening = openStep.value !== key
+  openStep.value = opening ? key : ''
+  if (opening) {
+    void nextTick(() => scrollThinkingToBottom(index))
+  }
 }
 
 /* 思考正文容器：索引 → 元素（生成中吸底用） */
@@ -159,12 +168,23 @@ const thinkingBodies = new Map<number, HTMLElement>()
 /* 思考区是否跟随底部：用户上翻后暂停跟随，回到底部附近恢复 */
 const thinkingSticky = new Map<number, boolean>()
 
-/* 登记思考正文容器（v-for 中 ref 需用函数形式） */
+/* 思考区吸底：展开后让用户直接看到最新内容 */
+function scrollThinkingToBottom(index: number): void {
+  const el = thinkingBodies.get(index)
+  if (!el) {
+    return
+  }
+  el.scrollTop = el.scrollHeight
+  thinkingSticky.set(index, true)
+}
+
+/* 登记思考正文容器（v-for 中 ref 需用函数形式）；卸载时清理跟随态避免重建后错位 */
 function bindThinkingBody(index: number, el: Element | ComponentPublicInstance | null): void {
   if (el instanceof HTMLElement) {
     thinkingBodies.set(index, el)
   } else {
     thinkingBodies.delete(index)
+    thinkingSticky.delete(index)
   }
 }
 

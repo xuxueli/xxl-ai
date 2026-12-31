@@ -1,7 +1,8 @@
 /*
- * 电脑操控 - 桌面输入模拟：nut-js 延迟加载、键鼠动作、按键解析与剪贴板粘贴。
- *   - 原生模块按需动态加载，失败返回可读错误不阻断启动；
- *   - 文本输入对纯 ASCII 走键盘事件，含非 ASCII / 换行时走剪贴板粘贴并恢复原剪贴板全部格式；
+ * 电脑操控 - 桌面输入模拟：按平台延迟加载 libnut 原生模块、键鼠动作、按键解析与剪贴板粘贴。
+ *   - 原生模块按需动态加载，失败返回可读错误不阻断启动；直接使用平台包，避免引入图像处理等无关依赖；
+ *   - 坐标动作前等待光标稳定，动作后把光标还原到用户原位置（用户中途移动鼠标则尊重用户位置，避免抢占鼠标）；
+ *   - 纯 ASCII 短文本走键盘事件，长文本 / 非 ASCII / 换行走剪贴板粘贴并恢复原剪贴板全部格式；
  *   - drag 插值移动并 finally 释放按键。
  *
  * @author xuxueli 2027-01-01
@@ -14,36 +15,119 @@ import type {
   ComputerScrollDirection
 } from '../shared'
 
-/* nut-js 模块类型（延迟加载，避免启动期加载原生模块） */
-type NutModule = typeof import('@nut-tree-fork/nut-js')
+/* libnut 模块类型（三个平台包导出面一致，延迟加载避免启动期加载原生模块） */
+type LibnutModule = typeof import('@nut-tree-fork/libnut-darwin')
 
-/* 已加载的 nut-js 实例 */
-let nutPromise: Promise<NutModule> | null = null
+/* 已加载的 libnut 实例 */
+let libnutPromise: Promise<LibnutModule | null> | null = null
+
+/* 键盘事件间隔（毫秒）：保证输入顺序稳定，同时避免过长等待 */
+const KEYBOARD_DELAY_MS = 2
+
+/* 鼠标移动到目标后等待悬停 / 命中状态稳定再点击或按下（毫秒） */
+const CURSOR_SETTLE_MS = 25
+
+/* 动作完成后判定「光标仍在目标位置」的容差（像素）：超出视为用户已移动鼠标 */
+const CURSOR_RESTORE_TOLERANCE = 2
+
+/* 纯 ASCII 文本走剪贴板粘贴的长度阈值：长文本粘贴更快且不丢字符 */
+const KEYBOARD_TYPE_MAX_LENGTH = 200
 
 /* 按钮枚举映射 */
-const BUTTON_KEYS: Record<ComputerMouseButton, 'LEFT' | 'RIGHT' | 'MIDDLE'> = {
-  left: 'LEFT',
-  right: 'RIGHT',
-  middle: 'MIDDLE'
+const BUTTON_NAMES: Record<ComputerMouseButton, string> = {
+  left: 'left',
+  right: 'right',
+  middle: 'middle'
 }
 
-/* 延迟加载 nut-js；失败时返回 null 并清理缓存以便重试 */
-async function loadNut(): Promise<NutModule | null> {
-  if (!nutPromise) {
-    nutPromise = import('@nut-tree-fork/nut-js').then((module) => {
-      const nut = ((module as { default?: NutModule }).default ?? module) as NutModule
-      /* 关闭额外延时，拖拽与输入节奏由动作自身控制 */
-      nut.mouse.config.autoDelayMs = 0
-      nut.keyboard.config.autoDelayMs = 4
-      return nut
-    })
+/* 修饰键 → libnut 键名 */
+const MODIFIER_NAMES: Record<ComputerModifier, string> = {
+  control: 'control',
+  shift: 'shift',
+  alt: 'alt',
+  meta: 'meta'
+}
+
+/* 单键名 → libnut 键名（键名与 nut-js KeyLookupMap 保持一致） */
+const KEY_NAMES: Record<string, string> = {
+  enter: 'enter',
+  return: 'enter',
+  esc: 'escape',
+  escape: 'escape',
+  tab: 'tab',
+  space: 'space',
+  backspace: 'backspace',
+  delete: 'delete',
+  del: 'delete',
+  insert: 'insert',
+  home: 'home',
+  end: 'end',
+  pageup: 'pageup',
+  pagedown: 'pagedown',
+  up: 'up',
+  down: 'down',
+  left: 'left',
+  right: 'right',
+  capslock: 'caps_lock',
+  minus: '-',
+  equal: '=',
+  comma: ',',
+  period: '.',
+  slash: '/',
+  backslash: '\\',
+  semicolon: ';',
+  quote: "'",
+  grave: '`',
+  '[': '[',
+  ']': ']',
+  '\\': '\\',
+  ';': ';',
+  "'": "'",
+  ',': ',',
+  '.': '.',
+  '/': '/',
+  '-': '-',
+  '=': '=',
+  '`': '`'
+}
+
+/* 按平台加载对应原生包（仅目标平台包会在安装包中保留） */
+async function importPlatformLibnut(): Promise<LibnutModule | null> {
+  if (process.platform === 'darwin') {
+    return (await import('@nut-tree-fork/libnut-darwin')) as LibnutModule
   }
-  try {
-    return await nutPromise
-  } catch {
-    nutPromise = null
-    return null
+  if (process.platform === 'win32') {
+    return (await import('@nut-tree-fork/libnut-win32')) as LibnutModule
   }
+  if (process.platform === 'linux') {
+    return (await import('@nut-tree-fork/libnut-linux')) as LibnutModule
+  }
+  return null
+}
+
+/* 延迟加载 libnut；失败时返回 null 并清理缓存以便重试 */
+async function loadLibnut(): Promise<LibnutModule | null> {
+  if (!libnutPromise) {
+    libnutPromise = importPlatformLibnut()
+      .then((module) => {
+        const libnut = (
+          (module as { default?: LibnutModule } | null)?.default ?? module
+        ) as LibnutModule | null
+        if (!libnut) {
+          return null
+        }
+        /* 关闭原生附加延时，输入节奏由动作自身控制 */
+        libnut.setMouseDelay(0)
+        libnut.setKeyboardDelay(KEYBOARD_DELAY_MS)
+        return libnut
+      })
+      .catch(() => null)
+  }
+  const libnut = await libnutPromise
+  if (!libnut) {
+    libnutPromise = null
+  }
+  return libnut
 }
 
 /* 可中断等待 */
@@ -51,78 +135,64 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/* 修饰键映射：meta 在 macOS 对应 Command（Super），其余平台对应 Win 键 */
-function modifierKey(nut: NutModule, modifier: ComputerModifier) {
-  const { Key } = nut
-  switch (modifier) {
-    case 'control':
-      return Key.LeftControl
-    case 'shift':
-      return Key.LeftShift
-    case 'alt':
-      return Key.LeftAlt
-    case 'meta':
-      return Key.LeftSuper
+/* 读取当前光标位置（失败返回 null，不阻断主流程） */
+function safeCursorPoint(libnut: LibnutModule): { x: number; y: number } | null {
+  try {
+    return libnut.getMousePos()
+  } catch {
+    return null
   }
 }
 
-/* 单键名 → nut Key；无法识别返回 null */
-function resolveKey(nut: NutModule, raw: string) {
-  const { Key } = nut
-  const token = raw.trim().toLowerCase()
-  const named: Record<string, number> = {
-    enter: Key.Enter,
-    return: Key.Enter,
-    esc: Key.Escape,
-    escape: Key.Escape,
-    tab: Key.Tab,
-    space: Key.Space,
-    backspace: Key.Backspace,
-    delete: Key.Delete,
-    del: Key.Delete,
-    insert: Key.Insert,
-    home: Key.Home,
-    end: Key.End,
-    pageup: Key.PageUp,
-    pagedown: Key.PageDown,
-    up: Key.Up,
-    down: Key.Down,
-    left: Key.Left,
-    right: Key.Right,
-    capslock: Key.CapsLock,
-    minus: Key.Minus,
-    equal: Key.Equal,
-    comma: Key.Comma,
-    period: Key.Period,
-    slash: Key.Slash,
-    backslash: Key.Backslash,
-    semicolon: Key.Semicolon,
-    quote: Key.Quote,
-    grave: Key.Grave,
-    '[': Key.LeftBracket,
-    ']': Key.RightBracket,
-    '\\': Key.Backslash,
-    ';': Key.Semicolon,
-    "'": Key.Quote,
-    ',': Key.Comma,
-    '.': Key.Period,
-    '/': Key.Slash,
-    '-': Key.Minus,
-    '=': Key.Equal,
-    '`': Key.Grave
+/* 动作后还原用户光标：仅当光标仍在动作目标处（用户未接管）才还原 */
+function restoreCursor(
+  libnut: LibnutModule,
+  origin: { x: number; y: number } | null,
+  expected: { x: number; y: number }
+): void {
+  if (!origin) {
+    return
   }
-  if (named[token] !== undefined) {
-    return named[token]
+  const current = safeCursorPoint(libnut)
+  if (!current) {
+    return
+  }
+  const movedByUser =
+    Math.abs(current.x - expected.x) > CURSOR_RESTORE_TOLERANCE ||
+    Math.abs(current.y - expected.y) > CURSOR_RESTORE_TOLERANCE
+  if (movedByUser) {
+    return
+  }
+  if (
+    Math.abs(current.x - origin.x) <= CURSOR_RESTORE_TOLERANCE &&
+    Math.abs(current.y - origin.y) <= CURSOR_RESTORE_TOLERANCE
+  ) {
+    return
+  }
+  try {
+    libnut.moveMouse(origin.x, origin.y)
+  } catch {
+    /* 还原失败不覆盖动作结果 */
+  }
+}
+
+/* 单键名校验并转为 libnut 键名；无法识别返回 null */
+function resolveKeyName(raw: string): string | null {
+  const token = raw.trim().toLowerCase()
+  if (!token) {
+    return null
+  }
+  if (KEY_NAMES[token] !== undefined) {
+    return KEY_NAMES[token]
   }
   if (/^[a-z]$/.test(token)) {
-    return (Key as unknown as Record<string, number>)[token.toUpperCase()]
+    return token
   }
   if (/^[0-9]$/.test(token)) {
-    return (Key as unknown as Record<string, number>)[`Num${token}`]
+    return token
   }
-  const fn = /^f([1-9]|1[0-9]|2[0-4])$/.exec(token)
-  if (fn) {
-    return (Key as unknown as Record<string, number>)[`F${fn[1]}`]
+  if (/^f([1-9]|1[0-9]|2[0-4])$/.test(token)) {
+    return token
   }
   return null
 }
@@ -175,13 +245,27 @@ function parseChord(chord: string): { modifiers: ComputerModifier[]; key: string
   return key ? { modifiers, key } : null
 }
 
-/* 纯 ASCII 可打印文本可直接走键盘事件；含非 ASCII / 换行等走剪贴板粘贴 */
+/* 纯 ASCII 可打印文本可直接走键盘事件 */
 function isSimpleAscii(text: string): boolean {
   return /^[\x20-\x7E]*$/.test(text)
 }
 
+/* 按下修饰键列表 */
+function pressModifiers(libnut: LibnutModule, modifiers: ComputerModifier[]): void {
+  for (const item of modifiers) {
+    libnut.keyToggle(MODIFIER_NAMES[item], 'down')
+  }
+}
+
+/* 逆序释放修饰键列表 */
+function releaseModifiers(libnut: LibnutModule, modifiers: ComputerModifier[]): void {
+  for (const item of [...modifiers].reverse()) {
+    libnut.keyToggle(MODIFIER_NAMES[item], 'up')
+  }
+}
+
 /* 通过剪贴板粘贴文本并恢复原剪贴板，兼容中文 / 表情 / 换行并避免破坏输入法 */
-async function pasteText(nut: NutModule, text: string): Promise<void> {
+async function pasteText(libnut: LibnutModule, text: string): Promise<void> {
   /* 读取原剪贴板全部格式并原样恢复；读取失败时至少不阻断粘贴 */
   let backup: Electron.ClipboardItem[] = []
   try {
@@ -190,12 +274,12 @@ async function pasteText(nut: NutModule, text: string): Promise<void> {
     backup = []
   }
   await clipboard.writeText(text)
-  const modifier = process.platform === 'darwin' ? nut.Key.LeftSuper : nut.Key.LeftControl
+  const modifier = process.platform === 'darwin' ? 'meta' : 'control'
   try {
-    await sleep(40)
-    await nut.keyboard.pressKey(modifier, nut.Key.V)
-    await nut.keyboard.releaseKey(modifier, nut.Key.V)
-    await sleep(180)
+    await sleep(30)
+    libnut.keyToggle('v', 'down', [modifier])
+    libnut.keyToggle('v', 'up', [modifier])
+    await sleep(160)
   } finally {
     try {
       if (backup.length > 0) {
@@ -211,29 +295,29 @@ async function pasteText(nut: NutModule, text: string): Promise<void> {
 
 /* 预热原生输入模块：可用返回 true，缺依赖返回 false */
 export async function ensureInputEngine(): Promise<boolean> {
-  return (await loadNut()) !== null
+  return (await loadLibnut()) !== null
 }
 
 /* 读取全局光标位置；原生模块不可用返回 null */
 export async function getCursorPosition(): Promise<{ x: number; y: number } | null> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return null
   }
-  return nut.mouse.getPosition()
+  return libnut.getMousePos()
 }
 
-/* 移动光标到全局坐标 */
+/* 移动光标到全局坐标（显式 move 动作：保留光标在目标位置） */
 export async function moveMouse(x: number, y: number): Promise<boolean> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return false
   }
-  await nut.mouse.setPosition(new nut.Point(x, y))
+  libnut.moveMouse(x, y)
   return true
 }
 
-/* 点击全局坐标：支持按键、次数与修饰键 */
+/* 点击全局坐标：支持按键、次数与修饰键；完成后还原用户光标 */
 export async function clickMouse(
   x: number,
   y: number,
@@ -241,108 +325,118 @@ export async function clickMouse(
   count: number,
   modifiers: ComputerModifier[]
 ): Promise<boolean> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return false
   }
-  const { mouse, keyboard, Button } = nut
-  const buttonName = BUTTON_KEYS[button] ?? 'LEFT'
-  const targetButton = Button[buttonName]
-  const modKeys = modifiers.map((item) => modifierKey(nut, item))
-  await mouse.setPosition(new nut.Point(x, y))
-  if (modKeys.length > 0) {
-    await keyboard.pressKey(...modKeys)
-  }
+  const origin = safeCursorPoint(libnut)
+  const target = { x, y }
+  const buttonName = BUTTON_NAMES[button] ?? 'left'
   try {
-    if (count === 2) {
-      await mouse.doubleClick(targetButton)
-    } else if (count === 3) {
-      await mouse.doubleClick(targetButton)
-      await sleep(60)
-      await mouse.click(targetButton)
-    } else {
-      await mouse.click(targetButton)
+    libnut.moveMouse(x, y)
+    await sleep(CURSOR_SETTLE_MS)
+    pressModifiers(libnut, modifiers)
+    try {
+      if (count === 2) {
+        libnut.mouseClick(buttonName, true)
+      } else if (count === 3) {
+        libnut.mouseClick(buttonName, true)
+        await sleep(60)
+        libnut.mouseClick(buttonName)
+      } else {
+        libnut.mouseClick(buttonName)
+      }
+    } finally {
+      releaseModifiers(libnut, modifiers)
     }
   } finally {
-    if (modKeys.length > 0) {
-      await keyboard.releaseKey(...[...modKeys].reverse())
-    }
+    restoreCursor(libnut, origin, target)
   }
   return true
 }
 
-/* 按住左键从起点拖拽到终点 */
+/* 按住左键从起点拖拽到终点；完成后还原用户光标 */
 export async function dragMouse(
   from: { x: number; y: number },
   to: { x: number; y: number },
   durationMs: number
 ): Promise<boolean> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return false
   }
-  const { mouse, Button, Point } = nut
+  const origin = safeCursorPoint(libnut)
+  const lastPoint = { x: from.x, y: from.y }
   const steps = Math.max(2, Math.min(30, Math.round(durationMs / 20)))
-  await mouse.setPosition(new Point(from.x, from.y))
-  await mouse.pressButton(Button.LEFT)
   try {
-    for (let index = 1; index <= steps; index += 1) {
-      const ratio = index / steps
-      await mouse.setPosition(
-        new Point(
-          Math.round(from.x + (to.x - from.x) * ratio),
-          Math.round(from.y + (to.y - from.y) * ratio)
-        )
-      )
-      await sleep(durationMs / steps)
+    libnut.moveMouse(from.x, from.y)
+    await sleep(CURSOR_SETTLE_MS)
+    libnut.mouseToggle('down', 'left')
+    try {
+      for (let index = 1; index <= steps; index += 1) {
+        const ratio = index / steps
+        lastPoint.x = Math.round(from.x + (to.x - from.x) * ratio)
+        lastPoint.y = Math.round(from.y + (to.y - from.y) * ratio)
+        libnut.moveMouse(lastPoint.x, lastPoint.y)
+        await sleep(durationMs / steps)
+      }
+    } finally {
+      libnut.mouseToggle('up', 'left')
     }
   } finally {
-    await mouse.releaseButton(Button.LEFT)
+    restoreCursor(libnut, origin, lastPoint)
   }
   return true
 }
 
-/* 滚动鼠标：可选先移动到指定全局坐标 */
+/* 滚动鼠标：可选先移动到指定全局坐标，完成后还原用户光标 */
 export async function scrollMouse(
   direction: ComputerScrollDirection,
   amount: number,
   point?: { x: number; y: number }
 ): Promise<boolean> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return false
   }
-  const { mouse, Point } = nut
-  if (point) {
-    await mouse.setPosition(new Point(point.x, point.y))
-  }
-  if (direction === 'up') {
-    await mouse.scrollUp(amount)
-  } else if (direction === 'down') {
-    await mouse.scrollDown(amount)
-  } else if (direction === 'left') {
-    await mouse.scrollLeft(amount)
-  } else {
-    await mouse.scrollRight(amount)
+  const origin = point ? safeCursorPoint(libnut) : null
+  try {
+    if (point) {
+      libnut.moveMouse(point.x, point.y)
+      await sleep(CURSOR_SETTLE_MS)
+    }
+    if (direction === 'up') {
+      libnut.scrollMouse(0, amount)
+    } else if (direction === 'down') {
+      libnut.scrollMouse(0, -amount)
+    } else if (direction === 'left') {
+      libnut.scrollMouse(-amount, 0)
+    } else {
+      libnut.scrollMouse(amount, 0)
+    }
+  } finally {
+    if (point) {
+      restoreCursor(libnut, origin, point)
+    }
   }
   return true
 }
 
-/* 输入文本：纯 ASCII 分段键入，非 ASCII / 换行走剪贴板粘贴 */
+/* 输入文本：纯 ASCII 短文本走键盘事件，长文本 / 非 ASCII / 换行走剪贴板粘贴 */
 export async function typeText(text: string): Promise<boolean> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return false
   }
-  if (isSimpleAscii(text)) {
-    /* 长文本分段输入，每段间让出事件循环，避免阻塞主进程 */
-    const chunkSize = 400
+  if (isSimpleAscii(text) && text.length <= KEYBOARD_TYPE_MAX_LENGTH) {
+    /* 分段输入，每段间让出事件循环，避免长时间阻塞主进程 */
+    const chunkSize = 80
     for (let offset = 0; offset < text.length; offset += chunkSize) {
-      await nut.keyboard.type(text.slice(offset, offset + chunkSize))
+      libnut.typeString(text.slice(offset, offset + chunkSize))
       await sleep(1)
     }
   } else {
-    await pasteText(nut, text)
+    await pasteText(libnut, text)
   }
   return true
 }
@@ -351,20 +445,20 @@ export async function typeText(text: string): Promise<boolean> {
 export async function pressKeyChord(
   keys: string
 ): Promise<'ok' | 'invalid' | 'unsupported' | 'unavailable'> {
-  const nut = await loadNut()
-  if (!nut) {
+  const libnut = await loadLibnut()
+  if (!libnut) {
     return 'unavailable'
   }
   const chord = parseChord(keys)
   if (!chord) {
     return 'invalid'
   }
-  const mainKey = resolveKey(nut, chord.key)
+  const mainKey = resolveKeyName(chord.key)
   if (mainKey === null) {
     return 'unsupported'
   }
-  const modKeys = chord.modifiers.map((item) => modifierKey(nut, item))
-  await nut.keyboard.pressKey(...modKeys, mainKey)
-  await nut.keyboard.releaseKey(...[...modKeys, mainKey].reverse())
+  const modifierNames = chord.modifiers.map((item) => MODIFIER_NAMES[item])
+  libnut.keyToggle(mainKey, 'down', modifierNames)
+  libnut.keyToggle(mainKey, 'up', modifierNames)
   return 'ok'
 }

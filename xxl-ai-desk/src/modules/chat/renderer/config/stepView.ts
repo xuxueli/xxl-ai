@@ -51,6 +51,7 @@ export const STEP_VIEWS: Record<StepKind, StepViewMeta> = {
   computerDisplays: { titleKey: 'chat.tool.computerDisplays', icon: 'Monitor', chatVisible: true },
   computerScreenshot: { titleKey: 'chat.tool.computerScreenshot', icon: 'Camera', chatVisible: true },
   computerCursor: { titleKey: 'chat.tool.computerCursor', icon: 'Aim', chatVisible: true },
+  computerBatch: { titleKey: 'chat.tool.computerBatch', icon: 'Operation', chatVisible: true },
   computerClick: { titleKey: 'chat.tool.computerClick', icon: 'Pointer', chatVisible: true },
   computerMove: { titleKey: 'chat.tool.computerMove', icon: 'SetUp', chatVisible: true },
   computerKeyboard: { titleKey: 'chat.tool.computerKeyboard', icon: 'EditPen', chatVisible: true },

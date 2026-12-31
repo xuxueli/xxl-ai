@@ -3,4 +3,11 @@
  * @author xuxueli 2026-12-31
  */
 
-export { performComputerAction } from './computerService'
+export { performTrackedComputerAction } from './computerService'
+export {
+  disposeComputerOverlay,
+  hideAllComputerOverlays,
+  hideComputerOverlay,
+  setComputerOverlayAnchorWindowProvider,
+  setComputerOverlayStopHandler
+} from './overlayService'

@@ -84,7 +84,7 @@ export interface ComputerResult {
   screenshotId?: string
   /* 光标位置（目标显示器截图坐标） */
   cursor?: { x: number; y: number }
-  /* 截图（data:image/png;base64,...） */
+  /* 截图（data:image/jpeg;base64,...，极端情况回退 data:image/png;base64,...） */
   image?: string
   /* 截图实际像素尺寸（模型坐标空间） */
   imageWidth?: number

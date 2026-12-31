@@ -1,6 +1,6 @@
 <!--
   Session（对话管理）
-  按业务空间查看访客对话列表（Agent/标题/访客ID 过滤），点击行右侧抽屉查看消息明细
+  按业务空间查看访客对话列表（Agent/访客ID/标题 过滤），点击行右侧抽屉查看消息明细
 -->
 <template>
   <div class="app-container">
@@ -19,19 +19,19 @@
             <el-option v-for="a in agentOptions" :key="a.id" :label="a.name" :value="a.id" />
           </el-select>
         </el-form-item>
-        <el-form-item :label="t('business.session.sessionTitle')" prop="title">
+        <el-form-item :label="t('business.session.visitorId')" prop="visitorId">
           <el-input
-            v-model="queryParams.title"
-            :placeholder="t('common.inputPlaceholder', [t('business.session.sessionTitle')])"
+            v-model="queryParams.visitorId"
+            :placeholder="t('common.inputPlaceholder', [t('business.session.visitorId')])"
             clearable
             style="width: 200px"
             @keyup.enter="handleQuery"
           />
         </el-form-item>
-        <el-form-item :label="t('business.session.visitorId')" prop="visitorId">
+        <el-form-item :label="t('business.session.sessionTitle')" prop="title">
           <el-input
-            v-model="queryParams.visitorId"
-            :placeholder="t('common.inputPlaceholder', [t('business.session.visitorId')])"
+            v-model="queryParams.title"
+            :placeholder="t('common.inputPlaceholder', [t('business.session.sessionTitle')])"
             clearable
             style="width: 200px"
             @keyup.enter="handleQuery"
@@ -58,14 +58,14 @@
         <el-table-column type="selection" width="45" align="center" />
         <el-table-column :label="t('common.id')" align="center" prop="id" min-width="80" />
         <el-table-column :label="t('business.session.agent')" align="left" prop="agentName" min-width="160" :show-overflow-tooltip="true" />
-        <el-table-column :label="t('business.session.sessionTitle')" align="left" prop="title" min-width="220" :show-overflow-tooltip="true" />
         <el-table-column
           :label="t('business.session.visitorId')"
-          align="center"
+          align="left"
           prop="visitorId"
           min-width="160"
           :show-overflow-tooltip="true"
         />
+        <el-table-column :label="t('business.session.sessionTitle')" align="left" prop="title" min-width="220" :show-overflow-tooltip="true" />
         <el-table-column :label="t('common.addTime')" align="center" prop="addTime" min-width="180" />
         <el-table-column :label="t('common.updateTime')" align="center" prop="updateTime" min-width="180" />
         <el-table-column :label="t('common.operation')" align="center" min-width="180" class-name="small-padding fixed-width">

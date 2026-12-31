@@ -51,7 +51,7 @@
         <el-table-column :label="t('business.memory.agent')" align="left" prop="agentName" min-width="160" :show-overflow-tooltip="true" />
         <el-table-column
           :label="t('business.memory.visitorId')"
-          align="center"
+          align="left"
           prop="visitorId"
           min-width="160"
           :show-overflow-tooltip="true"

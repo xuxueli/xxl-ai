@@ -97,6 +97,7 @@
       "computerDisplays": "查看显示器",
       "computerScreenshot": "桌面截图",
       "computerCursor": "读取光标位置",
+      "computerBatch": "批量操作桌面",
       "computerClick": "点击桌面",
       "computerMove": "移动光标",
       "computerKeyboard": "桌面输入与按键",

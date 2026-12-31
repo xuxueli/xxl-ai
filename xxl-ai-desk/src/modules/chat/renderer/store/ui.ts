@@ -12,8 +12,8 @@ export interface ChatUiState {
   draft: string
   /* 待发送附件（仅下一条消息生效） */
   attachments: WorkspaceFile[]
-  /* 消息区滚动位置 */
-  scrollTop: number
+  /* 消息区滚动位置（null 表示尚未记录，与「停在顶部 scrollTop=0」区分） */
+  scrollTop: number | null
   /* 最近更新时间 */
   updateTime: number
   /* 持久化结构版本 */
@@ -28,7 +28,7 @@ function createState(): ChatUiState {
   return {
     draft: '',
     attachments: [],
-    scrollTop: 0,
+    scrollTop: null,
     updateTime: Date.now(),
     version: STORAGE_VERSION
   }
@@ -61,7 +61,7 @@ const storage = createSessionScopedStorage<ChatUiState>({
     return {
       draft: typeof parsed.draft === 'string' ? parsed.draft : '',
       attachments: attachmentsOf(parsed.attachments),
-      scrollTop: Number.isFinite(parsed.scrollTop) ? Number(parsed.scrollTop) : 0,
+      scrollTop: typeof parsed.scrollTop === 'number' && Number.isFinite(parsed.scrollTop) ? parsed.scrollTop : null,
       updateTime: Number(parsed.updateTime) || Date.now(),
       version: STORAGE_VERSION
     }

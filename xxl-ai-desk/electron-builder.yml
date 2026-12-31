@@ -34,6 +34,10 @@ files:
   - '!**/*.pdb'
   # 编译原生模块用的 C++ 头文件，运行期不加载（含依赖内嵌套副本）
   - '!**/node_modules/node-addon-api/**'
+  # libnut 原生包只保留 build/Release 下的运行时二进制：构建期 ninja / 链接产物不加载
+  - '!node_modules/@nut-tree-fork/libnut-*/build/Release/*.{lib,exp}'
+  - '!node_modules/@nut-tree-fork/libnut-*/build/{.ninja_deps,.ninja_log,build.ninja}'
+  - '!node_modules/@nut-tree-fork/libnut-*/build/Release/obj/**'
   # @google/genai 在 Node 下只走 dist/node 入口；dist 根与 web 变体是浏览器/多运行时产物
   - '!node_modules/@google/genai/dist/{index.cjs,index.mjs}'
   - '!node_modules/@google/genai/dist/web/**'
