@@ -755,6 +755,44 @@ function parseRaw(data: string): RawMessage | null {
   }
 }
 
+/* 观测请求体中的图片占位：剥离图片 base64，避免历史截图随每步请求重复落库 */
+const IMAGE_TRACE_PLACEHOLDER = '[image omitted]'
+
+/*
+ * 净化落库的模型请求体：仅替换 messages 中 image 块的 base64，保留类型与 MIME，
+ * 与开发者模式开关统一在 llm_data 构造处处理；解析失败时保留原文避免丢观测数据。
+ */
+function sanitizeTraceRequest(request: unknown): string {
+  if (typeof request !== 'string' || !request) {
+    return ''
+  }
+  try {
+    const payload = JSON.parse(request) as { messages?: unknown }
+    if (!payload || !Array.isArray(payload.messages)) {
+      return request
+    }
+    const messages = payload.messages.map((message) => {
+      const record = message as { content?: unknown } | null
+      if (!record || !Array.isArray(record.content)) {
+        return message
+      }
+      if (!record.content.some((part) => (part as { type?: string } | null)?.type === 'image')) {
+        return message
+      }
+      return {
+        ...record,
+        content: record.content.map((part) => {
+          const block = part as { type?: string } | null
+          return block?.type === 'image' ? { ...block, data: IMAGE_TRACE_PLACEHOLDER } : part
+        })
+      }
+    })
+    return JSON.stringify({ ...payload, messages })
+  } catch {
+    return request
+  }
+}
+
 /* 状态归一 */
 function statusOfData(role: string, data: string): MessageStatus | '' {
   if (role !== 'assistant') {
@@ -859,13 +897,13 @@ function upsertModelEvent(
     delete (responseRaw as Record<string, unknown>).requestTrace
   }
   const response = responseRaw ? JSON.stringify(responseRaw) : message.data
-  /* 观测属性 request 体积大：仅开发者模式开启时存储，关闭时置空 */
+  /* 观测属性 request 体积大：仅开发者模式开启时存储并剥离图片 base64，关闭时置空 */
   const developerMode = getSettings().developerMode
   const llmData = JSON.stringify({
     providerId: Number(trace?.providerId) || 0,
     modelId: typeof trace?.modelId === 'string' ? trace.modelId : '',
     httpStatus: Number(trace?.httpStatus) || 0,
-    request: developerMode && typeof trace?.request === 'string' ? trace.request : '',
+    request: developerMode ? sanitizeTraceRequest(trace?.request) : '',
     response,
     contextWindow: Number(trace?.contextWindow) || 0,
     contextBreakdown: trace?.contextBreakdown ?? null
