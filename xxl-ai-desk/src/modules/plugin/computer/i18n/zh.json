@@ -54,7 +54,7 @@
       "needDrag": "drag 需要提供 from_x / from_y / to_x / to_y 坐标",
       "textRequired": "type 的 text 不能为空",
       "textTooLong": "type 的 text 过长（上限 20000 字符）",
-      "operateHint": "下一步坐标动作请使用本次返回的 screenshot_id 与新截图坐标；click / drag / scroll 直接传坐标即可，无需先 move；确定性连续动作（如点击后输入并回车）可用 steps 批量 1~5 步一次完成，仅首步支持坐标动作。"
+      "operateHint": "下一步坐标动作请使用本次返回的 screenshot_id 与新截图坐标；click / drag / scroll 直接传坐标即可，无需先 move；表单填写等确定性连续动作可用 steps 批量 1~5 步一次完成（各步共用同一 screenshot_id，可包含多次坐标动作），只返回一次最终截图。"
     },
     "point": {
       "invalid": "坐标必须是有效数字",
@@ -62,7 +62,6 @@
     },
     "batch": {
       "invalidSteps": "请提供 action，或用 steps 提供 1~{0} 个批量动作",
-      "coordinateOnlyFirst": "批量动作仅首个步骤支持 move / click / drag / scroll 坐标动作，后续步骤仅支持 type / key / wait",
       "stepFailed": "第 {0} 步执行失败：{1}"
     }
   }

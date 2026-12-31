@@ -28,7 +28,7 @@ import { disposeAllGitWatch } from '@modules/toolPanel/git/main'
 import { abortTurn, disposeRuntime } from '@modules/harness'
 import {
   disposeComputerOverlay,
-  setComputerOverlayAnchorWindowProvider,
+  setComputerOverlayWindowProvider,
   setComputerOverlayStopHandler
 } from '@modules/plugin/computer/main'
 import { disposeScheduleScheduler, startScheduleScheduler } from '@modules/schedule/main'
@@ -117,7 +117,7 @@ async function bootstrap(): Promise<void> {
       void abortTurn(sessionId)
     })
     /* 浮层锚定主窗口，定位到会话区域右上角 */
-    setComputerOverlayAnchorWindowProvider(() => mainWindow)
+    setComputerOverlayWindowProvider(() => mainWindow)
 
     /*
      * 内嵌浏览器（<webview> guest）：把「新窗口」请求转成渲染层的新标签页。

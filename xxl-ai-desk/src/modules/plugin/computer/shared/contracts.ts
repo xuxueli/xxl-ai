@@ -69,6 +69,8 @@ export type ComputerAction =
     } /* 滚动（amount 为步数；带 x/y 时必须绑定 screenshotId） */
   | { type: 'type'; text: string } /* 输入文本（非 ASCII 走剪贴板粘贴并恢复） */
   | { type: 'key'; keys: string } /* 按键或组合键（如 ctrl+shift+t） */
+  | { type: 'wait'; durationMs: number } /* 批量步骤内等待 */
+  | { type: 'batch'; steps: ComputerAction[] } /* 一次观察内顺序执行多步，坐标动作共用同一 screenshot_id 并在结束后统一失效 */
 
 /* 桌面动作结果：ok=false 时 error 为可读原因 */
 export interface ComputerResult {
@@ -91,5 +93,16 @@ export interface ComputerResult {
   imageHeight?: number
 }
 
+/* 操作状态浮层渲染层状态：活跃会话集合与急停快捷键展示文本 */
+export interface ComputerOverlayState {
+  /* 正在执行桌面操控的会话 id 列表 */
+  sessions: number[]
+  /* 急停快捷键展示文本（未注册成功时为空串） */
+  shortcut: string
+}
+
 /* 截图最长边上限（像素）：对齐主流多模态模型图像限制，先缩放再由模型观察 */
 export const COMPUTER_SCREENSHOT_MAX_EDGE = 1568
+
+/* 批量动作上限：一次调用内最多顺序执行的动作数 */
+export const COMPUTER_BATCH_MAX_STEPS = 5

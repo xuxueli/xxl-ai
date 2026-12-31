@@ -40,9 +40,9 @@
   --desk-border-soft: color-mix(in srgb, var(--theme-border) 55%, transparent);
   /* 导航分组间隔线：仅掺入少量三级文本色，保持可见但不过重 */
   --desk-divider: color-mix(in srgb, var(--theme-border) 88%, var(--theme-text-tertiary));
-  /* 输入控件 hover / focus 边框：只掺入少量品牌色，避免黑白主题下主色偏黑形成黑框 */
+  /* 输入控件 hover / focus 边框：只掺入少量品牌色，避免中性主题主色偏黑形成黑框 */
   --desk-input-border-hover: color-mix(in srgb, var(--theme-brand) 25%, var(--theme-border));
-  --desk-input-border-focus: var(--theme-brand);
+  --desk-input-border-focus: color-mix(in srgb, var(--theme-brand) 30%, var(--theme-border));
 
   /* 文本 */
   --desk-text: var(--theme-text);
@@ -61,8 +61,8 @@
   --desk-primary-soft: color-mix(in srgb, var(--theme-brand) 9%, transparent);
   --desk-selected-bg: color-mix(in srgb, var(--theme-brand) 15%, transparent);
   --desk-primary-contrast: var(--theme-brand-contrast);
-  /* 聚焦光晕：用于容器级焦点（聊天输入框、可交互卡片），标准输入框只用 1px 品牌描边 */
-  --desk-focus-ring: 0 0 0 2px color-mix(in srgb, var(--theme-brand) 12%, transparent);
+  /* 聚焦光晕：用于容器级焦点（聊天输入框、可交互卡片），柔和大范围扩散替代深色硬边 */
+  --desk-focus-ring: 0 0 0 3px color-mix(in srgb, var(--theme-brand) 10%, transparent);
   /* 键盘焦点外环：按钮 / 菜单项等通用交互元素 */
   --desk-focus-outline: 2px solid color-mix(in srgb, var(--theme-brand) 60%, transparent);
 

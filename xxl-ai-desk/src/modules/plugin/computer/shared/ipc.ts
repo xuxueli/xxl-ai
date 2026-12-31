@@ -5,5 +5,8 @@
 
 export const COMPUTER_IPC = {
   permissionStatus: 'desk:computer:permission-status',
-  openPermissionSettings: 'desk:computer:open-permission-settings'
+  openPermissionSettings: 'desk:computer:open-permission-settings',
+  overlayState: 'desk:computer:overlay-state',
+  overlayStateGet: 'desk:computer:overlay-state-get',
+  overlayStop: 'desk:computer:overlay-stop'
 } as const

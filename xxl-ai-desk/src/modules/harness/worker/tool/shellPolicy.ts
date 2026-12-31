@@ -1,8 +1,10 @@
 /*
  * 终端命令策略：危险命令识别与越界写入解析（纯函数，便于单测与复用）。
  *   - 危险命令：命中即拒绝，覆盖删根 / 格式化 / 提权 / 远端脚本直执行等；
- *   - 越界写入：只识别「写入用途」的静态路径——重定向目标、cd / pushd 作用域、
- *     写类命令的文件操作数、显式输出参数；读取操作数全局放行，不参与审批；
+ *   - 越界写入：只识别「写入用途」的静态路径——重定向目标、写类命令的文件操作数、
+ *     显式输出参数；读取操作数全局放行，不参与审批；
+ *   - cd / pushd 只更新作用域目录：切换后相对路径按新目录解析，仅在出现「写入用途」
+ *     路径且越界时才触发审批（纯读取命令不审批，不靠只读命令白名单判断）；
  *   - 代码文本（heredoc 正文、sed 地址表达式、正则、注释、URL）不是路径；
  *   - 动态展开（$VAR / 命令替换）不参与判定；
  *   - 无害设备路径（/dev/null 等）与卷根目录（/、C:\）不算越界写入目标。
@@ -56,6 +58,9 @@ const WRITE_DEST_COMMANDS = new Set(['cp', 'mv', 'ln', 'install', 'rsync', 'ditt
 
 /* 就地改写类命令：带 -i / --in-place 时文件操作数都是写入目标 */
 const IN_PLACE_COMMANDS = new Set(['sed', 'perl', 'ruby', 'gsed'])
+
+/* find 的写副作用参数：-delete 删除文件，-exec / -ok 及其变体可执行任意写命令 */
+const FIND_WRITE_FLAGS = new Set(['-delete', '-exec', '-execdir', '-ok', '-okdir'])
 
 /* 是否为无害设备路径（仅标准输入 / 输出 / 错误三个文件描述符，避免放行任意 fd） */
 function isHarmlessDevice(absPath: string): boolean {
@@ -287,6 +292,10 @@ function looksLikePath(value: string): boolean {
   if (isAddressExpression(value)) {
     return false
   }
+  /* sed 替换表达式（s/a/b/、y/a/b/）是脚本文本，不是路径 */
+  if (/^[sy]\/[^/\n]*\/[^/\n]*\/[A-Za-z]*$/.test(value)) {
+    return false
+  }
   /* 句首斜杠紧跟空白属于正文，不是路径 */
   if (/^[~/]+\s/.test(value)) {
     return false
@@ -295,8 +304,8 @@ function looksLikePath(value: string): boolean {
   return value.length <= 512
 }
 
-/* 把 token 解析为绝对路径；非静态路径（命令替换 / 变量展开）返回空串 */
-function absoluteToken(rootDir: string, token: string): string {
+/* 把 token 解析为绝对路径（相对路径基于当前作用域目录）；非静态路径（命令替换 / 变量展开）返回空串 */
+function absoluteToken(cwd: string, token: string): string {
   const value = token.replace(/^['"]|['"]$/g, '')
   if (!value || /\$|`/.test(value) || !looksLikePath(value)) {
     return ''
@@ -307,27 +316,25 @@ function absoluteToken(rootDir: string, token: string): string {
   if (isAbsolute(value)) {
     return value
   }
-  /* 含分隔符的相对路径同样解析：覆盖 ../ 与 ./../../ 等越界写法 */
-  if (value.includes('/')) {
-    return resolve(rootDir, value)
-  }
-  return ''
+  /* 相对路径（含裸文件名与 ../）一律按当前作用域解析：裸文件名在作用域位于项目外时同样是越界目标 */
+  return resolve(cwd, value)
 }
 
 /*
  * 识别命令中「写入」项目目录之外的静态路径：
  *   - 重定向目标（>）与显式输出参数（--output / of=）；
- *   - cd / pushd 目标：切换作用域后相对路径不再落在项目内；
- *   - 写类命令的文件操作数（删除 / 创建 / 复制 / 就地改写）。
+ *   - 写类命令的文件操作数（删除 / 创建 / 复制 / 就地改写）；
+ *   - cd / pushd 只更新作用域目录：作用域在项目外时，后续相对路径按新目录解析后再判越界。
  * 读取操作数全局放行，不参与判定；返回去重后的全部命中。
  */
 export function findOutsideWriteTargets(command: string, rootDir: string): string[] {
   const hits = new Set<string>()
+  let cwd = rootDir
   const check = (token: string | undefined): void => {
     if (!token) {
       return
     }
-    const abs = absoluteToken(rootDir, token)
+    const abs = absoluteToken(cwd, token)
     /* 无害设备路径（/dev/null 等）与卷根目录（/、C:\）不产生越界命中 */
     if (!abs || isHarmlessDevice(abs) || isVolumeRoot(abs)) {
       return
@@ -361,9 +368,17 @@ export function findOutsideWriteTargets(command: string, rootDir: string): strin
         check(token.slice(equal + 1))
       }
     }
-    /* cd / pushd 切换作用域：其后的相对写入不再落在项目内，仍需审批 */
+    /* cd / pushd 只更新作用域目录：无参数等同回到家目录，无法静态解析的目标（- / 动态展开）保持原作用域 */
     if (commandName === 'cd' || commandName === 'pushd') {
-      check(tokens[1])
+      const target = tokens[1]
+      if (target && target !== '-') {
+        const next = absoluteToken(cwd, target)
+        if (next) {
+          cwd = next
+        }
+      } else if (target === undefined) {
+        cwd = homedir()
+      }
       continue
     }
     /* 文件操作数：跳过参数、重定向目标与输出参数值 */
@@ -378,6 +393,16 @@ export function findOutsideWriteTargets(command: string, rootDir: string): strin
         continue
       }
       operands.push(token)
+    }
+    /* find 带写副作用参数（-delete / -exec 等）：起始搜索路径即写入范围，按作用域判定 */
+    if (commandName === 'find' && tokens.slice(1).some((token) => FIND_WRITE_FLAGS.has(token))) {
+      const searchPaths: string[] = []
+      for (let index = 1; index < tokens.length && !tokens[index].startsWith('-'); index += 1) {
+        searchPaths.push(tokens[index])
+      }
+      const targets = searchPaths.length > 0 ? searchPaths : ['.']
+      targets.forEach(check)
+      continue
     }
     /* 删除 / 创建 / 改属性 / 就地改写 / find -delete：全部操作数都是写入目标 */
     const writesAll =

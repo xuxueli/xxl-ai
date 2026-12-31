@@ -8,6 +8,6 @@ export {
   disposeComputerOverlay,
   hideAllComputerOverlays,
   hideComputerOverlay,
-  setComputerOverlayAnchorWindowProvider,
+  setComputerOverlayWindowProvider,
   setComputerOverlayStopHandler
 } from './overlayService'

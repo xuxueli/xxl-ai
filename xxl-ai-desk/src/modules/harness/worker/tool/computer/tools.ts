@@ -19,6 +19,7 @@ import {
   type ToolContext,
   type ToolEntry
 } from '../toolkit'
+import { COMPUTER_BATCH_MAX_STEPS } from '@modules/plugin/computer/shared'
 import type {
   ComputerAction,
   ComputerDisplayInfo,
@@ -197,10 +198,6 @@ interface ComputerOperateArgs extends Partial<ComputerOperateStep> {
   steps?: ComputerOperateStep[]
 }
 
-/* 批量动作上限与步骤间隔（毫秒）：限制一次往返内的动作数量，步骤间让 UI 事件落地 */
-const MAX_BATCH_STEPS = 5
-const BATCH_STEP_GAP_MS = 20
-
 /* 合法修饰键集合 */
 const MODIFIER_VALUES: ComputerModifier[] = ['control', 'shift', 'alt', 'meta']
 
@@ -312,22 +309,18 @@ function buildOperateAction(
   return { error: tr(context, 'computer.action.unsupported', [String(action)]) }
 }
 
-/* 批量步骤预处理结果：等待在工具层执行，其余动作交主进程执行 */
-type PreparedOperateStep =
-  | { kind: 'wait'; ms: number }
-  | { kind: 'action'; action: ComputerAction }
-
-/* 预处理并校验批量步骤：坐标动作只能在首步，后续仅允许 type / key / wait */
-function prepareOperateSteps(
+/* 预处理并校验批量步骤：统一整理为一次 batch 主进程动作 */
+function prepareBatchSteps(
   context: ToolContext,
   args: ComputerOperateArgs,
   steps: ComputerOperateStep[]
-): { steps: PreparedOperateStep[] } | { error: string } {
-  if (steps.length === 0 || steps.length > MAX_BATCH_STEPS) {
-    return { error: tr(context, 'computer.batch.invalidSteps', [String(MAX_BATCH_STEPS)]) }
+): { steps: ComputerAction[] } | { error: string } {
+  if (steps.length === 0 || steps.length > COMPUTER_BATCH_MAX_STEPS) {
+    return {
+      error: tr(context, 'computer.batch.invalidSteps', [String(COMPUTER_BATCH_MAX_STEPS)])
+    }
   }
-  const coordinateActions = new Set(['move', 'click', 'drag', 'scroll'])
-  const prepared: PreparedOperateStep[] = []
+  const actions: ComputerAction[] = []
   for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index]
     if (!step || !step.action) {
@@ -338,15 +331,12 @@ function prepareOperateSteps(
         ])
       }
     }
-    if (index > 0 && coordinateActions.has(step.action)) {
-      return { error: tr(context, 'computer.batch.coordinateOnlyFirst') }
-    }
     if (step.action === 'wait') {
       const ms = Math.min(Math.max(Math.round(step.duration_ms ?? 1000), 50), 10000)
-      prepared.push({ kind: 'wait', ms })
+      actions.push({ type: 'wait', durationMs: ms })
       continue
     }
-    /* 批量首步允许继承顶层 screenshot_id，减少模型重复字段 */
+    /* 批量步骤共用同一 screenshot_id；允许顶层统一传入，减少模型重复字段 */
     const built = buildOperateAction(context, {
       ...step,
       screenshot_id: step.screenshot_id ?? args.screenshot_id
@@ -356,44 +346,9 @@ function prepareOperateSteps(
         error: tr(context, 'computer.batch.stepFailed', [String(index + 1), built.error])
       }
     }
-    prepared.push({ kind: 'action', action: built.action })
+    actions.push(built.action)
   }
-  return { steps: prepared }
-}
-
-/* 顺序执行批量步骤：步骤间留出事件落地间隔，返回摘要与实际目标显示器 */
-async function runOperateSteps(
-  context: ToolContext,
-  steps: PreparedOperateStep[],
-  signal: AbortSignal | undefined
-): Promise<{ summaries: string[]; lastDisplay?: number } | { error: string }> {
-  const summaries: string[] = []
-  let lastDisplay: number | undefined
-  for (let index = 0; index < steps.length; index += 1) {
-    const item = steps[index]
-    if (item.kind === 'wait') {
-      await waitWithAbort(item.ms, signal, tr(context, 'runtime.abortNote'))
-      summaries.push(tr(context, 'computer.action.waited', [String(item.ms)]))
-    } else {
-      const result = await runComputerAction(context, item.action)
-      if (!result.ok) {
-        return {
-          error: tr(context, 'computer.batch.stepFailed', [
-            String(index + 1),
-            result.error || tr(context, 'computer.action.failed', [String(item.action.type)])
-          ])
-        }
-      }
-      summaries.push(result.summary || tr(context, 'computer.action.done'))
-      if (result.display?.index) {
-        lastDisplay = result.display.index
-      }
-    }
-    if (index < steps.length - 1) {
-      await waitWithAbort(BATCH_STEP_GAP_MS, signal, tr(context, 'runtime.abortNote'))
-    }
-  }
-  return { summaries, lastDisplay }
+  return { steps: actions }
 }
 
 /* 动作稳定后截图并组装最终工具结果 */
@@ -464,8 +419,8 @@ function createComputerOperateTool(Schema: SchemaBuilder, context: ToolContext):
     label: '操作桌面',
     description: describe(
       context,
-      '操作本机桌面。坐标动作使用 computer_read 最新截图返回的图片像素坐标，必须携带对应的 screenshot_id（旧截图在上次操作后立即失效）：click 直接点击指定坐标（无需先 move；button 支持 left/right/middle，count 1~3，modifiers 支持 control/shift/alt/meta）；drag 拖拽；scroll 滚动；move 仅用于悬停；type 输入文字；key 按组合键；wait 等待 duration_ms。单动作用 action；确定性连续动作可用 steps 批量 1~5 步（仅首步支持坐标动作，后续仅支持 type / key / wait），只返回最终截图。默认动作稳定后返回带新 screenshot_id 的最新截图（capture=false 可关闭），下一步必须使用新 screenshot_id。',
-      'Operate the local desktop. Coordinate actions use pixel coordinates from the latest computer_read screenshot and MUST pass its screenshot_id (older screenshots become stale after any action): click clicks at the given coordinates (no prior move needed; button left/right/middle, count 1-3, modifiers control/shift/alt/meta); drag drags; scroll scrolls; move only hovers; type types text; key presses a key or chord; wait pauses for duration_ms. Use action for a single action; deterministic sequences can use steps to batch 1-5 actions (only the first may be a coordinate action; later steps are limited to type / key / wait) and return only the final screenshot. A fresh screenshot with a new screenshot_id is returned after the action settles by default (disable with capture=false), and the next step must use the new screenshot_id.'
+      '操作本机桌面。坐标动作使用 computer_read 最新截图返回的图片像素坐标，必须携带对应的 screenshot_id（动作完成后旧截图立即失效）：click 直接点击指定坐标（无需先 move；button 支持 left/right/middle，count 1~3，modifiers 支持 control/shift/alt/meta）；drag 拖拽；scroll 滚动；move 仅用于悬停；type 输入文字；key 按组合键；wait 等待 duration_ms。单动作用 action；表单填写等确定性连续动作可用 steps 批量 1~5 步一次完成（各步共用同一 screenshot_id，可包含多次坐标动作，例如 click 输入框 → type → click 下一项 → key 回车），只返回最终一次截图。默认返回带新 screenshot_id 的最新截图（capture=false 可关闭），下一步必须使用新 screenshot_id。',
+      'Operate the local desktop. Coordinate actions use pixel coordinates from the latest computer_read screenshot and MUST pass its screenshot_id (older screenshots become stale after the action): click clicks at the given coordinates (no prior move needed; button left/right/middle, count 1-3, modifiers control/shift/alt/meta); drag drags; scroll scrolls; move only hovers; type types text; key presses a key or chord; wait pauses for duration_ms. Use action for a single action; deterministic sequences such as filling a form can use steps to batch 1-5 actions in one call (all steps share the same screenshot_id and may include multiple coordinate actions, e.g. click field -> type -> click next field -> key enter), returning only one final screenshot. A fresh screenshot with a new screenshot_id is returned by default (disable with capture=false), and the next step must use the new screenshot_id.'
     ),
     parameters: Schema.obj({
       action: Schema.opt(Schema.oneOf(actionValues, { description: `${actionDescription}（单动作）` })),
@@ -476,7 +431,7 @@ function createComputerOperateTool(Schema: SchemaBuilder, context: ToolContext):
       steps: Schema.opt(
         Schema.arr(Schema.obj(stepFields), {
           description:
-            '批量动作 1~5 步（与 action 二选一）：按顺序执行，仅首步支持坐标动作，后续仅支持 type / key / wait，结束后只返回一次截图'
+            '批量动作 1~5 步（与 action 二选一）：按顺序执行，各步共用同一 screenshot_id，可包含多次坐标动作，结束后只返回一次截图'
         })
       ),
       capture: Schema.opt(Schema.bool({ description: '动作完成后是否返回最新截图，默认 true' })),
@@ -491,24 +446,27 @@ function createComputerOperateTool(Schema: SchemaBuilder, context: ToolContext):
       const settleMs = Math.min(Math.max(Math.round(args.settle_ms ?? 150), 0), 2000)
       const steps = Array.isArray(args.steps) ? args.steps : null
 
-      /* 批量动作：校验全部步骤后再顺序执行，最终统一截图一次 */
+      /* 批量动作：一次下发给主进程按序执行，共用截图令牌并最终统一截图一次 */
       if (steps) {
-        const prepared = prepareOperateSteps(context, args, steps)
+        const prepared = prepareBatchSteps(context, args, steps)
         if ('error' in prepared) {
           return toolError(prepared.error)
         }
-        const executed = await runOperateSteps(context, prepared.steps, signal)
-        if ('error' in executed) {
-          return toolError(executed.error)
+        const result = await runComputerAction(context, {
+          type: 'batch',
+          steps: prepared.steps
+        })
+        if (!result.ok) {
+          return toolError(result.error || tr(context, 'computer.action.done'))
         }
-        const summary = executed.summaries.join('\n')
+        const summary = result.summary || tr(context, 'computer.action.done')
         if (!capture) {
           return text(summary, { screenshot: false, screenshotUnavailable: false })
         }
         return finishOperateResult(
           context,
           summary,
-          executed.lastDisplay ?? args.display,
+          result.display?.index ?? args.display,
           settleMs,
           signal
         )
@@ -516,7 +474,7 @@ function createComputerOperateTool(Schema: SchemaBuilder, context: ToolContext):
 
       const action = args.action
       if (!action) {
-        return toolError(tr(context, 'computer.batch.invalidSteps', [String(MAX_BATCH_STEPS)]))
+        return toolError(tr(context, 'computer.batch.invalidSteps', [String(COMPUTER_BATCH_MAX_STEPS)]))
       }
       if (action === 'wait') {
         const ms = Math.min(Math.max(Math.round(args.duration_ms ?? 1000), 50), 10000)

@@ -32,6 +32,7 @@ import {
   typeText
 } from './inputService'
 import { beginComputerAction, endComputerAction } from './overlayService'
+import { COMPUTER_BATCH_MAX_STEPS } from '../shared'
 import type { ComputerAction, ComputerResult } from '../shared'
 
 /* 光标所在显示器与截图坐标（读取失败时不阻断主操作结果） */
@@ -63,9 +64,94 @@ export async function performTrackedComputerAction(
   }
 }
 
-/* 执行桌面动作 */
+/* 批量动作步骤间隔（毫秒） */
+const BATCH_STEP_GAP_MS = 20
+
+/* 批量允许的步骤类型 */
+const BATCH_STEP_TYPES = new Set(['move', 'click', 'drag', 'scroll', 'type', 'key', 'wait'])
+
+/* 普通等待（批量步骤间隔与批量内 wait 用） */
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/* 执行桌面动作：异常统一转为可读错误结果 */
 export async function performComputerAction(action: ComputerAction): Promise<ComputerResult> {
   try {
+    return await performComputerActionInternal(action, false)
+  } catch (error) {
+    return {
+      ok: false,
+      error: t('computer.action.failed', [(error as Error).message || String(error)])
+    }
+  }
+}
+
+/* 执行单步 / 批量动作：preserveScreenshot 为 true 时批量内暂不使截图失效 */
+async function performComputerActionInternal(
+  action: ComputerAction,
+  preserveScreenshot: boolean
+): Promise<ComputerResult> {
+    /* 批量内等待 */
+    if (action.type === 'wait') {
+      const ms = Math.min(Math.max(Math.round(action.durationMs), 50), 10000)
+      await waitMs(ms)
+      return { ok: true, summary: t('computer.action.waited', [String(ms)]) }
+    }
+
+    /* 批量动作：共用同一 screenshot_id 顺序执行，全部步骤结束后统一使截图失效 */
+    if (action.type === 'batch') {
+      const steps = Array.isArray(action.steps) ? action.steps : []
+      if (steps.length === 0 || steps.length > COMPUTER_BATCH_MAX_STEPS) {
+        return {
+          ok: false,
+          error: t('computer.batch.invalidSteps', [String(COMPUTER_BATCH_MAX_STEPS)])
+        }
+      }
+      const summaries: string[] = []
+      let lastDisplay: ComputerResult['display']
+      for (let index = 0; index < steps.length; index += 1) {
+        const step = steps[index]
+        if (!BATCH_STEP_TYPES.has(step.type)) {
+          return {
+            ok: false,
+            error: t('computer.batch.stepFailed', [
+              String(index + 1),
+              t('computer.action.unsupported', [step.type])
+            ])
+          }
+        }
+        let result: ComputerResult
+        try {
+          result = await performComputerActionInternal(step, true)
+        } catch (error) {
+          result = {
+            ok: false,
+            error: t('computer.action.failed', [(error as Error).message || String(error)])
+          }
+        }
+        if (!result.ok) {
+          invalidateAllScreenshots()
+          return {
+            ok: false,
+            error: t('computer.batch.stepFailed', [
+              String(index + 1),
+              result.error || t('computer.action.failed', [String(step.type)])
+            ])
+          }
+        }
+        summaries.push(result.summary || t('computer.action.done'))
+        if (result.display) {
+          lastDisplay = result.display
+        }
+        if (index < steps.length - 1) {
+          await waitMs(BATCH_STEP_GAP_MS)
+        }
+      }
+      invalidateAllScreenshots()
+      return { ok: true, display: lastDisplay, summary: summaries.join('\n') }
+    }
+
     /* 显示器枚举 */
     if (action.type === 'displays') {
       const displays = listDisplayInfos()
@@ -142,7 +228,9 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
         if (!(await moveMouse(target.globalX, target.globalY))) {
           return { ok: false, error: t('computer.action.nativeUnavailable') }
         }
-        invalidateScreenshot(target.screenshotId)
+        if (!preserveScreenshot) {
+          invalidateScreenshot(target.screenshotId)
+        }
         return {
           ok: true,
           display: target.display,
@@ -165,7 +253,9 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
         if (!clicked) {
           return { ok: false, error: t('computer.action.nativeUnavailable') }
         }
-        invalidateScreenshot(target.screenshotId)
+        if (!preserveScreenshot) {
+          invalidateScreenshot(target.screenshotId)
+        }
         return {
           ok: true,
           display: target.display,
@@ -194,7 +284,9 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
         if (!dragged) {
           return { ok: false, error: t('computer.action.nativeUnavailable') }
         }
-        invalidateScreenshot(from.screenshotId)
+        if (!preserveScreenshot) {
+          invalidateScreenshot(from.screenshotId)
+        }
         return {
           ok: true,
           display: from.display,
@@ -239,10 +331,12 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
         if (!(await scrollMouse(action.direction, amount, globalPoint))) {
           return { ok: false, error: t('computer.action.nativeUnavailable') }
         }
-        if (screenshotId) {
-          invalidateScreenshot(screenshotId)
-        } else {
-          invalidateAllScreenshots()
+        if (!preserveScreenshot) {
+          if (screenshotId) {
+            invalidateScreenshot(screenshotId)
+          } else {
+            invalidateAllScreenshots()
+          }
         }
         return {
           ok: true,
@@ -260,7 +354,9 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
         if (!(await typeText(action.text))) {
           return { ok: false, error: t('computer.action.nativeUnavailable') }
         }
-        invalidateAllScreenshots()
+        if (!preserveScreenshot) {
+          invalidateAllScreenshots()
+        }
         return {
           ok: true,
           ...(await cursorResultField()),
@@ -278,7 +374,9 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
         if (result === 'unsupported') {
           return { ok: false, error: t('computer.action.keyUnsupported', [action.keys]) }
         }
-        invalidateAllScreenshots()
+        if (!preserveScreenshot) {
+          invalidateAllScreenshots()
+        }
         return {
           ok: true,
           ...(await cursorResultField()),
@@ -293,10 +391,4 @@ export async function performComputerAction(action: ComputerAction): Promise<Com
           ])
         }
     }
-  } catch (error) {
-    return {
-      ok: false,
-      error: t('computer.action.failed', [(error as Error).message || String(error)])
-    }
-  }
 }

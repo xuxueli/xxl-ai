@@ -138,11 +138,16 @@ defineExpose({ focus })
   pointer-events: auto;
   transition:
     border-color 0.2s,
-    background-color 0.2s;
+    background-color 0.2s,
+    box-shadow 0.2s;
 
   &:focus-within {
     background: var(--ac-surface);
-    border-color: var(--el-color-primary);
+    /* 只掺入少量品牌色 + 柔和大范围光晕，避免聚焦态出现生硬深色描边 */
+    border-color: color-mix(in srgb, var(--el-color-primary) 30%, var(--ac-input-border));
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--el-color-primary) 10%, transparent),
+      var(--ac-shadow);
   }
 }
 

@@ -11,6 +11,7 @@ import ChatComposer from '@modules/chat/renderer/components/ChatComposer.vue'
 import InteractionPanel from '@modules/chat/renderer/components/interaction/InteractionPanel.vue'
 import ChatEmptyExtras from '@modules/chat/renderer/components/ChatEmptyExtras.vue'
 import EmptyState from '@modules/chat/renderer/components/EmptyState.vue'
+import { ComputerOverlay } from '@modules/plugin/computer/renderer'
 import { useSettingsStore } from '@modules/settings/settings/renderer'
 import { useChatStore } from '@modules/chat/renderer'
 import { useProviderStore } from '@modules/settings/provider/renderer'
@@ -372,6 +373,9 @@ async function onRemoveMessage(message: { id: number }): Promise<void> {
 
     <!-- 会话内搜索：⌘/Ctrl+F 唤起，右上角浮动 -->
     <ChatSearchBox :messages="messages" :container="scrollRef" :active="props.active" />
+
+    <!-- 电脑操控状态浮层：会话区域右上角，仅当前会话操控桌面时展示 -->
+    <ComputerOverlay :session-id="props.sessionId" />
   </div>
 </template>
 

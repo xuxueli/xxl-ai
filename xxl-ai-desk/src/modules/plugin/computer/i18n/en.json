@@ -54,7 +54,7 @@
       "needDrag": "drag requires from_x / from_y / to_x / to_y coordinates",
       "textRequired": "type text cannot be empty",
       "textTooLong": "type text is too long (max 20000 characters)",
-      "operateHint": "Use the returned screenshot_id and new screenshot coordinates for the next coordinate action; pass coordinates directly for click / drag / scroll without a prior move; deterministic consecutive actions (e.g. click then type and enter) can be batched in 1-5 steps with only the first step using coordinates."
+      "operateHint": "Use the returned screenshot_id and new screenshot coordinates for the next coordinate action; pass coordinates directly for click / drag / scroll without a prior move; deterministic sequences such as filling a form can be batched in 1-5 steps (all steps share the same screenshot_id and may include multiple coordinate actions), returning only one final screenshot."
     },
     "point": {
       "invalid": "Coordinates must be valid numbers",
@@ -62,7 +62,6 @@
     },
     "batch": {
       "invalidSteps": "Provide action, or steps with 1-{0} batched actions",
-      "coordinateOnlyFirst": "In a batch only the first step may be a move / click / drag / scroll coordinate action; later steps are limited to type / key / wait",
       "stepFailed": "Step {0} failed: {1}"
     }
   }
