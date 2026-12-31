@@ -2,7 +2,8 @@
  * 对话流式 composable：SSE 事件解析 + 断线自动续传 + 主动终止
  *
  * 发送/续传均返回可读流 reader，由本模块统一按 `CHAT_STREAM_EVENT` 解析，
- * 中断时携带 msgId + lastEventId 持续自动续传（退避封顶 3s），不主动终止后端生成；用户主动终止时不再续传。
+ * 中断时携带 msgId + lastEventId 持续自动续传（退避封顶 3s），不主动终止后端生成；用户主动终止时不再续传；
+ * 支持页面恢复可见 / 网络恢复时主动触发重连。
  */
 import modal from '@/utils/modal'
 import { chatApi } from '../api'
@@ -56,8 +57,10 @@ interface ChatStreamState {
 export function useChatStream() {
   /** 是否已被用户主动终止（终止后不再自动续传） */
   let stopped = false
-  /** 当前流的取消控制器（终止时中断 fetch） */
+  /** 当前连接的取消控制器（终止 / 重连时中断 fetch） */
   let controller: AbortController | null = null
+  /** 主动重连触发器：存在进行中的流时，中断挂起连接并立即续传 */
+  let activeReconnect: (() => void) | null = null
 
   /**
    * 发送消息并流式接收：打开流 → 解析并自动续传
@@ -79,7 +82,7 @@ export function useChatStream() {
     if (!reader) {
       throw new Error('empty stream')
     }
-    return streamWithResume(reader, {}, handlers, () => stopped, controller.signal)
+    return runStream(reader, {}, handlers)
   }
 
   /**
@@ -88,10 +91,7 @@ export function useChatStream() {
   async function resumeMessage(msgId: number, handlers: ChatStreamHandlers): Promise<ChatStreamResult> {
     if (!msgId) return 'timeout'
     stopped = false
-    controller = new AbortController()
-    const reader = await chatApi.resumeStream(msgId, undefined, controller.signal)
-    if (!reader) return 'timeout'
-    return streamWithResume(reader, { msgId }, handlers, () => stopped, controller.signal)
+    return runStream(null, { msgId }, handlers)
   }
 
   /**
@@ -103,58 +103,98 @@ export function useChatStream() {
     controller = null
   }
 
-  return { sendMessage, resumeMessage, stopMessage }
-}
+  /**
+   * 主动触发重连：页面恢复可见 / 网络恢复时中断挂起连接并立即续传
+   */
+  function reconnect() {
+    activeReconnect?.()
+  }
 
-/**
- * 读取流并断线自动续传：正常结束（done/error 终态事件）返回；中断则携 msgId + lastEventId 持续续传（退避封顶 3s）
- *
- * @param initialReader 初始流（发送或续传获得）
- * @param state         流状态（stream 事件回填 msgId，内容事件推进 lastEventId）
- * @param handlers      事件回调集合（思考 / 正文 / 工具 / 提示 / 终态等）
- * @param isStopped     是否已被用户主动终止（终止即不再续传）
- * @param signal        取消信号（终止时中断 fetch）
- */
-async function streamWithResume(
-  initialReader: ReadableStreamDefaultReader<Uint8Array> | null,
-  state: ChatStreamState,
-  handlers: ChatStreamHandlers,
-  isStopped: () => boolean,
-  signal: AbortSignal
-): Promise<ChatStreamResult> {
-  let reader = initialReader
-  let attempts = 0
-  while (true) {
-    if (isStopped()) return 'stopped'
-    if (reader) {
-      let terminal: ChatStreamResult | null = null
-      try {
-        terminal = await readStream(reader, handlers, state)
-      } catch (e) {
-        // 网络中断：进入续传分支
-        terminal = null
-      }
-      if (terminal) {
-        // 正常终态：释放读锁，避免残留连接占用浏览器并发
-        void reader.cancel().catch(() => {})
-        return terminal
-      }
-      if (isStopped()) return 'stopped'
-      reader = null
+  /**
+   * 读取流并断线自动续传：正常结束（done/error 终态事件）返回；中断则携 msgId + lastEventId 持续续传（退避封顶 3s）
+   *
+   * @param initialReader 初始流（发送获得；续传时为空，由循环发起首次续传并重试）
+   * @param state         流状态（stream 事件回填 msgId，内容事件推进 lastEventId）
+   * @param handlers      事件回调集合（思考 / 正文 / 工具 / 提示 / 终态等）
+   */
+  async function runStream(
+    initialReader: ReadableStreamDefaultReader<Uint8Array> | null,
+    state: ChatStreamState,
+    handlers: ChatStreamHandlers
+  ): Promise<ChatStreamResult> {
+    let reader = initialReader
+    let attempts = 0
+    /** 退避等待的唤醒函数：主动重连时立即结束等待 */
+    let wakeSleep: (() => void) | null = null
+    /** 需要立即建立连接（首次续传或主动重连） */
+    let immediate = initialReader == null
+    /** 主动重连标记：中断挂起连接并立即续传 */
+    let reconnectRequested = false
+    const reconnectHandler = () => {
+      reconnectRequested = true
+      attempts = 0
+      controller?.abort()
+      wakeSleep?.()
     }
-    // 未拿到流标识（请求未被受理）无法续传，交由调用方以 DB 状态为准
-    if (!state.msgId) return 'timeout'
-    attempts++
-    await new Promise((resolve) => setTimeout(resolve, Math.min(500 * attempts, 3000)))
-    if (isStopped()) return 'stopped'
+    activeReconnect = reconnectHandler
     try {
-      reader = await chatApi.resumeStream(state.msgId, state.lastEventId, signal)
-    } catch (e) {
-      // 续传失败（断网/服务不可用）：下一轮继续退避重试
-      reader = null
+      while (true) {
+        if (stopped) return 'stopped'
+        if (reader) {
+          let terminal: ChatStreamResult | null = null
+          try {
+            terminal = await readStream(reader, handlers, state)
+          } catch {
+            // 网络中断 / 读超时：彻底中断旧连接后进入续传分支
+            controller?.abort()
+            terminal = null
+          }
+          if (terminal) {
+            // 正常终态：释放读锁，避免残留连接占用浏览器并发
+            void reader.cancel().catch(() => {})
+            return terminal
+          }
+          if (stopped) return 'stopped'
+          reader = null
+        }
+        // 未拿到流标识（请求未被受理）无法续传，交由调用方以 DB 状态为准
+        if (!state.msgId) return 'timeout'
+        if (!immediate && !reconnectRequested) {
+          attempts++
+          await new Promise<void>((resolve) => {
+            const timer = window.setTimeout(() => {
+              wakeSleep = null
+              resolve()
+            }, Math.min(500 * attempts, 3000))
+            wakeSleep = () => {
+              window.clearTimeout(timer)
+              resolve()
+            }
+          })
+          wakeSleep = null
+        }
+        immediate = false
+        reconnectRequested = false
+        if (stopped) return 'stopped'
+        try {
+          controller = new AbortController()
+          reader = await chatApi.resumeStream(state.msgId, state.lastEventId, controller.signal)
+          if (reader) attempts = 0
+        } catch {
+          // 续传失败（断网/服务不可用）：下一轮继续退避重试
+          reader = null
+        }
+      }
+    } finally {
+      if (activeReconnect === reconnectHandler) activeReconnect = null
     }
   }
+
+  return { sendMessage, resumeMessage, stopMessage, reconnect }
 }
+
+/** 单次读取空闲超时（毫秒）：服务端每 5s 发送 ping 心跳，超时视为连接挂起或断开 */
+const READ_IDLE_TIMEOUT_MILLIS = 15000
 
 /**
  * 流式读取：按 SSE 事件解析（stream=流标识，thinking=思考过程，message=回复内容，retry=失败重试提示，
@@ -233,7 +273,16 @@ async function readStream(
   }
 
   while (true) {
-    const { done, value } = await reader.read()
+    // 读空闲超时看门狗：连接挂起（半开连接 / 页面挂起恢复）时主动抛错，交由续传循环重连
+    let idleTimer: number | undefined
+    const { done, value } = await Promise.race([
+      reader.read(),
+      new Promise<never>((_, reject) => {
+        idleTimer = window.setTimeout(() => reject(new Error('stream read timeout')), READ_IDLE_TIMEOUT_MILLIS)
+      })
+    ]).finally(() => {
+      if (idleTimer !== undefined) window.clearTimeout(idleTimer)
+    })
     if (done) break
     buffer += decoder.decode(value, { stream: true })
     // 按 SSE 行切分（兼容 \r\n / \r / \n），末尾不完整行留在 buffer 下次拼接

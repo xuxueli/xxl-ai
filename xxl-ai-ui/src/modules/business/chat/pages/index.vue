@@ -175,7 +175,7 @@ import { copyText } from '@/utils/clipboard'
 import { useFullscreen } from '@vueuse/core'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
-const { sendMessage, resumeMessage, stopMessage } = useChatStream()
+const { sendMessage, resumeMessage, stopMessage, reconnect } = useChatStream()
 
 /** 公开页主题：与管理端隔离，页面内可切换深浅色 */
 const { dark: chatThemeDark, toggleMode: toggleChatTheme } = useChatTheme()
@@ -532,6 +532,15 @@ function createStreamHandlers(message: ChatMessage, token: number): ChatStreamHa
   }
 }
 
+/** 当前会话存在可续传的生成中消息时，恢复 SSE 续传（连接失败 / 未拿到流标识的兜底） */
+function resumePending(sessionId: number): boolean {
+  if (currentSessionId.value !== sessionId) return false
+  const pending = messages.value.find((m) => m.role === 'assistant' && m.pending && m.id != null)
+  if (!pending) return false
+  void resumeGenerating(pending)
+  return true
+}
+
 /**
  * 续传生成中的助手消息：从结果流起点重放全部增量，按原顺序重建执行过程
  */
@@ -559,7 +568,11 @@ async function resumeGenerating(msg: ChatMessage) {
     // 续传异常：保留已重放内容
   } finally {
     if (activeToken === token) await followBottom()
-    if (sessionId != null) stopReconcile(sessionId)
+    // 仍有生成中消息（异常退出）时保留对账收敛，避免停在无流跟踪状态
+    if (sessionId != null && activeToken === token
+      && !messages.value.some((m) => m.role === 'assistant' && m.pending)) {
+      stopReconcile(sessionId)
+    }
     // 续传结束：若该会话存在排队消息，继续自动发送
     if (sessionId != null) void drainQueue(sessionId)
   }
@@ -710,6 +723,8 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
   await jumpToBottom()
 
   let ok = true
+  /** 已重新挂载续传：由 resumeGenerating 接管对账与队列消费 */
+  let resumed = false
   try {
     const outcome = await sendMessage(
       { uuid: uuid.value, visitorId: visitorId.value, sessionId, content, attachments: files },
@@ -717,8 +732,9 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
     )
     if (activeToken !== token) return ok
     if (outcome === 'timeout') {
-      // 未取得流标识等极端情况：以数据库为准回读，不终止后端生成
+      // 未取得流标识等极端情况：以数据库为准回读；仍有生成中消息则重新挂载续传
       await reloadMessages()
+      resumed = resumePending(sessionId)
     } else if (outcome === 'done' || outcome === 'error') {
       // 终态以数据库为准（含完成/失败/截断状态与用量）
       await reloadMessages()
@@ -729,14 +745,25 @@ async function dispatchRound(content: string, files: SessionAttachment[] = []): 
   } catch (e) {
     ok = false
     if (activeToken === token) {
-      modal.msgError(t('business.chat.sendFail'))
-      await reloadMessages()
+      try {
+        await reloadMessages()
+      } catch {
+        // 离线等导致回读失败：保留本地消息，后续恢复后由对账收敛
+      }
+      resumed = resumePending(sessionId)
+      if (!resumed) {
+        modal.msgError(t('business.chat.sendFail'))
+      } else {
+        ok = true
+      }
     }
   } finally {
-    stopReconcile(sessionId)
-    // 本轮结束：成功则继续消费队列，失败则清空，避免自动续跑
-    if (ok) void drainQueue(sessionId)
-    else clearQueue(sessionId)
+    if (!resumed) {
+      stopReconcile(sessionId)
+      // 本轮结束：成功则继续消费队列，失败则清空，避免自动续跑
+      if (ok) void drainQueue(sessionId)
+      else clearQueue(sessionId)
+    }
   }
   return ok
 }
@@ -842,11 +869,27 @@ function removeMessage(msg: ChatMessage) {
 
 // ---------------------- 页面生命周期 ----------------------
 
+/** 页面恢复可见 / 网络恢复 / bfcache 恢复：触发当前挂起流立即重连续传 */
+function handleStreamReconnect() {
+  if (!navigator.onLine) return
+  reconnect()
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') handleStreamReconnect()
+}
+
 onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  window.addEventListener('online', handleStreamReconnect)
+  window.addEventListener('pageshow', handleStreamReconnect)
   void init()
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  window.removeEventListener('online', handleStreamReconnect)
+  window.removeEventListener('pageshow', handleStreamReconnect)
   statusRefreshDisposed.value = true
   stopStatusRefresh()
   stopReconcile()
