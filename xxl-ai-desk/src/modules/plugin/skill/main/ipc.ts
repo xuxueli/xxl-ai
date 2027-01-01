@@ -23,9 +23,7 @@ import { discoverSkillDetail, discoverSkills, installDiscoveredSkill } from './d
 import { cancelGithubSkills, inspectGithubSkills, installGithubSkill } from './github'
 
 export function registerSkillIpc(ipc: IpcContext): void {
-  ipc.handle(SKILL_IPC.list, () =>
-    listSkills().map((skill) => ({ ...skill, agentCount: countAgentsBySkillId(skill.id) }))
-  )
+  ipc.handle(SKILL_IPC.list, () => listSkills())
   ipc.handle(SKILL_IPC.detail, (_event, id: string) => getSkillDetail(id))
   ipc.handle(SKILL_IPC.content, (_event, id: string, offset: number) => getSkillContent(id, offset))
   ipc.handle(SKILL_IPC.importDir, async () => {

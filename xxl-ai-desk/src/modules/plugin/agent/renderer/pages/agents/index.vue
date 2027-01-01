@@ -151,15 +151,6 @@ function toolCount(tools: AgentDTO['tools']): number {
                   <el-button text type="danger" disabled>{{ t('common.delete') }}</el-button>
                 </span>
               </DeskTooltip>
-              <DeskTooltip
-                v-else-if="row.sessionCount > 0"
-                :content="t('agent.inUseUndeletable')"
-                placement="top"
-              >
-                <span>
-                  <el-button text type="danger" disabled>{{ t('common.delete') }}</el-button>
-                </span>
-              </DeskTooltip>
               <el-button v-else text type="danger" @click="onDelete(row)">
                 {{ t('common.delete') }}
               </el-button>

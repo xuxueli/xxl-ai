@@ -8,7 +8,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useMcpStore } from '@modules/plugin/mcp/renderer'
 import { ipcErrorMessage } from '@modules/common/renderer/utils/ipcError'
 import { t } from '@modules/common/renderer/i18n'
-import { DeskEmpty, DeskTooltip } from '@modules/common/renderer/components'
+import { DeskEmpty } from '@modules/common/renderer/components'
 import type { McpDTO } from '@modules/plugin/mcp/shared'
 
 const emit = defineEmits<{
@@ -157,16 +157,7 @@ async function onDelete(row: McpDTO): Promise<void> {
             <el-button text type="primary" @click="emit('edit', row)">
               {{ t('common.edit') }}
             </el-button>
-            <DeskTooltip
-              v-if="row.agentCount > 0"
-              :content="t('runtime.error.mcpInUse', [row.agentCount])"
-              placement="top"
-            >
-              <span>
-                <el-button text type="danger" disabled>{{ t('common.delete') }}</el-button>
-              </span>
-            </DeskTooltip>
-            <el-button v-else text type="danger" @click="onDelete(row)">
+            <el-button text type="danger" @click="onDelete(row)">
               {{ t('common.delete') }}
             </el-button>
           </div>

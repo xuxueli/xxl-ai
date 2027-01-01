@@ -45,7 +45,6 @@
     "delete": "Delete Agent",
     "deleteConfirm": "Delete Agent \"{0}\"?",
     "builtinUndeletable": "The default Agent cannot be deleted",
-    "inUseUndeletable": "This Agent is used by sessions and cannot be deleted",
     "avatar": {
       "assistant": "Assistant",
       "coder": "Coding Assistant",

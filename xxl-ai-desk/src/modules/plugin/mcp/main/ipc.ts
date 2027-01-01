@@ -12,9 +12,7 @@ import { discoverMcp, discoverMcpDetail, listMcpCategories } from './discover'
 import { countAgentsByMcpId } from '@modules/plugin/agent/main'
 
 export function registerMcpIpc(ipc: IpcContext): void {
-  ipc.handle(MCP_IPC.list, () =>
-    listMcps().map((mcp) => ({ ...mcp, agentCount: countAgentsByMcpId(mcp.id) }))
-  )
+  ipc.handle(MCP_IPC.list, () => listMcps())
   ipc.handle(MCP_IPC.save, (_event, dto) => saveMcp(dto))
   ipc.handle(MCP_IPC.remove, (_event, id: number) => {
     const agentCount = countAgentsByMcpId(id)
