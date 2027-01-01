@@ -23,6 +23,7 @@ import com.xxl.tool.core.StringTool;
 import com.xxl.tool.response.PageModel;
 import com.xxl.tool.response.Response;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
@@ -51,6 +52,9 @@ public class ScheduleServiceImpl implements ScheduleService {
     @Lazy
     @Resource
     private ScheduleDispatchTool scheduleDispatchTool;
+
+    @Value("${xxl-ai.schedule.max-tasks-per-scope:100}")
+    private int maxTasksPerScope; /* 单个访客 × Agent 下最多任务数（可配置） */
 
     // ==================== 管理端 ====================
 
@@ -94,10 +98,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (error != null) {
             return Response.ofFail(error);
         }
-        if (scheduledTaskMapper.countByScope(form.getAgentId(), form.getVisitorId().trim())
-                >= ScheduleConstant.MAX_TASKS_PER_SCOPE) {
-            return Response.ofFail(I18nUtil.getString("schedule_error_task_limit")
-                    .replace("{0}", String.valueOf(ScheduleConstant.MAX_TASKS_PER_SCOPE)));
+        String limitError = taskLimitError(form.getAgentId(), form.getVisitorId().trim());
+        if (limitError != null) {
+            return Response.ofFail(limitError);
         }
         ScheduledTask task = buildEntity(form, null);
         scheduledTaskMapper.insert(task);
@@ -255,6 +258,17 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     /**
+     * 校验单个访客 × Agent 的任务数量上限，超出返回错误文案
+     */
+    private String taskLimitError(long agentId, String visitorId) {
+        if (scheduledTaskMapper.countByScope(agentId, visitorId) >= maxTasksPerScope) {
+            return I18nUtil.getString("schedule_error_task_limit")
+                    .replace("{0}", String.valueOf(maxTasksPerScope));
+        }
+        return null;
+    }
+
+    /**
      * 用户端新增任务，归属由服务端按 Agent + visitorId 覆盖
      */
     @Override
@@ -274,9 +288,9 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (error != null) {
             return Response.ofFail(error);
         }
-        if (scheduledTaskMapper.countByScope(agent.getId(), vid) >= ScheduleConstant.MAX_TASKS_PER_SCOPE) {
-            return Response.ofFail(I18nUtil.getString("schedule_error_task_limit")
-                    .replace("{0}", String.valueOf(ScheduleConstant.MAX_TASKS_PER_SCOPE)));
+        String limitError = taskLimitError(agent.getId(), vid);
+        if (limitError != null) {
+            return Response.ofFail(limitError);
         }
         ScheduledTask task = buildEntity(form, null);
         scheduledTaskMapper.insert(task);
