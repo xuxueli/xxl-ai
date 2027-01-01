@@ -2304,7 +2304,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 6、【性能】会话操作性能提升：会话清理时，会话session/event等全部清理，注意清理性能（现在清理速度太慢）；
 - 7、【体验】文件面板优化：多媒体文件如图片/视频/音乐，支持预览查看；文件及目录操作兼容手机端；
 
-### v2.2.0 Release Notes[ING]
+### v2.2.0 Release Notes[2026-01-02]
 
 **【本地版（Desk 桌面端）】**
 
