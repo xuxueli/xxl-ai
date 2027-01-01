@@ -39,4 +39,4 @@ export {
   saveSessionContextUsage,
   setSessionMetricsSink
 } from './metricsService'
-export { clearAllEventRequests, purgeExpiredEventPayloads } from './eventService'
+export { cleanupEventRequests } from './eventService'

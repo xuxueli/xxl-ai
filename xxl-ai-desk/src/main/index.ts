@@ -7,10 +7,9 @@ import { BROWSER_IPC } from '@modules/toolPanel/browser/shared'
 import { getCacheDir, getDataDir } from '@modules/common/main/config/paths'
 import { initDatabaseFromModules } from '@main/db'
 import type { DatabaseInitResult } from '@modules/common/main/db'
-import { reclaimDatabaseSpaceIfNeeded } from '@modules/common/main/db'
 import { setMainLanguage } from '@modules/common/main/i18n'
 import { getBrandingAssets, getSettings } from '@modules/settings/settings/main'
-import { clearAllEventRequests, purgeExpiredEventPayloads } from '@modules/chat/main'
+import { cleanupEventRequests } from '@modules/chat/main'
 import { registerIpc } from '@main/ipc'
 import { cleanupGithubArchiveTemps } from '@modules/plugin/skill/main'
 import { ensureSeedProviders } from '@modules/settings/provider/main'
@@ -97,13 +96,8 @@ async function bootstrap(): Promise<void> {
     if (database.recovered) {
       await showDatabaseRecoveryNotice(database)
     }
-    /* 清理过期模型通讯记录；开发者模式关闭时清空历史请求体 */
-    purgeExpiredEventPayloads()
-    if (!getSettings().developerMode) {
-      clearAllEventRequests()
-    }
-    /* 重启检测数据库容量：超过阈值时执行增量回收 */
-    reclaimDatabaseSpaceIfNeeded()
+    /* 异步清理请求体并压缩数据库：关闭开发者模式或超过 100MB 阈值时执行 */
+    cleanupEventRequests()
     cleanupGithubArchiveTemps()
     ensureSeedProviders()
     /* 供应商就绪后补齐示例定时任务的默认模型 */

@@ -28,7 +28,7 @@ import { registerObservationIpc } from '@modules/toolPanel/observation/main/ipc'
 import { registerScheduleIpc } from '@modules/schedule/main/ipc'
 import { registerBotIpc } from '@modules/appCenter/apps/bot/main/ipc'
 import { registerTranslateIpc } from '@modules/appCenter/apps/translate/main/ipc'
-import { clearAllEventRequests, countSessionsByAgents } from '@modules/chat/main'
+import { cleanupEventRequests, countSessionsByAgents } from '@modules/chat/main'
 import { configureHarnessRuntime } from './harnessWiring'
 
 /* 注册全部 IPC 处理器 */
@@ -39,8 +39,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerPlatformIpc(ipc)
   registerComputerIpc(ipc)
   registerAppCenterIpc(ipc)
-  /* 关闭开发者模式后置空历史观测请求体 */
-  registerSettingsIpc(ipc, { onDeveloperModeDisabled: clearAllEventRequests })
+  /* 关闭开发者模式后异步清空历史观测请求体并 VACUUM */
+  registerSettingsIpc(ipc, { onDeveloperModeDisabled: cleanupEventRequests })
   /* Agent 删除保护与会话占用统计由会话域提供，避免 agent 反向依赖 chat */
   registerAgentIpc(ipc, { countSessionsByAgents })
   registerProviderIpc(ipc)

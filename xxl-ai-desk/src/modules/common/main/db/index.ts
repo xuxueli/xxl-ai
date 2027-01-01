@@ -85,18 +85,17 @@ export function getDb(): BetterSQLite3Database {
   return database
 }
 
+export function isDatabaseSizeOverThreshold(thresholdBytes: number = DATABASE_RECLAIM_THRESHOLD_BYTES): boolean {
+  try {
+    return statSync(getDbFile()).size > thresholdBytes
+  } catch {
+    return false
+  }
+}
+
 /* 检测数据库文件容量：超过阈值时执行增量回收，释放空闲页 */
 export function reclaimDatabaseSpaceIfNeeded(): void {
-  if (!sqlite) {
-    return
-  }
-  let fileSize = 0
-  try {
-    fileSize = statSync(getDbFile()).size
-  } catch {
-    return
-  }
-  if (fileSize <= DATABASE_RECLAIM_THRESHOLD_BYTES) {
+  if (!sqlite || !isDatabaseSizeOverThreshold()) {
     return
   }
   const freePages = Number(sqlite.pragma('freelist_count', { simple: true })) || 0

@@ -1,72 +1,56 @@
 /*
- * 会话事件生命周期：清理仅用于观测的请求体。
- *   - llm_data.response / tool_data 是历史重建来源，永久保留；
- *   - 仅清理 llm_data.request，降低长期存储体积。
- * @author xuxueli 2026-12-06
+ * 会话观测请求体清理：关闭开发者模式或重启时按占用阈值异步清理并压缩数据库。
+ *   - 仅清理 llm_data.request，保留 response / tool_data 以支持历史重建；
+ *   - 清理与 VACUUM 在独立 Worker 线程执行，不阻塞主进程。
+ * @author xuxueli 2027-01-01
  */
 
-import { and, eq, lt, sql } from 'drizzle-orm'
-import { getDb } from '@modules/common/main/db'
-import { messageEventTable } from '@modules/chat/main/schema'
+import { Worker } from 'node:worker_threads'
+import { join } from 'node:path'
+import log from 'electron-log/main'
+import { getDbFile } from '@modules/common/main/config/paths'
+import { isDatabaseSizeOverThreshold } from '@modules/common/main/db'
+import { getSettings } from '@modules/settings/settings/main'
 
-/* 请求体保留天数 */
-const REQUEST_PAYLOAD_RETENTION_DAYS = 7
+/* 清理触发阈值：开发者模式开启时数据库超过 100MB 才压缩清理 */
+const CLEANUP_THRESHOLD_BYTES = 100 * 1024 * 1024
 
-/* 安全解析 JSON */
-function parseJson<T>(value: string): T | null {
-  try {
-    return JSON.parse(value) as T
-  } catch {
-    return null
-  }
-}
+/* 清理任务串行执行，执行期间的重复触发合并为一次 */
+let cleanupRunning = false
+let cleanupPending = false
 
-type EventRow = typeof messageEventTable.$inferSelect
-
-/* 清空指定模型事件的请求体，保留响应与工具结果 */
-function clearRequestPayloads(rows: EventRow[]): void {
-  const db = getDb()
-  const now = new Date().toISOString()
-  for (const row of rows) {
-    const llm = parseJson<Record<string, unknown>>(row.llmData)
-    if (!llm?.request) {
-      continue
+/* 启动清理 Worker：逐条清理请求体 + VACUUM，全程在独立线程执行不阻塞主进程 */
+function startCleanupWorker(): void {
+  cleanupRunning = true
+  const worker = new Worker(join(__dirname, 'chat/eventCleanupWorker.js'), {
+    workerData: { dbFile: getDbFile() }
+  })
+  /* 清理任务不阻止应用退出 */
+  worker.unref()
+  worker.once('error', (error: unknown) => {
+    log.warn(`事件请求体清理失败: ${error instanceof Error ? error.message : String(error)}`)
+  })
+  worker.once('exit', (code) => {
+    cleanupRunning = false
+    if (code !== 0) {
+      log.warn(`事件请求体清理 Worker 异常退出: code=${code}`)
     }
-    db.update(messageEventTable)
-      .set({
-        llmData: JSON.stringify({ ...llm, request: '' }),
-        updateTime: now
-      })
-      .where(eq(messageEventTable.id, row.id))
-      .run()
+    if (cleanupPending) {
+      cleanupPending = false
+      startCleanupWorker()
+    }
+  })
+}
+
+/* 统一清理入口：关闭开发者模式直接执行；开发者模式开启时数据库超阈值才执行 */
+export function cleanupEventRequests(): void {
+  const developerMode = getSettings().developerMode
+  if (developerMode && !isDatabaseSizeOverThreshold(CLEANUP_THRESHOLD_BYTES)) {
+    return
   }
-}
-
-/* 清理过期模型请求体：响应与工具结果必须保留，保证历史可重建 */
-export function purgeExpiredEventPayloads(): void {
-  const cutoff = new Date(
-    Date.now() - REQUEST_PAYLOAD_RETENTION_DAYS * 24 * 60 * 60 * 1000
-  ).toISOString()
-  const rows = getDb()
-    .select()
-    .from(messageEventTable)
-    .where(and(eq(messageEventTable.eventType, 'model'), lt(messageEventTable.addTime, cutoff)))
-    .all()
-  clearRequestPayloads(rows)
-}
-
-/* 关闭开发者模式时清空历史请求体，避免观测数据继续占用存储 */
-export function clearAllEventRequests(): void {
-  /* 只取仍含非空请求体的行，清理后再次启动不再读取大字段 */
-  const rows = getDb()
-    .select()
-    .from(messageEventTable)
-    .where(
-      and(
-        eq(messageEventTable.eventType, 'model'),
-        sql`${messageEventTable.llmData} NOT LIKE '%"request":""%'`
-      )
-    )
-    .all()
-  clearRequestPayloads(rows)
+  if (cleanupRunning) {
+    cleanupPending = true
+    return
+  }
+  startCleanupWorker()
 }

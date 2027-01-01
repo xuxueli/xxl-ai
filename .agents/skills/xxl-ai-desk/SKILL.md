@@ -316,7 +316,7 @@ modules/{module}/
 历史重建：
 
 - 用户消息来自 `desk_message`；助手响应与工具结果来自 `desk_message_event`；`llm_data.response` 存 Pi 原始 assistant 消息，历史直接复用原始响应。
-- `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有 `llm_data.request` 可清理：仅开发者模式开启时存储并剥离图片 base64，关闭时置空，关闭开发者模式与启动时（开发者模式关闭）由 `eventService#clearAllEventRequests` 清空历史请求体，另有保留期清理。
+- `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有 `llm_data.request` 可清理：仅开发者模式开启时存储并剥离图片 base64，关闭时置空；关闭开发者模式与软件重启由 `eventService#cleanupEventRequests` 统一触发清理（开发者模式关闭直接执行，开发者模式开启时数据库文件 >100MB 才执行），清理与 `VACUUM` 在 `chat/main/eventCleanupWorker` 异步执行，不阻塞主进程。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`；摘要游标使用持久化消息 ID，`listHistoryMessagesAfter` 按消息 ID 取增量。
 - 历史窗口：`HISTORY_MAX_MESSAGES=50`、`HISTORY_MAX_CHARS=120000`，剔除 `thinking` 与悬空 `toolCall`，起点对齐真实用户消息；有摘要时保留全部增量且不做字符裁剪。
 - 会话摘要触发：上下文使用率 ≥80% / 距上次摘要真实用户轮次 ≥20；转录上限 60000 字符、摘要上限 3000 字符（Prompt 软目标 1500 字）；长期记忆上限 3000 字符（Prompt 软目标 1500 字）；超长统一经 `common/shared/markdownClip.ts#clipMarkdown` 按行边界安全裁剪（代码围栏自愈、剥离尾部空标题）。
@@ -325,7 +325,7 @@ modules/{module}/
 ### 4.4 数据与级联（硬）
 
 - `schema.ts` / `ddl.ts` 成对同步，`src/main/db.ts` 聚合 DDL 与种子；启动时用内存库生成期望结构校验旧库，缺列 / 结构不兼容或打开失败时备份旧库后删除重建，不做字段级迁移；重建后尝试从备份恢复供应商与模型配置（`settings/provider/main/providerService.ts` 以只读连接读取备份）。
-- SQLite 存储优化：启用 `auto_vacuum = INCREMENTAL`（已有库非 INCREMENTAL 需执行一次 `VACUUM` 生效）、`journal_mode = WAL`、`journal_size_limit = 32MB`；启动与删除会话后，数据库主文件超过 256MB 时按 `freelist_count` 执行增量回收（`common/main/db#reclaimDatabaseSpaceIfNeeded`）。
+- SQLite 存储优化：启用 `auto_vacuum = INCREMENTAL`（已有库非 INCREMENTAL 需执行一次 `VACUUM` 生效）、`journal_mode = WAL`、`journal_size_limit = 32MB`；删除会话后，数据库主文件超过 256MB 时按 `freelist_count` 执行增量回收（`common/main/db#reclaimDatabaseSpaceIfNeeded`）；软件重启的请求体清理与压缩统一走 §4.3 的 `cleanupEventRequests`（异步逐条清理 `llm_data.request` + `VACUUM`）。
 - SQLite 无外键级联：会话删除由 `chat/main/sessionService#deleteSession` 手动按事件 → 消息 → 会话级联，`chat/main/ipc.ts` 删除前调用 `onSessionRuntimeDiscard` 并清理终端；项目删除由 `plugin/project/main/ipc.ts` 编排（逐会话 discard + `deleteSession` 后删项目）。跨模块禁止读 `main/schema`，跨域统计 / 级联调所属域 `main/index.ts` 导出 service。
 - 会话双绑定：`project_id / agent_id` 创建后不可改；能力只存 `desk_agent`；`trigger_type / schedule_task_id` 仅由主进程在调度或 Bot 创建会话时写入。
 
@@ -673,7 +673,7 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 入口：右侧工具面板「会话观测」，仅开发者模式展示；数据始终可用，隐藏只停止轮询。
 - 内层固定 2 Tab：**会话信息**（设置 / 统计 / Token / 上下文 / 摘要；统计与 Token 直接读 `chat.sessionMetrics / tokenUsage / contextUsage`，摘要走 `desk:observation:summary`，支持手动编辑摘要）与**会话轨迹**（见 §7.7.4）。
 - 不存在独立 `desk_llm_trace` 表，也不再维护「模型通讯」独立 Tab；会话轨迹见 §7.7.4，轮询仅当前 Tab 可见。
-- `llm_data.request` 开发者模式开启时落库前剥离 image 块 base64（`[image omitted]`），关闭时写空串；`response` / `tool_data` 保留原始数据供历史与轨迹复用。
+- `llm_data.request` 开发者模式开启时落库前剥离 image 块 base64（`[image omitted]`），关闭时写空串；关闭开发者模式或重启时数据库 >100MB 触发异步清理请求体并 `VACUUM`；`response` / `tool_data` 保留原始数据供历史与轨迹复用。
 
 ## 9. 校验清单
 

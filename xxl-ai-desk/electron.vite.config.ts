@@ -19,11 +19,10 @@ export default defineConfig({
         /* 双入口：主进程 + 会话 Harness 运行时进程（utilityProcess） */
         input: {
           index: resolve('src/main/index.ts'),
+          'chat/eventCleanupWorker': resolve('src/modules/chat/main/eventCleanupWorker.ts'),
           'harness/worker/entry': resolve('src/modules/harness/worker/entry.ts'),
           'appCenter/apps/bot/worker/entry': resolve('src/modules/appCenter/apps/bot/worker/entry.ts'),
-          'appCenter/apps/translate/worker/entry': resolve(
-            'src/modules/appCenter/apps/translate/worker/entry.ts'
-          )
+          'appCenter/apps/translate/worker/entry': resolve('src/modules/appCenter/apps/translate/worker/entry.ts')
         }
       }
     }
