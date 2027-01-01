@@ -396,7 +396,8 @@ VALUES
     -- 本地 stdio 进程：：示例MCP
     (1, 'Fetch 网页抓取', 1, null, null, '{"transport":"stdio","command":"npx","args":["-y","mcp-fetch-server"],"env":{}}', 0, '网页抓取与内容提取', NOW(), NOW()),
     (1, 'Filesystem 文件系统', 1, null, null, '{"transport":"stdio","command":"npx","args":["-y","@modelcontextprotocol/server-filesystem","/tmp"],"env":{}}', 0, '本地文件系统读写（请按需调整授权目录参数）', NOW(), NOW()),
-    (1, 'Playwright 浏览器工具', 1, null, null, '{"transport":"stdio","command":"npx","args":["@playwright/mcp@latest","--headless","--isolated"]}', 0, '浏览器操作工具', NOW(), NOW());
+    (1, 'Playwright 浏览器工具', 1, null, null, '{"transport":"stdio","command":"npx","args":["@playwright/mcp@latest","--headless","--isolated"]}', 0, '浏览器操作工具', NOW(), NOW()),
+    (1, 'Agent Desktop 桌面工具', 1, null, null, '{"transport":"stdio","command":"agent-desktop","args":["mcp"],"env":{}}', 0, '桌面自动化工具：控制本机桌面，支持观察、定位与动作操作（需本机安装 agent-desktop 命令）', NOW(), NOW());
 
 -- 7、预设 SKILL（开箱即用：ppt 演示文稿生成）
 INSERT INTO `xxl_ai_skill` (`id`, `space_id`, `name`, `description`, `version`, `status`, `add_time`, `update_time`)

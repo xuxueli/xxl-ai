@@ -1,5 +1,5 @@
 /*
- * MCP 内置种子：首次初始化写入 3 个常用 MCP（Fetch / Filesystem / Playwright）。
+ * MCP 内置种子：首次初始化写入 4 个常用 MCP（Fetch / Filesystem / Playwright / Agent Desktop）。
  * @author xuxueli 2026-11-07
  */
 
@@ -38,6 +38,13 @@ export function seedMcpServers(db: Database.Database): void {
       args: ['@playwright/mcp@latest', '--headless'],
       remark:
         '浏览器自动化：支持打开网页、点击、填表、截图并读取页面内容，由 Microsoft 官方维护。默认无头模式（不弹出浏览器窗口），移除 --headless 参数即可改为可见窗口。首次运行会下载 Chromium，依赖 Node.js/npx。'
+    },
+    {
+      name: 'Agent Desktop MCP Server',
+      command: 'agent-desktop',
+      args: ['mcp'],
+      remark:
+        '桌面自动化：通过 agent-desktop 控制本机桌面，支持观察、定位与动作操作。需先安装 Agent Desktop 并确保本机可用 agent-desktop 命令。'
     }
   ]
 
