@@ -39,6 +39,11 @@ public interface ScheduledLogMapper {
     List<ScheduledLog> listRunning();
 
     /**
+     * 按会话ID查询运行中日志，供会话结束后即时回填
+     */
+    List<ScheduledLog> listRunningBySessionId(@Param("sessionId") long sessionId);
+
+    /**
      * 管理端分页查询日志（按 Agent 所属空间过滤）
      */
     List<ScheduledLogDTO> pageList(@Param("spaceId") long spaceId,

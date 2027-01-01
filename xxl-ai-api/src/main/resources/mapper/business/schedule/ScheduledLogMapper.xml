@@ -80,6 +80,13 @@
 		LIMIT 100
 	</select>
 
+	<select id="listRunningBySessionId" resultMap="ScheduledLog">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_scheduled_log AS t
+		WHERE t.handle_status = 'running' AND t.handle_session_id = #{sessionId}
+		ORDER BY t.id ASC
+	</select>
+
 	<select id="pageList" resultMap="ScheduledLogDTO">
 		SELECT <include refid="DTO_Column_List" />
 		FROM xxl_ai_scheduled_log AS t

@@ -1,5 +1,5 @@
 /**
- * 会话状态刷新：后台会话（前台流已断开）结束后定时回读列表，同步左侧运行状态点。
+ * 会话列表刷新：定时回读会话列表，同步左侧状态点并发现定时任务等后台产生的会话与消息。
  */
 import { ref } from 'vue'
 import type { Ref } from 'vue'
@@ -13,10 +13,12 @@ export function useSessionStatusRefresh(options: {
   isReconciling: (sessionId: number) => boolean
   /* 回读会话列表；无访客标识时返回 null */
   fetchSessions: () => Promise<Session[] | null>
+  /* 服务端会话产生新活动（定时任务触发 / 完成）时通知，由页面决定是否刷新当前会话 */
+  onSessionActivity?: (sessionId: number) => void
 }) {
-  /** 会话状态刷新间隔（毫秒）：后台会话（前台流已断开）结束后同步左侧状态点 */
+  /** 会话列表刷新间隔（毫秒）：同步左侧状态点并发现后台会话变化 */
   const STATUS_REFRESH_INTERVAL_MILLIS = 5000
-  /** 会话状态刷新定时器：仅在存在未被前台流跟踪的运行中会话时启用 */
+  /** 会话列表刷新定时器：页面存活期间持续轮询（定时任务触发不会主动推送） */
   const statusTimer = ref<number | undefined>(undefined)
   /** 页面是否已卸载：卸载后不再重建状态刷新定时器，避免后台请求残留 */
   const statusRefreshDisposed = ref(false)
@@ -33,14 +35,11 @@ export function useSessionStatusRefresh(options: {
     syncStatusRefresh()
   }
 
-  /** 同步会话状态刷新：仅当存在未被前台流跟踪的运行中会话时轮询 */
+  /** 同步会话状态刷新：页面存活期间持续轮询，及时同步后台会话状态与新增会话 */
   function syncStatusRefresh() {
     if (statusRefreshDisposed.value) return
-    const pending = options.sessionList.value.some((item) => item.status === 'running' && !options.isReconciling(item.id))
-    if (pending && statusTimer.value === undefined) {
+    if (statusTimer.value === undefined) {
       statusTimer.value = window.setInterval(() => void refreshSessionStatuses(), STATUS_REFRESH_INTERVAL_MILLIS)
-    } else if (!pending) {
-      stopStatusRefresh()
     }
   }
 
@@ -52,19 +51,39 @@ export function useSessionStatusRefresh(options: {
   }
 
   /**
-   * 按服务端会话状态刷新左侧状态点
+   * 按服务端会话列表刷新
    *   - 后台会话（切换 / 新建对话后前台流已断开）结束不会再有 SSE 终态，需定时回读；
-   *   - 只合并 status，保留本地标题等字段；前台流跟踪中的会话由 SSE / 对账维护，避免旧快照覆盖终态。
+   *   - 定时任务触发会新建会话或复用会话，轮询发现后补齐列表并通知当前会话回读消息；
+   *   - 已有会话只合并 status，保留本地标题等字段；前台流跟踪中的会话由 SSE / 对账维护，避免旧快照覆盖终态。
    */
   async function refreshSessionStatuses() {
     try {
       const list = await options.fetchSessions()
       // 无访客标识 / 回读失败时不合并，保留本地状态
       if (list) {
+        const added: Session[] = []
         for (const item of list) {
-          if (options.isReconciling(item.id)) continue
           const session = options.sessionList.value.find((current) => current.id === item.id)
-          if (session && item.status && session.status !== item.status) session.status = item.status
+          if (!session) {
+            added.push({ ...item })
+            continue
+          }
+          const reconciling = options.isReconciling(item.id)
+          const prevUpdateTime = session.updateTime ?? ''
+          if (!reconciling && item.status && session.status !== item.status) {
+            session.status = item.status
+          }
+          // 定时任务会话更新时间变化代表服务端产生了新活动（触发 / 完成），本地手动对话无需额外回读
+          if (!reconciling && item.triggerType === 'schedule'
+            && prevUpdateTime && item.updateTime && item.updateTime !== prevUpdateTime) {
+            options.onSessionActivity?.(item.id)
+          }
+          if (item.updateTime) session.updateTime = item.updateTime
+        }
+        // 新会话置顶（列表按 id 倒序）
+        if (added.length > 0) {
+          options.sessionList.value.push(...added)
+          options.sessionList.value.sort((a, b) => b.id - a.id)
         }
       }
     } catch {

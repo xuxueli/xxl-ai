@@ -3,7 +3,7 @@
   @author xxl-ai 2026-01-01
 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import modal from '@/utils/modal'
 import { publicScheduleApi } from '../api'
@@ -14,6 +14,12 @@ import type { ScheduleLog, ScheduledTask } from '../types'
 
 const props = defineProps<{ uuid: string; visitorId: string }>()
 const emit = defineEmits<{ openSession: [sessionId: number] }>()
+
+/* 当前可见列表的轮询间隔（毫秒） */
+const POLL_INTERVAL_MILLIS = 5000
+
+/* 轮询定时器；页面不可见、切换 tab 或卸载时清理 */
+let pollTimer: number | undefined
 
 // ---------------------- 响应式数据 ----------------------
 
@@ -29,6 +35,8 @@ function onTabChange(value: string | number | boolean): void {
   } else {
     loadTasks()
   }
+  // 切换 tab 后按当前可见列表继续轮询
+  startPolling()
 }
 const taskLoading = ref(false)
 const logLoading = ref(false)
@@ -64,9 +72,9 @@ function statusTagType(status?: string): 'primary' | 'success' | 'warning' | 'da
   return 'info'
 }
 
-function loadTasks() {
+function loadTasks(silent?: boolean) {
   if (!props.uuid || !props.visitorId) return
-  taskLoading.value = true
+  if (silent !== true) taskLoading.value = true
   const pageNum = taskPageNum.value
   publicScheduleApi
     .pageList({
@@ -90,13 +98,13 @@ function loadTasks() {
     })
     .catch(() => {})
     .finally(() => {
-      taskLoading.value = false
+      if (silent !== true) taskLoading.value = false
     })
 }
 
-function loadLogs() {
+function loadLogs(silent?: boolean) {
   if (!props.uuid || !props.visitorId) return
-  logLoading.value = true
+  if (silent !== true) logLoading.value = true
   const pageNum = logPageNum.value
   publicScheduleApi
     .logPageList({
@@ -120,8 +128,44 @@ function loadLogs() {
     })
     .catch(() => {})
     .finally(() => {
-      logLoading.value = false
+      if (silent !== true) logLoading.value = false
     })
+}
+
+/* 静默刷新当前展示的列表（任务列表或任务日志） */
+function refreshVisibleList(silent = false): void {
+  if (activeTab.value === 'logs') {
+    loadLogs(silent)
+  } else {
+    loadTasks(silent)
+  }
+}
+
+/* 停止轮询 */
+function stopPolling(): void {
+  if (pollTimer !== undefined) {
+    window.clearInterval(pollTimer)
+    pollTimer = undefined
+  }
+}
+
+/* 开始轮询：仅在页面可见时运行 */
+function startPolling(): void {
+  stopPolling()
+  if (!props.uuid || !props.visitorId || document.visibilityState !== 'visible') return
+  pollTimer = window.setInterval(() => {
+    refreshVisibleList(true)
+  }, POLL_INTERVAL_MILLIS)
+}
+
+/* 页面可见性变化：隐藏时停止轮询，恢复时立即刷新并重新轮询 */
+function handleVisibilityChange(): void {
+  if (document.visibilityState === 'visible') {
+    refreshVisibleList(true)
+    startPolling()
+  } else {
+    stopPolling()
+  }
 }
 
 // ---------------------- 数据操作 ----------------------
@@ -255,6 +299,16 @@ watch(
   }
 )
 
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  startPolling()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  stopPolling()
+})
+
 loadTaskOptions()
 loadTasks()
 loadLogs()
@@ -316,7 +370,7 @@ loadLogs()
           :total="taskTotal"
           layout="total, prev, pager, next"
           background
-          @current-change="loadTasks"
+          @current-change="() => loadTasks()"
         />
       </div>
     </div>
@@ -378,7 +432,7 @@ loadLogs()
           :total="logTotal"
           layout="total, prev, pager, next"
           background
-          @current-change="loadLogs"
+          @current-change="() => loadLogs()"
           @size-change="() => { logPageNum = 1; loadLogs() }"
         />
       </div>

@@ -259,12 +259,13 @@ const { reconcileTimers, startReconcile, stopReconcile } = useSessionReconcile({
   onReconciled: (sessionId) => void drainQueue(sessionId)
 })
 
-/** 后台会话状态刷新：未被前台流跟踪的运行中会话定时回读状态点 */
+/** 会话列表轮询：同步状态点、发现定时任务新增会话，并通知当前会话刷新 */
 const { statusRefreshDisposed, applySessionStatus, syncStatusRefresh, stopStatusRefresh } = useSessionStatusRefresh({
   sessionList,
   isReconciling: (sessionId) => reconcileTimers.has(sessionId),
   // 无访客标识时不回读，返回 null 跳过合并
-  fetchSessions: async () => (visitorId.value ? (await chatApi.listSession(uuid.value, visitorId.value)).data : null)
+  fetchSessions: async () => (visitorId.value ? (await chatApi.listSession(uuid.value, visitorId.value)).data : null),
+  onSessionActivity: (sessionId) => void handleSessionActivity(sessionId)
 })
 
 /** 发送队列：按会话维护待发送消息（纯状态操作，发送编排留在页面） */
@@ -533,6 +534,25 @@ async function loadMessageEvents(msg: ChatMessage): Promise<void> {
     if (messages.value === list) {
       msg.processLoading = false
     }
+  }
+}
+
+/**
+ * 服务端会话产生新活动（定时任务复用会话触发 / 完成）：
+ * 当前正在查看该会话且空闲时回读消息，出现生成中消息则自动续传
+ */
+async function handleSessionActivity(sessionId: number) {
+  if (currentSessionId.value !== sessionId || busy.value) return
+  try {
+    const res = await chatApi.listMsg(sessionId)
+    // 回读期间已切换会话 / 进入发送：丢弃结果，避免串写
+    if (currentSessionId.value !== sessionId || busy.value) return
+    messages.value = res.data.map(toChatMessage)
+    await followBottom()
+    const pending = messages.value.find((m) => m.role === 'assistant' && m.status === 'running' && m.id != null)
+    if (pending) void resumeGenerating(pending)
+  } catch {
+    // 回读失败：下一轮轮询检测到新活动时再重试
   }
 }
 

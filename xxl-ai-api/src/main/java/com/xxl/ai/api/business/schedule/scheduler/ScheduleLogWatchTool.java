@@ -6,10 +6,10 @@ import com.xxl.ai.api.business.schedule.mapper.ScheduledTaskMapper;
 import com.xxl.ai.api.business.schedule.model.entity.ScheduledLog;
 import com.xxl.ai.api.business.schedule.model.entity.ScheduledTask;
 import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
+import com.xxl.ai.api.business.session.mapper.SessionMapper;
 import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.session.model.entity.Session;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
-import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.concurrent.CyclicThread;
 import com.xxl.tool.core.StringTool;
@@ -59,11 +59,11 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
     @Resource
     private ScheduledLogMapper scheduledLogMapper;                                                                /* 日志 Mapper */
     @Resource
+    private SessionMapper sessionMapper;                                                                          /* 会话 Mapper，用于判断会话终态 */
+    @Resource
     private SessionMessageMapper sessionMessageMapper;                                                            /* 会话消息 Mapper，用于解析失败原因 */
     @Resource
     private StringRedisTemplate stringRedisTemplate;                                                              /* Redis 字符串模板 */
-    @Resource
-    private SessionService sessionService;                                                                        /* 会话 Service */
 
     private final String instanceId = UUIDTool.getSimpleUUID();                                                  /* 当前实例标识，用作主节点锁持有者 */
     private CyclicThread cyclicThread;                                                                            /* 日志巡检循环线程 */
@@ -124,6 +124,31 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
         }
     }
 
+    /* 会话结束即时回填：按会话ID处理关联的运行中日志（巡检仍保留作兜底） */
+    public void watchBySession(long sessionId) {
+        if (sessionId <= 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        try {
+            List<ScheduledLog> runningLogs = scheduledLogMapper.listRunningBySessionId(sessionId);
+            // 查询为空时按空列表处理
+            if (runningLogs == null) {
+                return;
+            }
+            for (ScheduledLog log : runningLogs) {
+                try {
+                    watchOne(log, now);
+                } catch (Exception e) {
+                    // 单条日志处理异常不影响其它日志，后续由巡检兜底
+                    logger.warn("定时任务日志即时回填异常, logId={}, err={}", log.getId(), e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            logger.warn("定时任务日志即时回填异常, sessionId={}, err={}", sessionId, e.getMessage());
+        }
+    }
+
     /* 巡检单条运行中日志：只回填日志终态 */
     private void watchOne(ScheduledLog log, long now) {
         ScheduledTask task = scheduledTaskMapper.load(log.getTaskId());
@@ -135,7 +160,7 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
             return;
         }
 
-        Session session = log.getHandleSessionId() > 0 ? sessionService.load(log.getHandleSessionId()) : null;
+        Session session = log.getHandleSessionId() > 0 ? sessionMapper.load(log.getHandleSessionId()) : null;
         // 会话缺失：无法判断结果，日志置失败
         if (session == null) {
             finishLog(log.getId(), ScheduleLogStatusEnum.FAILED.getCode(),

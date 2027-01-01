@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.xxl.ai.api.business.harness.tool.ToolCallEvent;
+import com.xxl.ai.api.business.schedule.scheduler.ScheduleLogWatchTool;
 import com.xxl.ai.api.business.session.constant.SessionEventStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionEventTypeEnum;
 import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
@@ -50,6 +51,8 @@ public class SessionTool {
     private SessionMessageMapper sessionMessageMapper;
     @Resource
     private SessionEventMapper sessionEventMapper;
+    @Resource
+    private ScheduleLogWatchTool scheduleLogWatchTool;
 
     // ==================== 消息回写 ====================
 
@@ -401,6 +404,16 @@ public class SessionTool {
         }
         sessionMapper.updateStatus(sessionId, target);
         sessionMapper.touch(sessionId);
+
+        // 会话进入终态后立即回填定时任务日志，巡检仍保留作异常兜底
+        if (!SessionStatusEnum.RUNNING.getCode().equals(target)) {
+            try {
+                scheduleLogWatchTool.watchBySession(sessionId);
+            } catch (Exception e) {
+                logger.warn("定时任务日志即时回填失败, sessionId={}, err={}", sessionId, e.getMessage());
+            }
+        }
+
     }
 
     /**
