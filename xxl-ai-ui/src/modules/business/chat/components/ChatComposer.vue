@@ -118,7 +118,8 @@ defineExpose({ focus })
   position: relative;
   display: flex;
   justify-content: center;
-  padding: 12px 24px 20px;
+  /* 左右内边距与对话正文区一致（右侧为导航轨预留宽度），保证输入框与消息列对齐 */
+  padding: 12px 44px 20px 24px;
   background: linear-gradient(180deg, transparent 0%, var(--ac-surface) 32%);
   pointer-events: none;
 }
