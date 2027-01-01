@@ -187,10 +187,9 @@
 		WHERE agent_id = #{agentId} AND visitor_id = #{visitorId}
 	</select>
 
-	<select id="listEnabledForCache" resultMap="ScheduledTask">
+	<select id="listAllForCache" resultMap="ScheduledTask">
 		SELECT <include refid="Base_Column_List" />
 		FROM xxl_ai_scheduled_task AS t
-		WHERE t.trigger_enabled = 1
 		ORDER BY t.id ASC
 	</select>
 
@@ -202,11 +201,16 @@
 		WHERE id = #{id}
 	</update>
 
-	<update id="batchMarkTriggerLastAt">
+	<update id="batchUpdateNextRun">
 		UPDATE xxl_ai_scheduled_task
 		SET trigger_last_at = CASE id
 		<foreach collection="items" item="item">
 			WHEN #{item.id} THEN #{item.triggerLastAt}
+		</foreach>
+		END,
+		trigger_enabled = CASE id
+		<foreach collection="items" item="item">
+			WHEN #{item.id} THEN #{item.triggerEnabled}
 		</foreach>
 		END,
 		update_time = NOW()

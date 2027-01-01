@@ -702,14 +702,14 @@ getList()
 - **归属与数据隔离**：任务归属 `agent_id + visitor_id`（访客 × Agent），同一组合允许多个任务；任务会话直接使用任务真实访客与 Agent，标题默认取任务名；管理端按空间与筛选管理，用户端只能管理/查看 `uuid + visitorId` 对应自己的任务与日志，SQL 条件强制隔离，不信任前端归属字段；单个访客 × Agent 最多创建 `ScheduleConstant.MAX_TASKS_PER_SCOPE = 100` 个任务，管理端与用户端新增均校验。
 - **表**：`xxl_ai_scheduled_task`（任务配置、触发水位 `trigger_last_at`、当前复用会话 `handle_last_session_id`）与 `xxl_ai_scheduled_log`（每次触发的运行日志，`(task_id, trigger_slot_at)` 唯一，立即运行 `trigger_slot_at=NULL`）。
 - **触发规则**：7 段表达式 `秒 分 时 日 月 周 年`，支持单次 / 间隔 / 循环 / Cron 编辑；服务端 `CronTool` 基于复制自 xxl-job 的 `CronExpression` 计算下次/上次触发时间（Quartz 语义，日/周不能同时为具体值，可一方写 `?` 或 `*`），并校验合法性与最小间隔 60s；前端 `schedule/utils/rule.ts` 负责规则编辑与预览。
-- **调度三组件**：均实现 `SmartLifecycle` + `CyclicThread`，调度组件仅主节点锁（`xxl:ai:schedule:lock:leader:dispatch`）持有者执行：`ScheduleDataSyncTool`（30s 检测一次：上次更新时间在 30s 内则随机休眠 30~40s，否则查询启用任务刷新 Redis 缓存与更新时间）、`ScheduleDispatchTool`（每 1s 读取 Redis 任务，装载 5s 内触发任务到 xxl-tool `TimeWheel`（60 槽位 × 1s），触发后统一回写 DB 与 Redis 下次调度水位）、`ScheduleLogWatchTool`（60s 检测一次：上次巡检时间在 60s 内则随机休眠 60~70s，否则只回填未结束日志终态与更新时间）。
-- **并发与幂等**：`ScheduleDispatchTool` 用 Lua 原子获取任务运行锁与全局并发 ZSet（默认上限 10），按 token 释放；计划时刻唯一索引幂等；错过触发超过 60s 按 `ignore/runOnce` 策略处理，只补最近一次。
-- **执行**：`ScheduleDispatchTool` 内聚任务触发执行：校验 Agent、会话选择（`new/reuse`）、复用会话阻塞策略（`skip/force`，force 写 Redis `pending` 并 `ChatService.stop` 后由调度循环补触发）、创建/复用任务会话、`SessionService.openRound(..., keepTitle=true)` 保留任务名、`ChatTool.submit` 投递生成；提交失败回填会话/日志失败态并释放锁。
-- **日志巡检**：`ScheduleLogWatchTool` 每 60s 检测更新时间，未更新则只回填未结束日志终态：任务/会话缺失置失败、会话运行中且配置超时已到置失败（未配置超时忽略）、会话结束按 `completed` 回填成功/失败并解析错误；运行锁释放与超时/悬挂停止会话由 `ScheduleDispatchTool` 看管运行中任务承接。
+- **调度三组件**：均实现 `SmartLifecycle` + `CyclicThread`，调度组件仅主节点锁（`xxl:ai:schedule:lock:leader:dispatch`）持有者执行：`ScheduleDataSyncTool`（启动立即同步一次，之后每 30s 时钟边界对齐将全部任务同步到本地内存 Map，对外提供全量/按ID查询）、`ScheduleDispatchTool`（启动立即执行，之后每 1s 时钟边界对齐从本地任务快照过滤启用任务，装载 5s 内触发任务到 xxl-tool `TimeWheel`（60 槽位 × 1s），触发后批量回写 DB 水位并更新本地快照水位）、`ScheduleLogWatchTool`（启动立即检测一次，之后每 60s 时钟边界对齐，抢占主节点锁 `xxl:ai:schedule:lock:leader:log-watch` 后只回填未结束日志终态）。
+- **并发与幂等**：时间轮只负责触发，触发后的执行提交到线程池，线程池大小由 `xxl-ai.schedule.executor-threads`（默认 10）控制；计划时刻唯一索引幂等；错过触发超过 60s 按 `ignore/runOnce` 策略处理，只补最近一次。
+- **执行**：`ScheduleDispatchTool` 内聚任务触发执行：校验 Agent、单任务互斥通过任务关联会话状态判断（`session.status = running` 视为运行中）、会话选择（`new/reuse`）、阻塞策略（`skip` 跳过；`force` 停止旧会话后继续）、创建/复用任务会话、`SessionService.openRound(..., keepTitle=true)` 保留任务名、`ChatTool.submit` 投递生成；提交失败回填会话/日志失败态。
+- **日志巡检**：`ScheduleLogWatchTool` 每 60s 检测更新时间，未更新则只回填未结束日志终态：任务/会话缺失置失败、会话运行中且配置超时已到置失败（未配置超时忽略）、会话结束按 `completed` 回填成功/失败并解析错误。
 - **接口**：管理端 `/schedule/*`（`schedule:default` + 空间校验），用户端公开 `/chat/schedule/*`（`@XxlSso(login=false)`，`uuid + visitorId` 解析归属，含 `log/pageList` 与 `log/clear` 清理本人日志）；会话详情补充 `/session/load`，管理端任务日志可跳转 `/session?sessionId=` 自动打开会话明细；公开会话列表 DTO 返回 `triggerType`（`manual/schedule`），供用户端会话标题展示任务图标。
 - **菜单**：一级目录「定时任务」（位于「会话和记忆」下方），下含 `任务列表`（`/schedule/task`）与 `任务日志`（`/schedule/log`）两个菜单，权限统一 `schedule:default`。
 - **用户端入口**：公开对话页左侧菜单仅保留现有功能（新对话、定时任务），图标复用管理端 `message` / `timer`；点击定时任务后 URL 同步 `?view=schedule`（刷新停留定时任务），主区域顶部为 `任务列表 | 任务日志` 胶囊 Tab，只能查看自己的任务与日志；任务按名称筛选、任务与日志均分页（操作后保持当前页，删空回退末页），稀疏过滤 Input / 表格列与操作文案按公开端样式统一。
-- **配置**：`xxl-ai.schedule.sync-interval`（30）/`log-watch-interval`（60）/`tick-interval`（1000ms）/`max-concurrency`（10）/`missed-grace`（60s）。
+- **配置**：`xxl-ai.schedule.sync-interval`（30）/`log-watch-interval`（60）/`tick-interval`（1000ms）/`executor-threads`（10）/`missed-threshold`（60s，计划时间过去超过该值判定为错过触发）。
 
 ## 9. 校验清单
 
@@ -745,7 +745,7 @@ getList()
 - [ ] 长程任务租约与超时矩阵符合 §7.3：租约 15min TTL / 60s 续期 / finally 按 owner 释放，`processIfFinished` 与 `reclaimTasks` 跳过有租约任务（避免 30min 误杀与 31min 重复认领）；模型请求 1min / 5min / 10min、Spring AI 工具 500 / 2000、SSE 180s 自动续传、结果流 TTL 600s、生成超时 30min、任务回收 31min、前端续传退避封顶 3s / 对账 5s。
 - [ ] RAG 向量存储统一通过 `EmbeddingBatchingStrategy` 接入嵌入批量策略：保留 token 上限分批，并按 `xxl-ai.rag.embedding.max-batch-size`（默认 `10`）限制单批条数，Milvus / Redis 行为一致（§2.2）。
 - [ ] 资源权限符合 §5.5：`read-only` 仅装配 `Read/Glob/Grep`，`workspace-write` 按 `tool_types`（`fileTerminal`）装配 `Read/Glob/Grep/Write/Edit/Bash`，`full-access` 保持预留；系统指令按权限注入。
-- [ ] 定时任务符合 §8.4：任务归属访客×Agent、任务会话标题取任务名并使用真实访客、用户端 `uuid+visitorId` 隔离、7 段规则与最小间隔校验、Redis 30s 缓存/主节点锁/任务运行锁/并发上限/时间轮、错过与强制调度策略、超时与日志巡检、任务日志可跳转会话详情。
+- [ ] 定时任务符合 §8.4：任务归属访客×Agent、任务会话标题取任务名并使用真实访客、用户端 `uuid+visitorId` 隔离、7 段规则与最小间隔校验、Redis 30s 缓存/主节点锁/执行线程池/时间轮/会话状态互斥、错过与强制调度策略、超时与日志巡检、任务日志可跳转会话详情。
 - [ ] 会话文件与附件符合 §8.1：附件只存工作区相对路径并发送前服务端重校验，模型路径块与消息正文分离，仅 `attachments_json` 上传附件参与装配（正文手写路径不识别为图片）；多模态图片（真实文件、工作区内、≤10MB、图片扩展名）直传 `Media` 且不重复附路径块，其余回退路径块；历史按当前模型多模态能力重建，Base64 不进队列 / SSE / 事件 / 请求快照。
 - [ ] 文件内容只走挂载路由：resolver 调 `ChatFileService#resolve` 不自拼路径，文本类 `text/plain`、HTML / SVG 带 `CSP: sandbox`；Markdown 只认固定前缀 `xxl-ai-desk-file://`（链接 / 图片 / 原始 HTML 属性）并替换为挂载地址；卡片给预览与下载两个入口；`fileDeliveryPrompt` 用固定前缀不注入真实域名，路径式地址逐段编码（§8.1-§8.2）。
 - [ ] 工具面板顶部栏横跨对话区、左侧会话列表整页高度；文件树默认展开，3s 刷新仅文件 Tab 激活时运行（§8.2）。

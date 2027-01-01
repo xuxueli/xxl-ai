@@ -19,10 +19,5 @@ public class ScheduleConstant {
     /** 日志错误文本最大长度 */
     public static final int LOG_ERROR_MAX_LENGTH = 500;
 
-    /** 运行中日志强制巡检兜底（毫秒） */
-    public static final long RUN_STALE_MILLIS = 35 * 60 * 1000L;
-
-    /** 超时后未收尾的强制处理宽限（毫秒） */
-    public static final long RUN_TIMEOUT_GRACE_MILLIS = 5 * 60 * 1000L;
 
 }

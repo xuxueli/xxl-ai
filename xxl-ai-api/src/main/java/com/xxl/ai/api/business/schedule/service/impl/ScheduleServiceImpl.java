@@ -127,7 +127,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     /**
-     * 管理端批量删除任务：停止运行中会话、释放运行锁并清理日志
+     * 管理端批量删除任务：停止运行中会话并清理日志
      */
     @Override
     public Response<String> delete(long spaceId, List<Long> ids) {
@@ -143,12 +143,10 @@ public class ScheduleServiceImpl implements ScheduleService {
             if (task == null) {
                 continue;
             }
-            // 运行中的任务先停止并释放运行锁
-            if (task.getHandleLastSessionId() > 0 && scheduleDispatchTool.isTaskRunning(task.getId())) {
+            // 运行中的任务先停止关联会话
+            if (scheduleDispatchTool.isSessionRunning(task)) {
                 chatService.stop(task.getHandleLastSessionId());
             }
-            scheduleDispatchTool.forceReleaseRun(task.getId());
-            scheduleDispatchTool.removePendingForce(task.getId());
             ownedIds.add(task.getId());
         }
         if (ownedIds.isEmpty()) {
@@ -334,11 +332,9 @@ public class ScheduleServiceImpl implements ScheduleService {
             if (task == null) {
                 continue;
             }
-            if (task.getHandleLastSessionId() > 0 && scheduleDispatchTool.isTaskRunning(task.getId())) {
+            if (scheduleDispatchTool.isSessionRunning(task)) {
                 chatService.stop(task.getHandleLastSessionId());
             }
-            scheduleDispatchTool.forceReleaseRun(task.getId());
-            scheduleDispatchTool.removePendingForce(task.getId());
             ownedIds.add(task.getId());
         }
         if (ownedIds.isEmpty()) {
@@ -513,7 +509,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         task.setTriggerEnabled(enabled ? 1 : 0);
 
         if (existing == null) {
-            task.setTriggerLastAt(now);
+            task.setTriggerLastAt(CronTool.nextRun(expression, now.getTime()));
             task.setHandleLastSessionId(0);
             task.setAddTime(now);
             task.setUpdateTime(now);
@@ -521,9 +517,10 @@ public class ScheduleServiceImpl implements ScheduleService {
         }
 
         task.setId(existing.getId());
-        boolean slotReset = !existing.getTriggerExpression().equals(expression)
+        boolean scheduleChanged = !existing.getTriggerExpression().equals(expression)
                 || (existing.getTriggerEnabled() == 1) != enabled;
-        task.setTriggerLastAt(slotReset ? now : existing.getTriggerLastAt());
+        Date nextRun = scheduleChanged ? CronTool.nextRun(expression, now.getTime()) : existing.getTriggerLastAt();
+        task.setTriggerLastAt(nextRun);
         long lastSessionId = existing.getHandleLastSessionId();
         boolean sessionChanged = existing.getAgentId() != task.getAgentId()
                 || !existing.getVisitorId().equals(task.getVisitorId())

@@ -13,6 +13,7 @@ import com.xxl.ai.api.business.session.service.SessionService;
 import com.xxl.ai.api.framework.util.I18nUtil;
 import com.xxl.tool.concurrent.CyclicThread;
 import com.xxl.tool.core.StringTool;
+import com.xxl.tool.id.UUIDTool;
 import jakarta.annotation.Resource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,26 +22,23 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 定时任务日志巡检 Tool：循环线程，每 60s 检测一次，只负责把未结束日志回填终态
  *
  * <p>处理逻辑：
  * <pre>
- * 1. CyclicThread 每 60s 检测一次
- * 2. 读取上次巡检更新时间 xxl:ai:schedule:log-watch:update-time
- *    ├─ 60s 内已更新：随机 sleep 60~70s 后返回，避免多节点重复巡检
- *    └─ 未更新或已超过 60s：
- *         1) 查询未结束日志 listRunning()
- *         2) 逐个处理：
- *            - 任务不存在：日志置失败
- *            - 会话不存在：日志置失败
- *            - 会话运行中：配置了超时且已到时则置失败，未配置超时则忽略
- *            - 会话已结束：按 completed 回填成功，否则失败
- *         3) 更新上次巡检时间 xxl:ai:schedule:log-watch:update-time
+ * 1. CyclicThread 启动时立即执行一次，之后每 60s 时钟边界对齐检测一次
+ * 2. 抢占主节点锁 xxl:ai:schedule:lock:leader:log-watch，抢不到直接结束本轮
+ * 3. 抢到锁后查询未结束日志 listRunning()，逐个处理：
+ *    - 任务不存在：日志置失败
+ *    - 会话不存在：日志置失败
+ *    - 会话运行中：配置了超时且已到时则置失败，未配置超时则忽略
+ *    - 会话已结束：按 completed 回填成功，否则失败
+ * 4. finally 释放主节点锁
  * </pre>
  *
  * @author xxl-ai 2026-01-01
@@ -50,8 +48,8 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
 
     private static final Logger logger = LoggerFactory.getLogger(ScheduleLogWatchTool.class);                     /* 日志打印 */
 
-    private static final String UPDATE_TIME_KEY = "xxl:ai:schedule:log-watch:update-time";                        /* 上次巡检更新时间（毫秒时间戳） */
-    private static final long RANDOM_SLEEP_EXTRA_MILLIS = 10_000L;                                                /* 随机休眠上限增量（毫秒） */
+    private static final String LEADER_KEY = "xxl:ai:schedule:lock:leader:log-watch";                             /* 日志巡检主节点锁 */
+    private static final long LEADER_TTL_MILLIS = 15_000;                                                         /* 主节点锁租期（毫秒） */
 
     @Value("${xxl-ai.schedule.log-watch-interval:60}")
     private int logWatchIntervalSeconds;                                                                          /* 日志巡检间隔（秒） */
@@ -67,12 +65,15 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
     @Resource
     private SessionService sessionService;                                                                        /* 会话 Service */
 
+    private final String instanceId = UUIDTool.getSimpleUUID();                                                  /* 当前实例标识，用作主节点锁持有者 */
     private CyclicThread cyclicThread;                                                                            /* 日志巡检循环线程 */
 
     /* 启动：拉起日志巡检循环线程 */
     @Override
     public void start() {
-        cyclicThread = new CyclicThread("xxl-ai-schedule-log-watch", true, this::watchRunningLogs, logWatchIntervalSeconds * 1000L);
+        // CyclicThread 启动时立即执行一次，之后按 interval 时钟边界对齐执行
+        cyclicThread = new CyclicThread("xxl-ai-schedule-log-watch", true, this::watchRunningLogs,
+                logWatchIntervalSeconds * 1000L, true);
         cyclicThread.start();
         logger.info("定时任务日志巡检 Tool 启动");
     }
@@ -92,20 +93,20 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
         return cyclicThread != null && cyclicThread.isRunning();
     }
 
-    /* 日志巡检检测：60s 内更新过则随机休眠，否则执行运行中日志巡检并刷新更新时间 */
+    /* 日志巡检：抢占主节点锁，抢到后处理未结束日志，finally 释放锁 */
     private void watchRunningLogs() {
-        long now = System.currentTimeMillis();
-        long intervalMillis = logWatchIntervalSeconds * 1000L;
-        try {
-            Long lastUpdateAt = parseUpdateTime(stringRedisTemplate.opsForValue().get(UPDATE_TIME_KEY));
-            // 巡检间隔内已有节点处理过：随机退避，避免多节点重复巡检
-            if (lastUpdateAt != null && now - lastUpdateAt < intervalMillis) {
-                sleepRandom(intervalMillis, intervalMillis + RANDOM_SLEEP_EXTRA_MILLIS);
-                return;
-            }
 
+        // 抢占主节点锁，抢不到直接结束本轮
+        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
+                LEADER_KEY, instanceId, Duration.ofMillis(LEADER_TTL_MILLIS));
+        if (!Boolean.TRUE.equals(locked)) {
+            return;
+        }
+
+        long now = System.currentTimeMillis();
+        try {
             List<ScheduledLog> runningLogs = scheduledLogMapper.listRunning();
-            // 查询为空时按空列表处理，保证本轮更新时间正常写入
+            // 查询为空时按空列表处理
             if (runningLogs == null) {
                 runningLogs = Collections.emptyList();
             }
@@ -117,13 +118,10 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
                     logger.warn("定时任务日志巡检异常, logId={}, err={}", log.getId(), e.getMessage());
                 }
             }
-
-            stringRedisTemplate.opsForValue().set(UPDATE_TIME_KEY, String.valueOf(System.currentTimeMillis()));
-        } catch (InterruptedException e) {
-            // 线程停止或随机退避被中断：保留中断标记并结束本轮
-            Thread.currentThread().interrupt();
         } catch (Exception e) {
             logger.warn("定时任务日志巡检异常, err={}", e.getMessage());
+        } finally {
+            stringRedisTemplate.delete(LEADER_KEY);
         }
     }
 
@@ -185,26 +183,6 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
             return I18nUtil.getString("schedule_log_session_aborted");
         }
         return I18nUtil.getString("schedule_error_run_failed");
-    }
-
-    /* 解析上次巡检更新时间，缺失或非法返回 null */
-    private static Long parseUpdateTime(String value) {
-        // 缺失值视为未更新
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return Long.parseLong(value.trim());
-        } catch (Exception e) {
-            // 非法时间戳按未更新处理，触发一次巡检
-            return null;
-        }
-    }
-
-    /* 在 [minMillis, maxMillis] 区间内随机休眠 */
-    private static void sleepRandom(long minMillis, long maxMillis) throws InterruptedException {
-        long millis = ThreadLocalRandom.current().nextLong(minMillis, maxMillis + 1);
-        Thread.sleep(millis);
     }
 
     /* 截断日志错误文本到最大长度 */

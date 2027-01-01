@@ -93,9 +93,9 @@ public interface ScheduledTaskMapper {
                      @Param("visitorId") String visitorId);
 
     /**
-     * 查询全部启用任务，用于构建调度缓存
+     * 查询全部任务（含停用），用于构建调度缓存
      */
-    List<ScheduledTask> listEnabledForCache();
+    List<ScheduledTask> listAllForCache();
 
     /**
      * 更新任务启停状态并重置调度水位
@@ -108,12 +108,12 @@ public interface ScheduledTaskMapper {
      * 更新调度水位与当前复用会话ID
      */
     /**
-     * 批量更新任务调度水位
+     * 批量更新任务下次执行时间与启停状态
      */
-    int batchMarkTriggerLastAt(@Param("items") List<ScheduledTask> items);
+    int batchUpdateNextRun(@Param("items") List<ScheduledTask> items);
 
     /**
-     * 更新调度水位与当前复用会话ID
+     * 更新下次执行时间与当前复用会话ID
      */
     int markRunResult(@Param("id") long id,
                       @Param("triggerLastAt") Date triggerLastAt,
