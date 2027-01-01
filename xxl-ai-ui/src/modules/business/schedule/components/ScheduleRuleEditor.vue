@@ -553,11 +553,24 @@ function updateField(key: ScheduleFieldKey, field: ScheduleField): void {
   color: var(--el-text-color-secondary);
   line-height: 20px;
 }
+/* 移动端：Cron 字段网格由 7 列改为 4 列，避免单元格过窄 */
+@media (max-width: 768px) {
+  .cron-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 </style>
 
 <style lang="scss">
 .schedule-rule-popover.el-popover {
   padding: 12px;
+}
+/* 移动端：规则弹层宽度收窄到视口内，避免超出屏幕无法操作 */
+@media (max-width: 768px) {
+  .schedule-rule-popover.el-popover {
+    width: calc(100vw - 24px) !important;
+    max-width: calc(100vw - 24px);
+  }
 }
 
 /* 公开页暗色：规则弹层内的分段选择器使用实色主色底，保证选中项白字对比度 */

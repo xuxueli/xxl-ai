@@ -3,7 +3,7 @@
   @author xxl-ai 2026-01-01
 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { t } from '@/i18n'
 import modal from '@/utils/modal'
 import { useAgentOptions } from '@/modules/business/agent/composables/useAgentOptions'
@@ -36,6 +36,23 @@ const emit = defineEmits<{ saved: [] }>()
 const { agentOptions, loadAgentOptions } = useAgentOptions()
 const formRef = ref<FormInstance>()
 const saving = ref(false)
+
+/* 移动端断点：抽屉铺满视口，避免 720px 固定在手机端超出屏幕无法操作 */
+const mobileMedia = window.matchMedia('(max-width: 768px)')
+const isMobile = ref(mobileMedia.matches)
+const drawerSize = computed(() => (isMobile.value ? '100%' : '720px'))
+
+function handleViewportChange(event: MediaQueryListEvent): void {
+  isMobile.value = event.matches
+}
+
+onMounted(() => {
+  mobileMedia.addEventListener('change', handleViewportChange)
+})
+
+onBeforeUnmount(() => {
+  mobileMedia.removeEventListener('change', handleViewportChange)
+})
 
 const FORM_DEFAULTS: ScheduledTaskForm = {
   id: undefined,
@@ -170,7 +187,7 @@ async function onSave(): Promise<void> {
 </script>
 
 <template>
-  <el-drawer v-model="visible" :title="title" size="720px" append-to-body :close-on-click-modal="false">
+  <el-drawer v-model="visible" :title="title" :size="drawerSize" append-to-body :close-on-click-modal="false">
     <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent>
       <el-form-item :label="t('business.schedule.fields.name')" prop="name">
         <el-input v-model="form.name" maxlength="100" :placeholder="t('business.schedule.fields.namePlaceholder')" />
@@ -179,14 +196,14 @@ async function onSave(): Promise<void> {
         <el-input v-model="form.handlePrompt" type="textarea" :rows="4" :placeholder="t('business.schedule.fields.promptPlaceholder')" />
       </el-form-item>
       <el-row v-if="isAdmin" :gutter="16">
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="t('business.schedule.fields.agent')" prop="agentId">
             <el-select v-model="form.agentId" filterable style="width: 100%" :placeholder="t('common.selectPlaceholder')">
               <el-option v-for="item in agentOptions" :key="item.id" :label="item.name" :value="item.id" />
             </el-select>
           </el-form-item>
         </el-col>
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="t('business.schedule.fields.visitorId')" prop="visitorId">
             <el-input v-model="form.visitorId" maxlength="64" :placeholder="t('business.schedule.fields.visitorPlaceholder')" />
           </el-form-item>
@@ -196,17 +213,17 @@ async function onSave(): Promise<void> {
         <ScheduleRuleEditor v-model="form.triggerExpression" />
       </el-form-item>
       <el-row :gutter="16">
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="t('business.schedule.sessionMode.label')">
-            <el-radio-group v-model="form.handleSessionMode">
+            <el-radio-group v-model="form.handleSessionMode" class="form-radio-group">
               <el-radio-button value="reuse">{{ t('business.schedule.sessionMode.reuse') }}</el-radio-button>
               <el-radio-button value="new">{{ t('business.schedule.sessionMode.new') }}</el-radio-button>
             </el-radio-group>
           </el-form-item>
         </el-col>
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item v-if="form.handleSessionMode === 'reuse'" :label="t('business.schedule.sessionBlockPolicy.label')">
-            <el-radio-group v-model="form.handleSessionBlockPolicy">
+            <el-radio-group v-model="form.handleSessionBlockPolicy" class="form-radio-group">
               <el-radio-button value="skip">{{ t('business.schedule.sessionBlockPolicy.skip') }}</el-radio-button>
               <el-radio-button value="force">{{ t('business.schedule.sessionBlockPolicy.force') }}</el-radio-button>
             </el-radio-group>
@@ -214,7 +231,7 @@ async function onSave(): Promise<void> {
         </el-col>
       </el-row>
       <el-row :gutter="16">
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="t('business.schedule.fields.timeout')">
             <div class="timeout-row">
               <el-switch v-model="timeoutCustom" :active-text="t('business.schedule.fields.timeoutCustom')" :inactive-text="t('business.schedule.fields.timeoutNone')" />
@@ -222,9 +239,9 @@ async function onSave(): Promise<void> {
             </div>
           </el-form-item>
         </el-col>
-        <el-col :span="12">
+        <el-col :xs="24" :sm="12">
           <el-form-item :label="t('business.schedule.expiredPolicy.label')">
-            <el-radio-group v-model="form.triggerExpiredPolicy">
+            <el-radio-group v-model="form.triggerExpiredPolicy" class="form-radio-group">
               <el-radio-button value="ignore">{{ t('business.schedule.expiredPolicy.ignore') }}</el-radio-button>
               <el-radio-button value="runOnce">{{ t('business.schedule.expiredPolicy.runOnce') }}</el-radio-button>
             </el-radio-group>
@@ -248,5 +265,10 @@ async function onSave(): Promise<void> {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+}
+/* 单选按钮组在窄屏允许换行，避免横向溢出 */
+.form-radio-group {
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
 </style>

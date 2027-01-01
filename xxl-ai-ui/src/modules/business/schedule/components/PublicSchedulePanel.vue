@@ -180,6 +180,15 @@ function openEdit(task: ScheduledTask) {
   formVisible.value = true
 }
 
+/* 行内「更多」菜单：修改 / 删除收纳到下拉，与 Desk 交互保持一致 */
+function onRowCommand(command: string | number | object, task: ScheduledTask) {
+  if (command === 'edit') {
+    openEdit(task)
+  } else if (command === 'delete') {
+    removeTask(task)
+  }
+}
+
 function onSaved() {
   loadTaskOptions()
   loadTasks()
@@ -336,29 +345,42 @@ loadLogs()
         <el-button type="primary" plain icon="Plus" @click="openCreate">{{ t('business.schedule.new') }}</el-button>
       </div>
       <el-table v-loading="taskLoading" :data="tasks" height="100%">
-        <el-table-column :label="t('business.schedule.fields.name')" min-width="238">
+        <el-table-column :label="t('business.schedule.fields.name')" min-width="260">
           <template #default="{ row }">
             <div class="task-name" :title="row.name">{{ row.name }}</div>
             <div class="task-prompt" :title="row.handlePrompt">{{ row.handlePrompt }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('business.schedule.fields.schedule')" min-width="140">
+        <el-table-column :label="t('business.schedule.fields.schedule')" width="200">
           <template #default="{ row }">
             <div class="schedule-text" :title="describeScheduleExpression(row.triggerExpression)">{{ describeScheduleExpression(row.triggerExpression) }}</div>
             <div class="sub-text" :title="nextRunText(row as ScheduledTask)">{{ nextRunText(row as ScheduledTask) }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('business.schedule.fields.enabled')" width="110" align="center">
+        <el-table-column :label="t('business.schedule.fields.enabled')" width="100" align="center">
           <template #default="{ row }">
             <el-switch :model-value="row.triggerEnabled" :active-value="1" :inactive-value="0" @change="(val: string | number | boolean) => onToggle(row as ScheduledTask, val)" />
           </template>
         </el-table-column>
-        <el-table-column :label="t('common.operation')" width="255" align="left" fixed="right">
+        <el-table-column :label="t('common.operation')" width="200" align="left" fixed="right">
           <template #default="{ row }">
-            <el-button link class="op-neutral" @click="runNow(row as ScheduledTask)">{{ t('business.schedule.actions.runNow') }}</el-button>
-            <el-button link class="op-neutral" @click="filterLogsByTask(row.id)">{{ t('business.schedule.actions.logs') }}</el-button>
-            <el-button link class="op-neutral" @click="openEdit(row as ScheduledTask)">{{ t('common.modify') }}</el-button>
-            <el-button link type="danger" @click="removeTask(row as ScheduledTask)">{{ t('common.delete') }}</el-button>
+            <div class="row-actions" @click.stop>
+              <el-button link class="op-neutral" @click="runNow(row as ScheduledTask)">{{ t('business.schedule.actions.runNow') }}</el-button>
+              <el-button link class="op-neutral" @click="filterLogsByTask(row.id)">{{ t('business.schedule.actions.logs') }}</el-button>
+              <el-tooltip :content="t('common.more')" placement="top">
+                <el-dropdown trigger="click" popper-class="schedule-row-more-popper" @command="(command: string | number | object) => onRowCommand(command, row as ScheduledTask)">
+                  <button class="row-more-trigger" type="button" :aria-label="t('common.more')">
+                    <el-icon><MoreFilled /></el-icon>
+                  </button>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="edit">{{ t('common.modify') }}</el-dropdown-item>
+                      <el-dropdown-item command="delete" divided class="row-danger-item">{{ t('common.delete') }}</el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -559,6 +581,17 @@ loadLogs()
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+/* 行内操作：统一间距与按钮内边距，与 Desk 操作列密度一致 */
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+}
+.row-actions .el-button {
+  margin-left: 0;
+  padding: 4px 6px;
+}
 /* 操作链接统一中性色，hover 柔和主色；删除保持 danger 红 */
 .op-neutral {
   color: var(--ac-text-regular);
@@ -566,6 +599,34 @@ loadLogs()
 .op-neutral:hover,
 .op-neutral:focus-visible {
   color: var(--ac-primary);
+}
+/* 行内「更多」触发器：与文字按钮同一高度与密度 */
+.row-more-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ac-text-regular);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.row-more-trigger:hover {
+  background: var(--el-fill-color-light);
+  color: var(--ac-primary);
+}
+/* 下拉菜单「删除」项危险色（下拉层 teleport 到 body，经 popper-class 限定作用域） */
+:global(.schedule-row-more-popper .el-dropdown-menu__item.row-danger-item:not(.is-disabled)) {
+  color: var(--el-color-danger);
+}
+:global(.schedule-row-more-popper .el-dropdown-menu__item.row-danger-item:not(.is-disabled):hover),
+:global(.schedule-row-more-popper .el-dropdown-menu__item.row-danger-item:not(.is-disabled):focus) {
+  background: var(--el-color-danger-light-9);
+  color: var(--el-color-danger);
 }
 
 .pager {

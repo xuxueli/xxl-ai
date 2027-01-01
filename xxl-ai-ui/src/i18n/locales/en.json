@@ -712,7 +712,7 @@
       "query": "Query",
       "actions": {
         "runNow": "Run Now",
-        "logs": "Logs",
+        "logs": "Run Log",
         "clearLogs": "Clear Logs"
       },
       "fields": {

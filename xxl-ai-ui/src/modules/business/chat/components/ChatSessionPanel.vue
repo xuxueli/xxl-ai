@@ -96,7 +96,7 @@ function statusLabel(status?: SessionStatus): string {
         <button
           type="button"
           class="nav-menu"
-          :class="{ active: !scheduleActive }"
+          :class="{ active: !scheduleActive && !currentSessionId }"
           @click="emit('create')"
         >
           <SvgIcon class="nav-svg" icon-class="message" />
