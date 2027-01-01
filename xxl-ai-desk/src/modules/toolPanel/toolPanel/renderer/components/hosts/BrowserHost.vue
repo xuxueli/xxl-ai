@@ -122,10 +122,31 @@ function bindHost(sessionId: string, el: Element | ComponentPublicInstance | nul
   setSessionHost(sessionId, el instanceof HTMLElement ? el : null)
 }
 
-/* 会话是否已有浏览器页面：仅首次出现页面时自动展开工具面板 */
-function sessionHasPage(key: string): boolean {
-  const state = browser.sessions[key]
-  return Boolean(state?.tabs.some((tab) => tab.hasPage || tab.currentUrl))
+/* 已自动展开过浏览器的会话：仅首次打开网页时自动展开，用户关闭后不再反复弹出 */
+const autoExpandedSessions = new Set<string>()
+
+/* 会话是否已有历史页面（如重启恢复）：视为已完成首次展开，避免旧会话再次自动弹出 */
+watch(
+  currentKey,
+  (key) => {
+    if (autoExpandedSessions.has(key)) {
+      return
+    }
+    const state = browser.sliceOf(key)
+    if (state.tabs.some((tab) => tab.hasPage || tab.currentUrl)) {
+      autoExpandedSessions.add(key)
+    }
+  },
+  { immediate: true }
+)
+
+/* 消费当前会话的首次自动展开机会：每个会话仅返回一次 true */
+function takeFirstBrowserOpen(key: string): boolean {
+  if (autoExpandedSessions.has(key)) {
+    return false
+  }
+  autoExpandedSessions.add(key)
+  return true
 }
 
 /* 事件解绑 */
@@ -137,20 +158,20 @@ onMounted(() => {
   /* 页面 window.open：写入对应会话；仅会话首次打开网页时自动展开浏览器工具（Agent 导航走动作桥） */
   offOpenTab = api.browser.onOpenTab((request) => {
     const target = request.sessionId || currentKey.value
-    const firstPage = !sessionHasPage(target)
+    const shouldExpand = target === currentKey.value && takeFirstBrowserOpen(target)
     openBrowserRequest(target, request.url, request.newTab)
-    if (target === currentKey.value && firstPage) {
+    if (shouldExpand) {
       toolPanel.openTab(target, 'browser')
     }
   })
   /* Agent 页面动作：按会话路由，后台会话静默执行，不切换视图 */
   offActionRequest = api.browser.onActionRequest((request) => {
     const target = request.sessionId || currentKey.value
-    /* 首次导航自动展开，便于观察 Agent 操作；用户折叠后不再反复弹出 */
+    /* 首次导航自动展开，便于观察 Agent 操作；用户关闭后不再反复弹出 */
     if (
       request.action.type === 'navigate' &&
       target === currentKey.value &&
-      !sessionHasPage(target)
+      takeFirstBrowserOpen(target)
     ) {
       toolPanel.openTab(target, 'browser')
     }
