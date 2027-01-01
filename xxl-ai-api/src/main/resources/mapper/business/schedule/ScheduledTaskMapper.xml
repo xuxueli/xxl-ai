@@ -35,7 +35,6 @@
 		<result column="handle_timeout_minutes" property="handleTimeoutMinutes" />
 		<result column="trigger_enabled" property="triggerEnabled" />
 		<result column="trigger_last_at" property="triggerLastAt" />
-		<result column="handle_last_session_id" property="handleLastSessionId" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
 	</resultMap>
@@ -52,7 +51,6 @@
 		a.name AS agent_name,
 		t.trigger_enabled, t.trigger_expression, t.trigger_expired_policy, t.trigger_last_at,
 		t.handle_session_mode, t.handle_session_block_policy, t.handle_timeout_minutes,
-		t.handle_last_session_id,
 		DATE_FORMAT(t.add_time, '%Y-%m-%d %H:%i:%s') AS add_time,
 		DATE_FORMAT(t.update_time, '%Y-%m-%d %H:%i:%s') AS update_time
 	</sql>
@@ -205,7 +203,7 @@
 		UPDATE xxl_ai_scheduled_task
 		SET trigger_last_at = CASE id
 		<foreach collection="items" item="item">
-			WHEN #{item.id} THEN #{item.triggerLastAt}
+			WHEN #{item.id} THEN #{item.triggerLastAt,jdbcType=TIMESTAMP}
 		</foreach>
 		END,
 		trigger_enabled = CASE id

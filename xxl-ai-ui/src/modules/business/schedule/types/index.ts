@@ -28,6 +28,7 @@ export interface ScheduledTask {
   triggerExpiredPolicy: ScheduleExpiredPolicy
   handleTimeoutMinutes: number
   triggerEnabled: number
+  triggerLastAt?: string
   addTime?: string
   updateTime?: string
   nextRunAt?: string | null

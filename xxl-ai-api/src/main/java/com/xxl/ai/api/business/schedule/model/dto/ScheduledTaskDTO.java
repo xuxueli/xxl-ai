@@ -1,5 +1,7 @@
 package com.xxl.ai.api.business.schedule.model.dto;
 
+import java.util.Date;
+
 /**
  * 定时任务展示 DTO
  *
@@ -19,6 +21,7 @@ public class ScheduledTaskDTO {
     private String triggerExpiredPolicy;       /* 调度过期策略：ignore-忽略、runOnce-立即执行一次 */
     private int handleTimeoutMinutes;          /* 任务超时分钟数，0 表示不限时 */
     private int triggerEnabled;                /* 是否启用：1-启用、0-停用 */
+    private Date triggerLastAt;                /* 下次执行时间 */
     private String addTime;                    /* 新增时间 */
     private String updateTime;                 /* 更新时间 */
     private String nextRunAt;                  /* 下次计划触发时间（计算字段） */
@@ -117,6 +120,14 @@ public class ScheduledTaskDTO {
 
     public void setTriggerEnabled(int triggerEnabled) {
         this.triggerEnabled = triggerEnabled;
+    }
+
+    public Date getTriggerLastAt() {
+        return triggerLastAt;
+    }
+
+    public void setTriggerLastAt(Date triggerLastAt) {
+        this.triggerLastAt = triggerLastAt;
     }
 
     public String getAddTime() {

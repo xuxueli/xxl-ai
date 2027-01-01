@@ -551,6 +551,7 @@ public class ScheduleServiceImpl implements ScheduleService {
         dto.setTriggerExpiredPolicy(task.getTriggerExpiredPolicy());
         dto.setHandleTimeoutMinutes(task.getHandleTimeoutMinutes());
         dto.setTriggerEnabled(task.getTriggerEnabled());
+        dto.setTriggerLastAt(task.getTriggerLastAt());
         dto.setAddTime(format(task.getAddTime()));
         dto.setUpdateTime(format(task.getUpdateTime()));
         return dto;

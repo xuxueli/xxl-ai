@@ -35,13 +35,10 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -58,7 +55,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 2. 读取本地任务快照（ScheduleDataSyncTool 维护）
  * 3. 遍历启用任务：维护任务状态与下次执行时间
  *    - Cron 非法 / 算不出下次执行时间：停用任务并记录异常
- *    - 下次执行时间在 5s 内：到点推入时间轮；超过阈值走过期策略
+ *    - 下次执行时间已到或 5s 内即将到点：推入时间轮；已过期超过阈值走过期策略
  *    - 计算新的下次执行时间写回任务对象
  * 4. 所有任务处理完，分批批量更新有变化的任务到 DB
  * </pre>
@@ -112,7 +109,7 @@ public class ScheduleDispatchTool implements SmartLifecycle {
     private final AtomicInteger workerIndex = new AtomicInteger(1);                                   /* 执行线程编号 */
     private CyclicThread cyclicThread;                                                                          /* 调度循环线程 */
 
-    /* 启动：拉起调度循环线程 */
+    /* 启动：初始化执行线程池、时间轮，并拉起调度循环线程 */
     @Override
     public void start() {
         // 线程池大小可配置，默认 10 个线程；队列容量为 TASK_QUEUE_CAPACITY，队列满则拒绝提交
@@ -137,7 +134,7 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         logger.info("定时任务调度 Tool 启动, instanceId={}, executorThreads={}", instanceId, executorThreads);
     }
 
-    /* 停止：关闭调度线程并释放主节点锁 */
+    /* 停止：关闭调度循环线程、时间轮与执行线程池 */
     @Override
     public void stop() {
         if (cyclicThread != null) {
@@ -425,8 +422,9 @@ public class ScheduleDispatchTool implements SmartLifecycle {
             return 0;
         }
 
-        // 更新任务复用会话引用
+        // 更新任务复用会话引用（DB + 本地任务对象）
         scheduledTaskMapper.markRunResult(task.getId(), null, session.getId());
+        task.setHandleLastSessionId(session.getId());
 
         long msgId;
         try {
@@ -459,6 +457,7 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         String reason = StringTool.isBlank(error) ? I18nUtil.getString("schedule_error_run_failed") : error;
         finishLog(logId, ScheduleLogStatusEnum.FAILED.getCode(), truncate(reason));
         scheduledTaskMapper.markRunResult(task.getId(), null, sessionId);
+        task.setHandleLastSessionId(sessionId);
     }
 
     /* 错过判定阈值换算为毫秒 */
