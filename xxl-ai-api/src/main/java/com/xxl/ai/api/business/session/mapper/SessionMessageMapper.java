@@ -60,6 +60,9 @@ public interface SessionMessageMapper {
 
     List<SessionMessage> listBySessionId(@Param("sessionId") long sessionId);
 
+    /** 查询会话最新一条消息（定时任务结算失败原因） */
+    SessionMessage loadLatestBySessionId(@Param("sessionId") long sessionId);
+
     /** 管理端：分页查询会话消息（按 id 正序取页，从早到晚） */
     List<SessionMessageDTO> pageBySessionId(@Param("sessionId") long sessionId,
                                             @Param("offset") int offset,

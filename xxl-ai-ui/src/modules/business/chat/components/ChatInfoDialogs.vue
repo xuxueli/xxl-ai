@@ -1,5 +1,5 @@
 <!--
-  访客信息 / 关于弹框：展示当前访客标识与平台介绍。
+  访客信息 / 帮助中心弹框：展示当前访客标识与平台介绍。
 
   @author xxl-ai 2026-12-27
 -->
@@ -15,7 +15,7 @@ const DOCS_URL = 'https://www.xuxueli.com/xxl-ai/'
 
 const props = defineProps<{ visitorId: string }>()
 const visitorVisible = defineModel<boolean>('visitorVisible', { required: true })
-const aboutVisible = defineModel<boolean>('aboutVisible', { required: true })
+const helpVisible = defineModel<boolean>('helpVisible', { required: true })
 
 const { brandName, version } = defaultSettings
 
@@ -46,8 +46,8 @@ function openExternal(url: string) {
     </template>
   </el-dialog>
 
-  <!-- 关于弹框：平台介绍（与管理端帮助中心一致） -->
-  <el-dialog v-model="aboutVisible" :title="t('business.chat.about')" width="min(720px, 92vw)" append-to-body>
+  <!-- 帮助中心弹框：平台介绍（与管理端帮助中心一致） -->
+  <el-dialog v-model="helpVisible" :title="t('business.chat.helpCenter')" width="min(720px, 92vw)" append-to-body>
     <div class="about-card">
       <h2>{{ brandName }}｜{{ t('app.title') }}</h2>
       <p>{{ t('help.intro') }}</p>
@@ -69,7 +69,7 @@ function openExternal(url: string) {
   color: var(--ac-text);
 }
 
-/* 关于弹框：平台介绍 */
+/* 帮助中心弹框：平台介绍 */
 .about-card {
   color: var(--ac-text-regular);
 

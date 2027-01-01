@@ -4,7 +4,7 @@ import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.harness.model.LlmChatTool;
 import com.xxl.ai.api.business.memory.mapper.MemoryMapper;
 import com.xxl.ai.api.business.memory.model.entity.Memory;
-import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.constant.SessionRoleEnum;
 import com.xxl.ai.api.business.session.model.entity.SessionMessage;
 import com.xxl.ai.api.business.supplier.enums.ModelTypeEnum;
 import com.xxl.ai.api.business.supplier.model.SupplierRuntime;
@@ -165,7 +165,7 @@ public class MemoryTool {
         sb.append("【最新对话】\n");
         if (CollectionTool.isNotEmpty(newMsgs)) {
             for (SessionMessage msg : newMsgs) {
-                String role = SessionConstant.ROLE_ASSISTANT.equals(msg.getRole()) ? "助手" : "用户";
+                String role = SessionRoleEnum.ASSISTANT.getCode().equals(msg.getRole()) ? "助手" : "用户";
                 sb.append(role).append("：").append(msg.getContent() == null ? "" : msg.getContent()).append("\n");
             }
         }

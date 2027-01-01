@@ -9,6 +9,8 @@
 		<result column="visitor_id" property="visitorId" />
 		<result column="title" property="title" />
 		<result column="status" property="status" />
+		<result column="trigger_type" property="triggerType" />
+		<result column="schedule_task_id" property="scheduleTaskId" />
 		<result column="metrics_json" property="metricsJson" />
 		<result column="context_json" property="contextJson" />
 		<result column="add_time" property="addTime" />
@@ -35,6 +37,8 @@
 		t.visitor_id,
 		t.title,
 		t.status,
+		t.trigger_type,
+		t.schedule_task_id,
 		t.metrics_json,
 		t.context_json,
 		t.add_time,
@@ -43,9 +47,9 @@
 
 	<insert id="insert" parameterType="com.xxl.ai.api.business.session.model.entity.Session" useGeneratedKeys="true" keyProperty="id" >
 		INSERT INTO xxl_ai_session (
-			agent_id, visitor_id, title, status, metrics_json, context_json, add_time, update_time
+			agent_id, visitor_id, title, status, trigger_type, schedule_task_id, metrics_json, context_json, add_time, update_time
 		) VALUES (
-			 #{agentId}, #{visitorId}, #{title}, #{status}, #{metricsJson}, #{contextJson}, NOW(), NOW()
+			 #{agentId}, #{visitorId}, #{title}, #{status}, #{triggerType}, #{scheduleTaskId}, #{metricsJson}, #{contextJson}, NOW(), NOW()
 		 );
 	</insert>
 
@@ -102,6 +106,24 @@
 		SELECT <include refid="Base_Column_List" />
 		FROM xxl_ai_session AS t
 		WHERE t.id = #{id}
+	</select>
+
+	<select id="loadDTO" parameterType="java.util.HashMap" resultMap="SessionDTO">
+		SELECT
+			t.id,
+			t.agent_id,
+			a.name AS agent_name,
+			a.uuid AS agent_uuid,
+			t.visitor_id,
+			t.title,
+			t.status,
+			t.metrics_json,
+			t.context_json,
+			t.add_time,
+			t.update_time
+		FROM xxl_ai_session AS t
+		JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE a.space_id = #{spaceId} AND t.id = #{id}
 	</select>
 
 	<select id="listByVisitor" parameterType="java.util.HashMap" resultMap="Session">

@@ -31,6 +31,11 @@ public interface SessionService {
     Response<Session> create(String uuid, String visitorId, String title);
 
     /**
+     * 创建定时任务会话（标题取任务名，写入触发来源与任务ID）
+     */
+    Response<Session> createScheduled(long agentId, String visitorId, String title, long scheduleTaskId);
+
+    /**
      * 会话列表（按访客隔离）
      */
     Response<List<Session>> list(String uuid, String visitorId);
@@ -66,6 +71,11 @@ public interface SessionService {
      * 分页查询空间内会话列表（可按 Agent、标题、访客ID 过滤）
      */
     PageModel<SessionDTO> pageList(long spaceId, long agentId, int offset, int pagesize, String title, String visitorId);
+
+    /**
+     * 加载会话详情（管理端，按空间校验归属）
+     */
+    Response<SessionDTO> loadDetail(long spaceId, long id);
 
     /**
      * 分页查询会话消息明细（只返回消息正文，执行事件展开时按需加载；校验会话归属当前空间与 Agent）
@@ -108,6 +118,11 @@ public interface SessionService {
      * @return 助手消息 ID（结果流标识）
      */
     long openRound(Session session, String content, List<SessionAttachmentDTO> attachments);
+
+    /**
+     * 开启一轮对话（可保留会话既有标题，供定时任务保持任务名）
+     */
+    long openRound(Session session, String content, List<SessionAttachmentDTO> attachments, boolean keepTitle);
 
     /**
      * 回填助手消息为失败态（发起生成失败时兜底，避免占位永远停留在生成中）

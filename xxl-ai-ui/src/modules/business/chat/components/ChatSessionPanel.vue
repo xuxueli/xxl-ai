@@ -1,15 +1,17 @@
 <!--
   ChatSessionPanel（公开对话页左侧会话面板）
-  会话列表 + 新建 / 重命名 / 删除 + 访客信息 / 主题 / 全屏入口
+  会话列表 + 新建 / 重命名 / 删除 + 访客信息 / 帮助中心 / 主题 / 全屏入口
 
   @author xxl-ai 2026-12-27
 -->
 <script setup lang="ts">
+import { ref } from 'vue'
+import type { DropdownInstance } from 'element-plus'
 import logo from '@/assets/images/logo.png'
 import { t } from '@/i18n'
 import { SvgIcon } from '@/components'
 import type { AgentChatInfo } from '../types'
-import type { Session } from '@/modules/business/session/types'
+import type { Session, SessionStatus } from '@/modules/business/session/types'
 
 defineProps<{
   agent?: AgentChatInfo
@@ -17,29 +19,69 @@ defineProps<{
   currentSessionId?: number
   loading: boolean
   collapsed: boolean
-  editingSessionId?: number
-  isRunning: (session: Session) => boolean
   visitorId: string
   dark: boolean
   fullscreen: boolean
+  scheduleActive: boolean
 }>()
-const editingTitle = defineModel<string>('editingTitle', { required: true })
 const emit = defineEmits<{
   refresh: []
   create: []
   select: [sessionId: number]
+  rename: [session: Session]
   delete: [session: Session]
-  startEdit: [session: Session]
-  saveTitle: [session: Session]
-  cancelEdit: []
   visitorCommand: [command: string]
   toggleTheme: []
   toggleFullscreen: []
+  openSchedule: []
+  openHelp: []
 }>()
+
+/** 会话行「更多」下拉实例：右键与点击 ... 共用同一菜单，按会话 id 缓存锚点 */
+const sessionMenus = new Map<number, DropdownInstance>()
+const sessionMenuBinders = new Map<number, (el: unknown) => void>()
+function sessionMenuRef(id: number): (el: unknown) => void {
+  let binder = sessionMenuBinders.get(id)
+  if (!binder) {
+    binder = (el: unknown) => {
+      if (el) {
+        sessionMenus.set(id, el as DropdownInstance)
+      } else {
+        sessionMenus.delete(id)
+      }
+    }
+    sessionMenuBinders.set(id, binder)
+  }
+  return binder
+}
+
+/** 右键会话行：打开行内「更多」菜单（与点击 ... 同一菜单） */
+function openSessionMenu(id: number): void {
+  sessionMenus.get(id)?.handleOpen()
+}
+
+/** 会话菜单命令：重命名 / 删除 */
+function onSessionCommand(session: Session, command: string): void {
+  if (command === 'rename') {
+    emit('rename', session)
+  } else if (command === 'delete') {
+    emit('delete', session)
+  }
+}
 
 /** 访客下拉命令：透传给页面处理 */
 function onVisitorCommand(command: string) {
   emit('visitorCommand', command)
+}
+
+/** 与 Desk 一致：仅运行中 / 失败展示状态点，完成与终止不打扰 */
+function statusVisible(status?: SessionStatus): boolean {
+  return status === 'running' || status === 'failed'
+}
+
+/** 会话状态文案 */
+function statusLabel(status?: SessionStatus): string {
+  return status ? t(`business.chat.status.${status}` as never) : ''
 }
 </script>
 
@@ -50,11 +92,27 @@ function onVisitorCommand(command: string) {
         <img v-if="logo" :src="logo" class="agent-logo" alt="logo" />
         <span class="agent-name">{{ agent?.name || 'Agent' }}</span>
       </div>
-      <div class="session-actions">
-        <el-button class="new-chat-btn" type="primary" plain round icon="Plus" @click="emit('create')">
-          {{ t('business.chat.newChat') }}
-        </el-button>
-      </div>
+      <nav class="session-nav">
+        <button
+          type="button"
+          class="nav-menu"
+          :class="{ active: !scheduleActive }"
+          @click="emit('create')"
+        >
+          <SvgIcon class="nav-svg" icon-class="message" />
+          <span>{{ t('business.chat.newChat') }}</span>
+        </button>
+        <button
+          type="button"
+          class="nav-menu"
+          :class="{ active: scheduleActive }"
+          @click="emit('openSchedule')"
+        >
+          <SvgIcon class="nav-svg" icon-class="timer" />
+          <span>{{ t('business.schedule.menu') }}</span>
+        </button>
+      </nav>
+      <div class="history-title">{{ t('business.chat.history') }}</div>
     </div>
     <div class="session-list" v-loading="loading">
       <div
@@ -63,27 +121,56 @@ function onVisitorCommand(command: string) {
         class="session-item"
         :class="{ active: session.id === currentSessionId }"
         @click="emit('select', session.id)"
+        @contextmenu.prevent="openSessionMenu(session.id)"
       >
-        <el-input
-          v-if="editingSessionId === session.id"
-          v-model="editingTitle"
-          class="session-title-input"
-          size="small"
-          maxlength="50"
-          @click.stop
-          @keyup.enter="emit('saveTitle', session)"
-          @keyup.esc="emit('cancelEdit')"
-          @blur="emit('saveTitle', session)"
-        />
-        <template v-else>
-          <span class="session-title" :title="session.title">{{ session.title }}</span>
-          <el-icon class="session-edit" @click.stop="emit('startEdit', session)"><EditPen /></el-icon>
-        </template>
-        <el-icon class="session-del" @click.stop="emit('delete', session)"><Delete /></el-icon>
-        <span v-if="isRunning(session)" class="session-running" :title="t('business.chat.sessionRunning')"></span>
+        <span class="session-title" :title="session.title || t('business.chat.newChat')">{{ session.title || t('business.chat.newChat') }}</span>
+        <!-- 与 Desk 一致：行尾元信息（状态点 + 定时任务图标）在前，更多菜单在最后 -->
+        <span class="session-trailing" @click.stop>
+          <span class="session-meta">
+            <el-tooltip v-if="statusVisible(session.status)" :content="statusLabel(session.status)" placement="top">
+              <span
+                class="session-status"
+                :class="`session-status--${session.status}`"
+                role="img"
+                :aria-label="statusLabel(session.status)"
+              >
+                <span class="session-status-dot" />
+              </span>
+            </el-tooltip>
+            <el-tooltip v-if="session.triggerType === 'schedule'" :content="t('business.schedule.sessionBadge')" placement="top">
+              <SvgIcon class="session-schedule-icon" icon-class="timer" />
+            </el-tooltip>
+          </span>
+          <el-dropdown
+            :ref="sessionMenuRef(session.id)"
+            trigger="click"
+            @command="(command: string) => onSessionCommand(session, command)"
+          >
+            <button type="button" class="session-more" :title="t('business.chat.moreActions')" :aria-label="t('business.chat.moreActions')">
+              <el-icon><MoreFilled /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="rename">
+                  <el-icon><EditPen /></el-icon>{{ t('business.chat.renameSession') }}
+                </el-dropdown-item>
+                <el-dropdown-item command="delete">
+                  <el-icon><Delete /></el-icon>{{ t('business.chat.deleteSession') }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </span>
       </div>
       <el-empty v-if="!loading && sessions.length === 0" :description="t('business.chat.noSession')" :image-size="60" />
     </div>
+    <!-- 底部：帮助中心独立菜单（吸底） -->
+    <nav class="session-bottom-nav">
+      <button type="button" class="nav-menu" @click="emit('openHelp')">
+        <SvgIcon class="nav-svg" icon-class="guide" />
+        <span>{{ t('business.chat.helpCenter') }}</span>
+      </button>
+    </nav>
     <!-- 底部：访客信息 + 主题切换 + 全屏切换 -->
     <div class="session-footer">
       <el-dropdown trigger="click" @command="onVisitorCommand">
@@ -96,9 +183,6 @@ function onVisitorCommand(command: string) {
           <el-dropdown-menu>
             <el-dropdown-item command="visitorInfo" :disabled="!visitorId">
               {{ t('business.chat.visitorInfo') }}
-            </el-dropdown-item>
-            <el-dropdown-item command="about">
-              {{ t('business.chat.about') }}
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -124,11 +208,11 @@ function onVisitorCommand(command: string) {
 
 <style scoped>
 .session-panel {
-  width: 220px;
+  width: 240px;
   flex-shrink: 0;
   height: 100%;
-  background: var(--ac-surface);
-  border-right: 1px solid var(--ac-border);
+  background: var(--ac-sidebar-bg);
+  border-right: 1px solid var(--ac-border-soft);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -143,93 +227,117 @@ function onVisitorCommand(command: string) {
 }
 
 .session-header {
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--ac-border-soft);
+  padding: 10px 12px 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 6px;
 }
 
 .agent-title {
   display: flex;
   align-items: center;
   gap: 8px;
+  height: 42px;
+  padding: 0 4px;
   font-size: 16px;
   font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--ac-text);
   cursor: pointer;
 }
 
 .agent-logo {
-  width: 22px;
-  height: 22px;
-  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
   flex-shrink: 0;
 }
 
 .agent-name {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.session-actions {
+.session-nav {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.session-actions .new-chat-btn {
+.nav-menu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
-  font-weight: 500;
-  /* 淡色主题：常态 / 悬浮 / 按下均取浅色调，不描边 */
-  --el-button-bg-color: var(--el-color-primary-light-9);
-  --el-button-border-color: transparent;
-  --el-button-text-color: var(--el-color-primary-light-3);
-  --el-button-hover-bg-color: var(--el-color-primary-light-8);
-  --el-button-hover-border-color: transparent;
-  --el-button-hover-text-color: var(--el-color-primary-light-3);
-  --el-button-active-bg-color: var(--el-color-primary-light-8);
-  --el-button-active-border-color: transparent;
-  --el-button-active-text-color: var(--el-color-primary-light-3);
+  height: 40px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ac-text-regular);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+
+  .nav-svg {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+    color: var(--ac-text-regular);
+    transition: color 0.15s ease;
+  }
+
+  &:hover {
+    background: var(--ac-hover-bg);
+    color: var(--ac-text);
+
+    .nav-svg {
+      color: var(--ac-text);
+    }
+  }
+
+  &.active {
+    background: var(--ac-active-bg);
+    color: var(--ac-text);
+
+    .nav-svg {
+      color: var(--ac-text);
+    }
+  }
 }
 
-/* 深色：改为实底主色按钮 + 白字，避免浅色调在深色底上发灰 */
-.agent-chat-page.theme-dark .session-actions .new-chat-btn {
-  --el-button-bg-color: var(--el-color-primary);
-  --el-button-border-color: var(--el-color-primary);
-  --el-button-text-color: #fff;
-  --el-button-hover-bg-color: var(--el-color-primary-dark-2);
-  --el-button-hover-border-color: var(--el-color-primary-dark-2);
-  --el-button-hover-text-color: #fff;
-  --el-button-active-bg-color: var(--el-color-primary-dark-3);
-  --el-button-active-border-color: var(--el-color-primary-dark-3);
-  --el-button-active-text-color: #fff;
-}
-
-/* 深色：会话标题编辑输入框显式取页面令牌 */
-.agent-chat-page.theme-dark .session-title-input :deep(.el-input__wrapper) {
-  background-color: var(--ac-input-bg);
-  box-shadow: 0 0 0 1px var(--ac-input-border) inset;
-}
-
-.agent-chat-page.theme-dark .session-title-input :deep(.el-input__inner) {
-  color: var(--ac-text);
+.history-title {
+  padding: 14px 10px 8px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--ac-text-secondary);
 }
 
 .session-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 0 12px 10px;
 }
 
 .session-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px;
-  border-radius: 6px;
+  height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
   cursor: pointer;
-  margin-bottom: 4px;
+  margin-bottom: 2px;
   color: var(--ac-text-regular);
 
   &:hover {
@@ -238,49 +346,107 @@ function onVisitorCommand(command: string) {
 
   &.active {
     background: var(--ac-active-bg);
-    color: var(--el-color-primary);
+    color: var(--ac-text);
+    font-weight: 500;
   }
 }
 
-/* 深色：选中会话用中性高亮底 + 左侧主色描边 */
+/* 深色：选中会话同样使用中性高亮底 */
 .agent-chat-page.theme-dark .session-item.active {
   color: var(--ac-text);
-  box-shadow: inset 2px 0 0 var(--el-color-primary);
-}
-
-.session-edit {
-  visibility: hidden;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
-.session-item:hover .session-edit {
-  visibility: visible;
-}
-
-.session-title-input {
-  flex: 1;
 }
 
 .session-title {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.4;
 }
 
-/* 会话运行中：标题前呼吸圆点 */
-.session-running {
+/* 行尾：元信息（状态点 + 任务图标）始终可见，更多操作悬浮显示但保留占位 */
+.session-trailing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.session-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.session-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ac-text-secondary);
+  cursor: pointer;
+  visibility: hidden;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+
+  .el-icon {
+    font-size: 14px;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--ac-text);
+    background: var(--ac-hover-bg);
+  }
+}
+
+.session-item:hover .session-more,
+.session-item:focus-within .session-more {
+  visibility: visible;
+}
+
+.session-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.session-status-dot {
   flex-shrink: 0;
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--el-color-warning);
-  animation: session-running-pulse 1s ease-in-out infinite;
+  background: currentColor;
 }
 
-@keyframes session-running-pulse {
+/* 运行中：单点闪烁 */
+.session-status--running {
+  color: var(--el-color-warning);
+}
+
+.session-status--running .session-status-dot {
+  animation: session-status-pulse 1s ease-in-out infinite;
+}
+
+/* 失败：单点常驻提示 */
+.session-status--failed {
+  color: var(--el-color-danger);
+  opacity: 0.55;
+}
+
+@keyframes session-status-pulse {
   0%,
   100% {
     opacity: 0.2;
@@ -290,25 +456,29 @@ function onVisitorCommand(command: string) {
   }
 }
 
+.session-schedule-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  color: var(--ac-text-secondary);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .session-running {
+  .session-status--running .session-status-dot {
     opacity: 0.55;
     animation: none;
   }
 }
 
-.session-del {
-  visibility: hidden;
-  cursor: pointer;
-}
-
-.session-item:hover .session-del {
-  visibility: visible;
+.session-bottom-nav {
+  flex-shrink: 0;
+  padding: 0 12px 8px;
 }
 
 .session-footer {
   flex-shrink: 0;
-  padding: 14px 16px;
+  padding: 12px 16px;
   border-top: 1px solid var(--ac-border-soft);
   display: flex;
   align-items: center;
@@ -323,8 +493,8 @@ function onVisitorCommand(command: string) {
 
 .footer-theme,
 .footer-fullscreen {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   color: var(--ac-text-regular);
   cursor: pointer;
   transition: color 0.2s;
@@ -340,7 +510,8 @@ function onVisitorCommand(command: string) {
   gap: 4px;
   cursor: pointer;
   color: var(--ac-text-regular);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.4;
   outline: none;
 
   .visitor-icon {
@@ -352,10 +523,9 @@ function onVisitorCommand(command: string) {
   }
 }
 
-/* 触屏设备无 hover：会话编辑 / 删除按钮常显 */
+/* 触屏设备无 hover：更多操作常显 */
 @media (hover: none) {
-  .session-edit,
-  .session-del {
+  .session-more {
     visibility: visible;
   }
 }
@@ -367,13 +537,13 @@ function onVisitorCommand(command: string) {
     bottom: 0;
     left: 0;
     z-index: 20;
-    width: 220px;
+    width: 240px;
     padding-top: env(safe-area-inset-top, 0px);
     transform: translateX(0);
     transition: transform 0.28s ease;
 
     &.collapsed {
-      width: 220px;
+      width: 240px;
       transform: translateX(-100%);
       border-right-color: transparent;
       box-shadow: none;
@@ -383,11 +553,6 @@ function onVisitorCommand(command: string) {
 
   .session-list {
     overscroll-behavior: contain;
-  }
-
-  /* iOS 聚焦字号小于 16px 的输入框会自动放大页面 */
-  .session-title-input :deep(.el-input__inner) {
-    font-size: 16px;
   }
 }
 </style>

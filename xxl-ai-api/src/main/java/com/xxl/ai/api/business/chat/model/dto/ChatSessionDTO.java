@@ -15,6 +15,7 @@ public class ChatSessionDTO {
     private String visitorId;       /* 访客标识 */
     private String title;           /* 会话标题 */
     private String status;          /* 会话状态：idle/running/completed/failed/aborted */
+    private String triggerType;     /* 触发来源：manual/schedule */
     private SessionMetrics metrics; /* 会话指标快照 */
     private SessionContext context; /* 上下文快照 */
     private String addTime;         /* 新增时间（格式化字符串） */
@@ -58,6 +59,14 @@ public class ChatSessionDTO {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getTriggerType() {
+        return triggerType;
+    }
+
+    public void setTriggerType(String triggerType) {
+        this.triggerType = triggerType;
     }
 
     public SessionMetrics getMetrics() {

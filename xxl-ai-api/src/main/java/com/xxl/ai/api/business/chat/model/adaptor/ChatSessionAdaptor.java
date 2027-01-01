@@ -36,6 +36,7 @@ public class ChatSessionAdaptor {
         dto.setVisitorId(session.getVisitorId());
         dto.setTitle(session.getTitle());
         dto.setStatus(session.getStatus());
+        dto.setTriggerType(session.getTriggerType());
         dto.setMetrics(SessionMetrics.parse(session.getMetricsJson()));
         dto.setContext(SessionContext.parse(session.getContextJson()));
         dto.setAddTime(format(session.getAddTime()));

@@ -111,6 +111,16 @@ export function registerLocalFileProtocol(): void {
     if (range) {
       return serveRange(target, range)
     }
-    return net.fetch(pathToFileURL(target).toString())
+    /* 文件不存在时直接返回 404，避免 net.fetch 抛出 ERR_FILE_NOT_FOUND 未捕获 */
+    try {
+      await stat(target)
+    } catch {
+      return new Response('Not Found', { status: 404 })
+    }
+    try {
+      return await net.fetch(pathToFileURL(target).toString())
+    } catch {
+      return new Response('Not Found', { status: 404 })
+    }
   })
 }

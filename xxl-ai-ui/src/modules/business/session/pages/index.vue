@@ -281,10 +281,24 @@ function loadMessages() {
     })
 }
 
+/** 按会话ID打开明细（运行日志跳转携带 sessionId） */
+function openDetailById(sessionId: number) {
+  sessionApi
+    .load(sessionId)
+    .then((response) => {
+      openDetail(response.data)
+    })
+    .catch(() => {})
+}
+
 // ---------------------- 页面初始化 ----------------------
 
 loadAgentOptions()
 getList()
+const querySessionId = Number(route.query.sessionId)
+if (querySessionId > 0) {
+  openDetailById(querySessionId)
+}
 </script>
 
 <style scoped>

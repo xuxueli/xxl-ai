@@ -14,6 +14,8 @@ public class Session {
     private String visitorId;   /* 访客标识 */
     private String title;       /* 会话标题 */
     private String status;      /* 会话状态：idle/running/completed/failed/aborted */
+    private String triggerType; /* 触发来源：manual/schedule */
+    private long scheduleTaskId; /* 关联定时任务ID，0表示非任务会话 */
     private String metricsJson; /* 会话指标快照（JSON） */
     private String contextJson; /* 最近上下文快照（JSON） */
     private Date addTime;       /* 新增时间 */
@@ -57,6 +59,22 @@ public class Session {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getTriggerType() {
+        return triggerType;
+    }
+
+    public void setTriggerType(String triggerType) {
+        this.triggerType = triggerType;
+    }
+
+    public long getScheduleTaskId() {
+        return scheduleTaskId;
+    }
+
+    public void setScheduleTaskId(long scheduleTaskId) {
+        this.scheduleTaskId = scheduleTaskId;
     }
 
     public String getMetricsJson() {

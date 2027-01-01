@@ -83,6 +83,8 @@ export interface Session {
   title: string
   /** 会话状态 */
   status?: SessionStatus
+  /** 触发来源：manual-普通会话、schedule-定时任务会话 */
+  triggerType?: 'manual' | 'schedule'
   /** 指标快照（管理端） */
   metrics?: SessionMetrics
   /** 上下文快照（管理端） */

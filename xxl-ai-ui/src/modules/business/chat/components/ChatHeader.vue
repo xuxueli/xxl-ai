@@ -1,34 +1,62 @@
 <!--
   ChatHeader（对话页顶部栏）
-  左侧面板开关 + Agent 介绍 + 右侧工具面板开关
-
+  展开态：Agent 介绍 + 工具面板开关
+  收起态：保留品牌、展开入口与新对话快捷入口
   @author xxl-ai 2026-12-27
 -->
 <script setup lang="ts">
+import logo from '@/assets/images/logo.png'
+import { SvgIcon } from '@/components'
 import { t } from '@/i18n'
 
 defineProps<{
   collapsed: boolean
+  agentName: string
   intro: string
   toolPanelVisible: boolean
 }>()
 const emit = defineEmits<{
   togglePanel: []
   toggleToolPanel: []
+  create: []
 }>()
 </script>
 
 <template>
   <div class="chat-header">
+    <template v-if="collapsed">
+      <div class="collapsed-brand">
+        <img v-if="logo" :src="logo" class="collapsed-logo" alt="logo" />
+        <span class="collapsed-name">{{ agentName }}</span>
+      </div>
+      <span class="header-divider"></span>
+    </template>
     <el-icon
       class="panel-toggle"
       :title="collapsed ? t('business.chat.expandMenu') : t('business.chat.collapseMenu')"
       @click="emit('togglePanel')"
     >
-      <Expand v-if="collapsed" />
-      <Fold v-else />
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="2.5" y="3.5" width="15" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="M6.2 4.2v11.6" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path
+          :d="collapsed ? 'M9.6 7.2 12.2 10 9.6 12.8' : 'M12.2 7.2 9.6 10 12.2 12.8'"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
     </el-icon>
-    <span class="chat-intro">{{ intro }}</span>
+    <SvgIcon
+      v-if="collapsed"
+      class="quick-new"
+      icon-class="message"
+      :title="t('business.chat.newChat')"
+      @click="emit('create')"
+    />
+    <span class="chat-intro" :class="{ 'is-collapsed': collapsed }">{{ intro }}</span>
     <button
       class="tool-toggle"
       :class="{ active: toolPanelVisible }"
@@ -37,7 +65,14 @@ const emit = defineEmits<{
     >
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <rect x="2.5" y="3.5" width="15" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" />
-        <path d="M7 7.2 9.6 10 7 12.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <path
+          :d="toolPanelVisible ? 'M10 7.2 7.4 10 10 12.8' : 'M7.4 7.2 10 10 7.4 12.8'"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
         <path d="M12.8 4.2v11.6" fill="none" stroke="currentColor" stroke-width="1.5" />
       </svg>
     </button>
@@ -49,24 +84,78 @@ const emit = defineEmits<{
   height: 50px;
   flex-shrink: 0;
   background: var(--ac-surface);
-  border-bottom: 1px solid var(--ac-border);
+  border-bottom: 1px solid var(--ac-border-soft);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 20px;
+  padding: 0 24px;
   color: var(--ac-text-secondary);
-  font-size: 13px;
+  font-size: 14px;
+  line-height: 1.4;
   overflow: hidden;
 }
 
-/* 左侧面板折叠 / 展开按钮 */
+.collapsed-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  color: var(--ac-text);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.collapsed-logo {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.collapsed-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.header-divider {
+  width: 1px;
+  height: 18px;
+  flex-shrink: 0;
+  background: var(--ac-border);
+}
+
+/* 面板展开 / 收起按钮 */
 .panel-toggle {
   flex-shrink: 0;
-  font-size: 18px;
+  width: 17px;
+  height: 17px;
   color: var(--ac-text-regular);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color 0.15s;
+
+  svg {
+    display: block;
+    width: 17px;
+    height: 17px;
+  }
+
+  &:hover {
+    color: var(--ac-text);
+  }
+}
+
+/* 收起态顶部新对话快捷图标 */
+.quick-new {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--ac-text-regular);
+  cursor: pointer;
+  transition: color 0.15s;
 
   &:hover {
     color: var(--el-color-primary);
@@ -80,6 +169,14 @@ const emit = defineEmits<{
   text-overflow: ellipsis;
   white-space: nowrap;
   margin-right: 16px;
+  font-size: 14px;
+  color: var(--ac-text-secondary);
+}
+
+.chat-intro.is-collapsed {
+  margin-left: 4px;
+  font-size: 13px;
+  color: var(--ac-text-secondary);
 }
 
 /* 右上角工具面板开关 */
@@ -102,8 +199,8 @@ const emit = defineEmits<{
 }
 
 .tool-toggle svg {
-  width: 16px;
-  height: 16px;
+  width: 17px;
+  height: 17px;
 }
 
 .tool-toggle:hover {

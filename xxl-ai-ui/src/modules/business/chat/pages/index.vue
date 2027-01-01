@@ -8,41 +8,47 @@
     <div v-if="isMobile && !collapsed && !toolPanelVisible" class="session-mask" @click="closeMobilePanel" />
     <!-- 左侧：会话列表 -->
     <ChatSessionPanel
-      v-model:editingTitle="editingTitle"
       :agent="agent"
       :sessions="sessionList"
       :current-session-id="currentSessionId"
       :loading="sessionLoading"
       :collapsed="collapsed"
-      :editing-session-id="editingSessionId"
-      :is-running="isSessionRunning"
       :visitor-id="visitorId"
       :dark="chatThemeDark"
       :fullscreen="isFullscreen"
+      :schedule-active="scheduleView"
       @refresh="handleRefresh"
       @create="handleNewChat"
       @select="selectSession"
+      @rename="renameSession"
       @delete="deleteSession"
-      @start-edit="startEditSessionTitle"
-      @save-title="saveSessionTitle"
-      @cancel-edit="cancelSessionTitle"
       @visitor-command="handleVisitorCommand"
       @toggle-theme="toggleChatTheme"
       @toggle-fullscreen="toggleFullscreen"
+      @open-schedule="openSchedule"
+      @open-help="openHelp"
     />
 
     <!-- 右侧：顶部栏 + 对话正文 / 工具面板 -->
     <div class="chat-workspace">
       <ChatHeader
         :collapsed="collapsed"
+        :agent-name="agent?.name || 'Agent'"
         :intro="agent?.intro || ''"
         :tool-panel-visible="toolPanelVisible"
         @toggle-panel="togglePanel"
         @toggle-tool-panel="toggleToolPanel"
+        @create="handleNewChat"
       />
 
       <div class="chat-workspace-body">
-        <main class="chat-panel">
+        <PublicSchedulePanel
+          v-if="scheduleView"
+          :uuid="uuid"
+          :visitor-id="visitorId"
+          @open-session="openTaskSession"
+        />
+        <main v-else class="chat-panel">
           <div class="chat-main">
             <div class="chat-body" :class="{ 'has-floating-input': !!currentSessionId }" ref="chatBodyRef" @scroll="handleScroll">
               <div v-if="currentSessionId" ref="chatContentRef" class="chat-messages">
@@ -113,7 +119,7 @@
           </div>
         </main>
 
-        <!-- 工具面板：文件 / 会话观测 -->
+        <!-- 工具面板：与对话 / 定时任务视图并列，独立开关 -->
         <ChatToolPanel
           v-if="toolPanelVisible"
           :uuid="uuid"
@@ -124,10 +130,10 @@
       </div>
     </div>
 
-    <!-- 访客信息 / 关于弹框 -->
+    <!-- 访客信息 / 帮助中心弹框 -->
     <ChatInfoDialogs
       v-model:visitorVisible="visitorDialogVisible"
-      v-model:aboutVisible="aboutDialogVisible"
+      v-model:helpVisible="helpDialogVisible"
       :visitor-id="visitorId"
     />
 
@@ -155,7 +161,6 @@ import { useChatScroll } from '../composables/useChatScroll'
 import { useChatPanels } from '../composables/useChatPanels'
 import { useTouchGestureGuard } from '../composables/useTouchGestureGuard'
 import { useMessageQueue } from '../composables/useMessageQueue'
-import { useSessionTitle } from '../composables/useSessionTitle'
 import { useSessionReconcile } from '../composables/useSessionReconcile'
 import { useSessionStatusRefresh } from '../composables/useSessionStatusRefresh'
 import { UPLOAD_ACCEPT } from '@/utils/fileTypes'
@@ -166,6 +171,7 @@ import ChatComposer from '../components/ChatComposer.vue'
 import ChatMessageItem from '../components/ChatMessageItem.vue'
 import ChatInfoDialogs from '../components/ChatInfoDialogs.vue'
 import ChatToolPanel from '../components/toolPanel/ChatToolPanel.vue'
+import PublicSchedulePanel from '@/modules/business/schedule/components/PublicSchedulePanel.vue'
 import type { AgentChatInfo, ChatMessage } from '../types'
 import type { Session, SessionAttachment, SessionMessage } from '@/modules/business/session/types'
 import { appendContent, appendNotice, applyThinking, applyTool, buildMessageSteps, resetLiveTurn } from '../utils/turnSteps'
@@ -190,7 +196,7 @@ const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 const uuid = ref<string>(String(route.params.uuid || ''))
 const visitorId = ref<string>('')
 const visitorDialogVisible = ref(false)
-const aboutDialogVisible = ref(false)
+const helpDialogVisible = ref(false)
 const agent = ref<AgentChatInfo>()
 
 const sessionList = ref<Session[]>([])
@@ -254,7 +260,7 @@ const { reconcileTimers, startReconcile, stopReconcile } = useSessionReconcile({
 })
 
 /** 后台会话状态刷新：未被前台流跟踪的运行中会话定时回读状态点 */
-const { statusRefreshDisposed, isSessionRunning, applySessionStatus, syncStatusRefresh, stopStatusRefresh } = useSessionStatusRefresh({
+const { statusRefreshDisposed, applySessionStatus, syncStatusRefresh, stopStatusRefresh } = useSessionStatusRefresh({
   sessionList,
   isReconciling: (sessionId) => reconcileTimers.has(sessionId),
   // 无访客标识时不回读，返回 null 跳过合并
@@ -266,11 +272,11 @@ const { currentQueue, drainingSessions, enqueueMessage, shiftQueuedMessage, remo
   useMessageQueue(currentSessionId)
 /** 新建对话状态：未建会话，中间区域展示输入框 */
 const newChat = ref(false)
+/** 用户端视图：对话 / 定时任务 */
+const scheduleView = ref(false)
 const newChatInputRef = ref<InstanceType<typeof ChatComposer>>()
 /** 底部输入框（编辑用户消息时回填并聚焦） */
 const chatInputRef = ref<InstanceType<typeof ChatComposer>>()
-/** 对话标题编辑：编辑态与保存 */
-const { editingSessionId, editingTitle, startEditSessionTitle, saveSessionTitle, cancelSessionTitle } = useSessionTitle()
 /** 响应式布局、滚动与手势防护 */
 const { isMobile, collapsed, toolPanelVisible, closeMobilePanel, togglePanel, toggleToolPanel } = useChatPanels()
 const { nearBottom, saveScrollPosition, restoreScrollPosition, handleScroll, goBottom, followBottom, jumpToBottom, pinBottomAfterAssets } =
@@ -308,6 +314,12 @@ async function init() {
     return
   }
   await loadSessionList()
+  // 刷新后按 URL 恢复定时任务视图
+  const viewParam = Array.isArray(route.query.view) ? route.query.view[0] : route.query.view
+  if (viewParam === 'schedule') {
+    scheduleView.value = true
+    return
+  }
   // 定位指定对话：优先路径参数 /chat/:uuid/:session，其次查询参数 /chat/:uuid?sessionId=；合法则自动切换，否则默认进入新建对话内容
   const sessionParam = Array.isArray(route.params.session) ? route.params.session[0] : (route.params.session as string | undefined)
   const queryParam = Array.isArray(route.query.sessionId) ? route.query.sessionId[0] : (route.query.sessionId as string | undefined)
@@ -333,12 +345,35 @@ async function loadSessionList() {
 
 // ---------------------- 对话操作 ----------------------
 
+/** 打开用户端定时任务视图 */
+function openSchedule() {
+  closeMobilePanel()
+  scheduleView.value = true
+  syncUrlSchedule()
+}
+
+/** 从任务日志打开任务会话 */
+async function openTaskSession(sessionId: number) {
+  scheduleView.value = false
+  await loadSessionList()
+  if (currentSessionId.value !== sessionId) {
+    await selectSession(sessionId)
+  } else {
+    syncUrlSessionId(sessionId)
+  }
+}
+
 /** 新建对话：不立即建会话，进入新建状态并聚焦输入框，输入+发送后才生成对话 */
 function handleNewChat() {
+  const fromSchedule = scheduleView.value
+  scheduleView.value = false
   closeMobilePanel()
   // 已在新建对话状态：提示并聚焦，不重复进入
   if (newChat.value && !currentSessionId.value) {
-    modal.msgWarning(t('business.chat.newChatAlready'))
+    syncUrlSessionId()
+    if (!fromSchedule) {
+      modal.msgWarning(t('business.chat.newChatAlready'))
+    }
     newChatInputRef.value?.focus()
     return
   }
@@ -406,12 +441,21 @@ function syncUrlSessionId(sessionId?: number) {
   router.replace({ path: `/chat/${uuid.value}`, query: sessionId ? { sessionId: String(sessionId) } : {} })
 }
 
+/** 同步 URL 中的定时任务视图参数（刷新后停留在定时任务页面） */
+function syncUrlSchedule() {
+  router.replace({ path: `/chat/${uuid.value}`, query: { view: 'schedule' } })
+}
+
 /** 选中对话：加载消息 */
 async function selectSession(sessionId: number) {
+  scheduleView.value = false
   // 移动端选中会话后收起面板，露出正文
   closeMobilePanel()
   // 点击当前对话：无需重复加载/续传
-  if (sessionId === currentSessionId.value) return
+  if (sessionId === currentSessionId.value) {
+    syncUrlSessionId(sessionId)
+    return
+  }
   // 切换会话：断开上一个会话的前台流（后端继续生成，返回时续传）
   detachStream()
   saveScrollPosition(currentSessionId.value)
@@ -591,6 +635,34 @@ async function resumeGenerating(msg: ChatMessage) {
 }
 
 // ---------------------- 对话标题修改 ----------------------
+
+/** 重命名会话：弹框输入，校验长度并与 Desk 保持一致 */
+function renameSession(session: Session) {
+  modal
+    .prompt(
+      '',
+      (value: string) => {
+        const title = value.trim()
+        if (!title) return t('business.chat.renameEmpty')
+        if (title.length > 50) return t('business.chat.renameTooLong')
+        return true
+      },
+      session.title || '',
+      {
+        title: t('business.chat.renameSession'),
+        placeholder: t('business.chat.renamePlaceholder'),
+        confirmButtonText: t('common.save')
+      }
+    )
+    .then(({ value }) => {
+      const title = value.trim()
+      if (!title || title === session.title) return
+      return chatApi.renameSession(session.id, title).then(() => {
+        session.title = title
+      })
+    })
+    .catch(() => {})
+}
 
 /** 删除对话 */
 function deleteSession(session: Session) {
@@ -831,13 +903,17 @@ async function requestStop(sessionId: number): Promise<boolean> {
 
 // ---------------------- 访客信息 ----------------------
 
-/** 访客下拉命令：查看访客信息 / 关于平台 */
+/** 访客下拉命令：查看访客信息 */
 function handleVisitorCommand(command: string) {
   if (command === 'visitorInfo') {
     if (visitorId.value) visitorDialogVisible.value = true
-  } else if (command === 'about') {
-    aboutDialogVisible.value = true
   }
+}
+
+/** 打开帮助中心弹框 */
+function openHelp() {
+  closeMobilePanel()
+  helpDialogVisible.value = true
 }
 
 // ---------------------- 会话消息 ----------------------
@@ -909,24 +985,48 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.agent-chat-page {
-  /* 公开页主题令牌：与管理端隔离，由 useChatTheme 切换 .theme-dark */
-  --ac-bg: #f5f6fa;
-  --ac-surface: #fff;
-  --ac-border: #e4e7ed;
-  --ac-border-soft: #f0f0f0;
-  --ac-text: #303133;
-  --ac-text-regular: #606266;
-  --ac-text-secondary: #909399;
-  --ac-text-muted: #a8abb2;
-  --ac-hover-bg: #f5f7fa;
-  --ac-active-bg: var(--el-color-primary-light-9);
-  --ac-user-bubble: #e8f0fe;
-  --ac-input-bg: #f7f8fa;
-  --ac-input-border: #dcdfe6;
-  --ac-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+<style>
+/* 公开页主题令牌：挂在 body 上，公开页及 teleport 到 body 的抽屉 / 弹层共用 */
+body.public-chat-theme {
+  --ac-bg: #ffffff;
+  --ac-sidebar-bg: #f7f9fc;
+  --ac-surface: #ffffff;
+  --ac-border: #e5eaf0;
+  --ac-border-soft: #eef3f8;
+  --ac-text: #1c2430;
+  --ac-text-regular: #475569;
+  --ac-text-secondary: #64748b;
+  --ac-text-muted: #a3b0c2;
+  --ac-hover-bg: #f2f6fb;
+  --ac-active-bg: #eaf2fc;
+  --ac-user-bubble: #eef5ff;
+  --ac-input-bg: #ffffff;
+  --ac-input-border: #d9e2ec;
+  --ac-shadow: 0 4px 20px rgba(16, 24, 40, 0.08);
   --ac-mask: rgba(0, 0, 0, 0.3);
+
+  /* 公开页主色：参考百度品牌蓝 #4e6ef2 */
+  --ac-primary: #4e6ef2;
+  --ac-primary-hover: #3b5ce0;
+  --ac-primary-soft: #f2f8ff;
+  --ac-primary-solid: #4e6ef2;
+  --ac-primary-solid-hover: #3b5ce0;
+  --ac-primary-solid-active: #2f4fd1;
+  --ac-on-primary: #ffffff;
+
+  --ac-segmented-bg: #eef2f7;
+  --ac-segmented-selected-bg: #ffffff;
+  --ac-segmented-selected-color: #1c2430;
+  --ac-segmented-color: #64748b;
+
+  --el-color-primary: #4e6ef2;
+  --el-color-primary-light-9: #eef2ff;
+  --el-color-primary-light-8: #dbe3ff;
+  --el-color-primary-light-7: #c8d3ff;
+  --el-color-primary-light-5: #96a9fa;
+  --el-color-primary-light-3: #7089f6;
+  --el-color-primary-dark-2: #3b5ce0;
+  --el-color-primary-dark-3: #2f4fd1;
 
   /* 会话区语义令牌：公开页自带深/浅取值，覆盖全局浅色常量 */
   --chat-text: #1f2328;
@@ -939,33 +1039,48 @@ onBeforeUnmount(() => {
   --chat-code-bg: #f6f8fa;
   --chat-code-border: #d0d7de;
   --chat-code-inline-bg: rgba(31, 35, 40, 0.07);
-
-  display: flex;
-  height: 100vh;
-  height: 100dvh;
-  overflow: hidden;
-  width: 100%;
-  color: var(--ac-text);
   color-scheme: light;
-  background: var(--ac-bg);
 }
 
-.agent-chat-page.theme-dark {
-  --ac-bg: #0f1115;
-  --ac-surface: #171a21;
-  --ac-border: #2a2f38;
-  --ac-border-soft: #232830;
-  --ac-text: #e5e7eb;
-  --ac-text-regular: #c0c4cc;
-  --ac-text-secondary: #8b929c;
-  --ac-text-muted: #6b7280;
-  --ac-hover-bg: #22262e;
-  --ac-active-bg: #232830;
-  --ac-user-bubble: #1e3a5f;
-  --ac-input-bg: #1b1f26;
-  --ac-input-border: #333a45;
+body.public-chat-theme.public-chat-theme-dark {
+  --ac-bg: #0f141a;
+  --ac-sidebar-bg: #151b23;
+  --ac-surface: #0f141a;
+  --ac-border: #273240;
+  --ac-border-soft: #1c2530;
+  --ac-text: #e6edf5;
+  --ac-text-regular: #becada;
+  --ac-text-secondary: #94a3b8;
+  --ac-text-muted: #6b7b8f;
+  --ac-hover-bg: #1a222c;
+  --ac-active-bg: rgba(255, 255, 255, 0.08);
+  --ac-user-bubble: #172838;
+  --ac-input-bg: #141b23;
+  --ac-input-border: #2d3a4a;
   --ac-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
   --ac-mask: rgba(0, 0, 0, 0.6);
+
+  --ac-primary: #8ea4ff;
+  --ac-primary-hover: #a6b7ff;
+  --ac-primary-soft: #172838;
+  --ac-primary-solid: #4e6ef2;
+  --ac-primary-solid-hover: #3b5ce0;
+  --ac-primary-solid-active: #2f4fd1;
+  --ac-on-primary: #ffffff;
+
+  --ac-segmented-bg: #151c24;
+  --ac-segmented-selected-bg: #25313f;
+  --ac-segmented-selected-color: #e6edf5;
+  --ac-segmented-color: #94a3b8;
+
+  --el-color-primary: #8ea4ff;
+  --el-color-primary-light-9: #1a2240;
+  --el-color-primary-light-8: #1f2b52;
+  --el-color-primary-light-7: #2a3a6b;
+  --el-color-primary-light-5: #5f78d6;
+  --el-color-primary-light-3: #7a92f0;
+  --el-color-primary-dark-2: #a6b7ff;
+  --el-color-primary-dark-3: #c0ccff;
 
   --chat-text: #e6edf3;
   --chat-text-secondary: #b3bcc8;
@@ -977,7 +1092,58 @@ onBeforeUnmount(() => {
   --chat-code-bg: #161b22;
   --chat-code-border: #30363d;
   --chat-code-inline-bg: rgba(240, 246, 252, 0.1);
+  color-scheme: dark;
+}
 
+/* 实心主按钮统一使用实色底与对应前景色，保证对比度（暗色下为浅底深字） */
+body.public-chat-theme .el-button--primary:not(.is-plain):not(.is-text):not(.is-link) {
+  --el-button-text-color: var(--ac-on-primary);
+  --el-button-hover-text-color: var(--ac-on-primary);
+  --el-button-active-text-color: var(--ac-on-primary);
+  --el-button-bg-color: var(--ac-primary-solid);
+  --el-button-border-color: var(--ac-primary-solid);
+  --el-button-hover-bg-color: var(--ac-primary-solid-hover);
+  --el-button-hover-border-color: var(--ac-primary-solid-hover);
+  --el-button-active-bg-color: var(--ac-primary-solid-active);
+  --el-button-active-border-color: var(--ac-primary-solid-active);
+}
+
+/* 主色描边按钮 hover 填充时同样使用实色底，避免浅色主色配白字对比度不足 */
+body.public-chat-theme .el-button--primary.is-plain:hover,
+body.public-chat-theme .el-button--primary.is-plain:focus-visible {
+  --el-button-hover-bg-color: var(--ac-primary-solid);
+  --el-button-hover-border-color: var(--ac-primary-solid);
+  --el-button-hover-text-color: var(--ac-on-primary);
+}
+
+body.public-chat-theme .el-button--primary.is-link:hover,
+body.public-chat-theme .el-button--primary.is-text:hover {
+  color: var(--ac-primary-hover);
+}
+
+/* 分页 / 单选按钮的选中实底同样使用实色主色 */
+body.public-chat-theme .el-pager li.is-active,
+body.public-chat-theme .el-pagination.is-background .el-pager li.is-active,
+body.public-chat-theme .el-radio-button.is-active .el-radio-button__original-radio:not(:disabled) + .el-radio-button__inner {
+  background-color: var(--ac-primary-solid);
+  border-color: var(--ac-primary-solid);
+  color: var(--ac-on-primary);
+  box-shadow: -1px 0 0 0 var(--ac-primary-solid);
+}
+</style>
+
+<style scoped>
+.agent-chat-page {
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  width: 100%;
+  color: var(--ac-text);
+  background: var(--ac-bg);
+}
+
+.agent-chat-page.theme-dark {
   color-scheme: dark;
 }
 
@@ -1074,7 +1240,7 @@ onBeforeUnmount(() => {
   &:hover {
     color: var(--el-color-primary);
     border-color: var(--el-color-primary);
-    box-shadow: 0 4px 14px rgba(64, 158, 255, 0.3);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--ac-primary) 30%, transparent);
     transform: translateY(-2px);
   }
 

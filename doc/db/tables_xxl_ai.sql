@@ -188,6 +188,8 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_session` (
     `visitor_id`    VARCHAR(64)     NOT NULL            COMMENT '访客标识',
     `title`         VARCHAR(100)    NOT NULL DEFAULT 'New Chat'  COMMENT '会话标题',
     `status`        VARCHAR(16)     NOT NULL DEFAULT 'idle'   COMMENT '会话状态：idle-空闲、running-生成中、completed-完成、failed-失败、aborted-中断',
+    `trigger_type`  VARCHAR(16)     NOT NULL DEFAULT 'manual' COMMENT '触发来源：manual-普通对话、schedule-定时任务',
+    `schedule_task_id` BIGINT       NOT NULL DEFAULT 0      COMMENT '关联定时任务ID，0表示非任务会话',
     `metrics_json`  LONGTEXT        NULL DEFAULT NULL   COMMENT '会话指标快照（JSON：turns/steps/modelMs/toolMs/*Tokens/lastEventId）',
     `context_json`  LONGTEXT        NULL DEFAULT NULL   COMMENT '最近上下文快照（JSON：used/window）',
     `add_time`      DATETIME        NOT NULL            COMMENT '新增时间',
@@ -251,6 +253,49 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_memory` (
     UNIQUE KEY `i_agent_visitor` (`agent_id`, `visitor_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Agent长期记忆表';
 
+
+-- 15、定时任务表
+CREATE TABLE IF NOT EXISTS `xxl_ai_scheduled_task` (
+    `id`                           BIGINT          NOT NULL                AUTO_INCREMENT,
+    `visitor_id`                   VARCHAR(64)     NOT NULL                COMMENT '访客标识',
+    `agent_id`                     BIGINT          NOT NULL                COMMENT '执行AgentID',
+    `name`                         VARCHAR(100)    NOT NULL                COMMENT '任务名称',
+    `handle_prompt`                TEXT            NOT NULL                COMMENT '任务指令',
+    `trigger_enabled`              TINYINT         NOT NULL DEFAULT 1      COMMENT '是否启用：1-启用、0-停用',
+    `trigger_expression`           VARCHAR(100)    NOT NULL                COMMENT '7段触发表达式：秒 分 时 日 月 周 年',
+    `trigger_expired_policy`       VARCHAR(16)     NOT NULL DEFAULT 'ignore' COMMENT '调度过期策略：ignore-忽略、runOnce-立即执行一次',
+    `trigger_last_at`              DATETIME        NULL DEFAULT NULL       COMMENT '调度水位：最近一次已处理计划时刻',
+    `handle_session_mode`          VARCHAR(16)     NOT NULL DEFAULT 'reuse' COMMENT '会话设置方式：new-新建、reuse-复用',
+    `handle_session_block_policy`  VARCHAR(16)     NOT NULL DEFAULT 'skip'  COMMENT '会话阻塞策略：skip-本次忽略、force-强制执行',
+    `handle_timeout_minutes`       INT             NOT NULL DEFAULT 0      COMMENT '任务超时分钟数，0表示不限时',
+    `handle_last_session_id`       BIGINT          NOT NULL DEFAULT 0      COMMENT '当前复用会话ID，0表示无',
+    `add_time`                     DATETIME        NOT NULL                COMMENT '新增时间',
+    `update_time`                  DATETIME        NOT NULL                COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    KEY `i_agent_visitor` (`agent_id`, `visitor_id`),
+    KEY `i_enabled` (`trigger_enabled`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务表';
+
+-- 16、定时任务运行日志表
+CREATE TABLE IF NOT EXISTS `xxl_ai_scheduled_log` (
+    `id`                  BIGINT          NOT NULL                AUTO_INCREMENT,
+    `visitor_id`          VARCHAR(64)     NOT NULL                COMMENT '访客标识',
+    `agent_id`            BIGINT          NOT NULL                COMMENT 'AgentID',
+    `task_id`             BIGINT          NOT NULL                COMMENT '任务ID',
+    `trigger_type`        VARCHAR(16)     NOT NULL DEFAULT 'schedule' COMMENT '触发方式：schedule-定时、manual-立即运行、expired-过期补偿',
+    `trigger_slot_at`     DATETIME        NULL DEFAULT NULL       COMMENT '计划触发时刻，立即运行为NULL',
+    `handle_status`       VARCHAR(16)     NOT NULL DEFAULT 'running' COMMENT '状态：running/success/skipped/failed',
+    `handle_session_id`   BIGINT          NOT NULL DEFAULT 0      COMMENT '实际会话ID，跳过/失败为0',
+    `handle_run_token`    VARCHAR(64)     NOT NULL DEFAULT ''     COMMENT '分布式运行锁令牌',
+    `handle_error`        VARCHAR(500)    NOT NULL DEFAULT ''     COMMENT '失败或跳过原因',
+    `add_time`            DATETIME        NOT NULL                COMMENT '触发时间',
+    `update_time`         DATETIME        NOT NULL                COMMENT '更新时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `i_task_slot` (`task_id`, `trigger_slot_at`),
+    KEY `i_agent_visitor` (`agent_id`, `visitor_id`),
+    KEY `i_status` (`handle_status`),
+    KEY `i_add_time` (`add_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定时任务运行日志表';
 
 -- ================== user and base ==================
 

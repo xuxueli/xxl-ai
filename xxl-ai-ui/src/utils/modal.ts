@@ -17,23 +17,26 @@ import { t } from '@/i18n'
 // 全局 Loading 实例引用，供 closeLoading 关闭
 let loadingInstance: ReturnType<typeof ElLoading.service> | null = null
 
+// 轻量消息距视口顶部偏移：留出页面顶部栏高度，避免遮挡标题与操作区
+const MESSAGE_OFFSET = 64
+
 export default {
   // ==================== 一、轻量消息（Message） ====================
   /** 信息消息：用于普通流程提示 */
   msg(content: string): void {
-    ElMessage.info(content)
+    ElMessage.info({ message: content, offset: MESSAGE_OFFSET })
   },
   /** 错误消息：用于失败场景提示 */
   msgError(content: string): void {
-    ElMessage.error(content)
+    ElMessage.error({ message: content, offset: MESSAGE_OFFSET })
   },
   /** 成功消息：用于操作成功反馈 */
   msgSuccess(content: string): void {
-    ElMessage.success(content)
+    ElMessage.success({ message: content, offset: MESSAGE_OFFSET })
   },
   /** 警告消息：用于风险但可继续的提示 */
   msgWarning(content: string): void {
-    ElMessage.warning(content)
+    ElMessage.warning({ message: content, offset: MESSAGE_OFFSET })
   },
 
   // ==================== 二、对话框（MessageBox） ====================
@@ -91,13 +94,21 @@ export default {
    *
    * @param content        提示文案
    * @param inputValidator 可选输入校验，返回错误文案或 true
+   * @param inputValue     可选初始值
+   * @param options        可选项：标题 / 输入占位 / 确认按钮文案
    */
-  prompt(content: string, inputValidator?: (value: string) => string | true): Promise<{ value: string }> {
-    return ElMessageBox.prompt(content, t('modal.title'), {
-      confirmButtonText: t('modal.confirmButton'),
+  prompt(
+    content: string,
+    inputValidator?: (value: string) => string | true,
+    inputValue = '',
+    options: { title?: string; placeholder?: string; confirmButtonText?: string } = {}
+  ): Promise<{ value: string }> {
+    return ElMessageBox.prompt(content, options.title || t('modal.title'), {
+      confirmButtonText: options.confirmButtonText || t('modal.confirmButton'),
       cancelButtonText: t('modal.cancelButton'),
-      type: 'warning',
       closeOnClickModal: false,
+      inputValue,
+      inputPlaceholder: options.placeholder,
       inputValidator
     })
   },

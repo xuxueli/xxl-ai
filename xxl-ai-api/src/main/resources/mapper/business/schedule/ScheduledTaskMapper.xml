@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xxl.ai.api.business.schedule.mapper.ScheduledTaskMapper">
+
+	<resultMap id="ScheduledTask" type="com.xxl.ai.api.business.schedule.model.entity.ScheduledTask">
+		<result column="id" property="id" />
+		<result column="visitor_id" property="visitorId" />
+		<result column="name" property="name" />
+		<result column="handle_prompt" property="handlePrompt" />
+		<result column="agent_id" property="agentId" />
+		<result column="trigger_expression" property="triggerExpression" />
+		<result column="handle_session_mode" property="handleSessionMode" />
+		<result column="handle_session_block_policy" property="handleSessionBlockPolicy" />
+		<result column="trigger_expired_policy" property="triggerExpiredPolicy" />
+		<result column="handle_timeout_minutes" property="handleTimeoutMinutes" />
+		<result column="trigger_enabled" property="triggerEnabled" />
+		<result column="trigger_last_at" property="triggerLastAt" />
+		<result column="handle_last_session_id" property="handleLastSessionId" />
+		<result column="add_time" property="addTime" />
+		<result column="update_time" property="updateTime" />
+	</resultMap>
+
+	<resultMap id="ScheduledTaskDTO" type="com.xxl.ai.api.business.schedule.model.dto.ScheduledTaskDTO">
+		<result column="id" property="id" />
+		<result column="visitor_id" property="visitorId" />
+		<result column="name" property="name" />
+		<result column="handle_prompt" property="handlePrompt" />
+		<result column="agent_id" property="agentId" />
+		<result column="agent_name" property="agentName" />
+		<result column="trigger_expression" property="triggerExpression" />
+		<result column="handle_session_mode" property="handleSessionMode" />
+		<result column="handle_session_block_policy" property="handleSessionBlockPolicy" />
+		<result column="trigger_expired_policy" property="triggerExpiredPolicy" />
+		<result column="handle_timeout_minutes" property="handleTimeoutMinutes" />
+		<result column="trigger_enabled" property="triggerEnabled" />
+		<result column="trigger_last_at" property="triggerLastAt" />
+		<result column="handle_last_session_id" property="handleLastSessionId" />
+		<result column="add_time" property="addTime" />
+		<result column="update_time" property="updateTime" />
+	</resultMap>
+
+	<sql id="Base_Column_List">
+		t.id, t.visitor_id, t.agent_id, t.name, t.handle_prompt,
+		t.trigger_enabled, t.trigger_expression, t.trigger_expired_policy, t.trigger_last_at,
+		t.handle_session_mode, t.handle_session_block_policy, t.handle_timeout_minutes,
+		t.handle_last_session_id, t.add_time, t.update_time
+	</sql>
+
+	<sql id="DTO_Column_List">
+		t.id, t.visitor_id, t.agent_id, t.name, t.handle_prompt,
+		a.name AS agent_name,
+		t.trigger_enabled, t.trigger_expression, t.trigger_expired_policy, t.trigger_last_at,
+		t.handle_session_mode, t.handle_session_block_policy, t.handle_timeout_minutes,
+		t.handle_last_session_id,
+		DATE_FORMAT(t.add_time, '%Y-%m-%d %H:%i:%s') AS add_time,
+		DATE_FORMAT(t.update_time, '%Y-%m-%d %H:%i:%s') AS update_time
+	</sql>
+
+	<insert id="insert" parameterType="com.xxl.ai.api.business.schedule.model.entity.ScheduledTask" useGeneratedKeys="true" keyProperty="id">
+		INSERT INTO xxl_ai_scheduled_task (
+			visitor_id, agent_id, name, handle_prompt,
+			trigger_enabled, trigger_expression, trigger_expired_policy, trigger_last_at,
+			handle_session_mode, handle_session_block_policy, handle_timeout_minutes,
+			handle_last_session_id, add_time, update_time
+		) VALUES (
+			#{visitorId}, #{agentId}, #{name}, #{handlePrompt},
+			#{triggerEnabled}, #{triggerExpression}, #{triggerExpiredPolicy}, #{triggerLastAt},
+			#{handleSessionMode}, #{handleSessionBlockPolicy}, #{handleTimeoutMinutes},
+			#{handleLastSessionId}, NOW(), NOW()
+		)
+	</insert>
+
+	<update id="update" parameterType="com.xxl.ai.api.business.schedule.model.entity.ScheduledTask">
+		UPDATE xxl_ai_scheduled_task
+		SET visitor_id = #{visitorId},
+			name = #{name},
+			handle_prompt = #{handlePrompt},
+			agent_id = #{agentId},
+			trigger_expression = #{triggerExpression},
+			handle_session_mode = #{handleSessionMode},
+			handle_session_block_policy = #{handleSessionBlockPolicy},
+			trigger_expired_policy = #{triggerExpiredPolicy},
+			handle_timeout_minutes = #{handleTimeoutMinutes},
+			trigger_enabled = #{triggerEnabled},
+			trigger_last_at = #{triggerLastAt},
+			handle_last_session_id = #{handleLastSessionId},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<delete id="deleteByIds">
+		DELETE FROM xxl_ai_scheduled_task WHERE id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">
+			#{id}
+		</foreach>
+	</delete>
+
+	<select id="load" resultMap="ScheduledTask">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_scheduled_task AS t WHERE t.id = #{id}
+	</select>
+
+	<select id="loadOwned" resultMap="ScheduledTask">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_scheduled_task AS t
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE t.id = #{id} AND a.space_id = #{spaceId}
+	</select>
+
+	<select id="loadByScope" resultMap="ScheduledTask">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_scheduled_task AS t
+		WHERE t.id = #{id} AND t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
+	</select>
+
+	<select id="pageList" resultMap="ScheduledTaskDTO">
+		SELECT <include refid="DTO_Column_List" />
+		FROM xxl_ai_scheduled_task AS t
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE a.space_id = #{spaceId}
+		<if test="name != null and name != ''">
+			AND (t.name LIKE CONCAT('%', #{name}, '%') OR t.handle_prompt LIKE CONCAT('%', #{name}, '%'))
+		</if>
+		<if test="agentId > 0">
+			AND t.agent_id = #{agentId}
+		</if>
+		<if test="visitorId != null and visitorId != ''">
+			AND t.visitor_id LIKE CONCAT('%', #{visitorId}, '%')
+		</if>
+		<if test="enabled >= 0">
+			AND t.trigger_enabled = #{enabled}
+		</if>
+		ORDER BY t.id DESC
+		LIMIT #{offset}, #{pagesize}
+	</select>
+
+	<select id="pageListCount" resultType="int">
+		SELECT COUNT(1)
+		FROM xxl_ai_scheduled_task AS t
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE a.space_id = #{spaceId}
+		<if test="name != null and name != ''">
+			AND (t.name LIKE CONCAT('%', #{name}, '%') OR t.handle_prompt LIKE CONCAT('%', #{name}, '%'))
+		</if>
+		<if test="agentId > 0">
+			AND t.agent_id = #{agentId}
+		</if>
+		<if test="visitorId != null and visitorId != ''">
+			AND t.visitor_id LIKE CONCAT('%', #{visitorId}, '%')
+		</if>
+		<if test="enabled >= 0">
+			AND t.trigger_enabled = #{enabled}
+		</if>
+	</select>
+
+	<select id="publicPageList" resultMap="ScheduledTaskDTO">
+		SELECT <include refid="DTO_Column_List" />
+		FROM xxl_ai_scheduled_task AS t
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
+		<if test="name != null and name != ''">
+			AND t.name LIKE CONCAT('%', #{name}, '%')
+		</if>
+		<if test="enabled >= 0">
+			AND t.trigger_enabled = #{enabled}
+		</if>
+		ORDER BY t.id DESC
+		LIMIT #{offset}, #{pagesize}
+	</select>
+
+	<select id="publicPageListCount" resultType="int">
+		SELECT COUNT(1)
+		FROM xxl_ai_scheduled_task AS t
+		WHERE t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
+		<if test="name != null and name != ''">
+			AND t.name LIKE CONCAT('%', #{name}, '%')
+		</if>
+		<if test="enabled >= 0">
+			AND t.trigger_enabled = #{enabled}
+		</if>
+	</select>
+
+	<select id="countByScope" resultType="int">
+		SELECT COUNT(1)
+		FROM xxl_ai_scheduled_task
+		WHERE agent_id = #{agentId} AND visitor_id = #{visitorId}
+	</select>
+
+	<select id="listEnabledForCache" resultMap="ScheduledTask">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_scheduled_task AS t
+		WHERE t.trigger_enabled = 1
+		ORDER BY t.id ASC
+	</select>
+
+	<update id="setEnabled">
+		UPDATE xxl_ai_scheduled_task
+		SET trigger_enabled = #{enabled},
+			trigger_last_at = #{triggerLastAt},
+			update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<update id="markRunResult">
+		UPDATE xxl_ai_scheduled_task
+		SET
+		<if test="triggerLastAt != null">
+			trigger_last_at = #{triggerLastAt},
+		</if>
+		<if test="handleLastSessionId != null">
+			handle_last_session_id = #{handleLastSessionId},
+		</if>
+		update_time = NOW()
+		WHERE id = #{id}
+	</update>
+
+</mapper>

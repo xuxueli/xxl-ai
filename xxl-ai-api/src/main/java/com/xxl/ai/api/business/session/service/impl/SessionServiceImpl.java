@@ -3,7 +3,8 @@ package com.xxl.ai.api.business.session.service.impl;
 import com.xxl.ai.api.business.agent.mapper.AgentMapper;
 import com.xxl.ai.api.business.agent.model.entity.Agent;
 import com.xxl.ai.api.business.harness.session.SessionTool;
-import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.constant.SessionRoleEnum;
+import com.xxl.ai.api.business.session.constant.SessionTriggerEnum;
 import com.xxl.ai.api.business.session.constant.SessionEventStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
 import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
@@ -39,7 +40,6 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -84,13 +84,48 @@ public class SessionServiceImpl implements SessionService {
         if (agent.getPublishStatus() != 1) {
             return Response.ofFail("Agent 未发布，暂不可访问");
         }
+        Session session = insertSession(agent, visitorId,
+                StringTool.isBlank(title) ? I18nUtil.getString("session_default_title") : title,
+                SessionTriggerEnum.MANUAL, 0);
+        return Response.ofSuccess(session);
+    }
+
+    /**
+     * 创建定时任务会话（标题取任务名，写入触发来源与任务ID）
+     */
+    @Override
+    public Response<Session> createScheduled(long agentId, String visitorId, String title, long scheduleTaskId) {
+        Agent agent = agentMapper.load(agentId);
+        if (agent == null) {
+            return Response.ofFail(I18nUtil.getString("chat_error_agent_missing"));
+        }
+        if (agent.getPublishStatus() != 1) {
+            return Response.ofFail(I18nUtil.getString("chat_error_agent_unpublished"));
+        }
+        if (StringTool.isBlank(visitorId)) {
+            return Response.ofFail(I18nUtil.getString("schedule_error_visitor_invalid"));
+        }
+        String taskTitle = StringTool.isBlank(title) ? I18nUtil.getString("session_default_title") : title.trim();
+        Session session = insertSession(agent, visitorId.trim(),
+                taskTitle.length() > 50 ? taskTitle.substring(0, 47) + "..." : taskTitle,
+                SessionTriggerEnum.SCHEDULE, scheduleTaskId);
+        return Response.ofSuccess(session);
+    }
+
+    /**
+     * 创建并落库会话（统一初始化指标、上下文窗口与触发来源）
+     */
+    private Session insertSession(Agent agent, String visitorId, String title,
+                                  SessionTriggerEnum trigger, long scheduleTaskId) {
         // 登记访客：兼容服务端签发前已在本地的历史访客标识（已存在则保留首次访问时间）
         visitorService.register(visitorId);
         Session session = new Session();
         session.setAgentId(agent.getId());
         session.setVisitorId(visitorId);
-        session.setTitle(StringTool.isBlank(title) ? I18nUtil.getString("session_default_title") : title);
+        session.setTitle(title);
         session.setStatus(SessionStatusEnum.IDLE.getCode());
+        session.setTriggerType(trigger.getCode());
+        session.setScheduleTaskId(scheduleTaskId);
         session.setMetricsJson(SessionMetrics.empty().toJson());
         // 上下文窗口取 Agent 绑定模型配置，缺失时回退默认值
         SessionContext context = SessionContext.empty();
@@ -103,7 +138,7 @@ public class SessionServiceImpl implements SessionService {
         session.setAddTime(now);
         session.setUpdateTime(now);
         sessionMapper.insert(session);
-        return Response.ofSuccess(session);
+        return session;
     }
 
     /**
@@ -218,7 +253,7 @@ public class SessionServiceImpl implements SessionService {
         }
         // 用户提问：连带删除 parent_message_id 指向它的助手回复
         for (SessionMessage msg : messages) {
-            if (!removeIds.contains(msg.getId()) || !SessionConstant.ROLE_USER.equals(msg.getRole())) {
+            if (!removeIds.contains(msg.getId()) || !SessionRoleEnum.USER.getCode().equals(msg.getRole())) {
                 continue;
             }
             for (SessionMessage child : messages) {
@@ -248,6 +283,18 @@ public class SessionServiceImpl implements SessionService {
         pageModel.setData(pageList != null ? pageList : new ArrayList<>());
         pageModel.setTotal(totalCount);
         return pageModel;
+    }
+
+    /**
+     * 加载会话详情（管理端，按空间校验归属）
+     */
+    @Override
+    public Response<SessionDTO> loadDetail(long spaceId, long id) {
+        SessionDTO dto = sessionMapper.loadDTO(spaceId, id);
+        if (dto == null) {
+            return Response.ofFail("会话不存在");
+        }
+        return Response.ofSuccess(dto);
     }
 
     /**
@@ -326,10 +373,18 @@ public class SessionServiceImpl implements SessionService {
      */
     @Override
     public long openRound(Session session, String content, List<SessionAttachmentDTO> attachments) {
+        return openRound(session, content, attachments, false);
+    }
+
+    /**
+     * 开启一轮对话（可保留会话既有标题，供定时任务保持任务名）
+     */
+    @Override
+    public long openRound(Session session, String content, List<SessionAttachmentDTO> attachments, boolean keepTitle) {
         long sessionId = session.getId();
 
         // 首条消息自动生成会话标题：正文优先，仅有附件时取首个文件名；后续消息不再修改
-        if (sessionMessageMapper.countBySessionId(sessionId) == 0) {
+        if (!keepTitle && sessionMessageMapper.countBySessionId(sessionId) == 0) {
             String titleSource = StringTool.isNotBlank(content)
                     ? content.trim()
                     : (CollectionTool.isNotEmpty(attachments)
@@ -343,7 +398,7 @@ public class SessionServiceImpl implements SessionService {
         SessionMessage userMsg = new SessionMessage();
         userMsg.setSessionId(sessionId);
         userMsg.setParentMessageId(0);
-        userMsg.setRole(SessionConstant.ROLE_USER);
+        userMsg.setRole(SessionRoleEnum.USER.getCode());
         userMsg.setStatus(SessionMessageStatusEnum.COMPLETED.getCode());
         userMsg.setContent(content == null ? "" : content);
         userMsg.setAttachmentsJson(SessionAttachmentAdaptor.format(attachments));
@@ -355,7 +410,7 @@ public class SessionServiceImpl implements SessionService {
         SessionMessage assistantMsg = new SessionMessage();
         assistantMsg.setSessionId(sessionId);
         assistantMsg.setParentMessageId(userMsg.getId());
-        assistantMsg.setRole(SessionConstant.ROLE_ASSISTANT);
+        assistantMsg.setRole(SessionRoleEnum.ASSISTANT.getCode());
         assistantMsg.setStatus(SessionMessageStatusEnum.RUNNING.getCode());
         assistantMsg.setContent("");
         assistantMsg.setStartedAt(now);

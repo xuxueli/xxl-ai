@@ -30,6 +30,20 @@ export const sessionApi = {
   },
 
   /**
+   * 加载会话详情（按空间校验归属）
+   *
+   * @param id 会话主键
+   * @returns 会话详情
+   */
+  load(id: number): Promise<Response<SessionDTO>> {
+    return request({
+      url: '/session/load',
+      method: 'get',
+      params: { id }
+    })
+  },
+
+  /**
    * 分页查询会话消息明细（只返回消息正文，执行事件展开时按需加载；页面内按时间正序）
    *
    * @param query 消息查询条件

@@ -297,7 +297,7 @@ modules/{module}/
 - 字段：`id / session_id / message_id / event_type / status / step_no / llm_data / tool_data / token_data / notice / error / duration_ms / started_at / ended_at / add_time / update_time`。
 - `event_type`: `model | tool | notice | retry | error`；`status`: `running | success | error | aborted | skipped | denied`。
 - `step_no`：一轮内逻辑模型步骤；只有真实模型响应计步；`error` 写当前最大步骤号 + 1，`notice / retry` 附着最新步骤。
-- `llm_data` 存模型请求 / 原始响应 / 上下文，其中 `request` 仅开发者模式开启时存储，关闭时写空串；`tool_data` 存工具结果；`token_data` 存 Token 分项。
+- `llm_data` 存模型请求 / 原始响应 / 上下文；`request` 仅开发者模式开启时存储，且写入前剥离 `messages` 中 image 块的 base64（保留 type / mimeType，`data` 替换为 `[image omitted]`，解析失败保留原文），关闭时写空串；`tool_data` 存工具结果；`token_data` 存 Token 分项。
 - `notice` 存提示文本，`error` 存错误文本；事件只属于助手消息；用户终止写 `notice` 且 `status=aborted`，重试提示写 `retry` 且 `status=success`。
 - DDL 含唯一部分索引 `u_desk_event_model_step_success(session_id, message_id, step_no) WHERE event_type='model' AND status='success'`，写入成功模型事件必须兼容该约束。
 - 工具来源 `toolSource`: `builtin | mcp | rag`；知识库检索由主进程在提问前预执行，写 `rag` 工具事件并附着首个步骤（`step_no=1`），不来自运行时快照。
@@ -316,7 +316,7 @@ modules/{module}/
 历史重建：
 
 - 用户消息来自 `desk_message`；助手响应与工具结果来自 `desk_message_event`；`llm_data.response` 存 Pi 原始 assistant 消息，历史直接复用原始响应。
-- `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有 `llm_data.request` 可清理：仅开发者模式开启时存储，关闭时置空，关闭开发者模式与启动时（开发者模式关闭）由 `eventService#clearAllEventRequests` 清空历史请求体，另有保留期清理。
+- `llm_data.response` 与 `tool_data` 是历史来源，**不得清理**；只有 `llm_data.request` 可清理：仅开发者模式开启时存储并剥离图片 base64，关闭时置空，关闭开发者模式与启动时（开发者模式关闭）由 `eventService#clearAllEventRequests` 清空历史请求体，另有保留期清理。
 - `SerializedRuntimeMessages` 会剔除仅用于观测的 `requestTrace`；摘要游标使用持久化消息 ID，`listHistoryMessagesAfter` 按消息 ID 取增量。
 - 历史窗口：`HISTORY_MAX_MESSAGES=50`、`HISTORY_MAX_CHARS=120000`，剔除 `thinking` 与悬空 `toolCall`，起点对齐真实用户消息；有摘要时保留全部增量且不做字符裁剪。
 - 会话摘要触发：上下文使用率 ≥80% / 距上次摘要真实用户轮次 ≥20；转录上限 60000 字符、摘要上限 3000 字符（Prompt 软目标 1500 字）；长期记忆上限 3000 字符（Prompt 软目标 1500 字）；超长统一经 `common/shared/markdownClip.ts#clipMarkdown` 按行边界安全裁剪（代码围栏自愈、剥离尾部空标题）。
@@ -666,12 +666,14 @@ Agent 运行全部收敛在 `modules/harness`；`chat/main` 只落库，`schedul
 - 助手正文中的工作区文件链接由 `MarkdownBlock` 渲染为 `.md-file-card`，提供预览 / 下载两个下划线文字入口，整卡不可点击、无手型；输入框 / 用户消息 / Markdown 三处卡片高度一致（徽标 22px + 上下内边距 3px），CSS 各域独立维护、只保持数值一致，不抽公共样式文件。
 - 助手交付文件约定项目相对路径的 `[文件名](相对路径)` 或 `![描述](相对路径)`；提示词段落 `harness.prompt.fileDelivery` 仅在存在工具（内置 / 技能 / MCP）时下发，渲染层不解析裸文本路径。图片 / 音视频 / 独立媒体链接与 raw HTML（`img` 的 `src`、`video/audio/source/track`、`a[href]`）都按项目根解析为 `desk-file://`，本地链接点击走系统默认应用打开。
 - 下载走系统「另存为」（`api.shell.saveFile`），主进程校验源路径属于已登记本地根目录，取消返回空串、不提示错误；文件名超长省略，悬停展示完整路径。
+- `platform/main/localFileProtocol.ts` 的 `desk-file` 协议：路径非法 400、越界 403、文件不存在 404（`net.fetch` 前先 `stat` 并捕获异常，避免未处理 `ERR_FILE_NOT_FOUND`）、Range 响应 206 / 416。
 
 ### 8.7 会话观测
 
 - 入口：右侧工具面板「会话观测」，仅开发者模式展示；数据始终可用，隐藏只停止轮询。
 - 内层固定 2 Tab：**会话信息**（设置 / 统计 / Token / 上下文 / 摘要；统计与 Token 直接读 `chat.sessionMetrics / tokenUsage / contextUsage`，摘要走 `desk:observation:summary`，支持手动编辑摘要）与**会话轨迹**（见 §7.7.4）。
 - 不存在独立 `desk_llm_trace` 表，也不再维护「模型通讯」独立 Tab；会话轨迹见 §7.7.4，轮询仅当前 Tab 可见。
+- `llm_data.request` 开发者模式开启时落库前剥离 image 块 base64（`[image omitted]`），关闭时写空串；`response` / `tool_data` 保留原始数据供历史与轨迹复用。
 
 ## 9. 校验清单
 

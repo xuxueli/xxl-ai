@@ -38,6 +38,14 @@
     "copy": "Copy",
     "selectPlaceholder": "Please select",
     "inputPlaceholder": "Please enter {0}",
+    "dateRange": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "last7Days": "Last 7 Days",
+      "last30Days": "Last 30 Days",
+      "thisMonth": "This Month",
+      "lastMonth": "Last Month"
+    },
     "selectPlaceholderText": "Please select {0}",
     "requiredMsg": "{0} cannot be empty",
     "titleAdd": "Add {0}",
@@ -481,7 +489,7 @@
       "visitor": "Visitor",
       "visitorInfo": "Visitor Info",
       "visitorId": "Visitor ID",
-      "about": "About",
+      "helpCenter": "Help Center",
       "fullscreen": "Fullscreen",
       "exitFullscreen": "Exit Fullscreen",
       "send": "Send",
@@ -493,6 +501,11 @@
       "refresh": "Click to refresh",
       "questionRequired": "Please enter your question",
       "deleteSessionConfirm": "Delete session 「{0}」?",
+      "renameSession": "Rename session",
+      "deleteSession": "Delete session",
+      "moreActions": "More actions",
+      "renameEmpty": "Session title is required",
+      "renameTooLong": "Session title must be at most 50 characters",
       "deleteMessageConfirm": "Delete this message? It will also be removed from the session context.",
       "deleteMessageRunning": "The session is generating, please stop it before deleting messages",
       "editAndRetry": "Edit and retry",
@@ -518,6 +531,13 @@
       "turnFailed": "Failed in {0}",
       "turnFailedNoTime": "Failed",
       "sessionRunning": "Running",
+      "status": {
+        "idle": "Idle",
+        "running": "Running",
+        "completed": "Completed",
+        "failed": "Failed",
+        "aborted": "Aborted"
+      },
       "turnDurationSec": "{0}s",
       "turnDurationMinSec": "{0}m {1}s",
       "toolArgs": "Arguments",
@@ -641,7 +661,9 @@
         "statusSuccess": "Success",
         "statusError": "Error",
         "statusAborted": "Aborted"
-      }
+      },
+      "history": "Chat History",
+      "renamePlaceholder": "Enter a new session title"
     },
     "session": {
       "agent": "Agent",
@@ -663,6 +685,186 @@
       "emptyContent": "No memory content",
       "confirmDelete": "Are you sure to delete the memory of visitor \"{0}\"?",
       "confirmBatchDelete": "Are you sure to delete the selected {0} memories?"
+    },
+    "schedule": {
+      "menu": "Scheduled Tasks",
+      "sessionBadge": "Scheduled task session",
+      "nav": {
+        "task": "Task List",
+        "log": "Task Logs"
+      },
+      "new": "New Task",
+      "editTitle": "Edit Task",
+      "saved": "Scheduled task saved",
+      "runStarted": "Task started",
+      "nameRequired": "Please enter task name",
+      "promptRequired": "Please enter task prompt",
+      "agentRequired": "Please select an Agent",
+      "visitorRequired": "Please enter visitor ID",
+      "ruleInvalid": "Invalid trigger rule",
+      "ruleNoFuture": "This rule has no future run time",
+      "intervalTooShort": "Trigger interval must be at least 60 seconds",
+      "confirmDelete": "Delete scheduled task \"{0}\"? Its logs will be removed; historical sessions will be kept.",
+      "confirmBatchDelete": "Delete the selected {0} scheduled tasks? Their logs will be removed; historical sessions will be kept.",
+      "nextRun": "Next {0}",
+      "nextRunNone": "Not scheduled",
+      "openSession": "View Session",
+      "query": "Query",
+      "actions": {
+        "runNow": "Run Now",
+        "logs": "Logs",
+        "clearLogs": "Clear Logs"
+      },
+      "fields": {
+        "name": "Task Name",
+        "namePlaceholder": "e.g. Daily check",
+        "prompt": "Task Prompt",
+        "promptPlaceholder": "Text sent to Agent on each trigger",
+        "agent": "Agent",
+        "visitorId": "Visitor ID",
+        "visitorPlaceholder": "Please enter visitor ID",
+        "schedule": "Trigger Rule",
+        "enabled": "Enabled",
+        "lastStatus": "Last Run",
+        "status": "Status",
+        "timeout": "Task Timeout",
+        "timeoutNone": "No Limit",
+        "timeoutCustom": "Custom"
+      },
+      "sessionMode": {
+        "label": "Session Mode",
+        "new": "New Session",
+        "reuse": "Reuse Session"
+      },
+      "sessionBlockPolicy": {
+        "label": "Session Block Policy",
+        "skip": "Skip",
+        "force": "Force"
+      },
+      "expiredPolicy": {
+        "label": "Expired Policy",
+        "ignore": "Ignore",
+        "runOnce": "Run Once"
+      },
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      },
+      "runStatus": {
+        "idle": "Idle",
+        "success": "Success",
+        "failed": "Failed",
+        "skipped": "Skipped"
+      },
+      "logStatus": {
+        "running": "Running",
+        "success": "Success",
+        "skipped": "Skipped",
+        "failed": "Failed"
+      },
+      "logTrigger": {
+        "schedule": "Schedule",
+        "manual": "Manual",
+        "expired": "Expired"
+      },
+      "logs": {
+        "task": "Task",
+        "allTasks": "All Tasks",
+        "triggerTime": "Trigger Time",
+        "rangeStart": "Start Date",
+        "rangeEnd": "End Date",
+        "unknownTask": "Task deleted",
+        "triggerType": "Trigger Type",
+        "session": "Session",
+        "clearTitle": "Clear Logs",
+        "clearTip": "Delete run logs by task and trigger time range. This cannot be undone; historical sessions are kept. Select a task or time range.",
+        "clearSubmit": "Clear",
+        "clearRequired": "Please select a task or time range",
+        "clearDone": "Cleared {0} logs",
+        "clearNone": "No matching logs"
+      },
+      "public": {
+        "tip": "Run sessions automatically by rule; only your tasks and logs under this Agent are shown."
+      },
+      "rule": {
+        "triggerTip": "Click to configure trigger rule",
+        "triggerMode": {
+          "once": "Once",
+          "interval": "Interval",
+          "cycle": "Cycle",
+          "cron": "Cron"
+        },
+        "date": "Date",
+        "time": "Time",
+        "cycle": {
+          "type": "Cycle Type",
+          "daily": "Daily",
+          "weekly": "Weekly",
+          "monthly": "Monthly"
+        },
+        "weekdays": "Weekdays",
+        "monthDays": "Day",
+        "dayUnit": "",
+        "intervalEvery": "Every",
+        "unit": {
+          "minute": "Minute",
+          "hour": "Hour"
+        },
+        "cronExpression": "Cron Expression",
+        "cronPlaceholder": "sec min hour day month weekday year, e.g. 0 0 9 * * * *",
+        "cronTip": "7-field Cron expression: second minute hour day month weekday year (local time).",
+        "weekLabel": "W{0}",
+        "nextRuns": "Next Runs",
+        "previewEmpty": "No future run time for this rule",
+        "invalid": "Invalid trigger rule, please configure again",
+        "fields": {
+          "year": "Year",
+          "month": "Month",
+          "day": "Day",
+          "weekday": "Week",
+          "hour": "Hour",
+          "minute": "Minute",
+          "second": "Second"
+        },
+        "mode": {
+          "any": "Any",
+          "values": "Values",
+          "range": "Range",
+          "step": "Step"
+        },
+        "rangeSeparator": "to",
+        "stepPrefix": "From",
+        "stepUnit": "every",
+        "fieldRange": "{0} to {1}",
+        "fieldStep": "From {0}, every {1}",
+        "dayLast": "Last Day",
+        "separator": ",",
+        "weekday": {
+          "1": "Mon",
+          "2": "Tue",
+          "3": "Wed",
+          "4": "Thu",
+          "5": "Fri",
+          "6": "Sat",
+          "7": "Sun"
+        },
+        "desc": {
+          "dailyAt": "Daily at {0}",
+          "weeklyAt": "Every {0} at {1}",
+          "monthlyAt": "Monthly on {0} at {1}",
+          "monthlyAndWeekly": "Monthly on {0} and every {1} at {2}",
+          "yearPart": "{0}",
+          "monthPart": "month {0}",
+          "dayPart": "day {0}",
+          "weekdayPart": "weekday {0}",
+          "everyNMinutes": "Every {0} minutes",
+          "everyNHours": "Every {0} hours",
+          "everyMinute": "Every minute",
+          "everySecond": "Every second",
+          "custom": "{0}"
+        }
+      },
+      "openLogs": "View Logs"
     }
   }
 }

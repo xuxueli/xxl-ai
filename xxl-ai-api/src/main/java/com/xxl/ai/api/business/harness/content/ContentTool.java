@@ -7,7 +7,7 @@ import com.xxl.ai.api.business.harness.rag.RagTool;
 import com.xxl.ai.api.business.harness.tool.ToolCallListener;
 import com.xxl.ai.api.business.knowledge.mapper.KnowledgeBaseMapper;
 import com.xxl.ai.api.business.knowledge.model.entity.KnowledgeBase;
-import com.xxl.ai.api.business.session.constant.SessionConstant;
+import com.xxl.ai.api.business.session.constant.SessionRoleEnum;
 import com.xxl.ai.api.business.session.constant.SessionMessageStatusEnum;
 import com.xxl.ai.api.business.session.mapper.SessionMessageMapper;
 import com.xxl.ai.api.business.session.model.adaptor.SessionAttachmentAdaptor;
@@ -78,7 +78,7 @@ public class ContentTool {
         for (SessionMessage historyMsg : recentMsgs) {
 
             // 跳过未完成的助手占位（如异常残留），避免把半截回复带入上下文
-            if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
+            if (SessionRoleEnum.ASSISTANT.getCode().equals(historyMsg.getRole())
                     && SessionMessageStatusEnum.RUNNING.getCode().equals(historyMsg.getStatus())) {
                 continue;
             }
@@ -91,18 +91,18 @@ public class ContentTool {
                     multimodal);
             String historyContent = prompt.text();
             // 助手终态无正文（模型空响应 / 只有思考）：补可读说明，避免空 assistant 消息进入上下文
-            if (SessionConstant.ROLE_ASSISTANT.equals(historyMsg.getRole())
+            if (SessionRoleEnum.ASSISTANT.getCode().equals(historyMsg.getRole())
                     && StringTool.isBlank(historyContent)) {
                 historyContent = I18nUtil.getString("chat_empty_reply");
             }
 
             // write data：助手消息不带图片附件
-            List<Media> images = SessionConstant.ROLE_USER.equals(historyMsg.getRole())
+            List<Media> images = SessionRoleEnum.USER.getCode().equals(historyMsg.getRole())
                     ? prompt.images() : List.of();
             messages.add(new HistoryMessage(historyMsg.getRole(), historyContent, images));
         }
         // 末尾为本次刚落库的当前提问，移除避免重复注入
-        if (!messages.isEmpty() && SessionConstant.ROLE_USER.equals(messages.get(messages.size() - 1).role())) {
+        if (!messages.isEmpty() && SessionRoleEnum.USER.getCode().equals(messages.get(messages.size() - 1).role())) {
             messages.remove(messages.size() - 1);
         }
         return new History(messages);

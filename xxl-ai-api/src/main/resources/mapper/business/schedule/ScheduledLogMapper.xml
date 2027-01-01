@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+	"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xxl.ai.api.business.schedule.mapper.ScheduledLogMapper">
+
+	<resultMap id="ScheduledLog" type="com.xxl.ai.api.business.schedule.model.entity.ScheduledLog">
+		<result column="id" property="id" />
+		<result column="visitor_id" property="visitorId" />
+		<result column="agent_id" property="agentId" />
+		<result column="task_id" property="taskId" />
+		<result column="trigger_type" property="triggerType" />
+		<result column="trigger_slot_at" property="triggerSlotAt" />
+		<result column="handle_status" property="handleStatus" />
+		<result column="handle_session_id" property="handleSessionId" />
+		<result column="handle_run_token" property="handleRunToken" />
+		<result column="handle_error" property="handleError" />
+		<result column="add_time" property="addTime" />
+		<result column="update_time" property="updateTime" />
+	</resultMap>
+
+	<resultMap id="ScheduledLogDTO" type="com.xxl.ai.api.business.schedule.model.dto.ScheduledLogDTO">
+		<result column="id" property="id" />
+		<result column="task_id" property="taskId" />
+		<result column="task_name" property="taskName" />
+		<result column="visitor_id" property="visitorId" />
+		<result column="agent_id" property="agentId" />
+		<result column="agent_name" property="agentName" />
+		<result column="trigger_type" property="triggerType" />
+		<result column="trigger_slot_at" property="triggerSlotAt" />
+		<result column="handle_status" property="handleStatus" />
+		<result column="handle_session_id" property="handleSessionId" />
+		<result column="session_title" property="sessionTitle" />
+		<result column="handle_error" property="handleError" />
+		<result column="add_time" property="addTime" />
+		<result column="update_time" property="updateTime" />
+	</resultMap>
+
+	<sql id="Base_Column_List">
+		t.id, t.visitor_id, t.agent_id, t.task_id, t.trigger_type,
+		t.trigger_slot_at, t.handle_status, t.handle_session_id, t.handle_run_token, t.handle_error,
+		t.add_time, t.update_time
+	</sql>
+
+	<sql id="DTO_Column_List">
+		t.id, t.task_id, tk.name AS task_name, t.visitor_id, t.agent_id,
+		a.name AS agent_name, t.trigger_type,
+		DATE_FORMAT(t.trigger_slot_at, '%Y-%m-%d %H:%i:%s') AS trigger_slot_at,
+		t.handle_status, t.handle_session_id, s.title AS session_title, t.handle_error,
+		DATE_FORMAT(t.add_time, '%Y-%m-%d %H:%i:%s') AS add_time,
+		DATE_FORMAT(t.update_time, '%Y-%m-%d %H:%i:%s') AS update_time
+	</sql>
+
+	<insert id="insert" parameterType="com.xxl.ai.api.business.schedule.model.entity.ScheduledLog" useGeneratedKeys="true" keyProperty="id">
+		INSERT INTO xxl_ai_scheduled_log (
+			visitor_id, agent_id, task_id, trigger_type, trigger_slot_at,
+			handle_status, handle_session_id, handle_run_token, handle_error, add_time, update_time
+		) VALUES (
+			#{visitorId}, #{agentId}, #{taskId}, #{triggerType}, #{triggerSlotAt},
+			#{handleStatus}, #{handleSessionId}, #{handleRunToken}, #{handleError}, NOW(), NOW()
+		)
+	</insert>
+
+	<select id="hasLog" resultType="int">
+		SELECT COUNT(1) FROM xxl_ai_scheduled_log
+		WHERE task_id = #{taskId} AND trigger_slot_at = #{triggerSlotAt}
+	</select>
+
+	<update id="finish">
+		UPDATE xxl_ai_scheduled_log
+		SET handle_status = #{handleStatus},
+			handle_error = #{handleError},
+			update_time = NOW()
+		WHERE id = #{id} AND handle_status = 'running'
+	</update>
+
+	<select id="listRunning" resultMap="ScheduledLog">
+		SELECT <include refid="Base_Column_List" />
+		FROM xxl_ai_scheduled_log AS t
+		WHERE t.handle_status = 'running'
+		ORDER BY t.id ASC
+		LIMIT 100
+	</select>
+
+	<select id="pageList" resultMap="ScheduledLogDTO">
+		SELECT <include refid="DTO_Column_List" />
+		FROM xxl_ai_scheduled_log AS t
+		LEFT JOIN xxl_ai_scheduled_task AS tk ON tk.id = t.task_id
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		LEFT JOIN xxl_ai_session AS s ON s.id = t.handle_session_id
+		WHERE a.space_id = #{spaceId}
+		<if test="taskId > 0">
+			AND t.task_id = #{taskId}
+		</if>
+		<if test="agentId > 0">
+			AND t.agent_id = #{agentId}
+		</if>
+		<if test="visitorId != null and visitorId != ''">
+			AND t.visitor_id LIKE CONCAT('%', #{visitorId}, '%')
+		</if>
+		<if test="startTime != null and startTime != ''">
+			AND t.add_time <![CDATA[ >= ]]> #{startTime}
+		</if>
+		<if test="endTime != null and endTime != ''">
+			AND t.add_time <![CDATA[ < ]]> #{endTime}
+		</if>
+		ORDER BY t.id DESC
+		LIMIT #{offset}, #{pagesize}
+	</select>
+
+	<select id="pageListCount" resultType="int">
+		SELECT COUNT(1)
+		FROM xxl_ai_scheduled_log AS t
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		WHERE a.space_id = #{spaceId}
+		<if test="taskId > 0">
+			AND t.task_id = #{taskId}
+		</if>
+		<if test="agentId > 0">
+			AND t.agent_id = #{agentId}
+		</if>
+		<if test="visitorId != null and visitorId != ''">
+			AND t.visitor_id LIKE CONCAT('%', #{visitorId}, '%')
+		</if>
+		<if test="startTime != null and startTime != ''">
+			AND t.add_time <![CDATA[ >= ]]> #{startTime}
+		</if>
+		<if test="endTime != null and endTime != ''">
+			AND t.add_time <![CDATA[ < ]]> #{endTime}
+		</if>
+	</select>
+
+	<select id="publicPageList" resultMap="ScheduledLogDTO">
+		SELECT <include refid="DTO_Column_List" />
+		FROM xxl_ai_scheduled_log AS t
+		LEFT JOIN xxl_ai_scheduled_task AS tk ON tk.id = t.task_id
+		LEFT JOIN xxl_ai_agent AS a ON a.id = t.agent_id
+		LEFT JOIN xxl_ai_session AS s ON s.id = t.handle_session_id
+		WHERE t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
+		<if test="taskId > 0">
+			AND t.task_id = #{taskId}
+		</if>
+		<if test="startTime != null and startTime != ''">
+			AND t.add_time <![CDATA[ >= ]]> #{startTime}
+		</if>
+		<if test="endTime != null and endTime != ''">
+			AND t.add_time <![CDATA[ < ]]> #{endTime}
+		</if>
+		ORDER BY t.id DESC
+		LIMIT #{offset}, #{pagesize}
+	</select>
+
+	<select id="publicPageListCount" resultType="int">
+		SELECT COUNT(1)
+		FROM xxl_ai_scheduled_log AS t
+		WHERE t.agent_id = #{agentId} AND t.visitor_id = #{visitorId}
+		<if test="taskId > 0">
+			AND t.task_id = #{taskId}
+		</if>
+		<if test="startTime != null and startTime != ''">
+			AND t.add_time <![CDATA[ >= ]]> #{startTime}
+		</if>
+		<if test="endTime != null and endTime != ''">
+			AND t.add_time <![CDATA[ < ]]> #{endTime}
+		</if>
+	</select>
+
+	<delete id="deleteByCondition">
+		DELETE FROM xxl_ai_scheduled_log
+		WHERE agent_id IN (SELECT a.id FROM xxl_ai_agent AS a WHERE a.space_id = #{spaceId})
+		<if test="taskId > 0">
+			AND task_id = #{taskId}
+		</if>
+		<if test="startTime != null and startTime != ''">
+			AND add_time <![CDATA[ >= ]]> #{startTime}
+		</if>
+		<if test="endTime != null and endTime != ''">
+			AND add_time <![CDATA[ < ]]> #{endTime}
+		</if>
+	</delete>
+
+	<delete id="deleteByPublicCondition">
+		DELETE FROM xxl_ai_scheduled_log
+		WHERE agent_id = #{agentId} AND visitor_id = #{visitorId}
+		<if test="taskId > 0">
+			AND task_id = #{taskId}
+		</if>
+		<if test="startTime != null and startTime != ''">
+			AND add_time <![CDATA[ >= ]]> #{startTime}
+		</if>
+		<if test="endTime != null and endTime != ''">
+			AND add_time <![CDATA[ < ]]> #{endTime}
+		</if>
+	</delete>
+
+	<delete id="deleteByTaskIds">
+		DELETE FROM xxl_ai_scheduled_log WHERE task_id IN
+		<foreach collection="ids" item="id" open="(" separator="," close=")">
+			#{id}
+		</foreach>
+	</delete>
+
+</mapper>

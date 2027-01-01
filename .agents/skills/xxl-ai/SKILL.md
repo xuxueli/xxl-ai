@@ -37,8 +37,8 @@ xxl-ai-ui/src
 
 ### 1.2 模块命名与归属
 
-- 后端业务现有模块：`agent / chat / knowledge / mcp / memory / session / skill / space / supplier / tool`；`harness` 为运行时支撑层。
-- 前端业务现有模块：`agent / chat / knowledge / mcp / memory / session / skill / space / supplier / tool`；知识库按 `knowledge/{base,doc}` 多业务聚合。
+- 后端业务现有模块：`agent / chat / knowledge / mcp / memory / schedule / session / skill / space / supplier / tool`；`harness` 为运行时支撑层。
+- 前端业务现有模块：`agent / chat / knowledge / mcp / memory / schedule / session / skill / space / supplier / tool`；知识库按 `knowledge/{base,doc}` 多业务聚合。
 - 命名、注释、依赖版本见 `AGENTS.md` 第四、五节，不再重复。
 
 ## 2. 分层边界与依赖规则
@@ -70,7 +70,7 @@ business/harness
 
 - **单向依赖**：业务 Service/Controller 直接注入 harness 工具类。示例：`AgentServiceImpl`→`RuntimeToolFactory#evictAgent`、`SkillServiceImpl`→`SkillSyncTool#evict`、`KnowledgeDocServiceImpl`/`KnowledgeBaseServiceImpl`→`RagTool`、`SupplierServiceImpl`→`SupplierApiTool`、`McpServiceImpl`→`McpClientTool`、`ChatService`→`ChatTool`。
 - **允许反向读元数据**：harness 可按 ID 经 business 的 Mapper/Service 读配置，但不把 CRUD 挪进 harness。
-- **禁止项**：`business/{module}` 不得新增 `client/rag/tool/stream` 等运行时子包，不得直接依赖 spring-ai / Milvus / MCP SDK / Redis；harness 不得新增 controller 与元数据表。
+- **禁止项**：`business/{module}` 不得新增 `client/rag/tool/stream` 等运行时子包，不得直接依赖 spring-ai / Milvus / MCP SDK / Redis；harness 不得新增 controller 与元数据表。例外：定时任务调度专属 Redis 操作分别内聚在 `business/schedule/scheduler/` 下的三个调度 Tool 内。
 - **命名**：harness 内新增能力优先 `XxxTool` / `XxxClient` / `XxxFactory`。
 - **RAG 嵌入批处理**：Milvus / Redis 向量存储构建必须统一设置 `.batchingStrategy(embeddingBatchingStrategy)`（`RagTool` 注入 `EmbeddingBatchingStrategy`）；策略先委托 `TokenCountBatchingStrategy` 保留 token 上限，再按 `xxl-ai.rag.embedding.max-batch-size`（默认 `10`，`<=0` 不限制条数）切分，兼容嵌入服务对单批 `input` 条数的硬限制，禁止在向量存储构建处硬编码批量条数。
 - **逗号 ID 解析单一来源**：Agent 绑定字段（`kbIds / mcpIds / skillIds`）等逗号分隔 ID 统一走 `framework/util/IdListUtil#parseLongIds`，不在各工具工厂重复私有解析。
@@ -215,7 +215,7 @@ mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3306 -uroot -p xxl_ai < xxx.
 
 | 表 | 职责 | 关键约束 |
 |---|---|---|
-| `xxl_ai_session` | 会话属性 + 状态 + `metrics_json/context_json` | `status` 实时落库，不由消息状态派生 |
+| `xxl_ai_session` | 会话属性 + 状态 + `trigger_type/schedule_task_id` + `metrics_json/context_json` | `status` 实时落库，不由消息状态派生；普通对话 `trigger_type=manual`，定时任务会话为 `schedule` 并记录 `schedule_task_id` |
 | `xxl_ai_session_message` | 用户输入 / 助手最终输出 | 用户 `parent_message_id=0`；助手指向本轮用户消息 |
 | `xxl_ai_session_event` | 模型步骤 / 工具 / 提示 / 重试 / 错误 | 只挂助手消息；`model` 存 `llm_data.reasoning` 与 `llm_data.response`（思考 + 正文 + 工具调用 + 结束原因），`tool` 存 `tool_data`，`notice/retry` 存 `notice`，`error` 存 `error` |
 
@@ -229,7 +229,9 @@ mysql --default-character-set=utf8mb4 -h127.0.0.1 -P3306 -uroot -p xxl_ai < xxx.
 
 | 维度 | 枚举 | 落点/消费 |
 |---|---|---|
-| 会话 | `idle/running/completed/failed/aborted` | `xxl_ai_session.status`，列表与 SSE `session` 共用 |
+| 会话 | `idle/running/completed/failed/aborted` | `SessionStatusEnum`，`xxl_ai_session.status`，列表与 SSE `session` 共用 |
+| 会话触发来源 | `manual/schedule` | `SessionTriggerEnum`，`xxl_ai_session.trigger_type`；普通会话与定时任务会话区分，禁止裸写字符串 |
+| 消息角色 | `user/assistant` | `SessionRoleEnum`，`xxl_ai_session_message.role`，替代原 `SessionConstant` 常量类 |
 | 消息（用户） | `completed` | 用户消息落库即完成 |
 | 消息（助手） | `running/success/error/aborted/truncated` | 前端 `pending = status === 'running'` |
 | 事件 | `running/success/error/aborted` | 模型步骤/工具执行过程 |
@@ -542,6 +544,7 @@ getList()
 - 页面 UI 按块拆分复用：`ChatSessionPanel`（会话列表与访客 / 主题 / 全屏入口）、`ChatHeader`（顶栏）、`ChatMessageItem`（单条消息）、`ChatInfoDialogs`（访客信息 / 关于弹框）、`ChatComposer`（新建与底部浮动输入共用，队列 / 附件 / 发送终止一体化）。
 - 回到底部按钮：`nearBottom` 同时控制按钮显隐与流式自动跟随；展开卡片、加载过程事件只改变内容高度不触发 `scroll`，需用 `MutationObserver` 监听内容变化并在下一帧校准（流式追加先由 `followBottom` 吸底再判定，避免误显按钮）。
 - 消息操作：底部为时间 + 复制 + 删除 +（用户消息）编辑；删除用户提问时后端连带删除其后的助手回复。会话右侧轮次导航轨（`ConversationRail`）悬浮预览 `pointer-events: none`，但轨道热区位于右侧；`.chat-body` 右侧必须预留轨道宽度（`padding-right` 44px），避免消息操作按钮（如「编辑后重答」）落入轨道热区被预览卡与轨道抢走点击。
+- 用户端公开页布局约束：左侧栏仅体现现有功能（新对话、定时任务、对话历史、访客/主题/全屏），不新增图中不存在的能力入口；品牌图标与管理端一致（会话用 `message`、定时任务用 `timer`）；折叠按钮位于主区域顶部 slogan 左侧，收起态顶部保留品牌、分隔线、展开按钮与新对话快捷入口；选中态用中性浅灰底；顶部两个面板开关图标仅切换内部箭头；顶部定时任务使用胶囊分段 Tab。公开页主题令牌挂在 `body.public-chat-theme` / `public-chat-theme-dark`（与管理端隔离，teleport 抽屉/弹层同享），主色为围绕 `#409eff` 衍生的蓝色系。会话行与 Desk 一致：标题单行省略（悬停显示完整标题）、行尾依次为状态点 / 任务图标 / 更多按钮（悬浮显示），点击 `...` 或右键会话行打开同一菜单（重命名会话 / 删除会话），重命名走输入弹框校验最长 50 字符。
 
 ## 7. 运行时与核心机制
 
@@ -551,7 +554,7 @@ getList()
 2. 运行提示：RAG 降级等写 `notice` 事件，并按 `notice` 事件实时下发。
 3. 模型步骤：首次增量建 `model` 事件；思考写 `llm_data.reasoning`，完整响应写 `llm_data.response`（`content` 按顺序包含 `thinking` / `text` / `toolCall` 块，并带 `finishReason`）；工具调用由 `LlmChatTool` 从流式响应中按 id 去重收集，随步骤一起落库，保证「模型响应」能看到完整返回。
 3.1 **模型请求快照（按步骤）**：`ModelRequestAdvisor`（`StreamAdvisor`，order `LOWEST_PRECEDENCE - 1`，位于 `ToolCallingAdvisor` 最内层）在每次真实模型请求前读取 `ChatClientRequest.prompt().getInstructions()`，经 `ModelStepListener#onModelRequest` 回调；抓取范围包含 RAG 注入后的 system、历史消息、助手 `toolCall` 与工具 `tool` 结果。`ChatEventCodec#buildRequestTrace` 只输出 `request: {"messages":[{role,content}]}`，system 提示词并入首条 message，无顶层 `systemPrompt`；`StepBuffer` 在步骤开启时固定本步骤 `requestTrace`，后续步骤/重试的新请求不会覆盖当前步骤；当前 request 完整落库不做长度截断（若恢复过滤，应截断并追加截断提示 + `warn` 日志）。
-4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。工具开始执行同时作为轮次分界：`LlmChatTool` 结算当前模型步骤并开启下一轮，保证「步骤 = 一次模型请求 + 其工具」，Spring AI 内部工具循环下同样成立；无正文的工具轮次由 `ChatTool` 在工具开始时先开启步骤（`currentStep == null` 时幂等开步），并在工具开始执行时记录模型响应结束时刻，步骤耗时只计模型请求（不含工具执行），避免出现 0 耗时步骤。
+4. 工具调用：开始时插入 `tool` 事件，结束时回填 `tool_data`、耗时与状态（`running/success/error`）。工具开始执行同时作为轮次分界：`LlmChatTool` 收尾当前模型步骤并开启下一轮，保证「步骤 = 一次模型请求 + 其工具」，Spring AI 内部工具循环下同样成立；无正文的工具轮次由 `ChatTool` 在工具开始时先开启步骤（`currentStep == null` 时幂等开步），并在工具开始执行时记录模型响应结束时刻，步骤耗时只计模型请求（不含工具执行），避免出现 0 耗时步骤。
 5. 知识库检索：`RagTraceAdvisor` 在每次模型请求前包装 `QuestionAnswerAdvisor`，把检索过程写为 `source=rag` 的 `tool` 事件（`running` 先开步骤、`success/error` 回填命中片段与耗时）。它发生在模型请求前、属于当前步骤：**不作为轮次分界**，也不截断步骤耗时；模型事件先于检索事件落库，前端展示时固定把 `ragSearch` 排到步骤最前。
 6. 终态：写消息终态 + `notice/retry/error` 事件；助手正文只取最后一个模型步骤（截断取最后一步半截正文），过程正文只留 `model` 事件；事件/消息/指标各自容错，**必须继续下发 `session` 与 `done/error` 并 ACK**，避免「消息已落库但前端一直运行中」。
 
@@ -563,7 +566,7 @@ getList()
 - 模型请求超时按「建连 1min / 空闲读 5min / 整轮 10min」分段落配置，必须落在自建 `OpenAIClient` 的 `ClientOptions.timeout`（`LlmModelFactory#buildHttpClient` + `ClientOptions`），不能只依赖 `httpClientCustomizer`：Spring AI 在 `OpenAiChatOptions.timeout` 为空时用 `DEFAULT_TIMEOUT=60s` 构造 `ClientOptions`，请求时再以 `RequestOptions.timeout` 覆盖 OkHttp 客户端超时；也不能只设 `OpenAiChatOptions.timeout`，它会把 read / write / call 退化为同一个值。
 - SDK 自带重试关闭（`ClientOptions.maxRetries(0)`），重试统一交给 `ChatTool#handleTask` 的连续失败链路，避免 SDK 重试与业务重试叠加放大请求次数。
 - 尾部异常与真实失败的区分见 §7.2；协议保持 OkHttp 默认：HTTPS 优先 ALPN 协商 `h2`，失败回退 `http/1.1`；不再强制 HTTP/1.1。
-- 流式用量：OpenAI 兼容协议默认不下发 usage，模型构建必须开启 `OpenAiChatOptions.streamUsage(true)`；usage 可能在结束原因后的独立块补发，步骤结算时需并入，否则 Token 用量恒为 0。
+- 流式用量：OpenAI 兼容协议默认不下发 usage，模型构建必须开启 `OpenAiChatOptions.streamUsage(true)`；usage 可能在结束原因后的独立块补发，步骤收尾时需并入，否则 Token 用量恒为 0。
 
 ### 7.2 重试、终止与中断
 
@@ -694,6 +697,20 @@ getList()
 - 上下文窗口来自供应商模型 `context_window`；会话创建与每轮对话前写入，历史会话需回填；分项估算由 `SessionTool#applySessionContextBreakdown` 与 `applySessionModelEvent` 维护（消息分项 = 已用 - 系统提示词 - 工具定义），已用取请求组成估算与供应商提示词 Token 的较大值。
 - 观测 Tab 激活时 3s 轮询，切换 Tab / 关闭面板停止；无会话时显示「请选择会话」。
 
+### 8.4 定时任务（schedule）
+
+- **归属与数据隔离**：任务归属 `agent_id + visitor_id`（访客 × Agent），同一组合允许多个任务；任务会话直接使用任务真实访客与 Agent，标题默认取任务名；管理端按空间与筛选管理，用户端只能管理/查看 `uuid + visitorId` 对应自己的任务与日志，SQL 条件强制隔离，不信任前端归属字段；单个访客 × Agent 最多创建 `ScheduleConstant.MAX_TASKS_PER_SCOPE = 100` 个任务，管理端与用户端新增均校验。
+- **表**：`xxl_ai_scheduled_task`（任务配置、触发水位 `trigger_last_at`、当前复用会话 `handle_last_session_id`）与 `xxl_ai_scheduled_log`（每次触发的运行日志，`(task_id, trigger_slot_at)` 唯一，立即运行 `trigger_slot_at=NULL`）。
+- **触发规则**：7 段表达式 `秒 分 时 日 月 周 年`，支持单次 / 间隔 / 循环 / Cron 编辑；服务端 `CronTool` 基于复制自 xxl-job 的 `CronExpression` 计算下次/上次触发时间（Quartz 语义，日/周不能同时为具体值，可一方写 `?` 或 `*`），并校验合法性与最小间隔 60s；前端 `schedule/utils/rule.ts` 负责规则编辑与预览。
+- **调度三组件**：均实现 `SmartLifecycle` + `CyclicThread`，调度组件仅主节点锁（`xxl:ai:schedule:lock:leader:dispatch`）持有者执行：`ScheduleDataSyncTool`（30s 检测一次：上次更新时间在 30s 内则随机休眠 30~40s，否则查询启用任务刷新 Redis 缓存与更新时间）、`ScheduleDispatchTool`（每 1s 读取 Redis 任务，装载 5s 内触发任务到 xxl-tool `TimeWheel`（60 槽位 × 1s），触发后统一回写 DB 与 Redis 下次调度水位）、`ScheduleLogWatchTool`（60s 检测一次：上次巡检时间在 60s 内则随机休眠 60~70s，否则巡检运行中日志并刷新快照与更新时间）。
+- **并发与幂等**：`ScheduleDispatchTool` 用 Lua 原子获取任务运行锁与全局并发 ZSet（默认上限 10），按 token 释放；计划时刻唯一索引幂等；错过触发超过 60s 按 `ignore/runOnce` 策略处理，只补最近一次。
+- **执行**：`ScheduleDispatchTool` 内聚任务触发执行：校验 Agent、会话选择（`new/reuse`）、复用会话阻塞策略（`skip/force`，force 写 Redis `pending` 并 `ChatService.stop` 后由调度循环补触发）、创建/复用任务会话、`SessionService.openRound(..., keepTitle=true)` 保留任务名、`ChatTool.submit` 投递生成；提交失败回填会话/日志失败态并释放锁。
+- **日志巡检**：`ScheduleLogWatchTool` 每 60s 检测更新时间，未更新则巡检运行中日志：按会话终态回填 `success/failed`，任务或会话缺失异常收尾；达到任务超时先 `ChatService.stop`，超宽限或 35min 悬挂强制置失败并释放运行锁；更新巡检时间。
+- **接口**：管理端 `/schedule/*`（`schedule:default` + 空间校验），用户端公开 `/chat/schedule/*`（`@XxlSso(login=false)`，`uuid + visitorId` 解析归属，含 `log/pageList` 与 `log/clear` 清理本人日志）；会话详情补充 `/session/load`，管理端任务日志可跳转 `/session?sessionId=` 自动打开会话明细；公开会话列表 DTO 返回 `triggerType`（`manual/schedule`），供用户端会话标题展示任务图标。
+- **菜单**：一级目录「定时任务」（位于「会话和记忆」下方），下含 `任务列表`（`/schedule/task`）与 `任务日志`（`/schedule/log`）两个菜单，权限统一 `schedule:default`。
+- **用户端入口**：公开对话页左侧菜单仅保留现有功能（新对话、定时任务），图标复用管理端 `message` / `timer`；点击定时任务后 URL 同步 `?view=schedule`（刷新停留定时任务），主区域顶部为 `任务列表 | 任务日志` 胶囊 Tab，只能查看自己的任务与日志；任务按名称筛选、任务与日志均分页（操作后保持当前页，删空回退末页），稀疏过滤 Input / 表格列与操作文案按公开端样式统一。
+- **配置**：`xxl-ai.schedule.sync-interval`（30）/`log-watch-interval`（60）/`tick-interval`（1000ms）/`max-concurrency`（10）/`missed-grace`（60s）。
+
 ## 9. 校验清单
 
 **顺序固定：先过「设计原则」，再按分组核对实现细节。设计原则不过，其余项一律视为未通过。**
@@ -728,6 +745,7 @@ getList()
 - [ ] 长程任务租约与超时矩阵符合 §7.3：租约 15min TTL / 60s 续期 / finally 按 owner 释放，`processIfFinished` 与 `reclaimTasks` 跳过有租约任务（避免 30min 误杀与 31min 重复认领）；模型请求 1min / 5min / 10min、Spring AI 工具 500 / 2000、SSE 180s 自动续传、结果流 TTL 600s、生成超时 30min、任务回收 31min、前端续传退避封顶 3s / 对账 5s。
 - [ ] RAG 向量存储统一通过 `EmbeddingBatchingStrategy` 接入嵌入批量策略：保留 token 上限分批，并按 `xxl-ai.rag.embedding.max-batch-size`（默认 `10`）限制单批条数，Milvus / Redis 行为一致（§2.2）。
 - [ ] 资源权限符合 §5.5：`read-only` 仅装配 `Read/Glob/Grep`，`workspace-write` 按 `tool_types`（`fileTerminal`）装配 `Read/Glob/Grep/Write/Edit/Bash`，`full-access` 保持预留；系统指令按权限注入。
+- [ ] 定时任务符合 §8.4：任务归属访客×Agent、任务会话标题取任务名并使用真实访客、用户端 `uuid+visitorId` 隔离、7 段规则与最小间隔校验、Redis 30s 缓存/主节点锁/任务运行锁/并发上限/时间轮、错过与强制调度策略、超时与日志巡检、任务日志可跳转会话详情。
 - [ ] 会话文件与附件符合 §8.1：附件只存工作区相对路径并发送前服务端重校验，模型路径块与消息正文分离，仅 `attachments_json` 上传附件参与装配（正文手写路径不识别为图片）；多模态图片（真实文件、工作区内、≤10MB、图片扩展名）直传 `Media` 且不重复附路径块，其余回退路径块；历史按当前模型多模态能力重建，Base64 不进队列 / SSE / 事件 / 请求快照。
 - [ ] 文件内容只走挂载路由：resolver 调 `ChatFileService#resolve` 不自拼路径，文本类 `text/plain`、HTML / SVG 带 `CSP: sandbox`；Markdown 只认固定前缀 `xxl-ai-desk-file://`（链接 / 图片 / 原始 HTML 属性）并替换为挂载地址；卡片给预览与下载两个入口；`fileDeliveryPrompt` 用固定前缀不注入真实域名，路径式地址逐段编码（§8.1-§8.2）。
 - [ ] 工具面板顶部栏横跨对话区、左侧会话列表整页高度；文件树默认展开，3s 刷新仅文件 Tab 激活时运行（§8.2）。
@@ -756,6 +774,8 @@ getList()
 - 对话步骤 / 事件构建：`xxl-ai-ui/src/modules/business/chat/{types/step.ts,config/stepView.ts,composables/useToolView.ts,utils/turnSteps.ts,components/MessageTimeline.vue,components/SessionTrace.vue,components/TraceText.vue}`
 - 对话运行时拆分：`xxl-ai-api/.../harness/loop/{ChatTool,ChatTaskQueueTool,ChatSseMessageQueueTool,ChatAliveTool,ChatEventCodec,ChatEventEnum}.java`、`xxl-ai-api/.../harness/model/{LlmChatTool,ModelRequestAdvisor,ModelStepListener}.java`
 - 会话按需加载与删除：`xxl-ai-ui/src/modules/business/session/{api/index.ts,types/index.ts,pages/index.vue}`、`xxl-ai-ui/src/modules/business/chat/{api/index.ts,components/MessageTimeline.vue,components/SessionTrace.vue}`、`xxl-ai-api/.../business/session/{controller/SessionController.java,service/impl/SessionServiceImpl.java}`、`xxl-ai-api/.../business/chat/controller/ChatSessionController.java`
+- 定时任务：`xxl-ai-api/.../business/schedule/{controller/ScheduleController.java,scheduler/{ScheduleDataSyncTool,ScheduleDispatchTool,ScheduleLogWatchTool}.java + scheduler/cron/{CronTool,CronExpression}.java,service/impl/ScheduleServiceImpl.java,model/adaptor/ScheduleAdaptor.java}`、`xxl-ai-api/.../business/chat/controller/ChatScheduleController.java`、`xxl-ai-ui/src/modules/business/schedule/{api,types,pages,components,utils}`
+- 会话/消息枚举：`xxl-ai-api/.../business/session/constant/{SessionRoleEnum,SessionTriggerEnum}.java`；`SessionServiceImpl#createScheduled` / `openRound(..., keepTitle)` 支撑定时任务会话。
 - 对话流式与前端的续传：`xxl-ai-ui/src/modules/business/chat/composables/useChatStream.ts`、`config/streamEvent.ts`、`pages/index.vue#init/resumeGenerating/dispatchRound`
 - 知识库检索事件：`xxl-ai-api/.../harness/rag/{RagTool,RagTraceAdvisor,EmbeddingBatchingStrategy}.java`、`xxl-ai-api/.../harness/content/ContentTool.java`、`xxl-ai-ui/.../business/chat/{config/stepView.ts,utils/turnSteps.ts}`
 - 对话页面状态：`xxl-ai-ui/src/modules/business/chat/composables/{useSessionReconcile,useSessionStatusRefresh,useMessageQueue,useChatDraft,useSessionTitle,useChatScroll,useChatPanels,useTouchGestureGuard}.ts`

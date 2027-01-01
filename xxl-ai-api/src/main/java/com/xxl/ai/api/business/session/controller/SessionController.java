@@ -56,6 +56,21 @@ public class SessionController {
     }
 
     /**
+     * 加载会话详情（按空间校验归属）
+     */
+    @RequestMapping("/load")
+    @XxlSso(permission = "session:default")
+    public Response<SessionDTO> load(HttpServletRequest request,
+                                     @RequestHeader(value = "xxl-space-id", required = false) Integer spaceId,
+                                     @RequestParam("id") long id) {
+        Response<SpaceContext> spaceResp = spaceService.checkSpace(request, spaceId);
+        if (!spaceResp.isSuccess()) {
+            return Response.ofFail(spaceResp.getMsg());
+        }
+        return sessionService.loadDetail(spaceResp.getData().getSpaceId(), id);
+    }
+
+    /**
      * 分页查询对话消息明细（校验空间与 Agent 归属）
      */
     @RequestMapping("/msgList")

@@ -34,6 +34,9 @@ public interface SessionMapper {
 
     Session load(@Param("id") long id);
 
+    /** 管理端：按空间加载会话详情（含所属 Agent 名称与 UUID） */
+    SessionDTO loadDTO(@Param("spaceId") long spaceId, @Param("id") long id);
+
     /** 查询属于指定空间的会话 ID（批量校验归属） */
     List<Long> listIdsBySpaceAndIds(@Param("spaceId") long spaceId, @Param("ids") List<Long> ids);
 

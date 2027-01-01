@@ -38,6 +38,14 @@
     "copy": "复制",
     "selectPlaceholder": "请选择",
     "inputPlaceholder": "请输入{0}",
+    "dateRange": {
+      "today": "今天",
+      "yesterday": "昨天",
+      "last7Days": "最近 7 天",
+      "last30Days": "最近 30 天",
+      "thisMonth": "本月",
+      "lastMonth": "上月"
+    },
     "selectPlaceholderText": "请选择{0}",
     "requiredMsg": "{0}不能为空",
     "titleAdd": "新增{0}",
@@ -481,7 +489,7 @@
       "visitor": "访客",
       "visitorInfo": "访客信息",
       "visitorId": "访客ID",
-      "about": "关于",
+      "helpCenter": "帮助中心",
       "fullscreen": "全屏显示",
       "exitFullscreen": "退出全屏",
       "send": "发送",
@@ -493,6 +501,11 @@
       "refresh": "点击刷新",
       "questionRequired": "请输入你的问题",
       "deleteSessionConfirm": "确认删除会话「{0}」？",
+      "renameSession": "重命名会话",
+      "deleteSession": "删除会话",
+      "moreActions": "更多操作",
+      "renameEmpty": "会话标题不能为空",
+      "renameTooLong": "会话标题最长 50 个字符",
       "deleteMessageConfirm": "确定删除该消息？删除后将同步从会话上下文中移除。",
       "deleteMessageRunning": "当前会话正在生成，请先终止生成再删除消息",
       "editAndRetry": "编辑后重答",
@@ -518,6 +531,13 @@
       "turnFailed": "已失败，用时 {0}",
       "turnFailedNoTime": "已失败",
       "sessionRunning": "运行中",
+      "status": {
+        "idle": "待开始",
+        "running": "运行中",
+        "completed": "已完成",
+        "failed": "失败",
+        "aborted": "已终止"
+      },
       "turnDurationSec": "{0}秒",
       "turnDurationMinSec": "{0}分{1}秒",
       "toolArgs": "参数",
@@ -641,7 +661,9 @@
         "statusSuccess": "成功",
         "statusError": "失败",
         "statusAborted": "已中断"
-      }
+      },
+      "history": "对话历史",
+      "renamePlaceholder": "输入新的会话标题"
     },
     "session": {
       "agent": "所属Agent",
@@ -663,6 +685,186 @@
       "emptyContent": "暂无记忆内容",
       "confirmDelete": "是否确认删除访客\"{0}\"的记忆？",
       "confirmBatchDelete": "是否确认删除选中的 {0} 条记忆？"
+    },
+    "schedule": {
+      "menu": "定时任务",
+      "sessionBadge": "定时任务会话",
+      "nav": {
+        "task": "任务列表",
+        "log": "任务日志"
+      },
+      "new": "新建任务",
+      "editTitle": "编辑任务",
+      "saved": "定时任务已保存",
+      "runStarted": "任务已开始运行",
+      "nameRequired": "请输入任务名称",
+      "promptRequired": "请输入任务指令",
+      "agentRequired": "请选择 Agent",
+      "visitorRequired": "请输入访客ID",
+      "ruleInvalid": "触发规则不合法",
+      "ruleNoFuture": "该规则没有未来触发时间",
+      "intervalTooShort": "触发间隔不能小于 60 秒",
+      "confirmDelete": "确定删除定时任务「{0}」？相关运行日志将一并清理，历史会话保留。",
+      "confirmBatchDelete": "确定删除选中的 {0} 个定时任务？相关运行日志将一并清理，历史会话保留。",
+      "nextRun": "下次 {0}",
+      "nextRunNone": "未安排",
+      "openSession": "查看会话",
+      "query": "查询",
+      "actions": {
+        "runNow": "立即运行",
+        "logs": "日志",
+        "clearLogs": "日志清理"
+      },
+      "fields": {
+        "name": "任务名称",
+        "namePlaceholder": "例如：每日巡检",
+        "prompt": "任务指令",
+        "promptPlaceholder": "每个周期发送给 Agent 的内容",
+        "agent": "Agent",
+        "visitorId": "访客ID",
+        "visitorPlaceholder": "请输入访客ID",
+        "schedule": "触发规则",
+        "enabled": "启用状态",
+        "lastStatus": "上次运行",
+        "status": "状态",
+        "timeout": "任务超时",
+        "timeoutNone": "不限时",
+        "timeoutCustom": "自定义"
+      },
+      "sessionMode": {
+        "label": "会话设置方式",
+        "new": "新建会话",
+        "reuse": "复用会话"
+      },
+      "sessionBlockPolicy": {
+        "label": "会话阻塞策略",
+        "skip": "本次忽略",
+        "force": "强制执行"
+      },
+      "expiredPolicy": {
+        "label": "调度过期策略",
+        "ignore": "忽略",
+        "runOnce": "立即执行一次"
+      },
+      "status": {
+        "enabled": "已启用",
+        "disabled": "已停用"
+      },
+      "runStatus": {
+        "idle": "未运行",
+        "success": "成功",
+        "failed": "失败",
+        "skipped": "已跳过"
+      },
+      "logStatus": {
+        "running": "进行中",
+        "success": "成功",
+        "skipped": "失败跳过",
+        "failed": "失败"
+      },
+      "logTrigger": {
+        "schedule": "定时触发",
+        "manual": "立即运行",
+        "expired": "过期补偿"
+      },
+      "logs": {
+        "task": "任务",
+        "allTasks": "全部任务",
+        "triggerTime": "触发时间",
+        "rangeStart": "开始日期",
+        "rangeEnd": "结束日期",
+        "unknownTask": "任务已删除",
+        "triggerType": "触发方式",
+        "session": "会话",
+        "clearTitle": "清理运行日志",
+        "clearTip": "按任务与触发时间范围删除运行日志；删除后不可恢复，历史会话不受影响。请至少选择任务或时间范围。",
+        "clearSubmit": "清理",
+        "clearRequired": "请至少选择任务或时间范围",
+        "clearDone": "已清理 {0} 条运行日志",
+        "clearNone": "没有符合条件的运行日志"
+      },
+      "public": {
+        "tip": "按触发规则自动发起会话；仅展示当前访客在本 Agent 下的任务与日志。"
+      },
+      "rule": {
+        "triggerTip": "点击设置触发规则",
+        "triggerMode": {
+          "once": "单次",
+          "interval": "间隔",
+          "cycle": "循环",
+          "cron": "Cron"
+        },
+        "date": "日期",
+        "time": "时间",
+        "cycle": {
+          "type": "循环方式",
+          "daily": "每天",
+          "weekly": "每周",
+          "monthly": "每月"
+        },
+        "weekdays": "周几",
+        "monthDays": "日期",
+        "dayUnit": "号",
+        "intervalEvery": "每隔",
+        "unit": {
+          "minute": "分钟",
+          "hour": "小时"
+        },
+        "cronExpression": "Cron 表达式",
+        "cronPlaceholder": "秒 分 时 日 月 周 年，如 0 0 9 * * * *",
+        "cronTip": "7 段 Cron 表达式：秒 分 时 日 月 周 年（本地时区）。",
+        "weekLabel": "周{0}",
+        "nextRuns": "未来触发时间",
+        "previewEmpty": "该规则没有未来触发时间",
+        "invalid": "触发规则不合法，请重新设置",
+        "fields": {
+          "year": "年",
+          "month": "月",
+          "day": "日",
+          "weekday": "周",
+          "hour": "时",
+          "minute": "分",
+          "second": "秒"
+        },
+        "mode": {
+          "any": "不限",
+          "values": "指定",
+          "range": "区间",
+          "step": "步长"
+        },
+        "rangeSeparator": "至",
+        "stepPrefix": "从",
+        "stepUnit": "每",
+        "fieldRange": "{0} 至 {1}",
+        "fieldStep": "从 {0} 起每 {1}",
+        "dayLast": "最后一天",
+        "separator": "、",
+        "weekday": {
+          "1": "一",
+          "2": "二",
+          "3": "三",
+          "4": "四",
+          "5": "五",
+          "6": "六",
+          "7": "日"
+        },
+        "desc": {
+          "dailyAt": "每天 {0}",
+          "weeklyAt": "每周{0} {1}",
+          "monthlyAt": "每月 {0} {1}",
+          "monthlyAndWeekly": "每月 {0} 且每周{1} {2}",
+          "yearPart": "{0} 年",
+          "monthPart": "{0} 月",
+          "dayPart": "{0}",
+          "weekdayPart": "每周{0}",
+          "everyNMinutes": "每 {0} 分钟",
+          "everyNHours": "每 {0} 小时",
+          "everyMinute": "每分钟",
+          "everySecond": "每秒",
+          "custom": "{0}"
+        }
+      },
+      "openLogs": "查看日志"
     }
   }
 }
