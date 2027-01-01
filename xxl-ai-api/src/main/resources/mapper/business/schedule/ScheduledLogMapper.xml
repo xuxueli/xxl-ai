@@ -12,7 +12,6 @@
 		<result column="trigger_slot_at" property="triggerSlotAt" />
 		<result column="handle_status" property="handleStatus" />
 		<result column="handle_session_id" property="handleSessionId" />
-		<result column="handle_run_token" property="handleRunToken" />
 		<result column="handle_error" property="handleError" />
 		<result column="add_time" property="addTime" />
 		<result column="update_time" property="updateTime" />
@@ -37,7 +36,7 @@
 
 	<sql id="Base_Column_List">
 		t.id, t.visitor_id, t.agent_id, t.task_id, t.trigger_type,
-		t.trigger_slot_at, t.handle_status, t.handle_session_id, t.handle_run_token, t.handle_error,
+		t.trigger_slot_at, t.handle_status, t.handle_session_id, t.handle_error,
 		t.add_time, t.update_time
 	</sql>
 
@@ -53,10 +52,10 @@
 	<insert id="insert" parameterType="com.xxl.ai.api.business.schedule.model.entity.ScheduledLog" useGeneratedKeys="true" keyProperty="id">
 		INSERT INTO xxl_ai_scheduled_log (
 			visitor_id, agent_id, task_id, trigger_type, trigger_slot_at,
-			handle_status, handle_session_id, handle_run_token, handle_error, add_time, update_time
+			handle_status, handle_session_id, handle_error, add_time, update_time
 		) VALUES (
 			#{visitorId}, #{agentId}, #{taskId}, #{triggerType}, #{triggerSlotAt},
-			#{handleStatus}, #{handleSessionId}, #{handleRunToken}, #{handleError}, NOW(), NOW()
+			#{handleStatus}, #{handleSessionId}, #{handleError}, NOW(), NOW()
 		)
 	</insert>
 

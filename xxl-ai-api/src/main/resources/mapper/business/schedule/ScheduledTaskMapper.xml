@@ -202,6 +202,20 @@
 		WHERE id = #{id}
 	</update>
 
+	<update id="batchMarkTriggerLastAt">
+		UPDATE xxl_ai_scheduled_task
+		SET trigger_last_at = CASE id
+		<foreach collection="items" item="item">
+			WHEN #{item.id} THEN #{item.triggerLastAt}
+		</foreach>
+		END,
+		update_time = NOW()
+		WHERE id IN
+		<foreach collection="items" item="item" open="(" separator="," close=")">
+			#{item.id}
+		</foreach>
+	</update>
+
 	<update id="markRunResult">
 		UPDATE xxl_ai_scheduled_task
 		SET

@@ -286,7 +286,6 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_scheduled_log` (
     `trigger_slot_at`     DATETIME        NULL DEFAULT NULL       COMMENT '计划触发时刻，立即运行为NULL',
     `handle_status`       VARCHAR(16)     NOT NULL DEFAULT 'running' COMMENT '状态：running/success/skipped/failed',
     `handle_session_id`   BIGINT          NOT NULL DEFAULT 0      COMMENT '实际会话ID，跳过/失败为0',
-    `handle_run_token`    VARCHAR(64)     NOT NULL DEFAULT ''     COMMENT '分布式运行锁令牌',
     `handle_error`        VARCHAR(500)    NOT NULL DEFAULT ''     COMMENT '失败或跳过原因',
     `add_time`            DATETIME        NOT NULL                COMMENT '触发时间',
     `update_time`         DATETIME        NOT NULL                COMMENT '更新时间',

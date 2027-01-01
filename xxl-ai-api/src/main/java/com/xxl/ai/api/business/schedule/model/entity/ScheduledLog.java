@@ -17,7 +17,6 @@ public class ScheduledLog {
     private Date triggerSlotAt;      /* 计划触发时刻，立即运行为 null */
     private String handleStatus;     /* 运行状态：running/success/skipped/failed */
     private long handleSessionId;    /* 实际会话ID，跳过/失败为 0 */
-    private String handleRunToken;   /* 分布式运行锁令牌，用于按令牌释放运行锁 */
     private String handleError;      /* 失败或跳过原因 */
     private Date addTime;            /* 触发时间（实际写入时间） */
     private Date updateTime;         /* 更新时间 */
@@ -84,14 +83,6 @@ public class ScheduledLog {
 
     public void setHandleSessionId(long handleSessionId) {
         this.handleSessionId = handleSessionId;
-    }
-
-    public String getHandleRunToken() {
-        return handleRunToken;
-    }
-
-    public void setHandleRunToken(String handleRunToken) {
-        this.handleRunToken = handleRunToken;
     }
 
     public String getHandleError() {

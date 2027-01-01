@@ -107,6 +107,14 @@ public interface ScheduledTaskMapper {
     /**
      * 更新调度水位与当前复用会话ID
      */
+    /**
+     * 批量更新任务调度水位
+     */
+    int batchMarkTriggerLastAt(@Param("items") List<ScheduledTask> items);
+
+    /**
+     * 更新调度水位与当前复用会话ID
+     */
     int markRunResult(@Param("id") long id,
                       @Param("triggerLastAt") Date triggerLastAt,
                       @Param("handleLastSessionId") Long handleLastSessionId);
