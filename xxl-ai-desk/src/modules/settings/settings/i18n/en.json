@@ -85,7 +85,7 @@
     "remoteFail": "Failed to query remote models",
     "addProvider": "Add provider",
     "editProvider": "Edit provider",
-    "providerTip": "Uses the OpenAI-compatible protocol; works with DeepSeek / Ollama / vLLM, etc.",
+    "providerTip": "OpenAI-compatible protocol, works with leading model services out of the box.",
     "providerFilterPlaceholder": "Search provider name or base URL",
     "providerFilterEmpty": "No matching providers",
     "selectModel": "Select model",

@@ -85,7 +85,7 @@
     "remoteFail": "远程模型查询失败",
     "addProvider": "新增供应商",
     "editProvider": "编辑供应商",
-    "providerTip": "统一按 OpenAI 兼容协议接入，支持 DeepSeek / Ollama / vLLM 等服务",
+    "providerTip": "支持 OpenAI 兼容协议，全面适配主流模型服务",
     "providerFilterPlaceholder": "搜索供应商名称或接口地址",
     "providerFilterEmpty": "没有匹配的供应商",
     "selectModel": "选择模型",

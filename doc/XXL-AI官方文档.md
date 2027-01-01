@@ -19,7 +19,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 > - **云版**：以 Agent 编排为中枢，标准化扩展「MCP + SKILL + RAG」，配套多供应商、空间隔离、RBAC 权限与流式对话等工程化底座，可快速构建并一键发布 Agent。开箱即用，支持集群部署与生产落地。
 > - **本地版**：跨平台桌面客户端，本地优先、数据不出本机，支持三档权限、工作区隔离与丰富工具面板（文件/浏览器/终端/Git），支持标准化扩展「MCP + SKILL + RAG」及Agent编排。下载安装即用，支持多系统版本。
 
-| 项 | 云版 | 本地版|
+| 项 | 云版（Web应用） | 本地版（Desk桌面端） |
 |---|---|---|
 | 形态 | B/S Web 应用，浏览器访问 | C/S 桌面应用，一键安装（mac / win / linux） |
 | 面向 | 团队——多用户、多业务空间（Tenant） | 个人——单用户本地工作台 |
@@ -102,16 +102,7 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 #### 技术交流
 - [社区交流](https://www.xuxueli.com/page/community.html)
 
-### 1.4 环境
-
-- Maven：3+
-- Jdk：17+
-- Mysql：8.0+
-- Redis：8.0+
-- NodeJs：22+
-- Milvus：2.6+（可选：RAG 知识库向量库，缺省使用 Redis）
-
-### 1.5 发展历程
+### 1.4 发展历程
 
 于2026年6月，整合 XXL-BOOT 中的AI插件模块，升级为独立的 AI应用开发平台 XXL-AI。
 
@@ -141,17 +132,17 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 
 ```
 - xxl-ai/
-    - xxl-ai-api              ：【前后端分离】后端API服务
-    - xxl-ai-ui               ：【前后端分离】前端UI服务
+    - xxl-ai-api              ：前后端分离：后端API服务
+    - xxl-ai-ui               ：前后端分离：前端UI服务
     - xxl-ai-sample           ：示例 MCP 服务（可选）
 ```
 
-#### 2.1.4 方式一：本地开发（前后端分离）
+#### 2.1.4 本地开发启动
 
 - 运行形态：前后端分开启动——后端 `xxl-ai-api`（8080）提供 API，前端 `xxl-ai-ui`（3000）提供页面，浏览器访问前端 `http://localhost:3000`。
 - 项目说明：前端 `/api` 请求由 Vite 开发代理转发至后端 `8080`；本地开发**不涉及前端产物内嵌**（无需 `sync:dist`），内嵌单包部署见「2.5 方式二」「2.6 方式三」。
 
-##### 步骤一：启动后端服务
+##### 步骤一：配置后端服务
 
 后端配置文件地址：
 
@@ -162,22 +153,22 @@ XXL-AI 是一个「**云本结合**」的 AI Agent 开发平台，提供两种�
 配置内容说明（数据库配置，与 ”2.2 初始化数据库“ 章节初始化的数据库保持一致）：
 
 ```
-### xxl-ai, datasource。 数据库配置
-spring.datasource.url=jdbc:mysql://127.0.0.1:3306/xxl_ai?useUnicode=true&characterEncoding=UTF-8&autoReconnect=true&serverTimezone=Asia/Shanghai
+### xxl-ai, datasource；数据库配置
+spring.datasource.url=jdbc:mysql://127.0.0.1:3306/xxl_ai?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai&connectTimeout=3000&socketTimeout=60000
 spring.datasource.username=root
 spring.datasource.password=root_pwd
 spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
 
-### xxl-ai, redis。 缓存配置
+### xxl-ai, redis；缓存配置
 spring.data.redis.host=localhost
 spring.data.redis.port=6379
 spring.data.redis.database=0
 spring.data.redis.password=
 
-### xxl-ai, rag。向量库实现：redis（缺省）/ milvus；
+### xxl-ai, rag；向量库实现选择：redis（缺省）/ milvus；
 xxl-ai.rag.store=redis
 
-### xxl-ai, milvus。向量数据库配置（仅 xxl-ai.rag.store=milvus 时使用）
+### xxl-ai, milvus；向量数据库配置（仅 xxl-ai.rag.store=milvus 时使用）
 xxl-ai.milvus.uri=http://127.0.0.1:19530
 xxl-ai.milvus.username=
 xxl-ai.milvus.password=
@@ -188,7 +179,7 @@ xxl-ai.milvus.database=default
 - 后端服务默认端口为 `8080`，可通过 `server.port` 调整；
 - 前后端分离项目依赖 Redis，部署前需确保 Redis 服务可用。
 
-后端启动方式：
+##### 步骤二：启动后端服务
 
 ```
 # 编译后端服务（本地开发无需前端产物）
@@ -199,7 +190,7 @@ mvn clean package -Dmaven.test.skip=true
 mvn spring-boot:run    
 ```
 
-##### 步骤二：前端环境配置
+##### 步骤三：配置前端项目
 
 配置文件地址（按环境区分，位于前端工程根目录）：
 
@@ -226,7 +217,7 @@ VITE_APP_BASE_API='/api'
 - `VITE_APP_BASE_API`：后端路由前缀。开发环境为 `/api`，Vite 代理时剥离后转发至后端；生产环境为空字符串，前端与 API 同源、接口直接走根路径（拍平）；
 - 前端采用 **Hash 路由**（`/#/xxx`），hash 段不发送至服务端，故无需服务端 History 回退配置。
 
-##### 步骤三：启动前端项目
+##### 步骤四：启动前端项目
 
 开发模式下，进入前端目录，安装依赖并启动即可：
 
@@ -241,7 +232,7 @@ npm run dev
 
 启动后访问 `http://localhost:3000`，开发服务器会将 `/api` 前缀的请求自动代理至 `VITE_API_URL` 指定的后端服务。
 
-#### 2.1.5 方式二：人工部署（生产部署）
+#### 2.1.5 生产部署：方式一（人工部署）
 
 部署期无需单独部署前端：先执行 `npm run build` 构建前端，再执行 `npm run sync:dist`（清理 `xxl-ai-api` 旧静态资源并复制最新产物），然后打包 API jar，`java -jar` 启动即同时提供页面与接口（无需 Nginx，也无需服务端 History 回退）：
 
@@ -260,10 +251,9 @@ java -jar xxl-ai-api/target/xxl-ai-api-*.jar
 - 访问地址：http://localhost:8080 （按实际部署配置调整）
 - 默认登录账号："admin/123456"
 
-#### 2.1.6 方式三：Docker Compose 一键部署（生产部署）
+#### 2.1.6 生产部署：方式二（Docker Compose 基于源码部署）
 
-支持 Docker Compose 一键部署（api 镜像直接打包"已内嵌前端"的 jar，页面与接口同在 8080）：    
-（注意：该部署方式依赖本地构建环境，包括 node、npm、java、maven）
+支持 Docker Compose 基于源码部署：该方式需要通过源码构建镜像，因此依赖本地构建环境，包括 node、npm、java、maven。
 
 ```
 # 前提：代码clone本部 + 前往仓库目录
@@ -285,12 +275,11 @@ docker compose up -d
 docker compose down
 ```
 
-#### 2.1.7 方式四：Docker 镜像分步骤部署（生产部署）
+#### 2.1.7 生产部署：方式三（Docker Compose 基于已有镜像部署）
 
-支持 Docker Compose 分步骤安装方式：先打包 api 镜像/内嵌前端资源，然后再使用 Docker Compose 启动容器：  
-（注意：该部署方式不依赖本地构建环境，可跳过“Docker镜像打包”步骤，直接操作“Docker Compose 启动容器”）
+支持 Docker Compose 基于已有镜像部署：该方式通过已存在的 Docker 镜像部署（可复用 Docker Hub 已存在镜像），因此不依赖本地构建环境，适合生产环境快速部署。
 
-- **Docker镜像打包（可选）**：
+- **Docker镜像打包（非必须）**：
 
 ```
 # 第一步：构建前端并同步产物（npm run build 构建 dist，npm run sync:dist 复制到 xxl-ai-api 静态资源目录）
@@ -320,7 +309,11 @@ docker compose -f docker-compose-release.yml down
 
 ### 2.2 本地版
 
-#### 2.2.1 安装依赖
+#### 2.2.1 环境准备
+
+- 前端：Node.js 22+
+
+#### 2.2.2 安装依赖
 
 ```bash
 cd ./xxl-ai-desk
@@ -329,14 +322,14 @@ npm install                                   # 一次性完成：postinstall �
 
 补充说明：
 - `postinstall` 已串行执行 `install-electron`（下载 Electron 二进制并写入 `node_modules/electron/path.txt`）、`electron-builder install-app-deps`（重建 better-sqlite3 / node-pty）与 `scripts/fix-node-pty-perms.cjs`。
-- 仅当使用 `--ignore-scripts` 安装、或下载失败（`npm run dev` 报 `Electron uninstall`）时，才需补执行：
+- 仅当使用 `--ignore-scripts` 安装、或下载失败（`npm run dev` 报 `Electron uninstall`）时，才需补执行如下脚本：
 
 ```bash
 npx install-electron                          # 补下载 Electron 二进制（等价于 node node_modules/electron/install.js）
 npx electron-builder install-app-deps         # 补重建原生模块
 ```
 
-#### 2.2.2 开发与构建
+#### 2.2.3 开发与构建
 
 ```bash
 npm run dev                                   # 开发模式（HMR）
@@ -350,9 +343,9 @@ npm run build:win
 
 客户端启动顺序：`app.whenReady → 初始化数据库 → 预置供应商 → 注册 IPC → 创建窗口`；单实例锁防止多开争库。
 
-#### 2.2.3 首次使用
+#### 2.2.4 首次使用
 
-1. 首次启动自动预置 **OpenCodeGo / Ollama / Deepseek / 智谱GLM** 四个供应商（与云版种子一致），并默认选中首个；
+1. 首次启动自动预置10+供应商，并默认选中首个；
 2. 进入 **设置 → 模型供应商** 新增或修改供应商（详见 3.2.2）；
 3. 在 **设置 → 常规** 配置主题 / 语言，在 **设置 → 个性化** 配置名称 / Slogan；
 4. 进入 **扩展中心 → Agent** 选择预设 Agent，或新建 Agent 并配置指令 / SKILL / MCP / 内置工具（详见 3.2.3）；
@@ -626,14 +619,14 @@ npm run build:win
 
 XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、能力互补，可按团队规模与使用场景独立选用，也可组合使用：
 
-- **云版（Web 服务端）**：由 `xxl-ai-api` + `xxl-ai-ui` 组成，B/S 架构、浏览器访问，面向团队的多用户 AI Agent 平台，强调统一管理、权限治理与一键发布；
-- **本地版（Desk 桌面端）**：`xxl-ai-desk`，基于 Electron + Vue3 + Pi 的跨平台桌面客户端，本地优先、开箱即用，面向个人的本地工作台，强调对本机项目与系统能力的直接操作。
+- **云版（Web应用）**：由 `xxl-ai-api` + `xxl-ai-ui` 组成，B/S 架构、浏览器访问，面向团队的多用户 AI Agent 平台，强调统一管理、权限治理与一键发布；
+- **本地版（Desk桌面端）**：`xxl-ai-desk`，基于 Electron + Vue3 + Pi 的跨平台桌面客户端，本地优先、开箱即用，面向个人的本地工作台，强调对本机项目与系统能力的直接操作。
 
 > 命名说明：官方文档中「云版」对应 Web/服务端版本（部署在服务器、浏览器访问），「本地版」对应 Desk 桌面客户端版本（安装在本机）。两版命名以本章为准，后文统一称 **云版** 与 **本地版（Desk）**。
 
 ### 4.1 定位说明
 
-| 项 | 云版（Web 服务端） | 本地版（Desk 桌面端） |
+| 项 | 云版（Web应用） | 本地版（Desk桌面端） |
 |---|---|---|
 | 仓库模块 | `xxl-ai-api` + `xxl-ai-ui`（Monorepo） | `xxl-ai-desk`（独立子工程） |
 | 产品形态 | B/S Web 应用，浏览器访问（开发 `:3000`，部署 `:8080` 单包） | C/S 桌面应用，Electron 一键安装（mac / win / linux） |
@@ -643,7 +636,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 
 ### 4.2 特性对比
 
-| 能力维度 | 云版（Web 服务端） | 本地版（Desk 桌面端） |
+| 能力维度 | 云版（Web应用） | 本地版（Desk桌面端） |
 |---|---|---|
 | Agent 编排与发布 | 模型 + 系统指令 + 知识库 + MCP + SKILL 组合，一键发布生成免登录公开地址 `/#/chat/{uuid}`，管理端可查看访客对话与消息记录 | 多 Agent 管理：扩展中心按 Agent 配置指令 / 知识库 / SKILL / MCP / 内置工具，会话创建即绑定 Agent，运行时按 Agent 实时装配 |
 | 多模型供应商 | 供应商 + 模型两级管理，连通性测试、远程模型自动导入，区分对话 / 嵌入模型 | 供应商 + 模型本地配置，首次启动预置 OpenCodeGo / Ollama / Deepseek / 智谱GLM，支持 `{session}` 请求头占位与模型上下文窗口 |
@@ -687,7 +680,7 @@ XXL-AI 提供「**云本结合**」两种交付形态，二者同源同品牌、
 
 ### 4.5 整体架构
 
-XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（Desk 桌面端）同源互补。整体自上而下分为**入口、前端、应用、运行时、支撑、外部**六层：
+XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（Desk桌面端）同源互补。整体自上而下分为**入口、前端、应用、运行时、支撑、外部**六层：
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -1976,7 +1969,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v1.1.0 Release Notes[2026-10-08]
 
-**【云版（Web 服务端）】** 
+**【云版（Web应用）】** 
 
 - 1、【升级】项目依赖升级最新版本；
 - 2、【优化】模型API请求通参调整，设置 User-Agent: XXL-AI 便于供应商识别；
@@ -1984,9 +1977,9 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 4、【新增】I18N 模块重构：前后端国际化逻辑优化，统一后端控制；标准化国际化资源文件结构，支持多语言配置，并优化前端国际化加载逻辑；
 - 5、【优化】项目部署优化：研发环节前后端分离，部署期前端产物内嵌进后端 Jar，单进程单端口对外；
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
-> 本地版（Desk 桌面端）以·与云版零依赖、独立构建发布；详细安装与操作见官方文档。
+> 本地版（Desk桌面端）以·与云版零依赖、独立构建发布；详细安装与操作见官方文档。
 
 - 1、【重点】Desk/客户端上线：基于 Electron + Vue3 + TypeScript 构建跨平台桌面客户端，支持 mac / win / linux 一键安装及应用，本地优先、开箱即用；
 - 2、【新增】多供应商模型接入：兼容 OpenAI 协议，供应商 + 模型本地配置；首次启动自动预置 OpenCodeGo / Ollama / Deepseek / 智谱GLM；
@@ -2023,7 +2016,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v1.4.0 Release Notes[2026-11-01]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【新增】人机交互流程统一：Agent执行任务过程中需要用户确认操作，主动发起人机交互请求，人机协同完成任务；
 - 2、【新增】人机交互标准组件：提供权限确认、用户多选项选择、用户输入等标准化人机交互组件，Agent集成并自动启用；
@@ -2042,7 +2035,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 15、【体验】外观主题：支持深色模式、浅色模式，以及自定义多主题设置，提升用户体验；
 - 16、【体验】会话区域体验优化：会话区域布局、交互调整，体验性升级；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【调整】首页报表租户隔离：报表数据跨租户空间数据隔离，避免数据泄露；From PR-5；
 - 2、【修复】Milvus向量模型缓存：MilvusVectorStore 缓存Key新增模型指纹信息，避免模型变更缓存更新不及时；From PR-6；
@@ -2052,7 +2045,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v1.5.0 Release Notes[2026-11-08]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【能力】会话压缩与记忆：
   - 会话上下文结构化：system（系统指令 + 长期记忆 + skill技能 + 会话摘要）+ messages（短期记忆/会话）+ tools（内置工具 + MCP工具）
@@ -2119,7 +2112,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v1.7.0 Release Notes[2026-11-22]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【架构】Harness模块独立：针对会话Loop，包含模型请求、工具调用、MCP调用、SKILL加载等等，统一闭环在chat模块下独立的 harness 模块中，提升可维护性和可扩展性；
 - 2、【模型】会话模型标准化：针对会话模型进行标准化，会话Loop差异化行为统一通过“会话属性”扩展设置；会话属性进行枚举化设计，显示在会话属性配置。会话Loop关注的主要会话属性包括：
@@ -2136,14 +2129,14 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 8、【体验】会话区步骤内容渲染优化：单轮次多个步骤内容，点击单个步骤自动折叠其他步骤内容，提升会话区操作体验；
 - 9、【体验】定时任务会话标题优化：定时任务触发的会话，标题显示为「任务名称 + 触发时间」，标题固定不随后续会话复用而变化；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【重构】UI项目重构：跟进XXL-BOOT升级项目SKILL，代码做针对性强化升级；
 - 2、【体验】菜单整合优化：整合功能菜单，提升操作效率、优化体验；
 
 ### v1.8.0 Release Notes[2026-11-29]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【观测】可观测性增强：观测面板 新增「会话信息」Tab，集中展示会话设置、会话统计、Token 用量、上下文已用及会话摘要等；会话观测面板同时支持观测会话消息与模型通讯，便于调试和优化Agent行为；
 - 2、【交互】会话输入框调整：人机模式选项隐藏，非定时任务场景默认开启，降低用户操作/理解复杂度；
@@ -2161,7 +2154,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 11、【修复】浏览器截图：修复浏览器截图功能，支持非前台窗口截图，提升截图成功率；
 - 12、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【规范】云版Agent运行时目录规范：标准化云版Agent运行时目录结构，全局SKILL共享引用，工作区Agent&用户二级隔离，临时目录设计规范化；提升云版沙箱操作安全行及体验；
 - 2、【新增】SKILL本地上传：支持上传本地SKILL压缩包，自动解析识别床间SKILL并保存技能内容，提升SKILL维护管理体验；
@@ -2175,7 +2168,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v1.9.0 Release Notes[2026-12-06]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【模型】会话模型重构：收敛为Session/Message/Event，提升会话模型扩展性；会话状态信息实时感知，持久化至会话Session；
 - 2、【优化】会话状态信息实时更新：会话统计、Token用量、上下文消耗等信息，用户轮次步骤操作时实时更新；
@@ -2198,7 +2191,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 14、【体验】主题设置：极简灰配色优化，全部配色色值与名称一致性优化，提升用户体验；
 - 15、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【重构】会话模型重构：收敛为Session/Message/Event，提升会话模型扩展性；会话状态信息实时感知，持久化至会话Session；
 - 2、【新增】会话文件操作：会话时支持文件上传，默认上传位置为 项目区/tmp 下；
@@ -2219,7 +2212,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v2.0.0 Release Notes[2026-12-14]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【新增】Bot助理：
   - 定位：一个拥有独立身份与长期记忆、能在授权边界内自主发起并持续推进任务、并对目标拆分与结果验收负责的常驻型个人助理实体。
@@ -2235,7 +2228,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 8、【优化】工具箱优化：JSON个格式化渲染优化，修复JSON树Key挤压问题；
 - 9、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【强化】知识库强化：引入Apache Tika扩展支持Word/PDF/PPT等格式文档解析与向量化，提升知识库的丰富性和可用性；
 - 2、【新增】向量数据库扩展：支持 Milvus、Redis 等向量数据库，提供多种向量数据库的选择和配置；
@@ -2248,7 +2241,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v2.1.0 Release Notes[2026-12-20]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【多模态】模型会话支持图片：模型会话需要传递文件给LLM时，当会话模型支持多模态时，图片直接传递给LLM处理；其他情况下仅传递给LLM的相关文件路径，LLM借助工具处理；
 - 2、【性能】会话性能强化：
@@ -2267,7 +2260,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 8、【体验】工具箱应用体验优化：工具箱支持模块级状态单例，各工具输入与结果在模块切换后持续保留；应用卡片按钮的视觉层级统一。
 - 9、【升级】项目前后端依赖版本升级，提升稳定性和安全性；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【性能】会话性能强化：
   - 会话数据加载优化，进入会话仅查询加载正文数据，展开会话过程时异步加载步骤数据(event步骤非必要不查询)，避免一次性加载过多数据导致卡顿；
@@ -2286,7 +2279,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v2.1.1 Release Notes[2026-12-27]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【优化】客户端更新检测调整：改为请求 GitHub Release Atom Feed 检测版本，避免 GitHub REST API 限流导致的更新检测失败问题；
 - 2、【修复】会话问题修复：修复 xxl-ai-desk 多轮对话历史上下文丢失问题，并修正错误提示重复包装与中止轮次状态误置的问题。ISSUE-21；
@@ -2295,7 +2288,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 5、【优化】模型交互优化：修复推理模型下长期记忆与会话摘要因思考耗尽输出预算而生成失败的问题，并补齐模型异常终态处理、默认思考参数兼容及失败诊断日志。
 - 6、【优化】图片预览优化：图片预览代码重构；图片预览默认宽高及上下限调整，优化预览体验；
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【兼容】MCP协议兼容性增强：Streamable HTTP默认沿用 SDK 默认协议版本，主动补全 MCP_2024_11_05 兼容遗留服务端；合并PR-22；
 - 2、【兼容】Shell工具兼容：Window系统 Shell 工具优先使用 Git Bash 替代 cmd.exe，提升命令兼容性；ISSUE-23；
@@ -2307,7 +2300,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 
 ### v2.2.0 Release Notes[2026-01-02]
 
-**【本地版（Desk 桌面端）】**
+**【本地版（Desk桌面端）】**
 
 - 1、【新增】Computer Use（电脑操控）：新增 Computer Use 能力，支持看屏幕、移动光标、点击、拖拽、滚动、输入文字与按键等电脑操控能力；
 - 2、【强化】Browser Use（浏览器操控）：浏览器UA兼容性优化，对标成熟实现，支持批量操作，提升操作速度和准确率；
@@ -2318,7 +2311,7 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 7、【优化】上下文结构优化：优化上下文指令构建逻辑，动态指令放在尾部，提升缓存命中率；
 - 8、【优化】MCP/SKILL/Agent管理体验：删除前不再用列表缓存预判占用，统一由删除接口实时校验，避免误提示。
 
-**【云版（Web 服务端）】**
+**【云版（Web应用）】**
 
 - 1、【新增】定时任务：新增支持定时任务，能力对齐Desk版，支持自动化任务触发和会话执行；
 - 2、【体验】云版UI升级：UI升级至XXL-BOOT最新版，提升云版UI操作体验；
