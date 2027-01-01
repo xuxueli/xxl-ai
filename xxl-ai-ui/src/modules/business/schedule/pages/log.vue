@@ -15,7 +15,7 @@
           <el-input v-model="queryParams.visitorId" :placeholder="t('common.inputPlaceholder', [t('business.schedule.fields.visitorId')])" clearable style="width: 180px" @keyup.enter="handleQuery" />
         </el-form-item>
         <el-form-item :label="t('business.schedule.logs.triggerTime')">
-          <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="t('business.schedule.logs.rangeStart')" :end-placeholder="t('business.schedule.logs.rangeEnd')" style="width: 240px" @change="handleQuery" />
+          <el-date-picker v-model="dateRange" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="t('business.schedule.logs.rangeStart')" :end-placeholder="t('business.schedule.logs.rangeEnd')" :shortcuts="logDateShortcuts" unlink-panels style="width: 240px" @change="handleQuery" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" icon="Search" @click="handleQuery">{{ t('common.search') }}</el-button>
@@ -72,7 +72,7 @@
           </el-select>
         </el-form-item>
         <el-form-item :label="t('business.schedule.logs.triggerTime')">
-          <el-date-picker v-model="clearState.dates" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="t('business.schedule.logs.rangeStart')" :end-placeholder="t('business.schedule.logs.rangeEnd')" style="width: 100%" />
+          <el-date-picker v-model="clearState.dates" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="t('business.schedule.logs.rangeStart')" :end-placeholder="t('business.schedule.logs.rangeEnd')" :shortcuts="logDateShortcuts" unlink-panels style="width: 100%" />
         </el-form-item>
       </el-form>
       <div class="clear-tip">{{ t('business.schedule.logs.clearTip') }}</div>
@@ -92,7 +92,7 @@ import { t } from '@/i18n'
 import modal from '@/utils/modal'
 import { Pagination, RightToolbar } from '@/components'
 import { scheduleApi } from '../api'
-import { dayRangeBounds } from '../utils/time'
+import { buildDateRangeShortcuts, dayRangeBounds } from '../utils/time'
 import type { FormInstance } from 'element-plus'
 import type { ScheduleLog, ScheduledTask } from '../types'
 import type { TableState } from '@/types'
@@ -104,6 +104,7 @@ const router = useRouter()
 const queryRef = ref<FormInstance>()
 const taskOptions = ref<ScheduledTask[]>([])
 const dateRange = ref<[string, string] | null>(null)
+const logDateShortcuts = buildDateRangeShortcuts()
 
 const queryParams = ref<{
   pageNum: number

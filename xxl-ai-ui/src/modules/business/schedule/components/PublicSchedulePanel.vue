@@ -398,6 +398,8 @@ loadLogs()
             value-format="YYYY-MM-DD"
             :start-placeholder="t('business.schedule.logs.rangeStart')"
             :end-placeholder="t('business.schedule.logs.rangeEnd')"
+            :shortcuts="logDateShortcuts"
+            unlink-panels
             style="width: 100%"
           />
         </el-form-item>
