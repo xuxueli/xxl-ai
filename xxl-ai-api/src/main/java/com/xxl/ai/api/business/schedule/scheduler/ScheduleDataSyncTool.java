@@ -1,8 +1,6 @@
 package com.xxl.ai.api.business.schedule.scheduler;
 
 import com.xxl.ai.api.business.schedule.mapper.ScheduledTaskMapper;
-import com.xxl.ai.api.business.schedule.model.adaptor.ScheduleAdaptor;
-import com.xxl.ai.api.business.schedule.model.dto.ScheduleRedisTask;
 import com.xxl.ai.api.business.schedule.model.entity.ScheduledTask;
 import com.xxl.tool.concurrent.CyclicThread;
 import jakarta.annotation.Resource;
@@ -24,8 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>处理逻辑：
  * <pre>
  * 1. CyclicThread 启动时立即执行一次，之后每 30s 时钟边界对齐执行一次
- * 2. 查询全部任务（含停用），转换为调度快照
- * 3. 整体替换本地 taskMap 快照
+ * 2. 查询全部任务（含停用）
+ * 3. 整体替换本地 taskMap（taskId → ScheduledTask）
  * 4. 对外提供 getAllTasks() 全量查询、getTask(taskId) 按ID查询
  * </pre>
  *
@@ -42,7 +40,7 @@ public class ScheduleDataSyncTool implements SmartLifecycle {
     @Resource
     private ScheduledTaskMapper scheduledTaskMapper;                                                              /* 任务 Mapper */
 
-    private volatile Map<Long, ScheduleRedisTask> taskMap = new ConcurrentHashMap<>();                            /* 本地任务快照：taskId → 任务 */
+    private volatile Map<Long, ScheduledTask> taskMap = new ConcurrentHashMap<>();                                /* 本地任务快照：taskId → 任务 */
     private CyclicThread cyclicThread;                                                                            /* 数据同步循环线程 */
 
     /* 启动：拉起数据同步循环线程 */
@@ -75,12 +73,12 @@ public class ScheduleDataSyncTool implements SmartLifecycle {
     }
 
     /* 获取全部任务快照 */
-    public List<ScheduleRedisTask> getAllTasks() {
+    public List<ScheduledTask> getAllTasks() {
         return new ArrayList<>(taskMap.values());
     }
 
     /* 按任务ID查询任务快照 */
-    public ScheduleRedisTask getTask(long taskId) {
+    public ScheduledTask getTask(long taskId) {
         return taskMap.get(taskId);
     }
 
@@ -88,10 +86,10 @@ public class ScheduleDataSyncTool implements SmartLifecycle {
     private void syncTasks() {
         try {
             List<ScheduledTask> tasks = scheduledTaskMapper.listAllForCache();
-            Map<Long, ScheduleRedisTask> next = new HashMap<>();
+            Map<Long, ScheduledTask> next = new HashMap<>();
             if (tasks != null) {
                 for (ScheduledTask task : tasks) {
-                    next.put(task.getId(), ScheduleAdaptor.toCacheTask(task));
+                    next.put(task.getId(), task);
                 }
             }
             taskMap = next;

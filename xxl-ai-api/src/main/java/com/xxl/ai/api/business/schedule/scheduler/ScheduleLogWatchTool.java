@@ -95,7 +95,6 @@ public class ScheduleLogWatchTool implements SmartLifecycle {
 
     /* 日志巡检：抢占主节点锁，抢到后处理未结束日志，finally 释放锁 */
     private void watchRunningLogs() {
-
         // 抢占主节点锁，抢不到直接结束本轮
         Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
                 LEADER_KEY, instanceId, Duration.ofMillis(LEADER_TTL_MILLIS));

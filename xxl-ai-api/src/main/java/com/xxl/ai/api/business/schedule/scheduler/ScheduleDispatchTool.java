@@ -13,8 +13,6 @@ import com.xxl.ai.api.business.schedule.constant.ScheduleTriggerEnum;
 import com.xxl.ai.api.business.schedule.mapper.ScheduledLogMapper;
 import com.xxl.ai.api.business.schedule.mapper.ScheduledTaskMapper;
 import com.xxl.ai.api.business.schedule.scheduler.cron.CronTool;
-import com.xxl.ai.api.business.schedule.model.adaptor.ScheduleAdaptor;
-import com.xxl.ai.api.business.schedule.model.dto.ScheduleRedisTask;
 import com.xxl.ai.api.business.schedule.model.entity.ScheduledLog;
 import com.xxl.ai.api.business.schedule.model.entity.ScheduledTask;
 import com.xxl.ai.api.business.session.constant.SessionStatusEnum;
@@ -57,22 +55,18 @@ import java.util.concurrent.atomic.AtomicInteger;
  * <p>调度主循环（CyclicThread 启动立即执行，之后每 1s 时钟边界对齐）：
  * <pre>
  * 1. 抢主节点锁，没抢到直接结束本轮；finally 释放锁
- * 2. 从本地任务快照读取全部任务
- * 3. 遍历启用任务：
- *    - Cron 非法跳过
- *    - 取任务“下次执行时间 trigger_last_at”：
- *        已过期超过阈值 → 按过期策略处理
- *        到点或 5s 内 → 推入时间轮
- *        5s 之外 → 本轮不处理
- *    - 计算新的下次执行时间；计算不出则停用任务并终止后续调度
- * 4. 清理已删除/停用任务的本地装载记录
- * 5. 批量更新任务的下次执行时间与启停状态到 DB
+ * 2. 读取本地任务快照（ScheduleDataSyncTool 维护）
+ * 3. 遍历启用任务：维护任务状态与下次执行时间
+ *    - Cron 非法 / 算不出下次执行时间：停用任务并记录异常
+ *    - 下次执行时间在 5s 内：到点推入时间轮；超过阈值走过期策略
+ *    - 计算新的下次执行时间写回任务对象
+ * 4. 所有任务处理完，分批批量更新有变化的任务到 DB
  * </pre>
  *
  * <p>时间轮 + 线程池（xxl-ai.schedule.executor-threads）：
  * <pre>
- * 到点触发任务执行：校验 Agent、计划时刻幂等、关联会话状态互斥、
- * 复用/新建会话、skip/force 阻塞策略、写日志、提交对话生成
+ * 到点触发任务执行：校验 Agent、计划时刻幂等、会话状态互斥、
+ * 复用/新建会话、skip/force 阻塞策略、写运行日志、提交对话生成
  * </pre>
  *
  * @author xxl-ai 2026-01-01
@@ -82,6 +76,7 @@ public class ScheduleDispatchTool implements SmartLifecycle {
 
     private static final Logger logger = LoggerFactory.getLogger(ScheduleDispatchTool.class);                     /* 日志打印 */
     private static final long DISPATCH_LOOKAHEAD_MILLIS = 5000L;                                                  /* 提前装入时间轮的触发窗口（毫秒） */
+    private static final int DB_BATCH_SIZE = 200;                                                                 /* 批量更新 DB 每批条数 */
     private static final int TASK_QUEUE_CAPACITY = 2000;                                                          /* 执行线程池任务队列容量 */
 
     private static final String LEADER_KEY = "xxl:ai:schedule:lock:leader:dispatch";                               /* 调度主节点锁 */
@@ -95,7 +90,7 @@ public class ScheduleDispatchTool implements SmartLifecycle {
     private long missedThresholdSeconds;                                                                          /* 错过判定阈值（秒）：计划时间过去超过该值即判定为错过触发 */
 
     @Resource
-    private ScheduleDataSyncTool scheduleDataSyncTool;                                                           /* 任务数据同步 Tool，负责 Redis 任务快照读写 */
+    private ScheduleDataSyncTool scheduleDataSyncTool;                                                           /* 任务数据同步 Tool，提供本地任务快照查询 */
     @Resource
     private ScheduledTaskMapper scheduledTaskMapper;                                                              /* 任务 Mapper */
     @Resource
@@ -111,18 +106,16 @@ public class ScheduleDispatchTool implements SmartLifecycle {
     @Resource
     private ChatService chatService;                                                                              /* 对话 Service，用于停止运行中会话 */
 
-    private final String instanceId = UUIDTool.getSimpleUUID();                                                  /* 当前实例标识，用作主节点锁持有者 */
-    private TimeWheel timeWheel;                                                                                  /* 触发时间轮：60 槽位，每槽 1 秒 */
-    private ExecutorService taskExecutor;                                                                         /* 任务执行线程池 */
-    private final AtomicInteger workerIndex = new AtomicInteger(1);                                               /* 执行线程编号 */
-    private final Map<Long, String> armedSignatures = new ConcurrentHashMap<>();                                /* 已装入时间轮的任务签名：taskId → 签名 */
-    private final Map<Long, Long> armedRunAt = new ConcurrentHashMap<>();                                       /* 已装入时间轮的触发时刻：taskId → runAt */
+    private final String instanceId = UUIDTool.getSimpleUUID();                                                 /* 当前实例标识，用作主节点锁持有者 */
+    private TimeWheel timeWheel;                                                                                /* 触发时间轮：60 槽位，每槽 1 秒 */
+    private ExecutorService taskExecutor;                                                                       /* 任务执行线程池 */
+    private final AtomicInteger workerIndex = new AtomicInteger(1);                                   /* 执行线程编号 */
     private CyclicThread cyclicThread;                                                                          /* 调度循环线程 */
 
     /* 启动：拉起调度循环线程 */
     @Override
     public void start() {
-        // 线程池大小可配置，默认 10 个线程；队列容量 1000，超过则拒绝提交
+        // 线程池大小可配置，默认 10 个线程；队列容量为 TASK_QUEUE_CAPACITY，队列满则拒绝提交
         taskExecutor = new ThreadPoolExecutor(
                 executorThreads,
                 executorThreads,
@@ -138,7 +131,7 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         timeWheel = new TimeWheel(60, 1000L, taskExecutor);
         timeWheel.start();
 
-        // 调度循环线程：每 tickIntervalMillis 扫描一次 Redis 任务快照，装入时间轮并处理错过触发
+        // 调度循环线程：每 tickIntervalMillis 从本地任务快照找出待执行任务，装入时间轮并处理错过触发
         cyclicThread = new CyclicThread("xxl-ai-schedule-dispatch", true, this::dispatch, tickIntervalMillis, true);
         cyclicThread.start();
         logger.info("定时任务调度 Tool 启动, instanceId={}, executorThreads={}", instanceId, executorThreads);
@@ -160,83 +153,93 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         return cyclicThread != null && cyclicThread.isRunning();
     }
 
-    /* 调度心跳：读取本地任务快照 → 找出待执行任务推时间轮 → 批量更新下次执行时间 */
+    /* 调度主循环：找出待执行任务推入时间轮，收集有变化的任务，最后分批写回 DB */
     private void dispatch() {
-        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(
-                LEADER_KEY, instanceId, Duration.ofMillis(LEADER_TTL_MILLIS));
-        // 抢不到锁直接结束本轮；抢到后只在本轮调度期间持有，finally 中释放
+
+        // 1、抢主节点锁：没抢到直接结束本轮
+        Boolean locked = stringRedisTemplate.opsForValue().setIfAbsent(LEADER_KEY, instanceId, Duration.ofMillis(LEADER_TTL_MILLIS));
         if (!Boolean.TRUE.equals(locked)) {
             return;
         }
         long now = System.currentTimeMillis();
         try {
+
+            // 2、任务数据加载
             // 读取本地任务快照
-            List<ScheduleRedisTask> cachedTasks = scheduleDataSyncTool.getAllTasks();
-            // 存放本轮调度中计算出的任务下次执行时间更新：taskId → nextRunAt
-            Map<Long, Long> nextRunUpdates = new HashMap<>();
-            // 本轮仍启用的任务 ID；后面遍历已装载记录时，不在这个集合里的就是已删除或停用任务，需要清掉
-            Set<Long> aliveTaskIds = new HashSet<>();
+            List<ScheduledTask> tasks = scheduleDataSyncTool.getAllTasks();
+            // 记录本轮有变化的任务，最后分批批量写回 DB
+            List<ScheduledTask> changedTasks = new ArrayList<>();
 
-            // 1. 找出待调度任务，推送时间轮，并计算新的下次执行时间
-            for (ScheduleRedisTask task : cachedTasks) {
-
-                // 缓存包含全部任务，调度时只处理启用任务
+            for (ScheduledTask task : tasks) {
+                // 2.1、只处理启用任务
                 if (task.getTriggerEnabled() != 1) {
                     continue;
                 }
 
-                aliveTaskIds.add(task.getId());
+                // 2.2、Cron 非法：停用任务并记录异常
                 String normalized = CronTool.normalize(task.getTriggerExpression());
-                // Cron 非法：当前任务无法调度，跳过
                 if (normalized.isEmpty()) {
+                    logger.warn("定时任务 Cron 非法, 停止调度, taskId={}, expression={}", task.getId(), task.getTriggerExpression());
+
+                    task.setTriggerEnabled(0);
+                    task.setTriggerLastAt(null);
+                    changedTasks.add(task);
                     continue;
                 }
-                long nextAt = task.getTriggerLastAt();
+                Date nextAt = task.getTriggerLastAt();
+                // 2.3、下次执行时间为空：按表达式计算
+                if (nextAt == null) {
+                    nextAt = CronTool.nextRun(normalized, now);
 
-                // 下次执行时间为空：按表达式重新计算
-                if (nextAt <= 0) {
-                    Date next = CronTool.nextRun(normalized, now);
-                    if (next == null) {
-                        // 计算不出下次执行时间：终止该任务调度
+                    // 计算不到下次执行时间：停用任务并记录异常
+                    if (nextAt == null) {
+                        logger.warn("定时任务无法计算下次执行时间, 停止调度, taskId={}, expression={}", task.getId(), task.getTriggerExpression());
+
+                        task.setTriggerEnabled(0);
+                        task.setTriggerLastAt(null);
+                        changedTasks.add(task);
                         continue;
                     }
-                    nextAt = next.getTime();
-                }
 
-                // 下次执行时间在 5s 窗口外：本轮不处理
-                if (nextAt > now + DISPATCH_LOOKAHEAD_MILLIS) {
+                    // 计算到下次执行时间：写回任务对象，等待下一轮调度
+                    task.setTriggerLastAt(nextAt);
+                    changedTasks.add(task);
                     continue;
                 }
-                Date slotAt = new Date(nextAt);
-                if (nextAt < now && now - nextAt > missedThresholdMillis()) {
-                    // 计划执行时间已过去超过阈值：按过期策略处理
-                    handleMissed(task, slotAt);
+
+                // 2.4、下次执行时间在 5s 窗口外：本轮不处理
+                if (nextAt.getTime() > now + DISPATCH_LOOKAHEAD_MILLIS) {
+                    continue;
+                }
+
+                // 2.5、下次执行时间已到或进入 5s 窗口：处理
+                if (nextAt.getTime() < now && now - nextAt.getTime() > missedThresholdMillis()) {
+                    // 计划执行时间已超过错过阈值：按过期策略处理
+                    handleMissed(task, nextAt);
                 } else {
-                    // 到点或 5s 内即将到点：装入时间轮
-                    armTask(task, nextAt, now);
+                    // 到点或 5s 内即将到点：提交时间轮，到点后由线程池回调 handleDueTask 执行
+                    long slotTime = nextAt.getTime();
+                    long executeTime = Math.max(slotTime, now + 1);
+                    if (!timeWheel.submitTask(executeTime, () -> handleDueTask(task.getId(), slotTime))) {
+                        logger.warn("定时任务装入时间轮失败, taskId={}, executeTime={}", task.getId(), executeTime);
+                    }
                 }
-                // 计算下一次执行时间；计算不出则后续不再调度该任务
-                Date following = CronTool.nextRun(normalized, Math.max(now, nextAt));
+
+                // 2.6、计算新的下次执行时间
+                Date following = CronTool.nextRun(normalized, Math.max(now, nextAt.getTime()));
                 if (following == null) {
-                    // 计算不出下次执行时间：停用任务
+                    logger.warn("定时任务无后续执行时间, 停止调度, taskId={}, expression={}",
+                            task.getId(), task.getTriggerExpression());
                     task.setTriggerEnabled(0);
-                    nextRunUpdates.put(task.getId(), 0L);
-                    continue;
+                    task.setTriggerLastAt(null);
+                } else {
+                    task.setTriggerLastAt(following);
                 }
-                task.setTriggerLastAt(following.getTime());
-                nextRunUpdates.put(task.getId(), following.getTime());
+                changedTasks.add(task);
             }
 
-            // 2. 清理已删除或停用任务的时间轮装载记录（时间轮旧回调会因 runAt 不匹配被忽略）
-            for (Long taskId : new HashSet<>(armedSignatures.keySet())) {
-                if (!aliveTaskIds.contains(taskId)) {
-                    armedSignatures.remove(taskId);
-                    armedRunAt.remove(taskId);
-                }
-            }
-
-            // 3. 批量更新任务下次执行时间与启停状态到 DB（本地 Map 对象已同步修改）
-            batchUpdateNextRun(nextRunUpdates);
+            // 3、所有任务处理完后，分批一次性更新 DB
+            batchUpdateTasks(changedTasks);
         } catch (Throwable e) {
             logger.warn("定时任务调度异常, err={}", e.getMessage());
         } finally {
@@ -244,47 +247,20 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         }
     }
 
-    /* 装载任务到时间轮；同一任务签名未变且已装载时跳过 */
-    private void armTask(ScheduleRedisTask task, long runAt, long now) {
-        String signature = signatureOf(task) + "|" + runAt;
-        if (signature.equals(armedSignatures.get(task.getId()))
-                && Long.valueOf(runAt).equals(armedRunAt.get(task.getId()))) {
-            return;
-        }
-        long executeTime = Math.max(runAt, now + 1);
-        boolean submitted = timeWheel.submitTask(executeTime, () -> handleDueTask(task.getId(), runAt));
-        // 提交成功记录签名与触发时刻；提交失败（超出窗口或已过期）等待下轮重新计算
-        if (submitted) {
-            armedSignatures.put(task.getId(), signature);
-            armedRunAt.put(task.getId(), runAt);
-        } else {
-            logger.warn("定时任务装入时间轮失败, taskId={}, executeTime={}", task.getId(), executeTime);
-        }
-    }
-
-    /* 时间轮到期回调：校验任务有效性并执行（下次执行时间由调度主循环提前更新） */
+    /*
+     * 时间轮到期回调（在线程池线程执行）：从本地任务快照取任务，
+     * 校验启用状态后判断是否已错过：错过按过期策略处理，否则正常触发执行
+     *
+     * @param taskId 任务ID
+     * @param runAt  计划执行时间（毫秒时间戳）
+     */
     private void handleDueTask(long taskId, long runAt) {
-        // 任务已重装或已停用：旧的时间轮回调放弃执行
-        Long currentRunAt = armedRunAt.get(taskId);
-        if (currentRunAt == null || currentRunAt != runAt) {
-            return;
-        }
-        armedRunAt.remove(taskId);
-        armedSignatures.remove(taskId);
         try {
-            ScheduleRedisTask cacheTask = scheduleDataSyncTool.getTask(taskId);
-            // 任务已删除或停用：直接忽略本次到期
-            if (cacheTask == null || cacheTask.getTriggerEnabled() != 1) {
+            ScheduledTask task = scheduleDataSyncTool.getTask(taskId);
+            if (task == null || task.getTriggerEnabled() != 1) {
                 return;
             }
-            ScheduledTask task = ScheduleAdaptor.toTask(cacheTask);
             long now = System.currentTimeMillis();
-            String normalized = CronTool.normalize(task.getTriggerExpression());
-            // 表达式非法时不触发
-            if (normalized.isEmpty()) {
-                return;
-            }
-            // 回调执行时距离计划时间超过阈值：判定为错过触发，否则正常触发
             if (now - runAt > missedThresholdMillis()) {
                 handleMissed(task, new Date(runAt));
             } else {
@@ -295,22 +271,27 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         }
     }
 
-    /* 处理错过触发（缓存快照入口）：按过期策略忽略并记录日志，或立即补跑一次 */
-    private void handleMissed(ScheduleRedisTask cacheTask, Date slotAt) {
-        handleMissed(ScheduleAdaptor.toTask(cacheTask), slotAt);
-    }
-
-    /* 处理错过触发：按过期策略忽略并记录日志，或立即补跑一次 */
+    /*
+     * 处理错过的任务执行：按任务过期策略处理
+     * runOnce：按原计划时间异步补跑一次；ignore：记录跳过/失败日志
+     *
+     * @param task   错过的任务
+     * @param slotAt 原本应执行的计划时间
+     */
     private void handleMissed(ScheduledTask task, Date slotAt) {
-        // 任务已删除或停用时不处理错过触发
         if (task == null || task.getTriggerEnabled() != 1) {
             return;
         }
-        // 补跑策略：按原计划时刻异步触发一次（提交到时间轮线程池执行）
+        // 补跑策略：按原计划时刻异步提交时间轮执行
         if (ScheduleExpiredPolicyEnum.RUN_ONCE.getCode().equals(task.getTriggerExpiredPolicy())) {
             long executeTime = System.currentTimeMillis() + 1000L;
-            if (!timeWheel.submitTask(executeTime, () ->
-                    executeTask(task, ScheduleTriggerEnum.EXPIRED.getCode(), slotAt, false))) {
+            if (!timeWheel.submitTask(executeTime,
+                    () -> executeTask(
+                            task,
+                            ScheduleTriggerEnum.EXPIRED.getCode(),
+                            slotAt,
+                            false
+                    ))) {
                 logger.warn("定时任务过期补跑提交时间轮失败, taskId={}", task.getId());
             }
             return;
@@ -322,35 +303,34 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         insertSkipLog(task, ScheduleTriggerEnum.EXPIRED.getCode(), slotAt, status, reason);
     }
 
-    /* 批量更新任务的下次执行时间与启停状态到 DB */
-    private void batchUpdateNextRun(Map<Long, Long> nextRunUpdates) {
-        if (nextRunUpdates.isEmpty()) {
+    /*
+     * 把本轮调度中状态或下次执行时间有变化的任务，按 DB_BATCH_SIZE 分批批量更新到 DB
+     *
+     * @param changedTasks 本轮有变化的任务列表
+     */
+    private void batchUpdateTasks(List<ScheduledTask> changedTasks) {
+        if (changedTasks.isEmpty()) {
             return;
         }
-        List<ScheduledTask> updateItems = new ArrayList<>();
-        for (Map.Entry<Long, Long> entry : nextRunUpdates.entrySet()) {
-            ScheduleRedisTask cached = scheduleDataSyncTool.getTask(entry.getKey());
-            ScheduledTask item = new ScheduledTask();
-            item.setId(entry.getKey());
-            item.setTriggerLastAt(entry.getValue() > 0 ? new Date(entry.getValue()) : null);
-            item.setTriggerEnabled(cached == null ? 0 : cached.getTriggerEnabled());
-            updateItems.add(item);
-        }
-        try {
-            scheduledTaskMapper.batchUpdateNextRun(updateItems);
-        } catch (Exception e) {
-            logger.warn("定时任务下次执行时间批量更新失败, size={}, err={}", updateItems.size(), e.getMessage());
+        for (int from = 0; from < changedTasks.size(); from += DB_BATCH_SIZE) {
+            int to = Math.min(from + DB_BATCH_SIZE, changedTasks.size());
+            List<ScheduledTask> batch = changedTasks.subList(from, to);
+            try {
+                scheduledTaskMapper.batchUpdateNextRun(batch);
+            } catch (Exception e) {
+                logger.warn("定时任务批量更新失败, size={}, err={}", batch.size(), e.getMessage());
+            }
         }
     }
 
-    /* 任务签名：由触发表达式、启用状态与下次执行时间组成 */
-    private String signatureOf(ScheduleRedisTask task) {
-        return task.getTriggerExpression() + "|" + task.getTriggerEnabled() + "|" + task.getTriggerLastAt();
-    }
+    // ==================== 主节点锁与任务关联会话状态判断 ====================
 
-    // ==================== Redis 主节点锁与任务运行状态判断 ====================
-
-    /* 判断任务关联会话是否仍在运行 */
+    /*
+     * 判断任务关联会话是否仍在运行（用于单任务互斥、删除任务前停止会话）
+     *
+     * @param task 任务
+     * @return true 表示关联会话处于 running 状态
+     */
     public boolean isSessionRunning(ScheduledTask task) {
         if (task == null || task.getHandleLastSessionId() <= 0) {
             return false;
@@ -361,7 +341,13 @@ public class ScheduleDispatchTool implements SmartLifecycle {
 
     // ==================== 任务执行（管理端/用户端立即运行、定时/过期/补触发共用） ====================
 
-    /* 管理端/用户端立即运行任务 */
+    /*
+     * 管理端/用户端“立即运行”：不经过时间轮，直接同步执行一次任务
+     * 成功返回实际执行的任务会话ID；失败返回错误信息；不修改任务的下次执行时间
+     *
+     * @param task 要立即运行的任务
+     * @return 成功时 data 为会话ID；失败时 msg 为失败原因
+     */
     public Response<Long> runManual(ScheduledTask task) {
         try {
             long sessionId = executeTask(task, ScheduleTriggerEnum.MANUAL.getCode(), null, true);
@@ -371,7 +357,17 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         }
     }
 
-    /* 执行任务启动主流程：参数校验、会话状态互斥、会话复用/新建、日志与消息提交 */
+    /*
+     * 执行任务主流程（手动运行、定时触发、过期补跑共用）：
+     * 校验任务与 Agent → 计划时刻幂等去重 → 通过关联会话状态做单任务互斥 →
+     * 复用或新建会话 → 写运行日志 → 打开轮次并提交对话生成
+     *
+     * @param task        要执行的任务
+     * @param triggerType 触发方式：manual / schedule / expired
+     * @param slotAt      计划执行时间，手动运行为 null
+     * @param manual      是否手动运行：手动失败直接抛异常，定时触发失败只记日志
+     * @return 实际执行的任务会话ID，跳过/失败返回 0
+     */
     private long executeTask(ScheduledTask task, String triggerType, Date slotAt, boolean manual) {
         boolean scheduledLike = !ScheduleTriggerEnum.MANUAL.getCode().equals(triggerType);
         // 定时/过期触发不执行停用任务；手动运行不受启停状态限制
@@ -456,7 +452,9 @@ public class ScheduleDispatchTool implements SmartLifecycle {
 
     // ==================== 辅助 ====================
 
-    /* 提交失败后更新日志为失败并回写会话引用 */
+    /*
+     * 任务提交失败收尾：运行日志置失败并写入原因，同时回写任务当前复用会话ID
+     */
     private void finishFailed(Long logId, ScheduledTask task, long sessionId, String error) {
         String reason = StringTool.isBlank(error) ? I18nUtil.getString("schedule_error_run_failed") : error;
         finishLog(logId, ScheduleLogStatusEnum.FAILED.getCode(), truncate(reason));
@@ -488,7 +486,10 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         return "";
     }
 
-    /* 获取可复用的上次会话；不满足复用条件返回 null */
+    /*
+     * 获取可复用的上次会话：任务需为 reuse 模式，且会话归属、触发类型、关联任务都匹配；
+     * 不满足复用条件返回 null，后续会新建会话
+     */
     private Session reusableSession(ScheduledTask task) {
         if (!ScheduleSessionModeEnum.REUSE.getCode().equals(task.getHandleSessionMode())
                 || task.getHandleLastSessionId() <= 0) {
@@ -505,7 +506,9 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         return session;
     }
 
-    /* 未实际启动时写入跳过/失败日志 */
+    /*
+     * 未实际启动任务时的处理：写入跳过/失败日志；手动运行直接抛出失败原因，定时触发返回 0
+     */
     private long skipWithoutRun(ScheduledTask task, String reason, String status,
                                 String source, Date slotAt, boolean manual) {
         String message = StringTool.isBlank(reason) ? I18nUtil.getString("schedule_error_run_failed") : reason;
@@ -516,7 +519,9 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         return 0;
     }
 
-    /* 写入运行中日志；返回日志ID，同一计划时刻已存在日志时返回 0 */
+    /*
+     * 写入运行中日志，返回日志ID；同一计划时刻已存在日志（唯一索引冲突）时返回 0
+     */
     private Long insertRunningLog(ScheduledTask task, String triggerType, Date slotAt, long sessionId) {
         ScheduledLog log = new ScheduledLog();
         log.setVisitorId(task.getVisitorId());
@@ -536,7 +541,9 @@ public class ScheduleDispatchTool implements SmartLifecycle {
         }
     }
 
-    /* 写入跳过或失败日志；同一计划时刻已记录时忽略 */
+    /*
+     * 写入跳过或失败日志；同一计划时刻已记录时忽略
+     */
     private void insertSkipLog(ScheduledTask task, String source, Date slotAt, String status, String reason) {
         ScheduledLog log = new ScheduledLog();
         log.setVisitorId(task.getVisitorId());

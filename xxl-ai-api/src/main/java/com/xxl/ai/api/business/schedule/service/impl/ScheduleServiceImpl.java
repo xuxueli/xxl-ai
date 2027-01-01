@@ -10,7 +10,6 @@ import com.xxl.ai.api.business.schedule.constant.ScheduleConstant;
 import com.xxl.ai.api.business.schedule.mapper.ScheduledLogMapper;
 import com.xxl.ai.api.business.schedule.mapper.ScheduledTaskMapper;
 import com.xxl.ai.api.business.schedule.model.dto.ScheduledLogDTO;
-import com.xxl.ai.api.business.schedule.model.adaptor.ScheduleAdaptor;
 import com.xxl.ai.api.business.schedule.model.dto.ScheduledTaskDTO;
 import com.xxl.ai.api.business.schedule.model.dto.ScheduledTaskForm;
 import com.xxl.ai.api.business.schedule.scheduler.ScheduleDispatchTool;
