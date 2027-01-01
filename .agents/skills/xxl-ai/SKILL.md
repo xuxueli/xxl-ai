@@ -700,9 +700,9 @@ getList()
 ### 8.4 定时任务（schedule）
 
 - **归属与数据隔离**：任务归属 `agent_id + visitor_id`（访客 × Agent），同一组合允许多个任务；任务会话直接使用任务真实访客与 Agent，标题默认取任务名；管理端按空间与筛选管理，用户端只能管理/查看 `uuid + visitorId` 对应自己的任务与日志，SQL 条件强制隔离，不信任前端归属字段；单个访客 × Agent 最多创建 `ScheduleConstant.MAX_TASKS_PER_SCOPE = 100` 个任务，管理端与用户端新增均校验。
-- **表**：`xxl_ai_scheduled_task`（任务配置、触发水位 `trigger_last_at`、当前复用会话 `handle_last_session_id`）与 `xxl_ai_scheduled_log`（每次触发的运行日志，`(task_id, trigger_slot_at)` 唯一，立即运行 `trigger_slot_at=NULL`）。
+- **表**：`xxl_ai_scheduled_task`（任务配置、下次执行时间 `trigger_last_at`、当前复用会话 `handle_last_session_id`）与 `xxl_ai_scheduled_log`（每次触发的运行日志，`(task_id, trigger_slot_at)` 唯一，立即运行 `trigger_slot_at=NULL`）。
 - **触发规则**：7 段表达式 `秒 分 时 日 月 周 年`，支持单次 / 间隔 / 循环 / Cron 编辑；服务端 `CronTool` 基于复制自 xxl-job 的 `CronExpression` 计算下次/上次触发时间（Quartz 语义，日/周不能同时为具体值，可一方写 `?` 或 `*`），并校验合法性与最小间隔 60s；前端 `schedule/utils/rule.ts` 负责规则编辑与预览。
-- **调度三组件**：均实现 `SmartLifecycle` + `CyclicThread`，调度组件仅主节点锁（`xxl:ai:schedule:lock:leader:dispatch`）持有者执行：`ScheduleDataSyncTool`（启动立即同步一次，之后每 30s 时钟边界对齐将全部任务同步到本地内存 Map，对外提供全量/按ID查询）、`ScheduleDispatchTool`（启动立即执行，之后每 1s 时钟边界对齐从本地任务快照过滤启用任务，装载 5s 内触发任务到 xxl-tool `TimeWheel`（60 槽位 × 1s），触发后批量回写 DB 水位并更新本地快照水位）、`ScheduleLogWatchTool`（启动立即检测一次，之后每 60s 时钟边界对齐，抢占主节点锁 `xxl:ai:schedule:lock:leader:log-watch` 后只回填未结束日志终态）。
+- **调度三组件**：均实现 `SmartLifecycle` + `CyclicThread`，调度组件仅主节点锁（`xxl:ai:schedule:lock:leader:dispatch`）持有者执行：`ScheduleDataSyncTool`（启动立即同步一次，之后每 30s 时钟边界对齐将全部任务同步到本地内存 Map，对外提供全量/按ID查询）、`ScheduleDispatchTool`（启动立即执行，之后每 1s 时钟边界对齐从本地任务快照过滤启用任务，按 `trigger_last_at` 下次执行时间找出 5s 内触发任务推入 xxl-tool `TimeWheel`，并计算、批量更新新的下次执行时间到 DB 与本地快照）、`ScheduleLogWatchTool`（启动立即检测一次，之后每 60s 时钟边界对齐，抢占主节点锁 `xxl:ai:schedule:lock:leader:log-watch` 后只回填未结束日志终态）。
 - **并发与幂等**：时间轮只负责触发，触发后的执行提交到线程池，线程池大小由 `xxl-ai.schedule.executor-threads`（默认 10）控制；计划时刻唯一索引幂等；错过触发超过 60s 按 `ignore/runOnce` 策略处理，只补最近一次。
 - **执行**：`ScheduleDispatchTool` 内聚任务触发执行：校验 Agent、单任务互斥通过任务关联会话状态判断（`session.status = running` 视为运行中）、会话选择（`new/reuse`）、阻塞策略（`skip` 跳过；`force` 停止旧会话后继续）、创建/复用任务会话、`SessionService.openRound(..., keepTitle=true)` 保留任务名、`ChatTool.submit` 投递生成；提交失败回填会话/日志失败态。
 - **日志巡检**：`ScheduleLogWatchTool` 每 60s 检测更新时间，未更新则只回填未结束日志终态：任务/会话缺失置失败、会话运行中且配置超时已到置失败（未配置超时忽略）、会话结束按 `completed` 回填成功/失败并解析错误。

@@ -98,14 +98,14 @@ public interface ScheduledTaskMapper {
     List<ScheduledTask> listAllForCache();
 
     /**
-     * 更新任务启停状态并重置调度水位
+     * 更新任务启停状态与下次执行时间
      */
     int setEnabled(@Param("id") long id,
                    @Param("enabled") int enabled,
                    @Param("triggerLastAt") Date triggerLastAt);
 
     /**
-     * 更新调度水位与当前复用会话ID
+     * 更新下次执行时间与当前复用会话ID
      */
     /**
      * 批量更新任务下次执行时间与启停状态

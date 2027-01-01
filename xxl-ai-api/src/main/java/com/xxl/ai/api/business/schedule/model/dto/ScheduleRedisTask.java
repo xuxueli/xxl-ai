@@ -18,9 +18,9 @@ public class ScheduleRedisTask {
     private String triggerExpiredPolicy;                      /* 调度过期策略：ignore / runOnce */
     private int handleTimeoutMinutes;                         /* 任务超时分钟数，0 表示不限时 */
     private int triggerEnabled;                               /* 是否启用：1-启用、0-停用 */
-    private long triggerLastAt;                               /* 调度水位：最近一次已处理计划时刻（毫秒时间戳） */
+    private long triggerLastAt;                               /* 下次执行时间（毫秒时间戳） */
     private long handleLastSessionId;                         /* 当前复用会话ID，0 表示无 */
-    private long addTime;                                     /* 任务创建时间（毫秒时间戳），作为触发水位初始基线 */
+    private long addTime;                                     /* 任务创建时间（毫秒时间戳） */
 
     public long getId() {
         return id;

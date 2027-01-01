@@ -264,7 +264,7 @@ CREATE TABLE IF NOT EXISTS `xxl_ai_scheduled_task` (
     `trigger_enabled`              TINYINT         NOT NULL DEFAULT 1      COMMENT '是否启用：1-启用、0-停用',
     `trigger_expression`           VARCHAR(100)    NOT NULL                COMMENT '7段触发表达式：秒 分 时 日 月 周 年',
     `trigger_expired_policy`       VARCHAR(16)     NOT NULL DEFAULT 'ignore' COMMENT '调度过期策略：ignore-忽略、runOnce-立即执行一次',
-    `trigger_last_at`              DATETIME        NULL DEFAULT NULL       COMMENT '调度水位：最近一次已处理计划时刻',
+    `trigger_last_at`              DATETIME        NULL DEFAULT NULL       COMMENT '下次执行时间',
     `handle_session_mode`          VARCHAR(16)     NOT NULL DEFAULT 'reuse' COMMENT '会话设置方式：new-新建、reuse-复用',
     `handle_session_block_policy`  VARCHAR(16)     NOT NULL DEFAULT 'skip'  COMMENT '会话阻塞策略：skip-本次忽略、force-强制执行',
     `handle_timeout_minutes`       INT             NOT NULL DEFAULT 0      COMMENT '任务超时分钟数，0表示不限时',

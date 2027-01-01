@@ -20,7 +20,7 @@ public class ScheduledTask {
     private String triggerExpiredPolicy;       /* 调度过期策略：ignore-忽略、runOnce-立即执行一次 */
     private int handleTimeoutMinutes;          /* 任务超时分钟数，0 表示不限时 */
     private int triggerEnabled;                /* 是否启用：1-启用、0-停用 */
-    private Date triggerLastAt;                /* 调度水位：最近一次已处理计划时刻 */
+    private Date triggerLastAt;                /* 下次执行时间 */
     private long handleLastSessionId;          /* 当前复用会话ID，0 表示无 */
     private Date addTime;                      /* 新增时间 */
     private Date updateTime;                   /* 更新时间 */

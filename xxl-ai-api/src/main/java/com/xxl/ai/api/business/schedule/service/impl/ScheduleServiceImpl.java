@@ -166,7 +166,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (existing == null) {
             return Response.ofFail(I18nUtil.getString("schedule_error_task_missing"));
         }
-        scheduledTaskMapper.setEnabled(id, enabled ? 1 : 0, new Date());
+        Date nextRun = CronTool.nextRun(CronTool.normalize(existing.getTriggerExpression()), System.currentTimeMillis());
+        scheduledTaskMapper.setEnabled(id, enabled ? 1 : 0, nextRun);
         return Response.ofSuccess();
     }
 
@@ -358,7 +359,8 @@ public class ScheduleServiceImpl implements ScheduleService {
         if (existing == null) {
             return Response.ofFail(I18nUtil.getString("schedule_error_task_missing"));
         }
-        scheduledTaskMapper.setEnabled(id, enabled ? 1 : 0, new Date());
+        Date nextRun = CronTool.nextRun(CronTool.normalize(existing.getTriggerExpression()), System.currentTimeMillis());
+        scheduledTaskMapper.setEnabled(id, enabled ? 1 : 0, nextRun);
         return Response.ofSuccess();
     }
 
@@ -476,7 +478,7 @@ public class ScheduleServiceImpl implements ScheduleService {
     }
 
     /**
-     * 根据表单构建任务实体；更新时保留或重置调度水位与复用会话引用
+     * 根据表单构建任务实体；更新时计算下次执行时间并维护复用会话引用
      */
     private ScheduledTask buildEntity(ScheduledTaskForm form, ScheduledTask existing) {
         String expression = CronTool.normalize(form.getTriggerExpression());
