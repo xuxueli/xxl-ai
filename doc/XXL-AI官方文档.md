@@ -2274,7 +2274,7 @@ sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
 ```
 
 ### v2.2.1 Release Notes[ING]   
-- 1、【TODO】Bot(Personal Agent)增强：多Bot支持；交互增强；
+- 1、【TODO】Bot(Personal Agent)增强：多Bot支持；交互增强；云版支持；
 - 2、【TODO】布局升级：菜单组织及页面布局重构，升级典型Agent产品布局交互；
 
 ### TODO LIST
