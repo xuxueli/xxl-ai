@@ -329,7 +329,7 @@ npx install-electron                          # 补下载 Electron 二进制（�
 npx electron-builder install-app-deps         # 补重建原生模块
 ```
 
-#### 2.2.3 开发与构建
+#### 2.2.3 客户端应用打包
 
 ```bash
 npm run dev                                   # 开发模式（HMR）
@@ -341,7 +341,10 @@ npm run build:mac                             # 打包对应平台安装包
 npm run build:win
 ```
 
-客户端启动顺序：`app.whenReady → 初始化数据库 → 预置供应商 → 注册 IPC → 创建窗口`；单实例锁防止多开争库。
+**MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
+```
+sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
+```
 
 ## 三、操作指南
 
