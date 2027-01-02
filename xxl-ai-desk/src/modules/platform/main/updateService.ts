@@ -39,6 +39,8 @@ function getText(url: string, accept: string): Promise<string> {
       response.on('data', (chunk) => {
         chunks.push(Buffer.from(chunk))
       })
+      /* 响应流中途也可能触发网络错误（如连接被重置），必须显式监听避免成为未捕获异常 */
+      response.on('error', reject)
       response.on('end', () => {
         const status = response.statusCode ?? 0
         if (status < 200 || status >= 300) {
