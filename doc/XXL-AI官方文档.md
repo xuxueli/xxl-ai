@@ -713,7 +713,13 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 
 #### 5.1.1、架构图：前后端分离&分布式架构
 
-云版整体分为「入口 → 前端 → 应用 → 运行时 → 支撑 → 外部」六层（分层全景见 §4.5）：开发期前后端分离（Vite :3000 代理 :8080），部署期前端产物内嵌进 API 单包发布；多节点同构部署，生成与传输经 Redis Stream 解耦，任一节点可服务任一连接：
+云版是**前后端分离、可水平扩展的 Web 服务架构**：开发期前端独立启动、通过 Vite 代理访问后端；部署期前端产物内嵌进后端 jar，以单进程单端口发布。多节点同构部署，登录态、对话任务流与定时调度通过 Redis 协同，任一节点都能承接请求。
+
+- **单向分层**：入口 → 前端 → 应用 → 运行时 → 支撑 → 外部，依赖自上而下，层间边界清晰；分层全景见 §4.5。
+- **开发分离、部署合并**：开发期前端 :3000、后端 :8080 独立迭代；部署期 `build + sync:dist` 将前端产物内嵌进 API jar，无需 Nginx 与 History 回退（Hash 路由）。
+- **能力按职责落位**：平台能力（鉴权、RBAC、系统管理、审计）放 `framework`；业务资源管理放 `business`；Agent 运行时（对话循环、模型、RAG、MCP、SKILL、记忆）收敛在 `business/harness`，不暴露 Controller。
+- **生成与传输解耦**：对话请求节点只做校验落库与转发，生成与 SSE 推送经 Redis Stream 的任务流 / 结果流衔接；断线或刷新可凭 `msgId` 在任意节点续传（详见 §5.5.1）。
+- **无状态集群**：登录态共享存 Redis，定时调度通过 Redis 主节点锁保证单点执行，MySQL 与 Redis 为多节点共享底座，运行时目录挂载持久卷。
 
 ```
 ┌───────────────────────────────────────── 客户端 / 入口 ──────────────────────────────────────────┐
@@ -763,33 +769,21 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-分布式协同要点：
+#### 5.1.2、技术选型
 
-- **流式对话无状态化**：请求节点只做校验落库与转发（XADD 任务流），任一节点的 `ChatStreamTool` worker 竞争消费生成，结果写入结果流，任一节点 SSE 转发；断线 / 刷新凭 `msgId` 续传（详见 5.5.1）；
-- **定时任务主节点锁**：各节点竞争 Redis 锁 `xxl:ai:schedule:lock:leader:*`，仅主节点执行调度与日志巡检，任务表多节点共享；
-- **共享底座**：MySQL 存平台与业务数据（按 `space_id` 隔离），Redis 存登录态 / 任务流 / 结果流 / 调度锁 / 向量检索，Milvus 为可选向量库；运行时目录需持久卷（多节点建议共享存储）。
+云版选型围绕三条原则：**生态成熟、部署简单、扩展留白**。核心链路复用 Spring 与 Vue 主流技术栈，AI 能力借助 Spring AI 与官方 MCP SDK 接入，基础设施只保留 MySQL、Redis 两个必选项，Milvus 按需启用。
 
-#### 5.1.2、设计思路
-
-云版以「**一套仓库、两种运行态、分层解耦**」为核心设计思路：
-
-- **分层解耦**：入口（管理端 admin / 公开端访客）/ 前端（`xxl-ai-ui`）/ 应用（`xxl-ai-api`：`framework` 平台内置 + `business` 业务扩展）/ 运行时（`business/harness`）/ 支撑（MySQL / Redis/ Milvus（可选））/ 外部（OpenAI 兼容供应商、MCP 服务）各层单向依赖，上层不绕过下层；
-- **开发分离、部署合并**：开发期前后端独立启动、独立迭代（前端 3000、后端 8080）；部署期前端产物内嵌进 API jar，单包（单进程单端口）发布，无需 Nginx 与 History 回退（Hash 路由）；
-- **能力分层落位**：平台内置能力（登录鉴权、RBAC、系统管理、审计）入 `framework`，业务能力（space / supplier / knowledge / mcp / skill / agent / chat / memory）入 `business`，Agent 运行时支撑（llm / chat / rag / mcp / skill / supplier，无 Controller）入 `business/harness`；
-- **共享底座**：前后端共享数据库表结构、空间与 RBAC 权限模型、登录鉴权（XXL-SSO）、系统管理能力、统一响应规范与开发 SKILL 规范；
-- **生成与传输解耦**：对话生成走 Redis Stream，请求节点只做校验落库与转发，任一节点可服务任一连接，支持集群部署与断线续传（详见 5.5.1）。
-
-#### 5.1.3、技术选型
-
-| 维度 | 方案 |
-|---|---|
-| 后端框架 | SpringBoot + MyBatis，单包内嵌前端产物（8080） |
-| AI 运行时 | spring-ai（OpenAI 兼容 ChatModel / EmbeddingModel）+ Redis Stream |
-| 登录鉴权 | XXL-SSO（`com.xuxueli:xxl-sso-core`，`@XxlSso` 注解鉴权，登录态存 Redis） |
-| 权限模型 | RBAC 菜单 / 按钮级（`XxlRoleEnum` 枚举资源，`v-hasPermi` 前端校验） |
-| 前端框架 | Vue3 + Vite + Element Plus + TypeScript，Hash 路由，中 / 英 i18n |
-| 数据存储 | MySQL（平台表 + 业务表）+ Redis（登录态 / 对话流 / 向量检索）+ Milvus（可选） |
-| 部署运维 | Maven 构建 + Docker Compose 一键部署（mysql + redis + milvus + api + sample） |
+| 维度 | 选型 | 说明 |
+|---|---|---|
+| 后端框架 | Spring Boot + MyBatis | 生态成熟、团队上手成本低；单 jar 同时承载接口与内嵌前端 |
+| AI 运行时 | Spring AI + 官方 MCP SDK | 统一 OpenAI 兼容协议接入 70+ 供应商；模型实例按供应商配置程序化构建与缓存 |
+| 流式与分布式 | SSE + Redis Stream | 任务流 / 结果流解耦生成与推送，支撑无状态多节点与断线续传 |
+| 登录鉴权 | XXL-SSO（登录态存 Redis） | 注解式鉴权，登录态共享，天然适配集群与 SSO 集成 |
+| 权限模型 | RBAC 菜单 / 按钮级 | 后端下发动态菜单，前端 `v-hasPermi` 校验，新增业务零路由改动 |
+| 前端框架 | Vue 3 + TypeScript + Vite + Element Plus | 开发体验好、组件齐全；Hash 路由便于内嵌部署，支持中 / 英 i18n |
+| 数据存储 | MySQL + Redis + Milvus（可选） | MySQL 存平台与业务数据（按空间隔离）；Redis 承担登录态、对话流与缺省向量检索；Milvus 用于更大规模向量场景 |
+| 文档解析 | Spring AI Tika Document Reader | 统一解析 Markdown / Text / Word / PDF / PPT 等常见文档 |
+| 部署运维 | Maven + Docker Compose | 提供 mysql + redis + milvus(可选) + api + sample 一键部署栈 |
 
 ### 5.2、Monorepo 仓库
 
@@ -1348,6 +1342,14 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
 
 #### 6.1.1、架构图：三进程架构
 
+本地版是**本地优先、单用户运行的桌面端架构**：数据只落本机 SQLite 与磁盘，不依赖任何外部服务。应用按渲染进程、主进程、Harness Worker 三进程划分职责，Bot 与翻译按需启动独立 Worker；进程间只通过受限 IPC / 消息协议通信。
+
+- **本地优先**：会话、配置、知识库与记忆全部保存在本地 SQLite 单文件；项目直接绑定本机目录，Agent 在项目目录内读写文件与执行命令，离线可用。
+- **进程隔离**：渲染进程关闭 `nodeIntegration`、开启 `contextIsolation`，只经 preload 白名单（`window.desk.*`）调用能力；Harness Worker 运行 Pi 运行时且不直连数据库；密钥、持久化与审批编排留在主进程，LLM 流式与工具执行不阻塞主进程事件循环。
+- **网关薄化、职责下沉**：主进程 `ipc.ts` 只做注册与兜底，业务编排下沉到 `modules/{domain}/main/*`；组合根 `harnessWiring.ts` 向 Worker 注入只读数据契约与能力适配器。
+- **能力归一**：系统指令、知识库、SKILL、MCP 与内置工具统一归一为 Pi 的 `AgentTool` 装配进同一会话 Agent，共用权限过滤、沙箱与提示注入；知识库检索由主进程预执行，按轮注入提问上下文（详见 §6.4）。
+- **权限即边界**：提供只读 / 工作区可写 / 完全访问三档权限，通过工具装配与路径闸门两层限制副作用；越界操作经 `parentPort` 上报主进程，转渲染层内联审批，无人值守会话自动拒绝。
+
 ```
 ┌────────────────────────────────────── ① Renderer 渲染进程 ───────────────────────────────────────┐
 │  Vue3 + TypeScript + Element Plus · contextIsolation: true · nodeIntegration: false              │
@@ -1385,32 +1387,20 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
   └──────────────────────────────┘    └──────────────────────────────┘
 ```
 
-- **安全**：`contextIsolation: true`、`nodeIntegration: false`；渲染层仅经 preload 白名单（`window.desk.*`）访问能力，无 Node / 文件系统 / 数据库直连；
-- **运行时隔离**：Pi 运行时（`pi-ai` + `pi-agent-core` + `pi-mcp`）独立运行在 `utilityProcess`，主进程只做 IPC 网关、数据持久化与审批编排，LLM 流式与工具重活不占用主进程事件循环；Bot / 翻译各自懒启动独立 Worker，互不阻塞；
-- **越界审批**：运行时进程内的文件沙箱无法弹窗，经 `parentPort` 发 `interaction-request` 给主进程，由主进程转渲染层在输入框位置内联展示审批，结果经主进程回传 Worker；定时任务等无人值守会话自动结算拒绝；
-- **数据与边界**：Worker 不直连数据库，主进程经组合根 `harnessWiring.ts` 提供只读契约与能力适配器；会话 / 消息 / 执行事件落本地 SQLite，项目文件与工作区落本地磁盘。
+#### 6.1.2、技术选型
 
-#### 6.1.2、设计思路
+本地版选型聚焦桌面端三类需求：**跨平台交付、本地数据可控、运行时稳定不卡界面**。界面与云版保持同栈降低学习成本，Agent 运行时引入 Pi 并放入独立进程，持久化采用单文件 SQLite。
 
-本地版以「**本地优先、进程隔离、能力收敛**」为核心设计思路：
-
-- **本地优先**：单机单用户、数据仅落本机 SQLite 单文件，零服务依赖、离线可用；项目直接绑定本机磁盘目录，Agent 在项目目录内读写文件、执行命令；
-- **进程隔离**：渲染进程无 Node 能力、运行时进程无 Electron 能力，敏感能力（密钥、审批编排）留在主进程，越界操作转人工审批；
-- **网关薄化**：主进程 `ipc.ts` 只做注册与兜底，业务编排下沉 `modules/{domain}/main/*`；
-- **能力收敛**：Agent 把「系统指令 + 知识库 + SKILL + MCP + 内置工具」编排为会话能力；MCP、SKILL、内置工具统一归一为 Pi 的 `AgentTool` 装配进同一会话 Agent，共用模式过滤、沙箱与审批、提示注入机制；知识库检索由主进程预执行并按轮注入提问上下文（见 6.4）；
-- **权限即边界**：仅可查看不装配写 / 命令工具，工作区内修改限定项目与系统临时目录，完全权限全局读写；从工具装配与路径闸门两层限制副作用，而非依赖提示词约束。
-
-#### 6.1.3、技术选型
-
-| 维度 | 方案 |
-|---|---|
-| 桌面框架 | Electron 45 + electron-vite 6 |
-| 前端 | Vue 3 + TypeScript + Element Plus |
-| Agent 运行时 | **Pi**（`@earendil-works/pi-ai` + `pi-agent-core`），独立 `utilityProcess` |
-| 本地存储 | better-sqlite3 + Drizzle ORM（SQLite 单文件） |
-| 内容渲染 | markdown-it + DOMPurify + highlight.js |
-| 终端 | node-pty + xterm |
-| 打包分发 | electron-builder（mac / win / linux） |
+| 维度 | 选型 | 说明 |
+|---|---|---|
+| 桌面框架 | Electron + electron-vite | 一套代码覆盖 mac / win / linux；三进程模型便于隔离界面、系统能力与 Agent 运行时 |
+| 前端 | Vue 3 + TypeScript + Element Plus + Pinia | 与云版同栈；组件与状态管理成熟，支持浅色 / 深色主题与中 / 英 i18n |
+| Agent 运行时 | Pi（`@earendil-works/pi-ai` + `pi-agent-core` + `pi-mcp`） | 独立 `utilityProcess` 运行 Agent 循环、工具调用与 MCP，不阻塞主进程 |
+| 本地存储 | better-sqlite3 + Drizzle ORM | SQLite 单文件、零外部服务；WAL 模式与启动表结构校验，升级可平滑迁移 |
+| 内容渲染 | markdown-it + KaTeX + Mermaid + highlight.js + DOMPurify | 支持 Markdown、公式、图表与代码高亮，DOMPurify 防 XSS |
+| 终端与浏览器 | node-pty + xterm；webview | 提供内嵌终端、浏览器工具面板，统一接入 Agent 工具与人工操作 |
+| 定时任务 | croner | 轻量纯 JS 调度，支持 Cron 表达式与防休眠策略 |
+| 打包分发 | electron-builder | 统一产出 mac / win / linux 安装包，原生依赖随包处理 |
 
 ### 6.2、Monorepo 仓库
 
@@ -2363,9 +2353,12 @@ Linux 分别遵循 `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME`；目�
 - 3、【优化】会话恢复：会话断网/离线后切回，SSE进度不会自动恢复，需要切换会话才会恢复。
 - 4、【优化】会话过程渲染优化：会话event（思考/工具）吸底逻辑对齐/优化，优化体验；
 
-- 99、文档更新：
-    - 文档更新；
-    - 
+- 5、文档更新：
+    - Brower/Computer User 操作案例：
+        - XXL-AI发布Agent：登陆，新建Agent发布；C端访问；
+        - 搜索视频素材：搜索并下载素材到本地；
+        - Excel数据处理：读取Excel文件，进行数据处理并输出结果；
+        - 微信，找到谁，发送个消息；
 
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```
