@@ -866,36 +866,53 @@ xxl-ai/
         └── default-settings.ts                # 全局配置
 ```
 
-### 5.3、开发扩展
+### 5.3、二次开发扩展：AI + SKILL辅助
 
-#### 5.3.1、AI + Skill 辅助开发
+云版将开发规范沉淀为仓库内的 `AGENTS.md` 与 `.agents/skills/xxl-ai/SKILL.md`，供 AI 编程助手直接读取。开发者新增或改造业务模块时，由 AI 按平台约定完成「需求确认 → 方案与 SQL 落盘 → 前后端落位 → 菜单权限注册 → 编译与联调验证」，减少落位偏差与重复沟通。
 
-为让 AI 编程助手也能产出平台级规范代码，仓库在 `.agents/skills/` 内置 开发 SKILL，作为 AI 的“项目内专业规范”：
+> 说明：本节的 SKILL 指源码仓库 `.agents/skills/` 中面向 **AI 编程助手** 的开发规范；平台内供 Agent 运行时加载的技能见 [5.4.3、SKILL 技能](#543skill-技能)，两者不是同一概念。
 
+**规范文件**
+
+| 文件 | 定位 | 主要内容 |
+|---|---|---|
+| `AGENTS.md` | 云版 / 本地版通用底线 | 设计原则、变更边界、命名与注释、依赖版本、国际化、验收与提交、Skill 索引 |
+| `.agents/skills/xxl-ai/SKILL.md` | 云版开发手册（api + ui） | 环境与命令、工程结构与 `business / harness` 边界、需求方案模板、SQL 执行规范、后端六件套、前端页面 / 接口 / 类型、菜单权限、校验清单、参考实现 |
+
+**使用方式**
+
+1. 在仓库根目录打开支持读取 `AGENTS.md` / Skill 的 AI 编程助手；助手可根据描述自动加载对应 Skill，也可在提示词中显式指定规范文件。
+2. 用自然语言描述需求（模块与业务命名、字段与校验、页面形态、菜单授权、验证范围等），AI 先确认需求再开始编码。
+3. AI 在 `xxl-ai-spec/{yyyyMMdd}-{business}/` 下落盘 `方案.md` 与 SQL 脚本，随后按规范生成并放置代码。
+4. 按 Skill 的「校验清单」逐项核对，并完成编译、类型检查与前后端联调；AI 生成结果仍需人工 Review。
+
+**标准交付链路**
+
+| 阶段 | 产出 / 落位 | 关键约束 |
+|---|---|---|
+| 需求确认 | `xxl-ai-spec/{yyyyMMdd}-{business}/方案.md` | 先确认再编码，需求结论随实现同步回填 |
+| 数据库 | `{business}-table.sql`、`{business}-init.sql` | 表名 `xxl_ai_*`，脚本首行 `SET NAMES utf8mb4;` |
+| 后端 | `business/{module}` 六件套 + Mapper XML | Controller 全 `@XxlSso`、统一 `Response`、分页 `offset/pagesize`；运行时能力归 `business/harness`，不写 Controller |
+| 前端 | `modules/business/{module}/{types,api,pages}` | 模块内自包含，文案走 `t()` 且 zh/en 成对 |
+| 菜单权限 | `XxlRoleEnum#buildRoleResources` | 菜单注册到对应角色分支，按钮 `v-hasPermi` 复用菜单权限标识 |
+| 验证 | 编译 / 类型检查 / 联调结果回填 `方案.md` | 先过设计原则，再核对结构与实现；起 8080 + 3000 验证菜单与 CRUD |
+
+**示例提示词**（按实际需求替换）：
+
+```text
+请先阅读 AGENTS.md 与 .agents/skills/xxl-ai/SKILL.md，按云版规范新增「产品管理」模块：
+- 模块/业务：product，前后端同步落位
+- 字段：名称（必填）、编码（唯一）、状态（0 正常 / 1 停用）
+- 页面：标准 CRUD 列表页
+- 菜单与角色授权一并注册
+先确认需求并生成方案与 SQL，再按规范实现并完成验证。
 ```
-.agents/skills/
-└── xxl-ai/SKILL.md            # 开发 Skill（name: xxl-ai）
-```
 
-每个 SKILL 均内置如下内容，保证 AI 产物符合平台规范：
+**注意事项**
 
-- 工程结构速览与通用规范引用；
-- 后端落位清单（实体 / Mapper / Service / Controller 件套、包路径、方法顺序、分页与校验约定）；
-- 前端落位清单（types/api/pages）与列表页代码骨架；
-- 菜单 / 按钮权限注册模板（`XxlRoleEnum` 枚举资源）与「校验清单」；
-- 参考样例文件绝对路径。
-
-工作原理：AI 编程助手检测到任务时自动加载 SKILL，按 “建表 → 后端 → 前端 → 菜单权限 → 验证” 标准流程直生代码并落位，最后按校验清单自检交付。（平台内置代码生成器已下线，统一以 SKILL 直生等价代码。）
-
-#### 5.3.2、开发分离 / 合并部署模式
-
-XXL-AI 开发期前后端分离、部署期合并：前端产物内嵌进 API jar，单进程单端口对外，共享同一套数据库与权限体系（架构见 5.1.1）：
-
-- 后端：`xxl-ai-api`（8080），承载 登录鉴权、RBAC 权限、系统管理、AI 运行时（模型 / RAG / MCP / SKILL），部署期同时托管内嵌前端静态资源；
-- 前端：`xxl-ai-ui` 工程基于 Vue3 + Element Plus + TypeScript，菜单由后端下发、`loadView` 自动映射页面、零路由改动；开发期 `npm run dev`（3000，`/api` 代理），部署期产物内嵌进 API jar；
-- 协作形态：开发期前后端独立启动、独立迭代；部署期单包（单进程单端口）发布，无需 Nginx 与 History 回退。
-
-前后端共享：数据库表结构、空间与 RBAC 权限模型、登录鉴权（XXL-SSO）、系统管理能力、统一响应规范与开发 SKILL 规范。
+- 规范随代码持续演进，**以仓库内 `AGENTS.md` 与 `SKILL.md` 为准**，本文档仅作导读。
+- 涉及架构边界调整或规范冲突时，AI 应先停止并说明，由开发者确认后再改，不自行改动分层与公共契约。
+- AI 负责按模板快速生成等价代码，不替代需求评审、代码 Review 与联调验收。
 
 ### 5.4、Harness设计
 
@@ -1461,31 +1478,55 @@ xxl-ai-desk/
             └── i18n/index.ts      # 渲染层词条组合根
 ```
 
-### 6.3、开发扩展
+### 6.3、二次开发扩展：AI + SKILL辅助
 
-#### 6.3.1、AI + Skill 辅助开发
+本地版位于 `xxl-ai-desk/`，其开发规范沉淀在仓库根 `AGENTS.md` 与 `.agents/skills/xxl-ai-desk/SKILL.md`。AI 编程助手加载后，可按 Electron 三进程边界、两级模块结构、IPC 契约与 SQLite 约定完成「需求确认 → 方案落盘 → 数据与契约 → 主进程 / 渲染层实现 → 打包验证」，与云版开发 Skill 相互独立、互不依赖。
 
-仓库在 `.agents/skills/` 同时内置本地版开发 SKILL（`xxl-ai-desk/SKILL.md`），与云版 SKILL 互相独立、按运行模式加载：
+> 说明：本节的 SKILL 指源码仓库 `.agents/skills/` 中面向 **AI 编程助手** 的开发规范；平台内供 Agent 加载的技能属于产品能力，见 [6.4.2.3、SKILL 技能](#6423skill-技能)。
 
+**规范文件**
+
+| 文件 | 定位 | 主要内容 |
+|---|---|---|
+| `AGENTS.md` | 云版 / 本地版通用底线 | 设计原则、变更边界、命名与注释、依赖版本、国际化、验收与提交、Skill 索引 |
+| `.agents/skills/xxl-ai-desk/SKILL.md` | 本地版开发手册（Desk） | 三进程与模块分层、依赖矩阵、开发命令、SQLite/Drizzle 数据与契约、Harness 运行时、能力域专题（Bot / 知识库 / 翻译 / 电脑操控 / 定时任务）、设计变量与打包、校验清单、参考实现 |
+
+**使用方式**
+
+1. 在仓库根目录打开支持读取 `AGENTS.md` / Skill 的 AI 编程助手，加载 `AGENTS.md` 与 `xxl-ai-desk` Skill（本地版任务不要使用云版 Skill）。
+2. 描述需求：模块归属、字段与校验、系统能力、页面形态、验证范围；AI 先确认需求再编码。
+3. 在 `xxl-ai-spec/{yyyyMMdd}-{module}/方案.md` 落盘方案，按「`shared` 契约 → `main` 实现 → `preload` 暴露 → `renderer` 页面」的顺序实现，运行时能力再加 `worker`。
+4. 按 Skill 的「校验清单」核对设计原则、结构与实现、交付联调，并执行 `type-check`、`build` 与手工验证。
+
+**标准交付链路**
+
+| 阶段 | 产出 / 落位 | 关键约束 |
+|---|---|---|
+| 需求确认 | `xxl-ai-spec/{yyyyMMdd}-{module}/方案.md` | 明确模块命名、字段、能力、页面与验证范围 |
+| 数据 | `main/schema.ts` + `main/ddl.ts`，聚合到 `src/main/db.ts` | schema 与 ddl 成对同步，启动校验结构 |
+| 契约 | `shared/{contracts,ipc,api}.ts` | 跨进程只传纯 DTO；通道 `desk:{domain}:{action}` |
+| 主进程 | `main/*Service.ts` + `ipc.ts` | 校验、归一、默认值、级联与状态机的唯一权威 |
+| 预加载 | `preload/index.ts` | 仅做 `ipcRenderer.invoke` 白名单暴露，不写业务 |
+| 渲染层 | `renderer/{store,pages,components}` + 路由 + `i18n` | 经 `@modules/common/renderer/api` 访问能力，禁止直接使用 Node / FS / DB |
+| 运行时 | `worker/*`（仅需时） | 不访问 DB 与主进程内部，遵守模块依赖矩阵 |
+| 验证 | `npm run type-check`、`npm run build`、手工验证 | 设计原则优先；清理测试数据 |
+
+**示例提示词**（按实际需求替换）：
+
+```text
+请先阅读 AGENTS.md 与 .agents/skills/xxl-ai-desk/SKILL.md，按本地版规范新增「标签管理」模块：
+- 领域归属：扩展中心下的独立子域
+- 字段：名称（必填、唯一）、颜色、排序
+- 能力：主进程增删改查 + 渲染层列表页
+- 验证：type-check、build 与页面手工验证
+先确认需求并落盘方案，再按分层实现并完成验证。
 ```
-.agents/skills/
-├── xxl-ai/SKILL.md             # 云版：xxl-ai-api + xxl-ai-ui
-└── xxl-ai-desk/SKILL.md        # 本地版：xxl-ai-desk（Electron + Vue3 + Pi）
-```
 
-本地版 SKILL 覆盖：`common` / `modules` 分层与依赖方向、三进程架构与组合根、跨进程契约与 IPC 约定、`shared` / `main` / `preload` / `worker` / `renderer` / `i18n` 落位模板、Agent 配置与会话绑定、界面外壳、Agent 运行时装配与校验清单；AI 编程助手按「契约 → 主进程 → 运行时 → 渲染层 → 校验」流程直生代码并落位，保证改造符合「进程即目录、网关薄化、契约按域、模块自包含」等原则。
+**注意事项**
 
-#### 6.3.2、安装与分发
-
-打包产物由 electron-builder 生成（mac：`dmg` + `zip`；win：`nsis`；linux：`AppImage` + `deb`），输出目录 `xxl-ai-desk/release/{version}/`。
-
-**MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
-
-```
-sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
-```
-
-去除后正常打开；若首次仍被拦截，进入「系统设置 → 隐私与安全性 → 仍要打开」放行一次即可。
+- 规范随代码持续演进，**以仓库内 `AGENTS.md` 与 `SKILL.md` 为准**，本文档仅作导读。
+- 本地版与云版 Skill 独立维护，新增能力前先按所属端加载对应 Skill；架构边界或规范冲突时先停下确认，不自行调整分层与公共契约。
+- AI 按规范快速生成代码，不替代架构评审、代码 Review、跨平台打包与手工交互验证。
 
 ### 6.4、Harness 设计
 
