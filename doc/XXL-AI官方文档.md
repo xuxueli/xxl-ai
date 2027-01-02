@@ -709,9 +709,7 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 
 ## 五、总体设计（云版）
 
-### 5.1、架构设计
-
-#### 5.1.1、架构图：前后端分离&分布式架构
+### 5.1、架构图：前后端分离&分布式架构
 
 云版是**前后端分离、可水平扩展的 Web 服务架构**：开发期前端独立启动、通过 Vite 代理访问后端；部署期前端产物内嵌进后端 jar，以单进程单端口发布。多节点同构部署，登录态、对话任务流与定时调度通过 Redis 协同，任一节点都能承接请求。
 
@@ -720,6 +718,8 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 - **能力按职责落位**：平台能力（鉴权、RBAC、系统管理、审计）放 `framework`；业务资源管理放 `business`；Agent 运行时（对话循环、模型、RAG、MCP、SKILL、记忆）收敛在 `business/harness`，不暴露 Controller。
 - **生成与传输解耦**：对话请求节点只做校验落库与转发，生成与 SSE 推送经 Redis Stream 的任务流 / 结果流衔接；断线或刷新可凭 `msgId` 在任意节点续传（详见 §5.5.1）。
 - **无状态集群**：登录态共享存 Redis，定时调度通过 Redis 主节点锁保证单点执行，MySQL 与 Redis 为多节点共享底座，运行时目录挂载持久卷。
+
+**架构图：**
 
 ```
 ┌───────────────────────────────────────── 客户端 / 入口 ──────────────────────────────────────────┐
@@ -769,7 +769,7 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-#### 5.1.2、技术选型
+**技术选型：**
 
 云版选型围绕三条原则：**生态成熟、部署简单、扩展留白**。核心链路复用 Spring 与 Vue 主流技术栈，AI 能力借助 Spring AI 与官方 MCP SDK 接入，基础设施只保留 MySQL、Redis 两个必选项，Milvus 按需启用。
 
@@ -787,87 +787,84 @@ XXL-AI 采用「**云本结合**」：云版（Web / 服务端）与本地版（
 
 ### 5.2、Monorepo 仓库
 
-#### 5.2.1、仓库设计
+XXL-AI 采用 Monorepo：后端 API、前端 UI、示例 MCP 服务、桌面端与文档、部署编排同仓维护，各模块独立构建，按统一规范协作。
 
-项目采用 Monorepo 仓库模式，将 后端服务 与 前端工程 维护在同一个代码仓库中，通过不同目录模块隔离维护，统一版本管理与依赖管理，便于协同开发与一键构建。
+**核心原则**
 
-- 后端统一通过 Maven 父工程管理，根目录 `pom.xml` 集中维护模块依赖版本（如 SpringBoot、Mybatis、MySQL、XXL-SSO 等），子模块 `xxl-ai-api` 继承使用；
-- 前端模块 `xxl-ai-ui` 独立通过 npm 管理依赖（Vue3/Vite/ElementPlus/TypeScript），与后端 Maven 工程解耦；
-- `doc/db` 集中管理数据库初始化脚本（建库 + 全量框架表 + 种子数据单文件初始化）；
-- `.agents/skills` 集中管理 开发 SKILL（xxl-ai），为 AI 辅助开发提供平台级规范。
+- **按端划分、独立构建**：`xxl-ai-api` 与 `xxl-ai-sample` 由根 `pom.xml` 统一聚合；`xxl-ai-ui`、`xxl-ai-desk` 各自独立 npm 工程，不参与 Maven 聚合，可按需开发与发布。
+- **分层落位**：后端平台能力入 `framework`，业务能力入 `business/{module}`，Agent 运行时入 `business/harness`（不写 Controller）；前端业务按 `modules/business/{module}` 聚合页面 / 接口 / 类型，仅通用件进公共目录。
+- **单一来源、版本固定**：数据库初始化脚本集中在 `doc/db`；依赖版本在根 `pom.xml` 与各 `package.json` 中精确固定，统一升级与构建。
+- **约定先行、AI 可落位**：统一响应 `Response{code,msg,data}`、`@XxlSso` 鉴权、`xxl-space-id` 空间隔离、中英文案成对提交；`.agents/skills` 沉淀开发规范与落位清单，AI 可按清单生成代码并自检。
+- **构建顺序**：先在 `xxl-ai-ui` 执行 `npm run build && npm run sync:dist`，将前端产物同步到 `xxl-ai-api` 静态资源目录，再在根目录执行 `mvn clean package`，最终单包单端口发布。
 
-仓库目录结构如下：
+**仓库目录结构：**
 
 ```
 xxl-ai/
 │
-├── pom.xml                                    # 父工程Maven配置：统一管理模块及依赖版本
+├── pom.xml                                    # 父工程 Maven 配置：聚合后端模块、统一管理依赖版本
 ├── README.md                                  # 项目说明与快速开始
 ├── AGENTS.md                                  # 开发规范与 Skill 使用指南
-├── .agents/skills/                            # 【AI 开发 SKILL 目录】
-│   └── xxl-ai/SKILL.md                        # 开发 Skill（name: xxl-ai）
-├── xxl-ai-spec/                               # 需求落盘目录（plan.md + 建表/初始化 SQL）
+├── .agents/skills/                            # AI 开发 SKILL 目录
+│   ├── xxl-ai/SKILL.md                        # 云版开发规范（api + ui）
+│   └── xxl-ai-desk/SKILL.md                   # 本地版开发规范（desk）
 │
 ├── doc/                                       # 文档目录
-│   ├── db/                                    # 数据库脚本目录
-│   │   ├── tables_xxl_ai.sql                  # 建库 + 框架表 + 业务表 + 种子数据【必须】
+│   ├── db/tables_xxl_ai.sql                   # 建库 + 框架表 + 业务表 + 种子数据【必须】
+│   ├── images/ · research/                    # 文档配图与研究资料
 │   └── XXL-AI官方文档.md                      # 官方文档
 │
-├── docker/                                    # Docker Compose 编排目录（mysql + redis + milvus + api(内嵌前端) + sample）
-│   ├── docker-compose.yml                     # 一键部署编排
+├── docker/                                    # Docker Compose 编排目录
+│   ├── docker-compose.yml                     # 默认一键部署（mysql + redis + milvus + api + sample）
+│   ├── docker-compose-milvus.yml              # Milvus 编排
+│   ├── docker-compose-release.yml             # 基于已有镜像部署
 │   └── .env                                   # 部署环境变量
 │
-├── xxl-ai-api/                              # 后端API服务（8080；部署期内嵌前端产物，单包单端口）
-│   ├── pom.xml                                # Maven配置（继承父工程；前端产物经 xxl-ai-ui 的 sync:dist 同步内嵌）
-│   ├── Dockerfile                             # 容器构建配置
+├── xxl-ai-api/                                # 后端 API 服务（8080；部署期内嵌前端产物）
+│   ├── pom.xml                                # Maven 配置（继承父工程）
+│   ├── Dockerfile                             # 镜像构建配置
 │   └── src/main/
 │       ├── java/com/xxl/ai/api/
 │       │   ├── XxlAiApiApplication.java       # 启动类
-│       │   ├── framework/                     # 平台内置：系统管理、登录鉴权、审计日志、工具组件等
-│       │   └── business/                      # 业务扩展包：space/supplier/knowledge/mcp/skill/agent/chat
-│       │       └── harness/                   # 运行时支撑层：loop/content/session/tool/runtime/model/memory/mcp/skill/rag（无 controller）
+│       │   ├── framework/                     # 平台内置：鉴权、RBAC、系统管理、审计、工具组件
+│       │   └── business/                      # 业务扩展包：agent / chat / knowledge / mcp / memory
+│       │       │                              #   / schedule / session / skill / space / supplier / tool
+│       │       └── harness/                   # 运行时支撑层：loop / content / session / tool / runtime
+│       │                                      #   / model / memory / mcp / skill / rag（无 controller）
 │       └── resources/
 │           ├── application.properties         # 主配置文件
 │           ├── mapper/
 │           │   ├── framework/system/          # 平台内置 MyBatis 映射文件
-│           │   └── business/{module}/         # 【扩展点】业务扩展 MyBatis 映射文件（按模块平铺）
-│           └── i18n/                          # 后端国际化资源（message_{zh,en}.properties）
+│           │   └── business/{module}/         # 业务扩展 MyBatis 映射文件（按模块分目录）
+│           ├── i18n/                          # 后端国际化资源（message_{zh,en}.properties）
+│           └── static/                        # 前端内嵌产物目标目录（sync:dist 同步）
 │
-├── xxl-ai-sample/                         # 示例 MCP 服务（spring-ai @McpTool，Streamable HTTP，8091）
-│   ├── pom.xml                                # Maven配置（继承父工程）
-│   └── src/main/java/com/xxl/ai/api/sample/   # 启动类 + SampleMcpTool
+├── xxl-ai-sample/                             # 示例 MCP 服务（@McpTool，Streamable HTTP，8091）
+│   ├── pom.xml                                # Maven 配置（继承父工程）
+│   ├── Dockerfile                             # 镜像构建配置
+│   └── src/main/java/com/xxl/ai/api/sample/   # 启动类、MCP 工具与示例 Controller
 │
-└── xxl-ai-ui/                               # 前端UI工程（开发 3000；Hash 路由）
-    ├── package.json                           # 前端依赖配置
-    ├── vite.config.ts                         # Vite构建配置
+└── xxl-ai-ui/                                 # 前端 UI 工程（开发 3000；Hash 路由）
+    ├── package.json                           # 前端依赖与脚本（dev / build / sync:dist）
+    ├── vite.config.ts                         # Vite 构建与开发代理配置
+    ├── scripts/sync-dist.mjs                  # 将 dist 同步到 xxl-ai-api 静态资源目录
     └── src/
         ├── main.ts                            # 入口文件
-        ├── modules/                           # 模块自包含目录（页面/接口/类型聚合）
-        │   ├── framework/                     # 平台内置模块（auth/system/dashboard/help/common）
-        │   └── business/                      # 业务模块（space/supplier/knowledge/mcp/skill/agent/chat）
-        ├── composables/                       # 组合式函数（usePageParams/useEnumOption 等）
-        ├── components/                        # 通用组件（RightToolbar/Pagination/Editor 等）
-        ├── directive/                         # 自定义指令（v-hasPermi/v-hasRole）
+        ├── modules/                           # 模块自包含目录（页面 / 接口 / 类型聚合）
+        │   ├── framework/                     # 平台内置模块（auth / system / dashboard / help / common）
+        │   └── business/                      # 业务模块（agent / chat / knowledge / mcp / memory / schedule
+        │                                      #   / session / skill / space / supplier / tool）
+        ├── assets/                            # 图标、图片、样式
+        ├── components/                        # 通用组件（Pagination / RightToolbar / SvgIcon）
+        ├── composables/                       # 组合式函数（useEnumOption 等）
+        ├── directive/                         # 自定义指令（v-hasPermi / v-hasRole）
         ├── i18n/                              # 文案中心（locales/{zh,en}.json）
         ├── layout/ · router/                  # 布局与路由
-        ├── store/                             # 状态管理
-        ├── utils/                             # 工具类
+        ├── store/                             # 状态管理（Pinia）
+        ├── utils/                             # 工具类（请求、缓存、Markdown 渲染等）
         ├── types/                             # 全局基础类型
         └── default-settings.ts                # 全局配置
 ```
-
-补充说明：
-- 构建：后端模块在仓库根目录执行 `mvn clean package` 即可一键编译全部 Maven 模块；前端模块进入 `xxl-ai-ui` 目录执行 `npm install`、`npm run dev` 即可本地启动；
-- 部署：前端产物内嵌进 `xxl-ai-api` 单包发布（先 `cd xxl-ai-ui && npm run build && npm run sync:dist` 构建并同步产物到后端静态资源目录，再 `mvn clean package`），页面与接口同在 8080；前端工程 `xxl-ai-ui` 开发期 `npm run dev`，示例 MCP 服务 `xxl-ai-sample` 为可选联调组件；
-- 扩展：新增业务模块时，可在各模块 `business` 扩展包中开发，并配套放置 Mapper 映射文件、模板文件及配置文件。
-
-#### 5.2.2、代码原则
-
-- **分层落位**：平台内置能力入 `framework`，业务能力入 `business/{module}`，运行时支撑入 `business/harness`（不写 Controller）；
-- **模块自包含**：前端业务按 `modules/business/{module}` 聚合页面 / 接口 / 类型，仅跨模块通用件才进 `components`；
-- **依赖版本固定**：根 `pom.xml` 与 `package.json` 维护精确版本，统一升级、统一构建；
-- **统一规范**：统一响应 `Response{code,msg,data}`、`@XxlSso` 鉴权、`xxl-space-id` 空间隔离、中英文案成对提交；
-- **AI 可落位**：新增模块按 `.agents/skills/xxl-ai` 的落位清单与代码骨架产出，再按校验清单自检。
 
 ### 5.3、开发扩展
 
@@ -1338,9 +1335,7 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
 
 ## 六、总体设计（本地版）
 
-### 6.1、架构设计
-
-#### 6.1.1、架构图：三进程架构
+### 6.1、架构图：三进程架构
 
 本地版是**本地优先、单用户运行的桌面端架构**：数据只落本机 SQLite 与磁盘，不依赖任何外部服务。应用按渲染进程、主进程、Harness Worker 三进程划分职责，Bot 与翻译按需启动独立 Worker；进程间只通过受限 IPC / 消息协议通信。
 
@@ -1349,6 +1344,8 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
 - **网关薄化、职责下沉**：主进程 `ipc.ts` 只做注册与兜底，业务编排下沉到 `modules/{domain}/main/*`；组合根 `harnessWiring.ts` 向 Worker 注入只读数据契约与能力适配器。
 - **能力归一**：系统指令、知识库、SKILL、MCP 与内置工具统一归一为 Pi 的 `AgentTool` 装配进同一会话 Agent，共用权限过滤、沙箱与提示注入；知识库检索由主进程预执行，按轮注入提问上下文（详见 §6.4）。
 - **权限即边界**：提供只读 / 工作区可写 / 完全访问三档权限，通过工具装配与路径闸门两层限制副作用；越界操作经 `parentPort` 上报主进程，转渲染层内联审批，无人值守会话自动拒绝。
+
+**架构图：**
 
 ```
 ┌────────────────────────────────────── ① Renderer 渲染进程 ───────────────────────────────────────┐
@@ -1387,7 +1384,7 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
   └──────────────────────────────┘    └──────────────────────────────┘
 ```
 
-#### 6.1.2、技术选型
+**技术选型：**
 
 本地版选型聚焦桌面端三类需求：**跨平台交付、本地数据可控、运行时稳定不卡界面**。界面与云版保持同栈降低学习成本，Agent 运行时引入 Pi 并放入独立进程，持久化采用单文件 SQLite。
 
@@ -1404,74 +1401,65 @@ xxl-ai.runtime.root=/data/applogs/xxl-ai/runtime/
 
 ### 6.2、Monorepo 仓库
 
-本地版（Desk）与云版同处一个 Monorepo 仓库，位于 `xxl-ai-desk/` 目录，是独立的 npm 工程（不参与根 `pom.xml` 的 Maven 聚合），与云版零依赖、独立构建发布；仓库级依赖版本与开发规范统一沿用根目录约定（`AGENTS.md`）。
+本地版位于仓库的 `xxl-ai-desk/`，是独立的 npm 工程，不参与根 `pom.xml` 的 Maven 聚合，与云版零依赖、独立构建发布；仓库级依赖版本与开发规范沿用根目录 `AGENTS.md`。
 
-#### 6.2.1、Desk 模块目录
+**核心原则**
+
+- **进程即目录**：模块按需包含 `shared / main / preload / worker / renderer / i18n`；`main` 可用 Electron，`worker` 禁用 Electron 与数据库，`renderer` 不具备 Node 能力。
+- **模块自包含**：领域 DTO、IPC、页面、组件、store 与文案都收在模块内；仅被多个领域复用且无业务规则的代码才下沉 `common`。
+- **分组只承载壳**：固定两级「分组 → 领域」，分组主体放在同名子目录承载页面壳、分组文案与会话级 UI 状态，数据表、服务、IPC、校验等业务实现下沉子域。
+- **契约按域、入口只装配**：`shared/{contracts,ipc,api}.ts` 定义跨进程契约；`main/ipc.ts` 只注册与转发，业务编排在 `modules/{domain}/main/*Service`；`src/main`、`src/preload`、`renderer/src/shell` 只做组合装配。
+- **单向依赖与公共入口**：`common` 不得反向依赖业务模块；渲染层不得引用 `main` / `worker` 实现；跨模块只能引用各模块 `shared / main / preload / renderer / worker / i18n` 公共出口，禁止引用内部文件。
+- **别名优先**：统一使用 `@modules/*`、`@renderer/*`、`@main/*`、`@preload/*` 路径别名，避免多层相对路径。
+
+**仓库目录结构：**
 
 ```
 xxl-ai-desk/
 ├── electron.vite.config.ts        # 三进程构建配置（主进程双入口：index + harness/worker/entry）
 ├── electron-builder.yml           # 打包配置
+├── package.json                   # 依赖与脚本（dev / build / pack / 分平台打包）
+├── resources/icon.png             # 应用图标（兼安装包图标与额外资源）
+├── scripts/                       # 安装与原生依赖处理脚本
 └── src/
-    ├── modules/                   # 全部模块：固定两级「分组 → 领域」，分组自身只承载壳
-    │   ├── common/                # 跨域公共：被 ≥2 个领域复用且无业务规则
-    │   │   ├── shared/            # 跨进程纯 TS：contracts/(pagination·quickAction)、fileTypes、model、permission、providerUrl、runtimeLog、appInfo、i18n
-    │   │   ├── main/              # 主进程基础设施：db(getDb) / config/paths / utils / ipc
-    │   │   └── renderer/          # 渲染公共：api(window.desk) / components / composables / config / styles / types / utils
-    │   ├── platform/              # shared · main · preload · renderer · i18n（外壳 / 更新 / 运行时 / 文件协议）
-    │   ├── chat/                  # shared · main · preload · renderer · i18n
-    │   ├── harness/               # shared · main · worker（会话 Loop / 工具 / MCP / SKILL / 记忆 / 知识库检索编排）
-    │   ├── schedule/              # shared · main · preload · renderer · i18n（定时任务）
+    ├── modules/                   # 全部模块：固定两级「分组 → 领域」，按需包含进程切片
+    │   ├── common/                # 跨域公共：shared / main / renderer（被复用且无业务规则）
+    │   │   ├── shared/            # 跨进程纯 TS：contracts / fileTypes / model / permission / i18n 等
+    │   │   ├── main/              # 主进程基础设施：db(getDb) / config / utils / ipc
+    │   │   └── renderer/          # 渲染公共：api(window.desk) / components / composables / styles 等
+    │   ├── platform/              # 应用外壳 / 更新 / 运行时环境 / 本地文件协议
+    │   ├── chat/                  # 会话与消息（shared / main / preload / renderer / i18n）
+    │   ├── harness/               # Agent 运行时唯一归属（shared / main / worker / i18n）
+    │   ├── schedule/              # 定时任务与运行日志
     │   ├── plugin/                # 扩展中心分组
-    │   │   ├── plugin/            # 分组主体（壳）：renderer · i18n
-    │   │   ├── agent/             # shared · main · preload · renderer · i18n（Agent 配置）
-    │   │   ├── mcp/               # shared · main · preload · worker · renderer
-    │   │   ├── skill/             # shared · main · preload · renderer
-    │   │   ├── project/           # shared · main · preload · renderer · i18n（项目）
-    │   │   ├── memory/            # shared · main · preload · renderer · i18n（长期记忆）
-    │   │   ├── knowledge/         # shared · main · preload · renderer · i18n（知识库 / 文档 / 向量检索）
-    │   │   └── tool/              # renderer（内置工具能力目录）
+    │   │   ├── plugin/            # 分组壳（页面壳与公共文案）
+    │   │   ├── agent/ · mcp/ · skill/ · project/ · memory/ · knowledge/  # 领域能力
+    │   │   ├── computer/          # 电脑操控插件（截图 / 输入模拟 / 权限 API）
+    │   │   └── tool/              # 内置工具产品目录（只读白名单，仅 renderer）
     │   ├── appCenter/             # 应用中心分组
-    │   │   ├── appCenter/         # 分组主体（应用配置管理）：shared · main · preload · renderer · i18n
-    │   │   └── apps/note/         # 内置笔记应用
+    │   │   ├── appCenter/         # 应用配置 / 安装启用 / 市场
+    │   │   └── apps/              # 内置应用：note（笔记）/ toolbox（工具箱）
+    │   │                          #   / translate（翻译）/ bot（个人总控 Bot，含独立 worker）
     │   ├── toolPanel/             # 工具面板分组
-    │   │   ├── toolPanel/         # 分组主体（壳：Tab / 宽度 / 宿主）：renderer · i18n
-    │   │   ├── file/              # shared · main · preload · renderer
-    │   │   ├── git/               # shared · main · preload · renderer · i18n
-    │   │   ├── terminal/          # shared · main · preload · renderer
-    │   │   ├── browser/           # shared · main · preload · renderer · i18n
-    │   │   └── observation/       # shared · main · preload · renderer
+    │   │   ├── toolPanel/         # 分组壳（Tab / 宽度 / 布局模式 / 会话级 UI 状态）
+    │   │   ├── file/ · git/ · terminal/ · browser/  # 文件 / Git / 终端 / 浏览器面板
+    │   │   └── observation/       # 会话观测
     │   └── settings/              # 设置分组
-    │       ├── settings/          # 分组主体（常规系统设置）：shared · main · preload · renderer · i18n
-    │       └── provider/          # shared · main · preload · renderer（模型供应商）
-    ├── main/                      # 主进程入口壳：index.ts · ipc.ts(聚合) · db.ts(聚合) · i18n.ts(聚合)
-    ├── preload/                   # 预加载入口壳：index.ts(聚合) · deskApi.ts(类型聚合) · index.d.ts
-    └── renderer/src/              # 渲染进程（Vue3，别名 @renderer）
+    │       ├── settings/          # 常规 / 运行时 / 个性化 / 关于
+    │       └── provider/          # 模型供应商
+    ├── main/                      # 主进程入口壳：index / ipc / db / i18n / window / harnessWiring
+    ├── preload/                   # 预加载入口壳：index / deskApi / index.d.ts
+    └── renderer/src/              # 渲染进程（Vue3）
         ├── main.ts · App.vue · env.d.ts
         └── shell/                 # 应用外壳
             ├── layout/            # Navbar / Sidebar / AppMain / PanelResizer
-            ├── router/index.ts    # 路由组合根：直接装配各模块 pages
-            ├── config/nav.ts      # 板块 / 子菜单 / 入口路径唯一定义
-            ├── composables/       # useAppBootstrap / useSessionLifecycle / useQuickAction
-            ├── stores/layout.ts
+            ├── router/index.ts    # 路由组合根：装配各模块 pages
+            ├── config/nav.ts      # 板块 / 子菜单 / 入口路径定义
+            ├── composables/       # 启动引导 / 会话生命周期 / 快捷操作
+            ├── stores/layout.ts   # 左侧栏布局状态
             ├── appSettings.ts     # 应用设置面板注册表装配
             └── i18n/index.ts      # 渲染层词条组合根
 ```
-
-模块内部统一按进程拆分：`shared/`（DTO / IPC / Api）、`main/`（service / runtime / discover / schema / ddl / ipc）、`preload/`（DeskApi 片段）、`worker/`（Agent 工具与运行时）、`renderer/`（pages / components / composables / store）、`i18n/`（领域词条）。
-
-#### 6.2.2、代码原则
-
-目录规范要点：
-**进程即目录**（`modules/**/main` 可用 Electron，`modules/**/worker` 禁用 Electron 与 DB）；
-**网关薄化**（业务编排在 `modules/{module}/main/*`，入口只装配）；
-**契约按域**（`modules/{module}/shared/{contracts,ipc,api}.ts`）；
-**模块自包含**（领域页面、组件、store、文案都在模块内）；
-**公共下沉**（跨域且无业务规则的代码才进 `modules/common`）；
-**分组只承载壳**（分组主体放同名子目录，业务实现下沉子域）；
-**别名优先**（`@modules/*` / `@renderer/*` / `@main/*` / `@preload/*`，禁止 3 层以上 `../`）。
-
-边界约定：`modules/common` 不得反向依赖业务模块；渲染层不得引用 `@main` / `@preload` / `@modules/common/main` / `@modules/common/worker`；跨模块只能引用 `shared` / `main` / `preload` / `renderer` / `worker` / `i18n` 公共入口，禁止内部文件；`src/main`、`src/preload`、`renderer/src/shell` 的 router 与 i18n 是唯一允许同时装配多个模块的组合根。
 
 ### 6.3、开发扩展
 
