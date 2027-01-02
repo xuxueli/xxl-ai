@@ -2268,14 +2268,6 @@ macOS 与 Windows 提供一键打包脚本，Linux 已配置安装包目标但�
 - 3、【优化】会话恢复：会话断网/离线后切回，SSE进度不会自动恢复，需要切换会话才会恢复。
 - 4、【优化】会话过程渲染优化：会话event（思考/工具）吸底逻辑对齐/优化，优化体验；
 
-- 5、文档更新：
-    - Brower/Computer User 操作案例：
-        - XXL-AI发布Agent：登陆，新建Agent发布；C端访问；
-        - 搜索视频素材：搜索并下载素材到本地；
-        - Excel数据处理：读取Excel文件，进行数据处理并输出结果；
-        - 微信，找到谁，发送个消息；
-
-
 **MacOS 安装说明**：macOS 提示「文件损坏」并非实际损坏，而是安装软件未签名（没有开发者账号）。将安装软件拖入 /Applications 后，终端执行如下命令即可。
 ```
 sudo xattr -rd com.apple.quarantine /Applications/XXL-AI-Desk.app
